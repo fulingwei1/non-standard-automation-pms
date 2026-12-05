@@ -1,5 +1,28 @@
 # PROJECT_NOTES
 
+## 2026-11-29 工坊一号只保留同事演示系统
+
+- 当前公网服务为 `gongfang-demo.service`，沿用已有邀请链接及演示账号。Mac 上的链接文件为 `~/.config/gongfang-1/同事演示入口.txt`。
+- 演示服务使用独立的 `/opt/gongfang-demo/venv`、`/var/www/gongfang-demo/dd9baa5d3` 和 `/var/lib/gongfang-demo/data/app.db`。重建运行环境时核对了全部 73 个 Python 包的版本及网页文件内容。
+- 原私用库在下线时有一个账号，项目、客户、合同均为零。数据库及附件目录已归档到服务器上的 `/var/backups/gongfang-pms-retired/20261129T091128Z-FGo12p/原系统数据.tar.gz`。已校验归档哈希并解包验证 SQLite 完整性。
+- 原 Mac 专用入口 `127.0.0.1:18765` 已下线。SSH 别名 `gongfang-1` 继续用于管理 VPS。
+- 已删除原私用实例的程序目录、数据目录、Nginx 站点、systemd 服务和 Linux 账号，并停用它独占的 Redis。Mac 上的旧隧道自启动项及旧密码文件已移除。原目录撤除后，Chrome 实测登录和项目看板正常；最终删除后，再次从办公 Wi-Fi 直连公网登录并读回两个示例项目。
+
+## 2026-11-29 同事演示入口上线记录（当时为双实例）
+
+- 同事用浏览器打开完整 HTTPS 邀请链接，再用共享演示账号登录。这台 Mac 的 `~/.config/gongfang-1/同事演示入口.txt` 保存了可转发的链接。邀请链接和登录凭据保存在项目仓库之外。
+- 公网 Nginx 通过 `/run/gongfang-demo/api.sock` 连接 `gongfang-demo.service`。演示实例拥有独立的服务账号、签名密钥、附件目录和 SQLite 数据库 `/var/lib/gongfang-demo/data/app.db`。原实例继续由 SSH 隧道访问。
+- 公网入口使用 IP 地址证书。`gongfang-acme-renew.timer` 每日检查四次，续签后重新加载 Nginx。已通过 Certbot 模拟续签。
+- 演示实例关闭后台调度，以独立网络命名空间运行，适用于试用站内流程。VPS 增加了 3 GiB 交换空间以容纳两个实例。演示版修复了项目创建后沿用旧列表缓存的问题。
+- 已通过办公 Wi-Fi 直连公网登录，并用全新 Chrome 会话新建、读取和刷新演示项目。两个示例项目仅存在于演示库。双实例运行时，原实例一次健康检查超过 12 秒，随后两次在服务器本机复测均在 0.1 秒内返回。
+
+## 2026-11-29 工坊一号私用实例首次部署记录（现已下线）
+
+- 在 CloudCone 洛杉矶 DC4 的 Debian 12 上部署了版本 `dd9baa5d3`。服务器显示名为「工坊一号」，这台 Mac 的 SSH 别名为 `gongfang-1`。
+- 本机入口为 `http://127.0.0.1:18765/`。Mac 登录后由 `com.flw.gongfang-pms-tunnel` 建立 SSH 隧道。服务器上的 Nginx 和 Uvicorn 分别监听回环地址的 18765 和 18766 端口。后端服务名为 `gongfang-pms.service`。
+- 程序位于 `/opt/gongfang-pms/releases/dd9baa5d3`，前端位于 `/var/www/gongfang-pms/dd9baa5d3`，独立 SQLite 数据库位于 `/var/lib/gongfang-pms/data/app.db`。首装为一个管理员账号、零条业务项目，已初始化系统角色、项目角色、阶段与审批模板。
+- 使用 Chrome 通过 SSH 隧道完成管理员登录，进入项目管理中心并读取项目列表和流水线。匿名访问项目接口返回 401，数据库、Redis 和定时任务健康检查均通过。原有 Shadowsocks 服务保持运行。
+
 ## 2026-10-13 系统核心缺陷全量治理：P0/P1/P2/P3 全面清零与架构加固
 
 - 针对系统评估发现的 26 项缺陷，系统性实施全量修复与棘轮加固：
