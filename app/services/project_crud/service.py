@@ -257,6 +257,7 @@ class ProjectCrudService:
             self.db.commit()
             self.db.refresh(project)
 
+        self.invalidate_project_cache()
         return project
 
     def get_project_by_id(self, project_id: int) -> Optional[Project]:

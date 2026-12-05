@@ -381,6 +381,18 @@ class TestCreateProject(TestProjectCrudService):
         exists = self.service.check_project_code_exists(project_data.project_code)
         self.assertFalse(exists)
 
+    @patch("app.utils.redis_client.get_redis_client", return_value=None)
+    @patch("app.utils.project_utils.init_project_stages")
+    @patch("app.services.project_crud.service.save_obj")
+    def test_create_clears_cached_empty_list(self, _save, _stages, _redis):
+        from app.services.cache_service import CacheService
+
+        with patch.object(CacheService, "_shared_memory_cache", {}):
+            cache = CacheService()
+            cache.set_project_list({"items": [], "total": 0}, page=1, page_size=10)
+            self.service.create_project(ProjectCreate(project_code="DEMO", project_name="演示"))
+            self.assertIsNone(cache.get_project_list(page=1, page_size=10))
+
     def test_create_project_duplicate_code(self):
         """测试创建重复编码的项目（应抛出异常）"""
         self.service.check_project_code_exists.return_value = True
