@@ -18,6 +18,7 @@
   - `scripts/import_employees.py`：`skipped` 计数器初始化后从未累加。
 - issue `.issues/open/ci-ruff-lint-failures.md` 标记 Closed 并移入 `.issues/closed/`。
 - 推送后核实：CI 的 `Lint with ruff` 步骤已 success（3.11 矩阵），`guard-router-strict` 通过。
+- 前端测试：`Documents.test.jsx` 的“下载按钮优先使用现成链接”用例在 CI 的 Node 20 上失败（`Found multiple elements with the role "button" and name "下载"`），Node 22 通过、本机 Node 24 通过。原因是组件仅在 `loading && documents.length === 0` 时显示骨架屏，切换项目时旧列表会保留到新响应返回，而用例只等接口被调用、不等界面更新。已改为等界面换成项目 C 的文档后再断言；用 150ms 延迟的 mock 复现验证：旧断言失败、新断言通过。组件“加载时保留旧列表”的行为未改。
 - 第五处：frontend 矩阵里的 Node 18 已不被依赖支持——Vite 7 要求 `^20.19.0 || >=22.12.0`，`@tailwindcss/oxide@4.2.1` 要求 Node >= 20，Node 18 上构建报 `Cannot find native binding`。矩阵已改为 20 / 22，并关闭 fail-fast 避免一个版本失败掩盖另一个。
 - 第四处：frontend job 装 pnpm 8 与仓库不兼容——`frontend/pnpm-workspace.yaml` 是 pnpm 10 语法（只有 `onlyBuiltDependencies`），`pnpm-lock.yaml` 是 `lockfileVersion: 9.0`，pnpm 8 直接报 `ERR_PNPM_INVALID_WORKSPACE_CONFIGURATION packages field missing or empty`。CI 的 pnpm 已提到 10（与本机 10.22.0 一致）。
 - 同类根因的第三处：frontend job 在 `Set up Node.js` 就失败，因为该步配了 `cache: "pnpm"` 而 pnpm 在下一步才安装（`Unable to locate executable file: pnpm`）。已把 `Install pnpm` 提到 `Set up Node.js` 之前。
