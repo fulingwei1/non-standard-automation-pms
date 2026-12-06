@@ -53,7 +53,7 @@ jobs:
               avail=$(awk '/MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)
               disk=$(df -h / | awk 'NR==2{print $4}')
               load=$(cut -d' ' -f1-3 /proc/loadavg)
-              top=$(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<5 {printf "%s:%.0fMB ", $2, $1/1024}')
+              top=$(ps -eo pid,ppid,rss,args --sort=-rss | awk 'NR>1 && NR<6' | cut -c1-150 | tr '\n' '|')
               echo "[res $(date -u +%H:%M:%S)] mem=$used avail=${avail}MB disk_free=$disk load=$load top=$top"
               sleep 15
             done
