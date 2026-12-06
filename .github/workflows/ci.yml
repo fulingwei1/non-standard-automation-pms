@@ -95,7 +95,7 @@ jobs:
         if: matrix.node-version == '22'
         run: |
           cd frontend
-          pnpm run test:run -- --retry=2
+          pnpm exec vitest run --retry=2
 
       # E2E 测试（可选，需要后端服务）
       # - name: Run E2E tests
