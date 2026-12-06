@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.12"]
 
     steps:
       - uses: actions/checkout@v4
@@ -31,15 +31,17 @@ jobs:
           pip install -r api/requirements.txt
           pip install -r requirements-dev.txt
           pip install ruff==0.14.13
-          pip install pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio
+          pip install pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio pytest-xdist
 
       - name: Lint with ruff
         run: |
           ruff check .
 
+      # -n auto 并行；--dist loadfile 让同一文件的用例落在同一 worker，减少用例间状态污染
+      # --timeout=600 防止单个用例卡死拖垮整轮（串行实测 41 分钟仅跑到 9%）
       - name: Run pytest
         run: |
-          pytest tests/ -v --cov=app --cov-report=xml
+          pytest tests/ -v --cov=app --cov-report=xml -n auto --dist loadfile --timeout=600
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4

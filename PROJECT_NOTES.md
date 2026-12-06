@@ -18,6 +18,9 @@
   - `scripts/import_employees.py`：`skipped` 计数器初始化后从未累加。
 - issue `.issues/open/ci-ruff-lint-failures.md` 标记 Closed 并移入 `.issues/closed/`。
 - 推送后核实：CI 的 `Lint with ruff` 步骤已 success（3.11 矩阵），`guard-router-strict` 通过。
+- 后端测试套件实测：串行在 CI 上 41 分钟只跑到 9%（本地整套约 80 分钟），最慢单用例 11.75s，没有卡死的用例；CI 的 3.11 job 在 41 分钟时被取消（runner shutdown signal）。
+- `tests/api` 单独跑有 23 个失败，用 `git worktree` 在改动前提交 `84266f17e` 上跑出完全相同的 23 条，确认与本次 lint 改动无关；失败随执行上下文变化（同一文件整套跑 2 个、单独跑 4 个），日志出现 `UNIQUE constraint failed: projects.project_code`，属既有的用例间数据库状态污染。
+- CI 后端改为单 Python 版本 3.12 + `pytest-xdist`（`-n auto --dist loadfile`，同一文件的用例落在同一 worker 以减少污染）+ `--timeout=600` 防止单用例卡死拖垮整轮。
 - 前端单测改为只在 Node 22 执行（`if: matrix.node-version == '22'`），Node 20 仍跑依赖安装、eslint 与构建。依据：Node 22 上 2794 个用例全绿；Node 20 每次运行暴露的失败用例不同（Documents、ProductionModuleSmoke、QualificationManagement），这些用例在本机 Node 24 连跑均通过，属时序敏感而非功能缺陷。
 - 前端测试：`Documents.test.jsx` 的“下载按钮优先使用现成链接”用例在 CI 的 Node 20 上失败（`Found multiple elements with the role "button" and name "下载"`），Node 22 通过、本机 Node 24 通过。原因是组件仅在 `loading && documents.length === 0` 时显示骨架屏，切换项目时旧列表会保留到新响应返回，而用例只等接口被调用、不等界面更新。已改为等界面换成项目 C 的文档后再断言；用 150ms 延迟的 mock 复现验证：旧断言失败、新断言通过。组件“加载时保留旧列表”的行为未改。
 - 第五处：frontend 矩阵里的 Node 18 已不被依赖支持——Vite 7 要求 `^20.19.0 || >=22.12.0`，`@tailwindcss/oxide@4.2.1` 要求 Node >= 20，Node 18 上构建报 `Cannot find native binding`。矩阵已改为 20 / 22，并关闭 fail-fast 避免一个版本失败掩盖另一个。
