@@ -364,6 +364,13 @@ describe('Documents', () => {
       expect(mockDocumentList).toHaveBeenLastCalledWith('project-3');
     });
 
+    // 切换项目时旧列表会保留到新响应返回（组件仅在 documents 为空时显示骨架屏），
+    // 因此必须等界面真正换成项目 C 的文档后再断言，否则慢环境下会查到多个下载按钮
+    expect(await screen.findByText('测试记录.xlsx')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('需求文档.pdf')).not.toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole('button', { name: '下载' }));
 
     expect(windowOpenMock).toHaveBeenCalledWith(
