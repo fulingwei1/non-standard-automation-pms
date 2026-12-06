@@ -18,6 +18,7 @@
   - `scripts/import_employees.py`：`skipped` 计数器初始化后从未累加。
 - issue `.issues/open/ci-ruff-lint-failures.md` 标记 Closed 并移入 `.issues/closed/`。
 - 推送后核实：CI 的 `Lint with ruff` 步骤已 success（3.11 矩阵），`guard-router-strict` 通过。
+- 第四处：frontend job 装 pnpm 8 与仓库不兼容——`frontend/pnpm-workspace.yaml` 是 pnpm 10 语法（只有 `onlyBuiltDependencies`），`pnpm-lock.yaml` 是 `lockfileVersion: 9.0`，pnpm 8 直接报 `ERR_PNPM_INVALID_WORKSPACE_CONFIGURATION packages field missing or empty`。CI 的 pnpm 已提到 10（与本机 10.22.0 一致）。
 - 同类根因的第三处：frontend job 在 `Set up Node.js` 就失败，因为该步配了 `cache: "pnpm"` 而 pnpm 在下一步才安装（`Unable to locate executable file: pnpm`）。已把 `Install pnpm` 提到 `Set up Node.js` 之前。
 - 同类根因的第二处：`Run pytest` 步骤报 `pytest: command not found`（`requirements-dev.txt` 同样不含 pytest），历史 6 次 CI 运行都在 40 秒左右以 exit 127 失败，即 CI 从未真正执行过测试。已在 `ci.yml` 补装 `pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio`（与 `test.yml` 一致）；`tests/conftest.py` 自带 redis mock 与环境变量，无需额外服务。
 
