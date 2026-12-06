@@ -17,6 +17,8 @@
   - `scripts/seed_notification_center_demo_data.py`：函数注解声明 6 元组，实际只返回 5 元组，`priority` 未参与返回。
   - `scripts/import_employees.py`：`skipped` 计数器初始化后从未累加。
 - issue `.issues/open/ci-ruff-lint-failures.md` 标记 Closed 并移入 `.issues/closed/`。
+- 推送后核实：CI 的 `Lint with ruff` 步骤已 success（3.11 矩阵），`guard-router-strict` 通过。
+- 同类根因的第二处：`Run pytest` 步骤报 `pytest: command not found`（`requirements-dev.txt` 同样不含 pytest），历史 6 次 CI 运行都在 40 秒左右以 exit 127 失败，即 CI 从未真正执行过测试。已在 `ci.yml` 补装 `pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio`（与 `test.yml` 一致）；`tests/conftest.py` 自带 redis mock 与环境变量，无需额外服务。
 
 ## 2026-11-29 工坊一号只保留同事演示系统
 
