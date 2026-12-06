@@ -32,6 +32,7 @@ jobs:
           pip install -r requirements-dev.txt
           pip install ruff==0.14.13
           pip install pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio pytest-xdist
+          pip install py-spy
 
       - name: Lint with ruff
         run: |
@@ -55,6 +56,13 @@ jobs:
               load=$(cut -d' ' -f1-3 /proc/loadavg)
               top=$(ps -eo pid,ppid,rss,args --sort=-rss | awk 'NR>1 && NR<6' | cut -c1-150 | tr '\n' '|')
               echo "[res $(date -u +%H:%M:%S)] mem=$used avail=${avail}MB disk_free=$disk load=$load top=$top"
+              HOT=$(ps -eo pid,rss --sort=-rss | awk 'NR==2 {print $1" "$2}')
+              HPID=${HOT% *}
+              HRSS=${HOT#* }
+              if [ "${HRSS:-0}" -gt 3000000 ]; then
+                echo "=== py-spy dump pid=$HPID rss=$((HRSS/1024))MB $(date -u +%H:%M:%S) ==="
+                py-spy dump --pid "$HPID" 2>&1 | head -40 || sudo py-spy dump --pid "$HPID" 2>&1 | head -40
+              fi
               sleep 15
             done
           ) &
