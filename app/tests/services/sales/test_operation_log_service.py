@@ -39,7 +39,7 @@ class TestSalesOperationLogService:
         from app.services.sales.operation_log_service import SalesOperationLogService
         from app.models.sales.operation_log import SalesOperationType, SalesEntityType
         
-        result = SalesOperationLogService.log_operation(
+        SalesOperationLogService.log_operation(
             db=mock_db_session,
             entity_type=SalesEntityType.OPPORTUNITY,
             entity_id=100,
@@ -68,7 +68,7 @@ class TestSalesOperationLogService:
         old_value = {"name": "旧名称", "amount": 10000}
         new_value = {"name": "新名称", "amount": 15000}
         
-        result = SalesOperationLogService.log_operation(
+        SalesOperationLogService.log_operation(
             db=mock_db_session,
             entity_type=SalesEntityType.CONTRACT,
             entity_id=200,
@@ -91,7 +91,7 @@ class TestSalesOperationLogService:
         
         new_value = {"name": "新线索", "source": "官网"}
         
-        result = SalesOperationLogService.log_create(
+        SalesOperationLogService.log_create(
             db=mock_db_session,
             entity_type=SalesEntityType.LEAD,
             entity_id=300,
@@ -113,7 +113,7 @@ class TestSalesOperationLogService:
         old_value = {"name": "旧商机", "stage": "跟进中"}
         new_value = {"name": "新商机", "stage": "已成交"}
         
-        result = SalesOperationLogService.log_update(
+        SalesOperationLogService.log_update(
             db=mock_db_session,
             entity_type=SalesEntityType.OPPORTUNITY,
             entity_id=400,
@@ -132,7 +132,7 @@ class TestSalesOperationLogService:
         from app.services.sales.operation_log_service import SalesOperationLogService
         from app.models.sales.operation_log import SalesEntityType, SalesOperationType
         
-        result = SalesOperationLogService.log_status_change(
+        SalesOperationLogService.log_status_change(
             db=mock_db_session,
             entity_type=SalesEntityType.QUOTE,
             entity_id=500,
@@ -154,7 +154,7 @@ class TestSalesOperationLogService:
         from app.services.sales.operation_log_service import SalesOperationLogService
         from app.models.sales.operation_log import SalesEntityType, SalesOperationType
         
-        result = SalesOperationLogService.log_approval(
+        SalesOperationLogService.log_approval(
             db=mock_db_session,
             entity_type=SalesEntityType.CONTRACT,
             entity_id=600,
@@ -173,7 +173,7 @@ class TestSalesOperationLogService:
         from app.services.sales.operation_log_service import SalesOperationLogService
         from app.models.sales.operation_log import SalesEntityType, SalesOperationType
         
-        result = SalesOperationLogService.log_approval(
+        SalesOperationLogService.log_approval(
             db=mock_db_session,
             entity_type=SalesEntityType.CONTRACT,
             entity_id=600,
@@ -248,7 +248,7 @@ class TestSalesOperationLogService:
         from app.services.sales.operation_log_service import SalesOperationLogService
         from app.models.sales.operation_log import SalesEntityType, SalesOperationType
         
-        result = SalesOperationLogService.log_operation(
+        SalesOperationLogService.log_operation(
             db=mock_db_session,
             entity_type=SalesEntityType.CUSTOMER,
             entity_id=700,

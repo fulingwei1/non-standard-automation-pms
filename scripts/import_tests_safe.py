@@ -3,7 +3,6 @@
 import sys
 import os
 import importlib
-import traceback
 
 sys.path.insert(0, '.')
 

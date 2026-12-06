@@ -182,7 +182,6 @@ class BestPracticeInductionService:
         self, items: List[Dict], created_by: Optional[int]
     ) -> Optional[KnowledgeEntry]:
         """高绩效项目共同特征"""
-        project_codes = [i["project"].project_code for i in items[:10]]
         avg_satisfaction = sum(i["satisfaction"] for i in items) / len(items)
         avg_issues = sum(i["issue_count"] for i in items) / len(items)
 
@@ -228,7 +227,6 @@ class BestPracticeInductionService:
         self, items: List[Dict], created_by: Optional[int]
     ) -> Optional[KnowledgeEntry]:
         """按时交付项目的管理做法"""
-        project_codes = [i["project"].project_code for i in items[:10]]
 
         detail_lines = []
         for i in items[:10]:

@@ -30,7 +30,6 @@ logger = logging.getLogger("backfill_vendors")
 def classify_vendor_type(supplier_name: str, materials: str) -> str:
     """根据供应商名和采购物料推断 vendor_type"""
     name = supplier_name or ""
-    mats = materials or ""
     if any(k in name for k in ["机器人","机械","装备","设备","自动化","智能"]):
         return "EQUIPMENT"
     if any(k in name for k in ["电子","电路","PCB","芯片","半导体","科技"]):

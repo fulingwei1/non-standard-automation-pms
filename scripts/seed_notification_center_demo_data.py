@@ -121,21 +121,18 @@ def _system_message(idx: int) -> tuple[str, str, str, int, str, str]:
             f"{module_name}{code} 已由流程发起人提交，事项: {subject}，金额 {amount} 元。"
             "请在 4 小时内完成审批，避免影响本周排产。"
         )
-        priority = "MEDIUM"
     elif phase == 1:
         title = f"审批通知：{module_name} {code} 已通过一级审批"
         content = (
             f"{module_name}{code} 一级审批已通过，事项: {subject}。"
             "当前已流转至财务复核节点，请关注付款计划与预算占用。"
         )
-        priority = "LOW"
     else:
         title = f"审批通知：{module_name} {code} 退回补充材料"
         content = (
             f"{module_name}{code} 审批被退回，原因: 附件缺少供应商报价对比。"
             "请补充材料后重新提交，以免影响交付节奏。"
         )
-        priority = "HIGH"
 
     return title, content, "approval", 7000 + idx, "/approvals/detail"
 

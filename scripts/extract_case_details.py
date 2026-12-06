@@ -15,9 +15,7 @@
   5. 更新 presale_knowledge_case
 """
 import os
-import re
 import sys
-import time
 import sqlite3
 from pathlib import Path
 
@@ -74,7 +72,7 @@ def extract_text_docx(file_path):
                 if cells:
                     lines.append(" | ".join(cells))
         return "\n".join(lines)[:3000]  # 截断
-    except Exception as e:
+    except Exception:
         return ""
 
 

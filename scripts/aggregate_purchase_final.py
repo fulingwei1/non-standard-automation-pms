@@ -45,13 +45,10 @@ def main():
         clean = [p for p in prices if med / 10 <= p <= med * 10] or prices
 
         med_price = round(median(clean), 2)
-        avg_price = round(sum(clean) / len(clean), 2)
         min_price = round(min(clean), 2)
         max_price = round(max(clean), 2)
 
         suppliers = list(set(r[4] for r in items if r[4]))[:3]
-        lead_times = [r[3] for r in items if r[3]]
-        brand = items[0][1] or ""
         spec = items[0][5] or ""
         unit = items[0][6] or "件"
 

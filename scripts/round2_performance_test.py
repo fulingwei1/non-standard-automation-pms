@@ -123,11 +123,12 @@ def test_memory_usage():
 
         sys.path.append("/Users/flw/non-standard-automation-pm")
 
-        from app.schemas.sales.contracts import ContractCreate
-        from app.schemas.sales.leads import LeadCreate
-        from app.schemas.sales.opportunities import OpportunityCreate
-        from app.schemas.sales.quotes import QuoteCreate
-        from app.services.purchase.purchase_service import PurchaseService
+        # 仅导入以测量导入后的内存占用，不使用这些符号
+        from app.schemas.sales.contracts import ContractCreate  # noqa: F401
+        from app.schemas.sales.leads import LeadCreate  # noqa: F401
+        from app.schemas.sales.opportunities import OpportunityCreate  # noqa: F401
+        from app.schemas.sales.quotes import QuoteCreate  # noqa: F401
+        from app.services.purchase.purchase_service import PurchaseService  # noqa: F401
 
         # 测试后内存
         memory_after = process.memory_info().rss / 1024 / 1024  # MB

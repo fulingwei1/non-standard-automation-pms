@@ -155,7 +155,7 @@ def read_file(filepath: str) -> list:
             try:
                 with open(filepath, encoding=enc) as f:
                     reader = csv.reader(f)
-                    header = next(reader)
+                    next(reader)
                     for row in reader:
                         if row and row[0].strip():
                             rows.append(row)
@@ -244,7 +244,6 @@ def main():
     max_dept_id = c.execute("SELECT COALESCE(MAX(id), 0) FROM departments").fetchone()[0]
 
     created = 0
-    skipped = 0
 
     for row in rows:
         name = row[0].strip()

@@ -356,12 +356,6 @@ def trace_to_strategy(db: Session, personal_kpi_id: int) -> Optional[TraceToStra
     if not pkpi:
         return None
 
-    # 获取用户信息
-    from app.models.user import User
-
-    user = db.query(User).filter(User.id == pkpi.user_id).first()
-    user_name = user.name if user else None
-
     # 获取部门目标
     dept_obj = None
     dept_name = None

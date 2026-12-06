@@ -35,7 +35,7 @@ for mod in sorted(modules):
     try:
         importlib.import_module(mod)
         success += 1
-    except Exception as e:
+    except Exception:
         failed += 1
         if failed <= 20:  # 只显示前20个失败
             print(f'FAIL: {mod}')

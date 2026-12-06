@@ -263,7 +263,6 @@ def get_execution_status(
         work_total = len(works)
         work_completed = sum(1 for w in works if w.status == "COMPLETED")
         work_in_progress = sum(1 for w in works if w.status == "IN_PROGRESS")
-        work_not_started = sum(1 for w in works if w.status in ["NOT_STARTED", None])
 
         items.append(
             {

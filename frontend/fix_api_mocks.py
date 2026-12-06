@@ -6,7 +6,6 @@
 """
 import os
 import re
-import glob
 
 test_dir = "/Users/fulingwei/.openclaw/workspace/non-standard-automation-pms/frontend/src"
 
@@ -42,8 +41,6 @@ def fix_mock_data(file_path):
     # 简单替换: { data: {} } => { data: { items: [] } }
     # 但需要排除已经包含 items 的
     
-    # 使用更精确的正则表达式
-    pattern = r"(\w+Api:\s*\{[^}]*?)(\w+:\s*vi\.fn\(\)\.mockResolvedValue\(\{)\s*data:\s*\{\}\s*(\}\))"
     
     def replace_list_method(match):
         nonlocal modified
@@ -52,8 +49,6 @@ def fix_mock_data(file_path):
         method_start = match.group(2)
         method_end = match.group(3)
         
-        # 检查方法名是否是列表类型
-        method_match = re.search(r'(\w+):\s*vi\.fn\(\)', api_section + method_start)
         
         # 列表类型方法
         list_methods = ['list', 'query', 'getAll', 'getProjects', 'getEmployees', 

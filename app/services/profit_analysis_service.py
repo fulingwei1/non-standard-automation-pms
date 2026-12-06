@@ -179,7 +179,6 @@ class ProfitAnalysisService:
             # 按项目等级取目标毛利率（S/A/B/C 对应不同底线）
             proj_target = get_target_margin(self.db, getattr(project, "project_level", None))
             margin_gap = current_margin_rate - proj_target
-            forecast_gap = forecast_margin_rate - proj_target
             if current_margin_rate >= proj_target:
                 health = "healthy"
             elif current_margin_rate >= proj_target * 0.7:

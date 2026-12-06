@@ -22,7 +22,7 @@ for mod in modules:
         print(f'OK: {mod}')
     except SyntaxError:
         print(f'SKIP: {mod} (syntax)')
-    except Exception as e:
+    except Exception:
         print(f'FAIL: {mod}')
 
 print('Done')

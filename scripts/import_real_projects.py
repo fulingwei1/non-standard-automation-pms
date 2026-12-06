@@ -28,7 +28,6 @@ Excel/CSV字段要求：
 """
 
 import argparse
-import json
 import os
 import sys
 from datetime import datetime
@@ -41,7 +40,6 @@ from sqlalchemy.orm import sessionmaker
 # 添加项目根目录到路径
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.models.base import Base
 from app.models.presale_knowledge_case import PresaleKnowledgeCase
 from app.models.project import Project
 from app.models.customer import Customer

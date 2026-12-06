@@ -135,7 +135,6 @@ def parse_excel(file_path: Path) -> list[dict]:
         )
 
         # 解析数据行（从表头下一行开始）
-        data_start = header_row.index(next(h for h in header_row if h))
         for row in rows[1:]:
             if not row or not any(c and str(c).strip() for c in row):
                 continue
@@ -219,7 +218,6 @@ def import_to_db(records: list[dict], db_path: Path, dry_run: bool = False) -> d
 
     inserted = 0
     skipped = 0
-    today = date.today().isoformat()
 
     for record in records:
         key = dedup_key(record)
@@ -281,7 +279,6 @@ def aggregate_to_standard_costs(db_path: Path):
         med = median(prices)
         suppliers = list(set(r[4] for r in items if r[4]))[:3]
         lead_times = [r[3] for r in items if r[3]]
-        brand = items[0][1] or ""
         spec = items[0][5] or ""
 
         cost_code = f"PC-{name[:20].replace(' ', '').replace('/', '')}"

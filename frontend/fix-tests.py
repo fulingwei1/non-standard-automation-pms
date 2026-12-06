@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import os
 import re
-import glob
 
 def scan_test_files(directory):
     """扫描测试文件"""

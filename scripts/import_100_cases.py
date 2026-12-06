@@ -14,11 +14,9 @@
   4. 导入 presale_knowledge_case
 """
 import os
-import re
 import sys
 import sqlite3
 from pathlib import Path
-from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

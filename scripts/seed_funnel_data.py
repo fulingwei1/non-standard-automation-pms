@@ -115,7 +115,6 @@ def simulate_opportunity_progression(start_date: date) -> tuple:
     返回: (当前阶段, 阶段进入日期, 预计成交日期)
     """
     current_date = start_date
-    current_stage = OpportunityStageEnum.DISCOVERY
 
     # 按顺序模拟阶段转化
     stage_order = [
@@ -148,8 +147,6 @@ def simulate_opportunity_progression(start_date: date) -> tuple:
 
         # 转化成功，进入下一阶段
         current_date = stage_exit_date
-        if i < len(stage_order) - 1:
-            current_stage = stage_order[i + 1]
 
     # 最后阶段的转化（成交促成 → 赢单/输单）
     if random.random() <= STAGE_CONVERSION_RATES[OpportunityStageEnum.CLOSING]:

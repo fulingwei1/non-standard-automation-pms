@@ -54,7 +54,6 @@ def import_feesi_competitors(ws, conn):
         products = str(ws.cell_value(5, col_idx)).strip() if ws.nrows > 5 else ""
         strengths = parse_multiline(ws.cell_value(6, col_idx)) if ws.nrows > 6 else ""
         weaknesses = parse_multiline(ws.cell_value(7, col_idx)) if ws.nrows > 7 else ""
-        revenue = str(ws.cell_value(8, col_idx)).strip() if ws.nrows > 8 else ""
 
         # 价格水平推断（顺位 1-2 高，3-4 中，5-6 低）
         try:
