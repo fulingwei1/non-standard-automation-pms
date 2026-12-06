@@ -30,14 +30,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r api/requirements.txt
           pip install -r requirements-dev.txt
+          pip install ruff==0.14.13
 
       - name: Lint with ruff
         run: |
           ruff check .
-
-      - name: Check code style with black
-        run: |
-          black --check .
 
       - name: Run pytest
         run: |
