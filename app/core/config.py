@@ -7,7 +7,7 @@ import os
 import secrets
 import warnings
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -136,7 +136,12 @@ class Settings(BaseSettings):
         return self
 
     # CORS配置
-    CORS_ORIGINS: List[str] = [
+    # 这里必须写成 Union[List[str], str] 而不是 List[str]：
+    # pydantic-settings 2.5.2 对 List[str] 这类复杂字段会先把 env / .env 里的值当 JSON 解码，
+    # 逗号分隔写法（docker-compose*.yml、scripts/deployment/deploy.sh、.env 注释都在用）
+    # 会直接抛 SettingsError 把后端启动搞崩，空字符串同理。Union 让它允许 JSON 解析失败，
+    # 把原始字符串交给下面的 before 校验器处理。运行期取值始终是 list。
+    CORS_ORIGINS: Union[List[str], str] = [
         "http://localhost:3000",
         "http://localhost:8080",
         "http://localhost:5173",
@@ -154,12 +159,18 @@ class Settings(BaseSettings):
         Examples:
         - CORS_ORIGINS='["http://a.com","http://b.com"]'
         - CORS_ORIGINS='http://a.com,http://b.com'
+        - CORS_ORIGINS='' -> []（不放行任何跨域来源）
+
+        字段类型是 List[str]，不能是 None，所以显式传入的 None 归一为空列表。
+        注意：env / .env 里写 CORS_ORIGINS=null 时，pydantic-settings 会把它当 JSON null
+        解析成"未设置"并回落到字段默认值（不是空列表）；需要 null 来源请用 JSON 数组
+        写法 CORS_ORIGINS='["null"]'。
         """
         if v is None:
-            return v
+            return []
         if isinstance(v, str):
             value = v.strip()
-            if not value:
+            if not value or value.lower() == "null":
                 return []
             if value.startswith("["):
                 import json
