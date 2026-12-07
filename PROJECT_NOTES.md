@@ -5381,4 +5381,16 @@
 - 验证：目标文件 43 passed；`pytest tests/unit -k contract` stash 前后对比 FAILED 26 → 14、ERROR 2 → 2，diff 只减少本文件 12 条、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过（shasum 校验一致还原）。
 - 经验：`pytest.ini` 的 `addopts` 已含 `-q`，命令里再加 `-q` 会变成 `-qq`，pytest 不再打印末尾的 `N passed` 计数行——要计数就别加 `-q`。
 
+## 2026-12-07 维护：后端既有失败收敛（第七批，审批场景）
+
+- `tests/scenarios/test_scenario_06_multi_level_approval.py` / `07_parallel_approval` / `08_approval_rejection` 各 10 个失败 → 0（共 30 → 0），未改生产代码，新增共享脚手架 `tests/scenarios/_approval_scaffold.py`。
+- 根因：三个文件按旧审批模型写的，字段大多已不存在。
+  - `PurchaseRequest`：没有 `request_code` / `reject_reason` / `resubmit_count` / `batch_key`（只有 `request_no`，驳回意见落在 `approval_note`）。
+  - `ApprovalInstance`：必填 `template_id` / `flow_id` / `instance_no`（唯一）；业务关联是 `entity_type` / `entity_id`（不是 `business_id` / `business_type`）；没有 `previous_instance_id` / `minimum_approval_count` / `escalated_to` / `approved_at`。
+  - `ApprovalTask`：必填 `node_id`；审批结论是 `action` + `status="COMPLETED"` + `completed_at`（没有 `decision` / `approved_at`）；`task_order` 只是节点内任务序号，多级顺序靠 `ApprovalNodeDefinition.node_order`；没有 `due_date` / `sequence` / `delegated_to` / `escalation_note` / `has_veto_power` / `suggestion`。
+- 重写方式：脚手架按当前模型建 模板 → 流程 → 节点 → 实例 → 任务；会签用节点 `approval_mode="AND_SIGN"` + 任务 `is_countersign` + `ApprovalCountersignResult`；委托用 `assignee_type="DELEGATED"` + `original_assignee_id`；超时升级用节点 `timeout_action="ESCALATE"` + 任务 `due_at` / `status="EXPIRED"`；驳回链与修改建议落在 `form_data` / `eval_data`。
+- 模型确实没有的 4 个能力标 xfail：并行最少通过数（07-05）、一票否决权（07-08）、重提次数限制（08-07）、驳回后实例级升级（08-08）。
+- 顺带修掉跨用例污染：`db_session` fixture 只回滚未提交的更改，原用例 `commit()` 过的数据会留到会话结束，`PR-ESC-001` / `PR-NOTIF-001` 在 06 / 07 / 08 之间重号撞唯一约束。现在一律只 `flush()`，数据随 fixture 回滚，既不撞唯一键也不污染同会话其它测试。
+- 验证：三文件 26 passed + 4 xfailed；`pytest tests/scenarios` 33 failed → 3 failed（剩余为 scenario_01 的 3 failed + 9 errors、scenario_10 的 6 errors，与 CI 基线一致；stash 前后 diff 只减少这 30 条、无新增）；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
+
 
