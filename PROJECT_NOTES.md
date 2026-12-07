@@ -5328,3 +5328,19 @@
   - `df64a1eee` test：陈旧模块路径与误缩进修正
   - `1055c67d7` docs：本节记录
 - `develop` 诊断分支已收尾：py-spy 抓栈运行（run `47719990732`，job `146305178401`）跑了 2 小时 15 分未结束，已手动取消（`completed/cancelled`）；远程与本地 `develop` 分支均已删除。第二个失控用例始终未复现，`ci.yml` 的 `--timeout=60` 作为兜底保留。
+
+## 2026-12-07 维护：后端既有失败收敛（第三批）
+
+- 修复的真实代码缺陷：
+  - `app/services/alert/rule_engine/condition_evaluator.py`：`simple_eval(..., safe=True)` —— simpleeval 没有 `safe` 参数，异常被 `try/except` 吞掉，**所有 CUSTOM 自定义表达式预警规则恒返回 False**。已移除该参数，并补齐实现缺失的 `NE` 运算符。
+  - `app/modules/ecn/services/knowledge/{similarity,template,solution_extraction}.py`：`TYPE_CHECKING` 仍引用已删除的 `app.services.ecn_knowledge_service`，改为 `app.modules.ecn.services.knowledge.base`。
+- 模块迁移路径（逐个 `importlib` 验证可导入且符号存在后才替换）：
+  - `timesheet_sync_service` / `alert_pdf_service` / `cost_service` / `timesheet_aggregation_service` → 各自子包
+  - `presale_ai_integration` → `app.modules.presale.services.presale_ai_integration`（按类定义确认，api 版无该类）
+  - `invoice_auto_service.workflow/checks/invoice_creation/logging` → `main/validation/creation/notifications`（按函数名确认）
+  - `procurement_analysis.{price,cost_trend,delivery,efficiency,quality}_analyzer` → `price_analysis/cost_trend/delivery_performance/request_efficiency/quality_analysis`
+  - `ecn_knowledge_service.template` → `app.modules.ecn.services.knowledge.template`；`app.middleware.rate_limit_middleware` → `app.core.middleware.rate_limiting`
+- 测试侧：`ConditionEvaluator` 实现不持有 db，19 处 `ConditionEvaluator(mock_db)` 改无参构造；报表框架测试移除已删除的 `ExportOptions/JsonExportOptions` 导入；多处 mock 查询链按实现实际 `filter` 层数重写。
+- 已彻底删除、无等价物的服务测试按用户决定标记 `xfail`（24 个）：`permission_crud_service`、`presale_ai_template_service`、`presale_ai_export_service`、`resource_waste_analysis` 的 `FailurePatternsMixin`/`InvestmentAnalysisMixin`、`cost_match_suggestion_service`。
+- 验证（本地）：`ruff check .` 通过；`test_condition_evaluator_deep` 19→0、`test_report_framework_engine_e_group` 13→0、`test_services_p5_coverage` 30→4、`test_services_p4_coverage` 15→8、`test_services_p3_coverage` 8→6、`test_procurement_analysis_service` 16(CI)→3、`test_invoice_auto_service_zero_coverage` 18(CI)→4、`test_m2_cost_purchase_notification_strategy` 5→0、`test_rate_limiting_standalone` 2→0、`test_permission_crud_service` 9→0（全部 xfail）。
+- 已推送 `origin/main`：`398e2a209` fix、`148e32463` test。
