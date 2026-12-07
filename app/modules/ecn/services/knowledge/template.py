@@ -12,7 +12,7 @@ from app.utils.db_helpers import save_obj
 from .solution_extraction import _extract_keywords
 
 if TYPE_CHECKING:
-    from app.services.ecn_knowledge_service import EcnKnowledgeService
+    from app.modules.ecn.services.knowledge.base import EcnKnowledgeService
 
 
 def recommend_solutions(

@@ -90,6 +90,8 @@ class ConditionEvaluator(AlertRuleEngineBase):
                 return value <= threshold
             elif operator == "EQ":
                 return value == threshold
+            elif operator == "NE":
+                return value != threshold
             else:
                 return False
         except (ValueError, TypeError):
@@ -220,7 +222,6 @@ class ConditionEvaluator(AlertRuleEngineBase):
                 result = simple_eval(
                     rule.condition_expr,
                     names=eval_context,
-                    safe=True,  # 禁用所有未授权的功能
                 )
                 return bool(result)
             else:
