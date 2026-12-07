@@ -5359,3 +5359,16 @@
 - CI 根因（跨文件污染）：`--dist loadfile` 下同一 worker 先后跑多个文件，旧 `test_core_config.py` 把 `DEBUG` 改成 `false` 且不还原，同 worker 后跑的 `tests/unit/test_config.py` 里所有裸 `Settings()` 都抛 生产环境必须设置 SECRET_KEY —— 该文件 CI 基线 16 个失败、本地只有 1 个。
 - 验证：本地三文件 100 用例全绿；隐藏 `.env.local` 模拟 CI 通过；同进程先跑污染文件再跑三文件通过；`ruff check .` 通过。`tests/security/test_integration.py` 的 6 个失败在 CI 基线已存在，与本次改动无关。
 
+## 2026-12-07 维护：后端既有失败收敛（第五批，权限 / 排程 / 模板推荐）
+
+- `tests/unit/test_permission_service_branches.py` 19 → 0：
+  - 模型字段漂移：`Timesheet.work_date` 是 `Date` 列（测试传字符串）、`Position.position_category` 与 `EmployeeOrgAssignment.org_unit_id` 必填、`Project.code` / `name` 是只读属性（要用 `project_code` / `project_name`）、`RdProject` 必填 `project_no` / `category_type` / `initiation_date`。
+  - 真问题：权限引擎走进程级内存缓存，每个用例的临时库 user_id 都从 1 开始，缓存键 `perm:tsystem:user:1` 会把上一个用例的权限当成当前用户的（CI 上表现为 `assert False is True`）。加 autouse fixture 清 `CacheService._shared_memory_cache`；注意 `invalidate_all()` 在内存后端按前缀 `perm:t:` 匹配，匹配不到系统级键，不能用。
+  - 两个过期用例重写：`get_user_effective_roles` 第一次 query 查用户（在 try 之外），要第二次 query 才抛异常才进原生 SQL 降级；`get_user_permissions` 已委托 `permission_engine.load_permissions`，没有"简单查询"回退，DB 失败时返回空集合。
+  - 顺带发现：patch `db.execute` 会连 ORM 的 `Query.first()` 一起打断（它内部也走 `Session.execute`）。
+- `tests/unit/test_production_schedule_api.py` 17 → 0：端点已从 async + 自己查库改成同步薄封装（委托 `ProductionScheduleService` 再套响应 schema），旧测试整体过期；按当前契约重写为 31 个用例，覆盖成功路径与 400 / 404 / 500 映射。
+- `tests/unit/test_template_recommendation_service.py` 16 → 0：服务已重构为 `recommend_templates` + `_score_template`（返回 `(score, reasons)`），旧的 `_calculate_score` / `_get_recommendation_reasons` 不存在，返回项也没有 `match_type`；改按 `reasons` 断言，并注明使用频率只加分、不产生理由。
+- `tests/unit/test_permission_service_practical.py` 4 → 0：测试把字符串 `"PROJECT"` 当成 `check_permission` / `check_any_permission` 的第 4 个位置参数（签名里是 `user`）传，报 `'str' object has no attribute 'is_superuser'`；改成传真实 User 对象或省略，并加同样的权限缓存隔离 fixture。
+- 验证：四个文件本地全绿（59 + 31 + 22 + 6 用例）；`ruff check .` 通过；`pytest tests/unit -k permission` 与 stash 前后对比：无新增失败，其余失败（`test_role_service`、`test_roles_endpoint`、`test_pm_involvement_misc14` 等）改动前后完全一致，属既有问题。
+
+
