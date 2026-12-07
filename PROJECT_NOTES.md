@@ -5404,4 +5404,12 @@
   - `Invoice`：必填 `contract_id`，没有 `customer_id` / `created_by`；`invoice_type` 取 `InvoiceTypeEnum`（VAT / SPECIAL / COMMERCIAL），预付 / 发货 / 验收阶段名不再用于该字段。
 - 验证：两文件 12 + 10 用例全绿；`pytest tests/scenarios` stash 前后对比，18 条（3 failed + 15 errors）全部消失、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
 
+## 2026-12-07 维护：后端既有失败收敛（第九批，工时定时任务）
+
+- `tests/unit/test_scheduled_timesheet_tasks.py` 11 → 0（18 用例全绿），只改测试：工时提醒服务已从 `app.services.timesheet_reminder` 迁到 `app.services.timesheet.reminder` 包，测试里 15 处 patch 目标仍是旧路径，`patch()` 解析目标时报 `AttributeError: module 'app.services' has no attribute 'timesheet_reminder'`。
+  - 四个提醒函数（`notify_timesheet_missing` / `notify_weekly_timesheet_missing` / `notify_approval_timeout` / `notify_sync_failure`）与异常检测三件套（`anomaly_detector.TimesheetAnomalyDetector` / `notification_sender.NotificationSender` / `reminder_manager.TimesheetReminderManager`）的 patch 目标改到新包路径。
+  - `app.models.timesheet_reminder.ReminderTypeEnum` 仍在原处，未改。
+- 验证：目标文件 18 passed；`pytest tests/unit -k "timesheet or reminder"` stash 前后对比 21 failed → 10 failed，diff 只减少本文件 11 条、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
+- 同根因相邻失败一并修掉：`tests/unit/test_scheduled_tasks_h2.py::TestTimesheetTasksExtended::test_daily_timesheet_reminder_success_returns_count` 原先用 `sys.modules["app.services.timesheet_reminder"] = mock_reminder` 注入旧模块名，迁移后真实函数被调用、返回 0，断言 `0 == 7` 失败；改为直接 patch `app.services.timesheet.reminder.notify_timesheet_missing`。该文件 4 failed → 3 failed，剩余 3 条 `TestKitRateTasksNew`（套件率计算）与本次无关、改动前后一致。
+
 
