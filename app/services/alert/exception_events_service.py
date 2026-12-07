@@ -27,9 +27,20 @@ from app.schemas.alert import (
     ExceptionEventVerify,
 )
 from app.schemas.common import PaginatedResponse
+from app.services.notification.channels.base import NotificationPriority, NotificationRequest
+from app.services.notification.unified_notification_service import get_notification_service
 from app.utils.db_helpers import save_obj
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_user_id(current_user) -> Optional[int]:
+    """兼容传入 User 对象或直接传入用户 ID。"""
+    if current_user is None:
+        return None
+    if isinstance(current_user, int):
+        return current_user
+    return getattr(current_user, "id", None)
 
 
 class ExceptionEventsService:
@@ -58,7 +69,7 @@ class ExceptionEventsService:
             query,
             ExceptionEvent,
             keyword,
-            ["title", "description"],
+            ["event_no", "event_title", "event_description"],
         )
 
         # 筛选条件
@@ -72,18 +83,18 @@ class ExceptionEventsService:
             query = query.filter(ExceptionEvent.event_type == event_type)
 
         if start_date:
-            query = query.filter(ExceptionEvent.occurred_at >= start_date)
+            query = query.filter(ExceptionEvent.discovered_at >= start_date)
 
         if end_date:
-            query = query.filter(ExceptionEvent.occurred_at <= end_date)
+            query = query.filter(ExceptionEvent.discovered_at <= end_date)
 
         if project_id:
             query = query.filter(ExceptionEvent.project_id == project_id)
 
-        # 按发生/发现时间倒序（兼容模型字段演进）
-        order_field = getattr(ExceptionEvent, "occurred_at", None) or getattr(
-            ExceptionEvent, "discovered_at", None
-        ) or getattr(ExceptionEvent, "created_at", None)
+        # 按发现时间倒序（兼容模型字段演进）
+        order_field = getattr(ExceptionEvent, "discovered_at", None) or getattr(
+            ExceptionEvent, "created_at", None
+        )
         if order_field is not None:
             query = query.order_by(order_field.desc())
 
@@ -114,22 +125,62 @@ class ExceptionEventsService:
             .first()
         )
 
+    def _generate_event_no(self) -> str:
+        """生成异常编号：EX + 日期(yymmdd) + 3 位序号。"""
+        prefix = f"EX{datetime.now(timezone.utc).strftime('%y%m%d')}"
+
+        last_no = (
+            self.db.query(ExceptionEvent.event_no)
+            .filter(ExceptionEvent.event_no.like(f"{prefix}%"))
+            .order_by(ExceptionEvent.event_no.desc())
+            .first()
+        )
+
+        seq = 1
+        if last_no is not None:
+            raw = (
+                last_no[0]
+                if isinstance(last_no, (tuple, list))
+                else getattr(last_no, "event_no", None)
+            )
+            try:
+                seq = int(str(raw)[-3:]) + 1
+            except (TypeError, ValueError):
+                seq = 1
+
+        return f"{prefix}{seq:03d}"
+
     def create_exception_event(
         self, event_data: ExceptionEventCreate, current_user: User
     ) -> ExceptionEvent:
         """创建异常事件"""
+        user_id = _resolve_user_id(current_user)
+        now = datetime.now(timezone.utc)
+
         exception_event = ExceptionEvent(
-            event_title=event_data.title,
-            event_description=event_data.description,
+            event_no=self._generate_event_no(),
+            source_type=event_data.source_type,
+            source_id=event_data.source_id,
+            alert_id=event_data.alert_id,
+            project_id=event_data.project_id,
+            machine_id=event_data.machine_id,
             event_type=event_data.event_type,
             severity=event_data.severity,
-            project_id=event_data.project_id,
-            occurred_at=event_data.occurred_at or datetime.now(timezone.utc),
-            location=event_data.location,
-            impact_assessment=event_data.impact_assessment,
-            immediate_actions=event_data.immediate_actions,
-            reported_by=current_user.id,
-            status="pending",
+            event_title=event_data.event_title,
+            event_description=event_data.event_description,
+            discovered_at=now,
+            discovered_by=user_id,
+            discovery_location=event_data.discovery_location,
+            impact_scope=event_data.impact_scope,
+            impact_description=event_data.impact_description,
+            schedule_impact=event_data.schedule_impact,
+            cost_impact=event_data.cost_impact or 0,
+            responsible_dept=event_data.responsible_dept,
+            responsible_user_id=event_data.responsible_user_id,
+            due_date=event_data.due_date,
+            attachments=event_data.attachments,
+            status="OPEN",
+            created_by=user_id,
         )
 
         save_obj(self.db, exception_event)
@@ -150,13 +201,29 @@ class ExceptionEventsService:
         if not exception_event:
             return None
 
-        # 更新字段
-        update_data = event_data.dict(exclude_unset=True)
+        # 更新字段（仅允许模型上真实存在的列）
+        updatable_fields = {
+            "severity",
+            "event_title",
+            "event_description",
+            "impact_scope",
+            "impact_description",
+            "schedule_impact",
+            "cost_impact",
+            "responsible_dept",
+            "responsible_user_id",
+            "due_date",
+            "root_cause",
+            "cause_category",
+            "solution",
+            "preventive_measures",
+            "status",
+        }
+        update_data = event_data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
-            if field not in ["id", "reported_by", "created_at"]:
+            if field in updatable_fields:
                 setattr(exception_event, field, value)
 
-        exception_event.updated_by = current_user.id
         exception_event.updated_at = datetime.now(timezone.utc)
 
         self.db.commit()
@@ -172,17 +239,17 @@ class ExceptionEventsService:
         if not exception_event:
             return None
 
-        if exception_event.status == "resolved":
+        if exception_event.status == "RESOLVED":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="异常事件已经解决")
 
-        exception_event.status = "resolved"
-        exception_event.resolved_by = current_user.id
-        exception_event.resolved_at = datetime.now(timezone.utc)
-        exception_event.resolution_method = resolve_data.resolution_method
+        now = datetime.now(timezone.utc)
+        exception_event.status = "RESOLVED"
+        exception_event.resolved_by = _resolve_user_id(current_user)
+        exception_event.resolved_at = now
+        exception_event.solution = resolve_data.solution
         exception_event.resolution_note = resolve_data.resolution_note
         exception_event.preventive_measures = resolve_data.preventive_measures
-        exception_event.updated_by = current_user.id
-        exception_event.updated_at = datetime.now(timezone.utc)
+        exception_event.updated_at = now
 
         self.db.commit()
         self.db.refresh(exception_event)
@@ -200,17 +267,18 @@ class ExceptionEventsService:
         if not exception_event:
             return None
 
-        if exception_event.status != "resolved":
+        if exception_event.status != "RESOLVED":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="只能验证已解决的异常事件"
             )
 
-        exception_event.status = "verified" if verify_data.is_verified else "reopened"
-        exception_event.verified_by = current_user.id
-        exception_event.verified_at = datetime.now(timezone.utc)
-        exception_event.verification_note = verify_data.verification_note
-        exception_event.updated_by = current_user.id
-        exception_event.updated_at = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        verification_result = (verify_data.verification_result or "").upper()
+        exception_event.status = "VERIFIED" if verification_result == "VERIFIED" else "REOPENED"
+        exception_event.verification_result = verification_result
+        exception_event.verified_by = _resolve_user_id(current_user)
+        exception_event.verified_at = now
+        exception_event.updated_at = now
 
         self.db.commit()
         self.db.refresh(exception_event)
@@ -227,7 +295,7 @@ class ExceptionEventsService:
             action_content=action_data.get("description", ""),
             old_status=action_data.get("old_status"),
             new_status=action_data.get("new_status"),
-            created_by=current_user.id,
+            created_by=_resolve_user_id(current_user),
         )
 
         save_obj(self.db, exception_action)
@@ -242,21 +310,24 @@ class ExceptionEventsService:
         if not exception_event:
             return None
 
+        user_id = _resolve_user_id(current_user)
+        now = datetime.now(timezone.utc)
+
         escalation = ExceptionEscalation(
             event_id=event_id,
             escalation_level=escalation_data["escalation_level"],
+            escalated_from=user_id,
             escalated_to=escalation_data["escalated_to"],
+            escalated_at=now,
             escalation_reason=escalation_data["escalation_reason"],
-            escalated_by=current_user.id,
         )
 
         self.db.add(escalation)
 
         # 更新事件状态
-        exception_event.status = "escalated"
-        exception_event.assigned_to = escalation_data["escalated_to"]
-        exception_event.updated_by = current_user.id
-        exception_event.updated_at = datetime.now(timezone.utc)
+        exception_event.status = "ESCALATED"
+        exception_event.responsible_user_id = escalation_data["escalated_to"]
+        exception_event.updated_at = now
 
         self.db.commit()
         self.db.refresh(exception_event)
@@ -272,16 +343,21 @@ class ExceptionEventsService:
         if not issue:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="问题不存在")
 
+        user_id = _resolve_user_id(current_user)
+
         exception_event = ExceptionEvent(
-            event_title=f"【异常】{issue.title}",
-            event_description=issue.description,
+            event_no=self._generate_event_no(),
+            source_type="issue",
+            source_id=issue.id,
+            project_id=issue.project_id,
             event_type="quality_issue",
             severity=self._determine_exception_severity(issue),
-            project_id=issue.project_id,
-            occurred_at=datetime.now(timezone.utc),
-            reported_by=current_user.id,
-            source_issue_id=issue.id,
-            status="pending",
+            event_title=f"【异常】{issue.title}",
+            event_description=issue.description,
+            discovered_at=datetime.now(timezone.utc),
+            discovered_by=user_id,
+            status="OPEN",
+            created_by=user_id,
         )
 
         save_obj(self.db, exception_event)
@@ -362,9 +438,6 @@ class ExceptionEventsService:
     def _send_exception_notification(self, exception_event: ExceptionEvent, action: str):
         """发送异常事件通知"""
         try:
-            from app.services.notification.channels.base import NotificationRequest
-            from app.services.notification.unified_notification_service import get_notification_service
-
             notification_service = get_notification_service(self.db)
 
             action_labels = {
@@ -375,40 +448,41 @@ class ExceptionEventsService:
             }
             action_label = action_labels.get(action, action)
 
-            title = (
-                f"异常事件{action_label}: {exception_event.event_title or exception_event.title}"
-            )
+            title = f"异常事件{action_label}: {getattr(exception_event, 'event_title', '') or ''}"
             content = (
                 f"异常编号: {getattr(exception_event, 'event_no', 'N/A')}\n"
                 f"类型: {exception_event.event_type}\n"
                 f"严重程度: {exception_event.severity}\n"
                 f"状态: {exception_event.status}\n"
-                f"描述: {getattr(exception_event, 'event_description', '') or getattr(exception_event, 'description', '')}"
+                f"描述: {getattr(exception_event, 'event_description', '') or ''}"
             )
 
             # 通知责任人
             recipient_ids = set()
             if getattr(exception_event, "responsible_user_id", None):
                 recipient_ids.add(exception_event.responsible_user_id)
-            if getattr(exception_event, "reported_by", None):
-                recipient_ids.add(exception_event.reported_by)
+            if getattr(exception_event, "discovered_by", None):
+                recipient_ids.add(exception_event.discovered_by)
             if getattr(exception_event, "created_by", None):
                 recipient_ids.add(exception_event.created_by)
 
             for recipient_id in recipient_ids:
                 if not recipient_id:
                     continue
-                request = NotificationRequest()
-                request.recipient_id = recipient_id
-                request.notification_type = "exception_event"
-                request.category = "alert"
-                request.title = title
-                request.content = content
-                request.priority = (
-                    "HIGH" if exception_event.severity in ("critical", "high") else "NORMAL"
+                request = NotificationRequest(
+                    recipient_id=recipient_id,
+                    notification_type="exception_event",
+                    category="alert",
+                    title=title,
+                    content=content,
+                    priority=(
+                        NotificationPriority.HIGH
+                        if exception_event.severity in ("critical", "high")
+                        else NotificationPriority.NORMAL
+                    ),
+                    source_type="exception_event",
+                    source_id=exception_event.id,
                 )
-                request.source_type = "exception_event"
-                request.source_id = exception_event.id
                 notification_service.send_notification(request)
 
             logger.info(
@@ -430,32 +504,30 @@ class ExceptionEventsService:
     ):
         """发送升级通知"""
         try:
-            from app.services.notification.channels.base import NotificationRequest
-            from app.services.notification.unified_notification_service import get_notification_service
-
             notification_service = get_notification_service(self.db)
 
-            title = f"异常事件升级通知: {exception_event.event_title or getattr(exception_event, 'title', '')}"
+            title = f"异常事件升级通知: {getattr(exception_event, 'event_title', '') or ''}"
             content = (
                 f"异常编号: {getattr(exception_event, 'event_no', 'N/A')}\n"
                 f"升级级别: {escalation.escalation_level}\n"
                 f"升级原因: {escalation.escalation_reason}\n"
                 f"严重程度: {exception_event.severity}\n"
-                f"描述: {getattr(exception_event, 'event_description', '') or getattr(exception_event, 'description', '')}"
+                f"描述: {getattr(exception_event, 'event_description', '') or ''}"
             )
 
             # 通知被升级的处理人
             if escalation.escalated_to:
-                request = NotificationRequest()
-                request.recipient_id = escalation.escalated_to
-                request.notification_type = "exception_escalation"
-                request.category = "alert"
-                request.title = title
-                request.content = content
-                request.priority = "HIGH"
-                request.source_type = "exception_event"
-                request.source_id = exception_event.id
-                request.force_send = True  # 升级通知强制发送
+                request = NotificationRequest(
+                    recipient_id=escalation.escalated_to,
+                    notification_type="exception_escalation",
+                    category="alert",
+                    title=title,
+                    content=content,
+                    priority=NotificationPriority.HIGH,
+                    source_type="exception_event",
+                    source_id=exception_event.id,
+                    force_send=True,  # 升级通知强制发送
+                )
                 notification_service.send_notification(request)
 
             logger.info(

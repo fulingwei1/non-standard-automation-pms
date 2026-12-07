@@ -319,7 +319,7 @@ def generate_material_code(db: Session, category_code: Optional[str] = None) -> 
 
     # 从分类编码中提取类别码
     if category_code:
-        material_category_code = get_material_category_code(category_code)
+        material_category_code = get_material_category_code(category_code) or "OT"
     else:
         material_category_code = "OT"  # 默认其他
 
