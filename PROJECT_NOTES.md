@@ -5344,3 +5344,18 @@
 - 已彻底删除、无等价物的服务测试按用户决定标记 `xfail`（24 个）：`permission_crud_service`、`presale_ai_template_service`、`presale_ai_export_service`、`resource_waste_analysis` 的 `FailurePatternsMixin`/`InvestmentAnalysisMixin`、`cost_match_suggestion_service`。
 - 验证（本地）：`ruff check .` 通过；`test_condition_evaluator_deep` 19→0、`test_report_framework_engine_e_group` 13→0、`test_services_p5_coverage` 30→4、`test_services_p4_coverage` 15→8、`test_services_p3_coverage` 8→6、`test_procurement_analysis_service` 16(CI)→3、`test_invoice_auto_service_zero_coverage` 18(CI)→4、`test_m2_cost_purchase_notification_strategy` 5→0、`test_rate_limiting_standalone` 2→0、`test_permission_crud_service` 9→0（全部 xfail）。
 - 已推送 `origin/main`：`398e2a209` fix、`148e32463` test。
+
+## 2026-12-07 维护：后端既有失败收敛（第四批，config）
+
+- 修复的真实代码缺陷（会让生产启动直接失败）：
+  - `app/core/config.py` 的 `CORS_ORIGINS` 声明为 `List[str]` 时，pydantic-settings 2.5.2 会先把 env / .env 里的值当 JSON 解码；逗号分隔写法（`docker/docker-compose*.yml`、`scripts/deployment/deploy.sh`、`deploy-to-vercel.sh`、`.env.local` 注释都在用）和空字符串都会抛 `SettingsError`，后端起不来。
+  - 修法：注解改成 `Union[List[str], str]`。这版 `_annotation_is_complex` 对 Union 返回 False，`_field_is_complex` 因此走 `allow_parse_failure=True`，JSON 解析失败时把原始字符串交给 before 校验器；运行期取值仍是 list。
+  - 校验器补 `None -> []`。注意 env 里写 `CORS_ORIGINS=null` 会被 pydantic-settings 当成未设置、回落到字段默认值（不是空列表）；确实需要 null 来源时用 `CORS_ORIGINS=["null"]`。
+  - 未改：`ALLOWED_EXTENSIONS` 等其他复杂字段仍要求 JSON，保持原行为。
+- 测试侧：
+  - `tests/unit/test_core_config.py` 重写：短密钥（`test_key` 等）不满足 `SECRET_KEY_MIN_LENGTH=32`；`validate_secret_key` 已是 `@model_validator(mode="after")`、签名 `(self)`，不能再传 `settings`；`CORS_ORIGINS` 是 `List[str]`，`null` / 空串的期望要跟着改；默认列表里没有 `http://localhost:8000`。
+  - 三个 config 测试文件都加 autouse 隔离 fixture（清空 `os.environ` + `monkeypatch.setitem(Settings.model_config, "env_file", None)`）：`tests/conftest.py` 会注入 `DEBUG` / `SQLITE_DB_PATH` / `REDIS_URL` / `RATE_LIMIT_*`，本地还有 `.env.local`（CI 没有）。
+  - `tests/unit/test_config.py` 的销售毛利率阈值期望（15.0 / 20.0）已过期，实现是 20.0 / 25.0。
+- CI 根因（跨文件污染）：`--dist loadfile` 下同一 worker 先后跑多个文件，旧 `test_core_config.py` 把 `DEBUG` 改成 `false` 且不还原，同 worker 后跑的 `tests/unit/test_config.py` 里所有裸 `Settings()` 都抛 生产环境必须设置 SECRET_KEY —— 该文件 CI 基线 16 个失败、本地只有 1 个。
+- 验证：本地三文件 100 用例全绿；隐藏 `.env.local` 模拟 CI 通过；同进程先跑污染文件再跑三文件通过；`ruff check .` 通过。`tests/security/test_integration.py` 的 6 个失败在 CI 基线已存在，与本次改动无关。
+
