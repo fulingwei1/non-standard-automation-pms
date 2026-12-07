@@ -40,8 +40,6 @@ def _make_report_config(code="report_001", roles=None, params=None, sections=Non
     """构建模拟报告配置"""
     from app.services.report_framework.models import (
         ExportConfig,
-        ExportOptions,
-        JsonExportOptions,
         PermissionConfig,
         ReportConfig,
         ReportMeta,

@@ -4,7 +4,7 @@
 import pytest
 
 from app.models.presale_ai import PresaleAIWorkflowLog, WorkflowStatusEnum
-from app.services.presale.presale_ai_integration import PresaleAIIntegrationService
+from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
 
 def test_start_workflow_rejects_auto_run_without_executor(db_session):

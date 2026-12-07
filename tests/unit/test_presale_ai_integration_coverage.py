@@ -2,7 +2,7 @@
 """presale_ai_integration单元测试"""
 import pytest
 from unittest.mock import Mock
-from app.services.presale.presale_ai_integration import PresaleAIIntegrationService
+from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
 class TestPresaleAIIntegrationServiceInit:
     def test_init(self):

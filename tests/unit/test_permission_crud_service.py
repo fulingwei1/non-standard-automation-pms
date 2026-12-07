@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.models.user import ApiPermission
 from app.schemas.auth import PermissionResponse
 
+pytestmark = pytest.mark.xfail(reason="app.services.permission_crud_service 已删除，无等价服务")
+
 
 class TestPermissionCRUDServiceInit:
     """Test suite for service initialization."""

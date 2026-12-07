@@ -13,14 +13,13 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.rule_type = "THRESHOLD"
             mock_rule.target_field = "value"
             mock_rule.threshold_value = 100
-            mock_rule.comparison_operator = "gt"
+            mock_rule.condition_operator = "GT"
 
             target_data = {"value": 150}
 
@@ -36,14 +35,13 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.rule_type = "THRESHOLD"
             mock_rule.target_field = "value"
             mock_rule.threshold_value = 100
-            mock_rule.comparison_operator = "gt"
+            mock_rule.condition_operator = "GT"
 
             target_data = {"value": 50}
 
@@ -59,13 +57,12 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "amount"
             mock_rule.threshold_value = 1000
-            mock_rule.comparison_operator = "gt"
+            mock_rule.condition_operator = "GT"
 
             target_data = {"amount": 1500}
 
@@ -80,13 +77,12 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "stock"
             mock_rule.threshold_value = 10
-            mock_rule.comparison_operator = "lt"
+            mock_rule.condition_operator = "LT"
 
             target_data = {"stock": 5}
 
@@ -101,13 +97,12 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "status"
             mock_rule.threshold_value = 0
-            mock_rule.comparison_operator = "eq"
+            mock_rule.condition_operator = "EQ"
 
             target_data = {"status": 0}
 
@@ -122,13 +117,12 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "actual"
-            mock_rule.baseline_field = "planned"
-            mock_rule.deviation_threshold = 10  # 10%偏差
+            mock_rule.threshold_value = 10  # 10%偏差
+            mock_rule.condition_operator = "GTE"
 
             target_data = {"actual": 110, "planned": 100}
 
@@ -144,11 +138,11 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "due_date"
+            mock_rule.advance_days = 0
 
             # 逾期1天
             target_data = {"due_date": datetime.now() - timedelta(days=1)}
@@ -164,11 +158,11 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "due_date"
+            mock_rule.advance_days = 0
 
             # 还未到期
             target_data = {"due_date": datetime.now() + timedelta(days=1)}
@@ -184,11 +178,10 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
-            mock_rule.custom_expression = "value > 100 and value < 200"
+            mock_rule.condition_expr = "value > 100 and value < 200"
 
             target_data = {"value": 150}
 
@@ -203,8 +196,7 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             target_data = {"name": "测试", "value": 100}
 
@@ -219,8 +211,7 @@ class TestConditionEvaluatorBusinessLogic:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             target_data = {"user": {"name": "张三"}}
 
@@ -239,13 +230,12 @@ class TestConditionEvaluatorOperators:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "value"
             mock_rule.threshold_value = 100
-            mock_rule.comparison_operator = "gte"
+            mock_rule.condition_operator = "GTE"
 
             # 等于
             result1 = evaluator.match_threshold(mock_rule, {"value": 100})
@@ -265,13 +255,12 @@ class TestConditionEvaluatorOperators:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "value"
             mock_rule.threshold_value = 100
-            mock_rule.comparison_operator = "lte"
+            mock_rule.condition_operator = "LTE"
 
             result1 = evaluator.match_threshold(mock_rule, {"value": 100})
             result2 = evaluator.match_threshold(mock_rule, {"value": 99})
@@ -288,13 +277,12 @@ class TestConditionEvaluatorOperators:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "status"
             mock_rule.threshold_value = 0
-            mock_rule.comparison_operator = "ne"
+            mock_rule.condition_operator = "NE"
 
             result1 = evaluator.match_threshold(mock_rule, {"status": 0})
             result2 = evaluator.match_threshold(mock_rule, {"status": 1})
@@ -313,8 +301,7 @@ class TestConditionEvaluatorEdgeCases:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.rule_type = "THRESHOLD"
@@ -334,8 +321,7 @@ class TestConditionEvaluatorEdgeCases:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "value"
@@ -354,13 +340,12 @@ class TestConditionEvaluatorEdgeCases:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.target_field = "name"
             mock_rule.threshold_value = 100
-            mock_rule.comparison_operator = "gt"
+            mock_rule.condition_operator = "GT"
 
             target_data = {"name": "字符串值"}  # 不能和数字比较
 
@@ -376,8 +361,7 @@ class TestConditionEvaluatorEdgeCases:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.rule_type = "THRESHOLD"
@@ -393,8 +377,7 @@ class TestConditionEvaluatorEdgeCases:
         try:
             from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluator
 
-            mock_db = MagicMock()
-            evaluator = ConditionEvaluator(mock_db)
+            evaluator = ConditionEvaluator()
 
             mock_rule = MagicMock()
             mock_rule.rule_type = "UNKNOWN_TYPE"

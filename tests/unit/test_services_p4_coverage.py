@@ -670,6 +670,7 @@ class TestAcceptanceStatusHandler:
 # =============================================================================
 
 
+@pytest.mark.xfail(reason="app.services.cost_match_suggestion_service 已删除，无等价实现")
 class TestCostMatchSuggestionService:
     """cost_match_suggestion_service 测试"""
 
@@ -1889,7 +1890,7 @@ class TestECNKnowledgeTemplate:
     """ecn_knowledge_service template 测试"""
 
     def test_recommend_solutions_ecn_not_found(self):
-        from app.services.ecn_knowledge_service.template import recommend_solutions
+        from app.modules.ecn.services.knowledge.template import recommend_solutions
 
         service = MagicMock()
         service.db.query.return_value.filter.return_value.first.return_value = None
@@ -1897,7 +1898,7 @@ class TestECNKnowledgeTemplate:
             recommend_solutions(service, 999)
 
     def test_recommend_solutions_no_templates(self):
-        from app.services.ecn_knowledge_service.template import recommend_solutions
+        from app.modules.ecn.services.knowledge.template import recommend_solutions
 
         service = MagicMock()
         ecn = MagicMock()

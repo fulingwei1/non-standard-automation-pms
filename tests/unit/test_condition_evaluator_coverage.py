@@ -6,5 +6,5 @@ from app.services.alert.rule_engine.condition_evaluator import ConditionEvaluato
 
 class TestConditionEvaluatorInit:
     def test_init(self):
-        service = ConditionEvaluator(Mock())
+        service = ConditionEvaluator()
         assert service is not None

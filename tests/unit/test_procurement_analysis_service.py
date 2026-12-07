@@ -22,13 +22,13 @@ class TestPriceAnalyzer:
 
     def test_import_analyzer(self):
         """测试导入分析器"""
-        from app.services.procurement_analysis.price_analyzer import PriceAnalyzer
+        from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
         assert PriceAnalyzer is not None
 
     def test_get_price_fluctuation_data_empty(self, db_session):
         """测试获取价格波动数据 - 空数据"""
-        from app.services.procurement_analysis.price_analyzer import PriceAnalyzer
+        from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
         analyzer = PriceAnalyzer(db_session)
         result = analyzer.get_price_fluctuation_data(
@@ -39,7 +39,7 @@ class TestPriceAnalyzer:
 
     def test_get_price_fluctuation_data_with_material(self, db_session):
         """测试获取价格波动数据 - 指定物料"""
-        from app.services.procurement_analysis.price_analyzer import PriceAnalyzer
+        from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
         analyzer = PriceAnalyzer(db_session)
         result = analyzer.get_price_fluctuation_data(
@@ -50,7 +50,7 @@ class TestPriceAnalyzer:
 
     def test_get_price_fluctuation_data_with_supplier(self, db_session):
         """测试获取价格波动数据 - 指定供应商"""
-        from app.services.procurement_analysis.price_analyzer import PriceAnalyzer
+        from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
         analyzer = PriceAnalyzer(db_session)
         result = analyzer.get_price_fluctuation_data(
@@ -65,7 +65,7 @@ class TestCostTrendAnalyzer:
 
     def test_import_analyzer(self):
         """测试导入分析器"""
-        from app.services.procurement_analysis.cost_trend_analyzer import CostTrendAnalyzer
+        from app.services.procurement_analysis.cost_trend import CostTrendAnalyzer
 
         assert CostTrendAnalyzer is not None
 
@@ -75,7 +75,7 @@ class TestDeliveryPerformanceAnalyzer:
 
     def test_import_analyzer(self):
         """测试导入分析器"""
-        from app.services.procurement_analysis.delivery_analyzer import DeliveryPerformanceAnalyzer
+        from app.services.procurement_analysis.delivery_performance import DeliveryPerformanceAnalyzer
 
         assert DeliveryPerformanceAnalyzer is not None
 
@@ -85,7 +85,7 @@ class TestRequestEfficiencyAnalyzer:
 
     def test_import_analyzer(self):
         """测试导入分析器"""
-        from app.services.procurement_analysis.efficiency_analyzer import RequestEfficiencyAnalyzer
+        from app.services.procurement_analysis.request_efficiency import RequestEfficiencyAnalyzer
 
         assert RequestEfficiencyAnalyzer is not None
 
@@ -95,7 +95,7 @@ class TestQualityAnalyzer:
 
     def test_import_analyzer(self):
         """测试导入分析器"""
-        from app.services.procurement_analysis.quality_analyzer import QualityAnalyzer
+        from app.services.procurement_analysis.quality_analysis import QualityAnalyzer
 
         assert QualityAnalyzer is not None
 

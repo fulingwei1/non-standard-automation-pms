@@ -1021,7 +1021,7 @@ class TestAIQuotationGeneratorService:
     """Tests for presale_ai_quotation_service.py"""
 
     def _make_svc(self, db=None):
-        from app.services.presale_ai_quotation_service import AIQuotationGeneratorService
+        from app.modules.presale.services.presale_ai_quotation_service import AIQuotationGeneratorService
 
         return AIQuotationGeneratorService(db or MagicMock())
 

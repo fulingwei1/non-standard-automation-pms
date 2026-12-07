@@ -349,6 +349,7 @@ class TestDataCheckMixin:
 # ─────────────────────────────────────────────────────────────────
 # 9. resource_waste_analysis/failure_patterns – FailurePatternsMixin
 # ─────────────────────────────────────────────────────────────────
+@pytest.mark.xfail(reason="app/services/resource_waste_analysis/failure_patterns 已删除")
 class TestFailurePatternsMixin:
 
     def test_analyze_failure_patterns_no_data(self):
@@ -429,8 +430,8 @@ class TestRankingService:
         from app.services.engineer_performance.ranking_service import RankingService
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.count.return_value = 0
-        db.query.return_value.filter.return_value.filter.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = (
+        db.query.return_value.filter.return_value.count.return_value = 0
+        db.query.return_value.filter.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = (
             []
         )
         svc = RankingService(db)
@@ -442,7 +443,7 @@ class TestRankingService:
         from app.services.engineer_performance.ranking_service import RankingService
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.all.return_value = []
+        db.query.return_value.filter.return_value.all.return_value = []
         svc = RankingService(db)
         result = svc.get_company_summary(period_id=1)
         assert result == {}
@@ -451,12 +452,9 @@ class TestRankingService:
         from app.services.engineer_performance.ranking_service import RankingService
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.count.return_value = (
-            1
-        )
-        db.query.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = (
-            []
-        )
+        chain = db.query.return_value.filter.return_value.filter.return_value.filter.return_value
+        chain.count.return_value = 1
+        chain.order_by.return_value.offset.return_value.limit.return_value.all.return_value = []
         svc = RankingService(db)
         items, total = svc.get_ranking(period_id=1, job_type="PM", department_id=2)
         assert isinstance(total, int)
@@ -507,7 +505,7 @@ class TestKpiServiceCrud:
         from app.services.strategy.kpi_service.crud import get_kpi
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.first.return_value = None
+        db.query.return_value.filter.return_value.first.return_value = None
         result = get_kpi(db, kpi_id=999)
         assert result is None
 
@@ -516,7 +514,7 @@ class TestKpiServiceCrud:
 
         db = MagicMock()
         kpi = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.first.return_value = kpi
+        db.query.return_value.filter.return_value.first.return_value = kpi
         result = get_kpi(db, kpi_id=1)
         assert result == kpi
 
@@ -612,6 +610,7 @@ class TestTicketAssignmentService:
 # ─────────────────────────────────────────────────────────────────
 # 17. presale_ai_template_service – PresaleAITemplateService
 # ─────────────────────────────────────────────────────────────────
+@pytest.mark.xfail(reason="app.services.presale_ai_template_service 已删除，无等价服务")
 class TestPresaleAITemplateService:
     def test_get_template_not_found(self):
         from app.services.presale_ai_template_service import PresaleAITemplateService
@@ -743,7 +742,7 @@ class TestAnnualWorkCrud:
         from app.services.strategy.annual_work_service.crud import get_annual_work
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.first.return_value = None
+        db.query.return_value.filter.return_value.first.return_value = None
         result = get_annual_work(db, work_id=999)
         assert result is None
 
@@ -752,7 +751,7 @@ class TestAnnualWorkCrud:
 
         db = MagicMock()
         work = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.first.return_value = work
+        db.query.return_value.filter.return_value.first.return_value = work
         result = get_annual_work(db, work_id=1)
         assert result == work
 
@@ -784,25 +783,25 @@ class TestAnnualWorkCrud:
 # ─────────────────────────────────────────────────────────────────
 class TestEcnNotificationUtils:
     def test_find_users_by_department_empty_name(self):
-        from app.services.ecn_notification.utils import find_users_by_department
+        from app.modules.ecn.services.notification.utils import find_users_by_department
 
         db = MagicMock()
         result = find_users_by_department(db, department_name="")
         assert result == []
 
     def test_find_users_by_role_empty_code(self):
-        from app.services.ecn_notification.utils import find_users_by_role
+        from app.modules.ecn.services.notification.utils import find_users_by_role
 
         db = MagicMock()
         result = find_users_by_role(db, role_code="")
         assert result == []
 
     def test_find_users_by_department_no_dept(self):
-        from app.services.ecn_notification.utils import find_users_by_department
+        from app.modules.ecn.services.notification.utils import find_users_by_department
 
         db = MagicMock()
         db.query.return_value.filter.return_value.first.return_value = None
-        db.query.return_value.filter.return_value.filter.return_value.all.return_value = []
+        db.query.return_value.filter.return_value.all.return_value = []
         result = find_users_by_department(db, department_name="Engineering")
         assert isinstance(result, list)
 
@@ -882,6 +881,7 @@ class TestDeptReportMixin:
         dept = MagicMock()
         dept.name = "Engineering"
         db.query.return_value.filter.return_value.first.return_value = dept
+        db.query.return_value.filter.return_value.all.return_value = []
         db.query.return_value.filter.return_value.filter.return_value.all.return_value = []
         db.query.return_value.filter.return_value.filter.return_value.filter.return_value.all.return_value = (
             []
@@ -965,13 +965,13 @@ class TestRoutineManagement:
         db = MagicMock()
         db.query.return_value.filter.return_value.all.return_value = []
         result = get_routine_management_cycle(db, strategy_id=1)
-        assert hasattr(result, "cycles") or isinstance(result, (dict, object))
-        # Check cycles list exists
-        cycles = getattr(result, "cycles", [])
-        cycle_types = [c.cycle_type for c in cycles]
+        # 例行管理周期按月度/季度/年度分组返回
+        cycle_types = [c.event_type for c in result.monthly_events]
         assert "DAILY" in cycle_types
         assert "WEEKLY" in cycle_types
-        assert "MONTHLY" in cycle_types
+        assert "MONTHLY_REVIEW" in cycle_types
+        assert [c.event_type for c in result.quarterly_events] == ["QUARTERLY_REVIEW"]
+        assert [c.event_type for c in result.annual_events] == ["ANNUAL_PLANNING"]
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -1120,6 +1120,7 @@ class TestTeamBonusCalculator:
 # ─────────────────────────────────────────────────────────────────
 # 34. presale_ai_export_service – PresaleAIExportService
 # ─────────────────────────────────────────────────────────────────
+@pytest.mark.xfail(reason="app.services.presale_ai_export_service 已删除，无等价服务")
 class TestPresaleAIExportService:
     def test_export_to_pdf_not_found(self):
         from app.services.presale_ai_export_service import PresaleAIExportService
@@ -1204,6 +1205,7 @@ class TestSalesReminderBase:
 # ─────────────────────────────────────────────────────────────────
 # 37. resource_waste_analysis/investment – InvestmentAnalysisMixin
 # ─────────────────────────────────────────────────────────────────
+@pytest.mark.xfail(reason="app/services/resource_waste_analysis/investment 已删除")
 class TestInvestmentAnalysisMixin:
 
     def test_get_lead_resource_investment_no_logs(self):
@@ -1276,10 +1278,10 @@ class TestReportDataGenerationCore:
 # ─────────────────────────────────────────────────────────────────
 class TestGlmServiceWrapper:
     def test_get_glm_service_singleton(self):
-        from app.services import glm_service as glm_module
+        from app.modules.presale.services import glm_service as glm_module
 
         glm_module._glm_service = None  # Reset singleton
-        with patch("app.services.glm_service.GLMService") as MockGLM:
+        with patch("app.modules.presale.services.glm_service.GLMService") as MockGLM:
             mock_instance = MagicMock()
             MockGLM.return_value = mock_instance
             svc1 = glm_module.get_glm_service()
@@ -1288,10 +1290,10 @@ class TestGlmServiceWrapper:
 
     @pytest.mark.asyncio
     async def test_call_glm_api_unavailable(self):
-        from app.services import glm_service as glm_module
+        from app.modules.presale.services import glm_service as glm_module
 
         glm_module._glm_service = None
-        with patch("app.services.glm_service.GLMService") as MockGLM:
+        with patch("app.modules.presale.services.glm_service.GLMService") as MockGLM:
             mock_svc = MagicMock()
             mock_svc.is_available.return_value = False
             MockGLM.return_value = mock_svc
@@ -1400,13 +1402,9 @@ class TestDecompositionStats:
         from app.services.strategy.decomposition.stats import get_decomposition_stats
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.count.return_value = 0
-        db.query.return_value.join.return_value.filter.return_value.filter.return_value.filter.return_value.count.return_value = (
-            0
-        )
-        db.query.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.count.return_value = (
-            0
-        )
+        db.query.return_value.filter.return_value.count.return_value = 0
+        db.query.return_value.filter.return_value.all.return_value = []
+        db.query.return_value.join.return_value.filter.return_value.count.return_value = 0
         result = get_decomposition_stats(db, strategy_id=1, year=2025)
         assert isinstance(result, dict)
         assert result.get("csf_count", 0) == 0
@@ -1415,13 +1413,9 @@ class TestDecompositionStats:
         from app.services.strategy.decomposition.stats import get_decomposition_stats
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.filter.return_value.count.return_value = 5
-        db.query.return_value.join.return_value.filter.return_value.filter.return_value.filter.return_value.count.return_value = (
-            10
-        )
-        db.query.return_value.filter.return_value.filter.return_value.filter.return_value.filter.return_value.count.return_value = (
-            3
-        )
+        db.query.return_value.filter.return_value.count.return_value = 5
+        db.query.return_value.filter.return_value.all.return_value = []
+        db.query.return_value.join.return_value.filter.return_value.count.return_value = 10
         result = get_decomposition_stats(db, strategy_id=1)
         assert isinstance(result, dict)
 

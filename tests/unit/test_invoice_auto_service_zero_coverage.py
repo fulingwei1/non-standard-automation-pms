@@ -45,7 +45,7 @@ class TestCheckAndCreateInvoiceRequest:
 
     def test_check_and_create_basic(self, db_session, mock_acceptance_order):
         """测试基本检查和创建"""
-        from app.services.invoice_auto_service.workflow import check_and_create_invoice_request
+        from app.services.invoice_auto_service.main import check_and_create_invoice_request
 
         # 使用模拟数据测试
         result = check_and_create_invoice_request(
@@ -61,13 +61,13 @@ class TestCheckDeliverablesComplete:
 
     def test_import_function(self):
         """测试导入函数"""
-        from app.services.invoice_auto_service.checks import check_deliverables_complete
+        from app.services.invoice_auto_service.validation import check_deliverables_complete
 
         assert check_deliverables_complete is not None
 
     def test_check_deliverables_no_milestones(self, db_session):
         """测试无里程碑情况"""
-        from app.services.invoice_auto_service.checks import check_deliverables_complete
+        from app.services.invoice_auto_service.validation import check_deliverables_complete
 
         result = check_deliverables_complete(db_session, project_id=99999, milestone_type="FAT")
 
@@ -80,13 +80,13 @@ class TestCheckAcceptanceIssuesResolved:
 
     def test_import_function(self):
         """测试导入函数"""
-        from app.services.invoice_auto_service.checks import check_acceptance_issues_resolved
+        from app.services.invoice_auto_service.validation import check_acceptance_issues_resolved
 
         assert check_acceptance_issues_resolved is not None
 
     def test_check_no_issues(self, db_session):
         """测试无问题情况"""
-        from app.services.invoice_auto_service.checks import check_acceptance_issues_resolved
+        from app.services.invoice_auto_service.validation import check_acceptance_issues_resolved
 
         result = check_acceptance_issues_resolved(db_session, acceptance_order_id=99999)
 
@@ -99,7 +99,7 @@ class TestCreateInvoiceDirectly:
 
     def test_import_function(self):
         """测试导入函数"""
-        from app.services.invoice_auto_service.invoice_creation import create_invoice_directly
+        from app.services.invoice_auto_service.creation import create_invoice_directly
 
         assert create_invoice_directly is not None
 
@@ -109,7 +109,7 @@ class TestCreateInvoiceRequest:
 
     def test_import_function(self):
         """测试导入函数"""
-        from app.services.invoice_auto_service.invoice_creation import create_invoice_request
+        from app.services.invoice_auto_service.creation import create_invoice_request
 
         assert create_invoice_request is not None
 
@@ -129,13 +129,13 @@ class TestLogAutoInvoice:
 
     def test_import_function(self):
         """测试导入函数"""
-        from app.services.invoice_auto_service.logging import log_auto_invoice
+        from app.services.invoice_auto_service.notifications import log_auto_invoice
 
         assert log_auto_invoice is not None
 
     def test_log_auto_invoice_basic(self, db_session):
         """测试基本日志记录"""
-        from app.services.invoice_auto_service.logging import log_auto_invoice
+        from app.services.invoice_auto_service.notifications import log_auto_invoice
 
         # 调用日志记录函数
         log_auto_invoice(

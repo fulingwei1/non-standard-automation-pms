@@ -125,14 +125,11 @@ def test_decorators():
 
 def test_middleware():
     """测试6: 验证中间件"""
-    from app.middleware.rate_limit_middleware import (
-        RateLimitMiddleware,
-        setup_rate_limit_middleware,
-    )
+    from app.core.middleware.rate_limiting import RateLimitMiddleware
 
     assert RateLimitMiddleware is not None
-    assert setup_rate_limit_middleware is not None
-    assert callable(setup_rate_limit_middleware)
+    # 中间件由 app/main.py 直接 add_middleware 注册，不再有 setup 装配函数
+    assert hasattr(RateLimitMiddleware, "dispatch")
 
     print("✅ 速率限制中间件可用")
 

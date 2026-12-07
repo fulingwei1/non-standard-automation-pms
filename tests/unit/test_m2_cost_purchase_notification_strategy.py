@@ -397,7 +397,7 @@ class TestPresaleAIIntegrationService:
 
     def test_init_stores_db(self):
         """初始化存储 db"""
-        from app.services.presale_ai_integration import PresaleAIIntegrationService
+        from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
         db = MagicMock()
         svc = PresaleAIIntegrationService(db)
@@ -405,7 +405,7 @@ class TestPresaleAIIntegrationService:
 
     def test_record_usage_no_existing_stat_creates_new(self):
         """无当日统计记录时创建新记录"""
-        from app.services.presale_ai_integration import PresaleAIIntegrationService
+        from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
         db = MagicMock()
         # Simulate no existing record
@@ -421,7 +421,7 @@ class TestPresaleAIIntegrationService:
 
         svc = PresaleAIIntegrationService(db)
 
-        with patch("app.services.presale_ai_integration.PresaleAIUsageStats") as MockStat:
+        with patch("app.modules.presale.services.presale_ai_integration.PresaleAIUsageStats") as MockStat:
             mock_instance = Mock()
             mock_instance.usage_count = 1
             mock_instance.success_count = 1
@@ -440,7 +440,7 @@ class TestPresaleAIIntegrationService:
 
     def test_record_usage_existing_stat_increments_count(self):
         """已有当日记录时递增计数"""
-        from app.services.presale_ai_integration import PresaleAIIntegrationService
+        from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
         db = MagicMock()
         existing = Mock()
@@ -464,7 +464,7 @@ class TestPresaleAIIntegrationService:
 
     def test_get_usage_stats_returns_list(self):
         """get_usage_stats 返回列表"""
-        from app.services.presale_ai_integration import PresaleAIIntegrationService
+        from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
         db = MagicMock()
         q = MagicMock()
@@ -478,7 +478,7 @@ class TestPresaleAIIntegrationService:
 
     def test_get_usage_stats_with_date_range(self):
         """get_usage_stats 带日期过滤"""
-        from app.services.presale_ai_integration import PresaleAIIntegrationService
+        from app.modules.presale.services.presale_ai_integration import PresaleAIIntegrationService
 
         db = MagicMock()
         q = MagicMock()
