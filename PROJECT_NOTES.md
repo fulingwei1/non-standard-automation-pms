@@ -5393,4 +5393,15 @@
 - 顺带修掉跨用例污染：`db_session` fixture 只回滚未提交的更改，原用例 `commit()` 过的数据会留到会话结束，`PR-ESC-001` / `PR-NOTIF-001` 在 06 / 07 / 08 之间重号撞唯一约束。现在一律只 `flush()`，数据随 fixture 回滚，既不撞唯一键也不污染同会话其它测试。
 - 验证：三文件 26 passed + 4 xfailed；`pytest tests/scenarios` 33 failed → 3 failed（剩余为 scenario_01 的 3 failed + 9 errors、scenario_10 的 6 errors，与 CI 基线一致；stash 前后 diff 只减少这 30 条、无新增）；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
 
+## 2026-12-07 维护：后端既有失败收敛（第八批，销售流程与角色继承场景）
+
+- `tests/scenarios/test_scenario_01_lead_to_payment_flow.py` 3 failed + 9 errors → 0；`tests/scenarios/test_scenario_10_role_permission_inheritance.py` 6 errors → 0。`pytest tests/scenarios` 现在 108 passed / 7 skipped / 4 xfailed，0 failed、0 error。
+- 共性根因（与第七批同源）：fixture 用固定唯一码并 `commit()`，而 `db_session` 只回滚未提交内容，第二个用例起就在 fixture 阶段撞唯一约束（`customers.customer_code`、`roles.role_code`）。两个文件一律改为只 `flush()`。
+- scenario_01 另有大面积模型漂移，按当前模型重写：
+  - `Lead`：没有 `contact_person` / `probability` / `estimated_amount` / `product_interest` / `qualified_date` / `created_by`，改用 `contact_name` / `priority_score` / `demand_summary` / `owner_id`；状态取 `LeadStatusEnum`（没有 QUALIFYING），"转化为商机"改为真的创建 `Opportunity`。
+  - `Quote`：必填 `opportunity_id` + `customer_id`，金额在 `QuoteVersion` 上（`total_price` / `total_amount` 是委托到 `current_version` 的属性），没有 `created_by` / `version` / `parent_id`；状态取 `QuoteStatusEnum`（没有 PENDING_APPROVAL / CONVERTED），报价修订改为同一报价下的两个 `QuoteVersion`。
+  - `Contract`：必填 `contract_name` / `contract_type`，日期字段是 `signing_date`，没有 `contract_date` / `created_by` / `signed_by`；`quote_id` 指向 `quote_versions.id`。
+  - `Invoice`：必填 `contract_id`，没有 `customer_id` / `created_by`；`invoice_type` 取 `InvoiceTypeEnum`（VAT / SPECIAL / COMMERCIAL），预付 / 发货 / 验收阶段名不再用于该字段。
+- 验证：两文件 12 + 10 用例全绿；`pytest tests/scenarios` stash 前后对比，18 条（3 failed + 15 errors）全部消失、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
+
 
