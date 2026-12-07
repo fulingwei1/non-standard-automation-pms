@@ -15,14 +15,14 @@ class TestValidateFileType:
 
     def test_valid_xlsx_file(self):
         """测试有效的xlsx文件"""
-        from app.services.bonus_allocation_parser import validate_file_type
+        from app.services.bonus.bonus_allocation_parser import validate_file_type
 
         # 不应抛出异常
         validate_file_type("test.xlsx")
 
     def test_valid_xls_file(self):
         """测试有效的xls文件"""
-        from app.services.bonus_allocation_parser import validate_file_type
+        from app.services.bonus.bonus_allocation_parser import validate_file_type
 
         validate_file_type("test.xls")
 
@@ -30,7 +30,7 @@ class TestValidateFileType:
         """测试无效的文件类型"""
         from fastapi import HTTPException
 
-        from app.services.bonus_allocation_parser import validate_file_type
+        from app.services.bonus.bonus_allocation_parser import validate_file_type
 
         with pytest.raises(HTTPException) as exc_info:
             validate_file_type("test.csv")
@@ -44,14 +44,14 @@ class TestParseDate:
 
     def test_parse_string_date(self):
         """测试解析字符串日期"""
-        from app.services.bonus_allocation_parser import parse_date
+        from app.services.bonus.bonus_allocation_parser import parse_date
 
         result = parse_date("2025-01-15")
         assert result == date(2025, 1, 15)
 
     def test_parse_datetime_object(self):
         """测试解析datetime对象"""
-        from app.services.bonus_allocation_parser import parse_date
+        from app.services.bonus.bonus_allocation_parser import parse_date
 
         dt = datetime(2025, 1, 15, 10, 30)
         result = parse_date(dt)
@@ -65,7 +65,7 @@ class TestGetColumnValue:
         """测试主列存在"""
         import pandas as pd
 
-        from app.services.bonus_allocation_parser import get_column_value
+        from app.services.bonus.bonus_allocation_parser import get_column_value
 
         row = pd.Series({"计算记录ID*": 123, "计算记录ID": 456})
         result = get_column_value(row, "计算记录ID*")
@@ -76,7 +76,7 @@ class TestGetColumnValue:
         """测试回退到备选列"""
         import pandas as pd
 
-        from app.services.bonus_allocation_parser import get_column_value
+        from app.services.bonus.bonus_allocation_parser import get_column_value
 
         row = pd.Series({"计算记录ID": 456})
         result = get_column_value(row, "计算记录ID*")
@@ -92,7 +92,7 @@ class TestValidateRequiredColumns:
         import pandas as pd
         from fastapi import HTTPException
 
-        from app.services.bonus_allocation_parser import validate_required_columns
+        from app.services.bonus.bonus_allocation_parser import validate_required_columns
 
         df = pd.DataFrame({"其他列": [1, 2, 3]})
 
@@ -105,7 +105,7 @@ class TestValidateRequiredColumns:
         """测试有计算记录ID"""
         import pandas as pd
 
-        from app.services.bonus_allocation_parser import validate_required_columns
+        from app.services.bonus.bonus_allocation_parser import validate_required_columns
 
         df = pd.DataFrame(
             {"计算记录ID*": [1], "受益人ID*": [1], "发放金额*": [100], "发放日期*": ["2025-01-15"]}
@@ -120,7 +120,7 @@ class TestValidateRowData:
 
     def test_missing_calculation_record(self, db_session):
         """测试计算记录不存在"""
-        from app.services.bonus_allocation_parser import validate_row_data
+        from app.services.bonus.bonus_allocation_parser import validate_row_data
 
         errors = validate_row_data(
             db_session,
@@ -136,7 +136,7 @@ class TestValidateRowData:
 
     def test_missing_user(self, db_session):
         """测试用户不存在"""
-        from app.services.bonus_allocation_parser import validate_row_data
+        from app.services.bonus.bonus_allocation_parser import validate_row_data
 
         errors = validate_row_data(
             db_session,
@@ -158,7 +158,7 @@ class TestParseAllocationSheet:
         """测试空数据框"""
         import pandas as pd
 
-        from app.services.bonus_allocation_parser import parse_allocation_sheet
+        from app.services.bonus.bonus_allocation_parser import parse_allocation_sheet
 
         df = pd.DataFrame()
         valid_rows, errors = parse_allocation_sheet(df, db_session)
@@ -174,7 +174,7 @@ class TestParseExcelFile:
         """测试无效的Excel内容"""
         from fastapi import HTTPException
 
-        from app.services.bonus_allocation_parser import parse_excel_file
+        from app.services.bonus.bonus_allocation_parser import parse_excel_file
 
         with pytest.raises(HTTPException) as exc_info:
             parse_excel_file(b"invalid content")

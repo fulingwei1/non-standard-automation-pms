@@ -13,6 +13,19 @@ import pytest
 # 延迟导入以避免SQLAlchemy关系配置问题
 
 
+def _db_with_first(first_value=None):
+    """构造与编号生成器实际查询链一致的 db mock。
+
+    生成器先尝试 LIKE 过滤（失败时降级为原查询），再取 order_by().first()，
+    因此让 filter() 返回同一个查询对象，两条路径都能命中 first_value。
+    """
+    db = MagicMock()
+    query = db.query.return_value
+    query.filter.return_value = query
+    query.order_by.return_value.first.return_value = first_value
+    return db
+
+
 class TestGenerateSequentialNo:
     """测试 generate_sequential_no 函数"""
 
@@ -32,18 +45,16 @@ class TestGenerateSequentialNo:
 
         # 创建模拟模型类，需要支持 getattr
         class MockModel:
-            pass
+            no_field = MagicMock()
 
             # 模拟没有现有记录
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_sequential_no(db, MockModel, "no_field", "TEST", separator="-")
+        result = generate_sequential_no(db, MockModel, "no_field", "TEST", separator="-")
 
-            assert result.startswith("TEST-")
-            assert "-" in result
-            assert result.endswith("-001")
+        assert result.startswith("TEST-")
+        assert "-" in result
+        assert result.endswith("-001")
 
     def test_first_record_without_separator(self):
         """测试第一个记录（不带分隔符）"""
@@ -52,19 +63,17 @@ class TestGenerateSequentialNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_sequential_no(
-                db, MockModel, "no_field", "TEST", separator="", use_date=True
-            )
+        result = generate_sequential_no(
+            db, MockModel, "no_field", "TEST", separator="", use_date=True
+        )
 
-            assert result.startswith("TEST")
-            assert "-" not in result
-            assert result.endswith("001")
+        assert result.startswith("TEST")
+        assert "-" not in result
+        assert result.endswith("001")
 
     def test_increment_sequence(self, mock_model):
         """测试序号递增"""
@@ -73,17 +82,15 @@ class TestGenerateSequentialNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
             # 模拟已有记录
-            mock_model.no_field = "TEST-250115-005"
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = mock_model
-            db.query.return_value = mock_query
+        mock_model.no_field = "TEST-250115-005"
+        db = _db_with_first(mock_model)
 
-            result = generate_sequential_no(db, MockModel, "no_field", "TEST", separator="-")
+        result = generate_sequential_no(db, MockModel, "no_field", "TEST", separator="-")
 
-            assert result.endswith("-006")
+        assert result.endswith("-006")
 
     def test_without_date(self):
         """测试不使用日期"""
@@ -92,20 +99,18 @@ class TestGenerateSequentialNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_sequential_no(
-                db, MockModel, "no_field", "TEST", use_date=False, separator="-"
-            )
+        result = generate_sequential_no(
+            db, MockModel, "no_field", "TEST", use_date=False, separator="-"
+        )
 
-            assert result.startswith("TEST-")
-            assert result.endswith("-001")
-            # 不应该包含日期
-            assert len(result.split("-")) == 2
+        assert result.startswith("TEST-")
+        assert result.endswith("-001")
+        # 不应该包含日期
+        assert len(result.split("-")) == 2
 
     def test_custom_date_format(self):
         """测试自定义日期格式"""
@@ -114,23 +119,21 @@ class TestGenerateSequentialNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_sequential_no(
-                db,
-                MockModel,
-                "no_field",
-                "TEST",
-                date_format="%Y%m%d",
-                separator="-",
-            )
+        result = generate_sequential_no(
+            db,
+            MockModel,
+            "no_field",
+            "TEST",
+            date_format="%Y%m%d",
+            separator="-",
+        )
 
-            # 应该包含完整日期格式
-            assert "2025" in result or "2024" in result
+        # 应该包含完整日期格式（8 位年月日）
+        assert datetime.now().strftime("%Y%m%d") in result
 
     def test_custom_seq_length(self):
         """测试自定义序号长度"""
@@ -139,20 +142,18 @@ class TestGenerateSequentialNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_sequential_no(
-                db, MockModel, "no_field", "TEST", seq_length=5, separator="-"
-            )
+        result = generate_sequential_no(
+            db, MockModel, "no_field", "TEST", seq_length=5, separator="-"
+        )
 
-            # 序号应该是5位
-            seq_part = result.split("-")[-1]
-            assert len(seq_part) == 5
-            assert seq_part == "00001"
+        # 序号应该是5位
+        seq_part = result.split("-")[-1]
+        assert len(seq_part) == 5
+        assert seq_part == "00001"
 
 
 class TestGenerateMonthlyNo:
@@ -165,19 +166,17 @@ class TestGenerateMonthlyNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = None
-            db.query.return_value = mock_query
+        db = _db_with_first(None)
 
-            result = generate_monthly_no(db, MockModel, "no_field", "L")
+        result = generate_monthly_no(db, MockModel, "no_field", "L")
 
-            assert result.startswith("L")
-            assert "-" in result
-            assert result.endswith("-001")
-            # 应该包含年月（yymm格式）
-            assert len(result.split("-")) == 2
+        assert result.startswith("L")
+        assert "-" in result
+        assert result.endswith("-001")
+        # 应该包含年月（yymm格式）
+        assert len(result.split("-")) == 2
 
     def test_increment_monthly(self):
         """测试月度编号递增"""
@@ -186,17 +185,15 @@ class TestGenerateMonthlyNo:
         db = MagicMock()
 
         class MockModel:
-            pass
+            no_field = MagicMock()
 
-            mock_model = MagicMock()
-            mock_model.no_field = "L2507-010"
-            mock_query = MagicMock()
-            mock_query.filter.return_value.order_by.return_value.first.return_value = mock_model
-            db.query.return_value = mock_query
+        mock_model = MagicMock()
+        mock_model.no_field = "L2507-010"
+        db = _db_with_first(mock_model)
 
-            result = generate_monthly_no(db, MockModel, "no_field", "L")
+        result = generate_monthly_no(db, MockModel, "no_field", "L")
 
-            assert result.endswith("-011")
+        assert result.endswith("-011")
 
 
 class TestGenerateEmployeeCode:
@@ -208,7 +205,7 @@ class TestGenerateEmployeeCode:
         from app.utils.number_generator import generate_employee_code
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+        db = _db_with_first(None)
 
         result = generate_employee_code(db)
 
@@ -223,7 +220,7 @@ class TestGenerateEmployeeCode:
         db = MagicMock()
         mock_emp = MagicMock()
         mock_emp.employee_code = "EMP-00005"
-        db.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
+        db = _db_with_first(
             mock_emp
         )
 
@@ -241,13 +238,11 @@ class TestGenerateCustomerCode:
         from app.utils.number_generator import generate_customer_code
 
         db = MagicMock()
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = None
-        db.query.return_value = mock_query
+        db = _db_with_first(None)
 
         result = generate_customer_code(db)
-        assert result.startswith("CUST-")
-        assert result.endswith("00001")
+        assert result.startswith("CUS-")
+        assert result.endswith("0000001")
 
     @patch("app.models.project.Customer")
     def test_increment_customer_code(self, mock_customer_class):
@@ -256,13 +251,11 @@ class TestGenerateCustomerCode:
 
         db = MagicMock()
         mock_cust = MagicMock()
-        mock_cust.customer_code = "CUST-00010"
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = mock_cust
-        db.query.return_value = mock_query
+        mock_cust.customer_code = "CUS-0000010"
+        db = _db_with_first(mock_cust)
 
         result = generate_customer_code(db)
-        assert result == "CUST-00011"
+        assert result == "CUS-0000011"
 
 
 class TestGenerateMaterialCode:
@@ -276,9 +269,7 @@ class TestGenerateMaterialCode:
 
         db = MagicMock()
         mock_get_code.return_value = "ELEC"
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = None
-        db.query.return_value = mock_query
+        db = _db_with_first(None)
 
         result = generate_material_code(db, "ELECTRICAL")
         assert result.startswith("MAT-")
@@ -293,9 +284,7 @@ class TestGenerateMaterialCode:
 
         db = MagicMock()
         mock_get_code.return_value = None
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = None
-        db.query.return_value = mock_query
+        db = _db_with_first(None)
 
         # 无效分类应该使用默认值"OT"
         result = generate_material_code(db, "INVALID_CATEGORY")
@@ -312,9 +301,7 @@ class TestGenerateMachineCode:
         from app.utils.number_generator import generate_machine_code
 
         db = MagicMock()
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = None
-        db.query.return_value = mock_query
+        db = _db_with_first(None)
 
         result = generate_machine_code(db, project_code="PJ250708001")
         assert "PN" in result
@@ -328,9 +315,7 @@ class TestGenerateMachineCode:
         db = MagicMock()
         mock_m = MagicMock()
         mock_m.machine_code = "PJ250708001-PN003"
-        mock_query = MagicMock()
-        mock_query.filter.return_value.order_by.return_value.first.return_value = mock_m
-        db.query.return_value = mock_query
+        db = _db_with_first(mock_m)
 
         result = generate_machine_code(db, project_code="PJ250708001")
         assert result == "PJ250708001-PN004"

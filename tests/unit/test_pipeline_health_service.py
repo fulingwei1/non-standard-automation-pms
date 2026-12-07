@@ -5,6 +5,7 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy.orm import Session

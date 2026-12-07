@@ -112,12 +112,15 @@ class TestGetLogger:
         logger2 = get_logger("test")
         assert logger1 is logger2
 
-    def test_get_logger_has_handlers(self):
-        """测试 logger 配置了 handlers"""
-        from app.core.logging_config import get_logger
+    def test_get_logger_has_handlers(self, tmp_path, monkeypatch):
+        """测试 logger 能拿到已配置的 handlers（继承自 root logger）"""
+        from app.core.logging_config import get_logger, setup_logging
+
+        monkeypatch.setenv("APP_LOG_DIR", str(tmp_path))
+        setup_logging()
 
         logger = get_logger("test_handlers")
-        assert len(logger.handlers) > 0
+        assert logger.hasHandlers()
 
 
 class TestLogErrorWithContext:
@@ -132,13 +135,13 @@ class TestLogErrorWithContext:
         class TestError(Exception):
             pass
 
-            error = TestError("Test error")
-            context = {"user_id": 123, "item_id": 456}
+        error = TestError("Test error")
+        context = {"user_id": 123, "item_id": 456}
 
-            log_error_with_context(logger, "Test message", error, context)
+        log_error_with_context(logger, "Test message", error, context)
 
-            # 只测试函数不抛出异常，实际日志内容需要检查日志输出
-            assert True
+        # 只测试函数不抛出异常，实际日志内容需要检查日志输出
+        assert True
 
     def test_log_error_without_context(self):
         """测试记录不带上下文的错误"""
@@ -149,10 +152,10 @@ class TestLogErrorWithContext:
         class TestError(Exception):
             pass
 
-            error = TestError("Test error")
-            log_error_with_context(logger, "Test message", error)
+        error = TestError("Test error")
+        log_error_with_context(logger, "Test message", error)
 
-            assert True
+        assert True
 
     def test_log_error_with_none_error(self):
         """测试错误为 None 时不抛出异常"""
@@ -171,13 +174,13 @@ class TestLogErrorWithContext:
         class TestError(Exception):
             pass
 
-            error = TestError("Test error")
-            context = {"key": "value"}
+        error = TestError("Test error")
+        context = {"key": "value"}
 
-            # 这个测试需要实际的日志记录来验证 extra 字段
-            # 这里只测试函数执行不抛出异常
-            log_error_with_context(logger, "Test message", error, context)
-            assert True
+        # 这个测试需要实际的日志记录来验证 extra 字段
+        # 这里只测试函数执行不抛出异常
+        log_error_with_context(logger, "Test message", error, context)
+        assert True
 
 
 class TestLogWarningWithContext:

@@ -32,21 +32,21 @@ def _make_project(**kw):
 
 class TestLaborCostServiceInit:
     def test_init_sets_db(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         svc = LaborCostService(db)
         assert svc.db is db
 
     def test_default_hourly_rate_exists(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         assert LaborCostService.DEFAULT_HOURLY_RATE == Decimal("100")
 
 
 class TestCalculateProjectLaborCost:
     def test_project_not_found_returns_failure(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         db.query.return_value.filter.return_value.first.return_value = None
@@ -55,14 +55,14 @@ class TestCalculateProjectLaborCost:
         assert "项目不存在" in result["message"]
 
     def test_no_approved_timesheets_returns_success_zero_cost(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         project = _make_project()
         db.query.return_value.filter.return_value.first.return_value = project
 
         with patch(
-            "app.services.labor_cost_service.LaborCostService.calculate_project_labor_cost"
+            "app.services.cost.labor_cost_service.LaborCostService.calculate_project_labor_cost"
         ) as mock_calc:
             # Directly test the logic by patching inner utils
             pass
@@ -86,7 +86,7 @@ class TestCalculateProjectLaborCost:
             assert result["cost_count"] == 0
 
     def test_with_timesheets_returns_cost_result(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         project = _make_project()
@@ -120,7 +120,7 @@ class TestCalculateProjectLaborCost:
 
 class TestCalculateAllProjectsLaborCost:
     def test_no_timesheets_returns_empty_results(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         # query returns empty list of project ids
@@ -133,7 +133,7 @@ class TestCalculateAllProjectsLaborCost:
 
 class TestCalculateMonthlyLaborCost:
     def test_delegates_to_all_projects(self):
-        from app.services.labor_cost_service import LaborCostService
+        from app.services.cost.labor_cost_service import LaborCostService
 
         db = _make_db()
         with patch.object(LaborCostService, "calculate_all_projects_labor_cost") as mock_all:
@@ -145,7 +145,7 @@ class TestCalculateMonthlyLaborCost:
 
 class TestLaborCostExpenseServiceIdentifyLostProjects:
     def test_identify_lost_projects_no_outcome_filter(self):
-        from app.services.labor_cost_service import LaborCostExpenseService
+        from app.services.cost.labor_cost_service import LaborCostExpenseService
 
         db = _make_db()
         project = _make_project(id=1, outcome="LOST")
@@ -162,7 +162,7 @@ class TestLaborCostExpenseServiceIdentifyLostProjects:
         assert result[0]["total_hours"] == 40.0
 
     def test_identify_lost_projects_empty(self):
-        from app.services.labor_cost_service import LaborCostExpenseService
+        from app.services.cost.labor_cost_service import LaborCostExpenseService
 
         db = _make_db()
         db.query.return_value.filter.return_value.all.return_value = []

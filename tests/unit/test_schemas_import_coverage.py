@@ -76,10 +76,10 @@ MORE_SERVICE_MODULES = [
     "app.services.technical_assessment_service",
     "app.services.presale.presale_ai_service",
     "app.services.presale_ai_requirement_service",
-    "app.services.presale_ai_knowledge_service",
+    "app.modules.presale.services.presale_ai_knowledge_service",
     "app.services.role_management.service",
     "app.services.metric_calculation_service",
-    "app.services.data_scope_service_enhanced",
+    "app.services.data_scope.data_scope_service_enhanced",
     "app.services.ecn_integration.ecn_integration_service",
     "app.services.stock_count_service",
     "app.services.loss_deep_analysis_service",
@@ -99,7 +99,7 @@ MORE_SERVICE_MODULES = [
     "app.services.dashboard_adapters.strategy",
     "app.services.dashboard_adapters.presales",
     "app.services.dashboard_adapters.shortage",
-    "app.services.dashboard_cache_service",
+    "app.services.dashboard.dashboard_cache_service",
 ]
 
 @pytest.mark.parametrize("module_path", MORE_SERVICE_MODULES)

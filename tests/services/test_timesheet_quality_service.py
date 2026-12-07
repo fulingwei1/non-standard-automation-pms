@@ -10,10 +10,10 @@ import pytest
 class TestTimesheetQualityService:
 
     def _make_service(self):
-        from app.services.timesheet_quality_service import TimesheetQualityService
+        from app.services.timesheet.timesheet_quality_service import TimesheetQualityService
 
         db = MagicMock()
-        return TimesheetQualityService(db_session), db
+        return TimesheetQualityService(db), db
 
     # ---------- detect_anomalies ----------
 

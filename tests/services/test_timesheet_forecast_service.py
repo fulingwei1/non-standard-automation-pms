@@ -26,7 +26,7 @@ def _make_project(**kw):
 
 class TestTimesheetForecastServiceInit:
     def test_init_sets_db(self):
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         svc = TimesheetForecastService(db)
@@ -35,7 +35,7 @@ class TestTimesheetForecastServiceInit:
 
 class TestForecastProjectHours:
     def test_historical_average_method_called(self):
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         svc = TimesheetForecastService(db)
@@ -53,7 +53,7 @@ class TestForecastProjectHours:
         svc._forecast_by_historical_average.assert_called_once()
 
     def test_linear_regression_method_called(self):
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         svc = TimesheetForecastService(db)
@@ -66,7 +66,7 @@ class TestForecastProjectHours:
         svc._forecast_by_linear_regression.assert_called_once()
 
     def test_trend_forecast_method_called(self):
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         svc = TimesheetForecastService(db)
@@ -82,7 +82,7 @@ class TestForecastProjectHours:
 class TestForecastByHistoricalAverage:
     def test_no_similar_projects_fallback(self):
         """历史平均法：无相似项目时应有合理返回"""
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         # 查询相似项目，返回空列表
@@ -104,7 +104,7 @@ class TestForecastByHistoricalAverage:
 class TestForecastByLinearRegression:
     def test_returns_forecast_result(self):
         """线性回归法：返回预测结果"""
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         db.query.return_value.filter.return_value.all.return_value = []
@@ -123,7 +123,7 @@ class TestForecastByLinearRegression:
 class TestInitTimesheetForecastService:
     def test_service_methods_exist(self):
         """验证关键方法存在"""
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         assert hasattr(TimesheetForecastService, "__init__")
         assert hasattr(TimesheetForecastService, "forecast_project_hours")
@@ -133,7 +133,7 @@ class TestInitTimesheetForecastService:
 
     def test_db_injection(self):
         """验证db正确注入"""
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = MagicMock()
         svc = TimesheetForecastService(db)
@@ -141,7 +141,7 @@ class TestInitTimesheetForecastService:
 
     def test_forecast_method_routing_invalid(self):
         """传入无效预测方法应处理（不崩溃或抛出ValueError）"""
-        from app.services.timesheet_forecast_service import TimesheetForecastService
+        from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 
         db = _make_db()
         svc = TimesheetForecastService(db)

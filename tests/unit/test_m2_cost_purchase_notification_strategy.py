@@ -316,9 +316,9 @@ class TestNotificationDispatcher:
 
     def _make_dispatcher(self):
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service") as mock_svc:
+        with patch("app.services.notification.notification_dispatcher.get_notification_service") as mock_svc:
             mock_svc.return_value = MagicMock()
-            from app.services.notification_dispatcher import NotificationDispatcher
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
             dispatcher._unified_service_mock = mock_svc.return_value
@@ -327,9 +327,9 @@ class TestNotificationDispatcher:
     def test_init_creates_unified_service(self):
         """初始化时创建统一通知服务"""
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service") as mock_get:
+        with patch("app.services.notification.notification_dispatcher.get_notification_service") as mock_get:
             mock_get.return_value = MagicMock()
-            from app.services.notification_dispatcher import NotificationDispatcher
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
         mock_get.assert_called_once_with(db)
@@ -338,8 +338,8 @@ class TestNotificationDispatcher:
     def test_create_system_notification_adds_to_db(self):
         """create_system_notification 创建并加入 db"""
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service"):
-            from app.services.notification_dispatcher import NotificationDispatcher
+        with patch("app.services.notification.notification_dispatcher.get_notification_service"):
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
 
@@ -356,8 +356,8 @@ class TestNotificationDispatcher:
     def test_compute_next_retry_first_retry(self):
         """第一次重试使用 RETRY_SCHEDULE[0]"""
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service"):
-            from app.services.notification_dispatcher import NotificationDispatcher
+        with patch("app.services.notification.notification_dispatcher.get_notification_service"):
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
 
@@ -370,8 +370,8 @@ class TestNotificationDispatcher:
     def test_resolve_recipients_empty_ids_returns_empty_dict(self):
         """空 user_ids 返回空字典"""
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service"):
-            from app.services.notification_dispatcher import NotificationDispatcher
+        with patch("app.services.notification.notification_dispatcher.get_notification_service"):
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
 
@@ -381,8 +381,8 @@ class TestNotificationDispatcher:
     def test_retry_schedule_has_four_levels(self):
         """RETRY_SCHEDULE 定义了4个重试等级"""
         db = MagicMock()
-        with patch("app.services.notification_dispatcher.get_notification_service"):
-            from app.services.notification_dispatcher import NotificationDispatcher
+        with patch("app.services.notification.notification_dispatcher.get_notification_service"):
+            from app.services.notification.notification_dispatcher import NotificationDispatcher
 
             dispatcher = NotificationDispatcher(db)
 

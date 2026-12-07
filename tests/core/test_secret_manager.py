@@ -183,7 +183,7 @@ class TestTokenVerification:
 
     def test_verify_token_with_current_key(self):
         """测试使用当前密钥验证Token"""
-        import jwt
+        from app.core.secret_manager import jwt
 
         manager = SecretKeyManager()
         manager.current_key = manager.generate_key()
@@ -201,7 +201,7 @@ class TestTokenVerification:
 
     def test_verify_token_with_old_key(self):
         """测试使用旧密钥验证Token"""
-        import jwt
+        from app.core.secret_manager import jwt
 
         manager = SecretKeyManager()
         old_key = manager.generate_key()
@@ -224,7 +224,7 @@ class TestTokenVerification:
 
     def test_verify_token_all_keys_fail(self):
         """测试所有密钥验证失败"""
-        import jwt
+        from app.core.secret_manager import jwt
 
         manager = SecretKeyManager()
         manager.current_key = manager.generate_key()
@@ -241,7 +241,7 @@ class TestTokenVerification:
 
     def test_verify_expired_token(self):
         """测试验证过期Token"""
-        import jwt
+        from app.core.secret_manager import jwt
 
         manager = SecretKeyManager()
         manager.current_key = manager.generate_key()
@@ -257,7 +257,7 @@ class TestTokenVerification:
 
     def test_verify_token_custom_algorithms(self):
         """测试使用自定义算法验证Token"""
-        import jwt
+        from app.core.secret_manager import jwt
 
         manager = SecretKeyManager()
         manager.current_key = manager.generate_key()

@@ -104,7 +104,7 @@ def test_notification_queue_defaults_to_sync_dispatch_even_when_redis_exists(mon
 
 
 def test_notification_worker_script_imports_current_modules():
-    """worker 脚本不能引用已不存在的 app.services.notification_queue 等旧路径。"""
+    """worker 脚本不能引用已不存在的 app.services.notification.notification_queue 等旧路径。"""
     script_path = Path(__file__).parents[2] / "scripts" / "notification_worker.py"
     spec = importlib.util.spec_from_file_location("notification_worker_audit", script_path)
     module = importlib.util.module_from_spec(spec)

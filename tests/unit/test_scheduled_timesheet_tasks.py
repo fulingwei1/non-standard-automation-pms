@@ -220,7 +220,7 @@ class TestDailyTimesheetAggregationTask:
         }
 
         with patch(
-            "app.services.timesheet_aggregation_service.TimesheetAggregationService",
+            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
             return_value=mock_service,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_aggregation_task
@@ -236,7 +236,7 @@ class TestDailyTimesheetAggregationTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_aggregation_service.TimesheetAggregationService",
+            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
             side_effect=Exception("agg error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_aggregation_task
@@ -264,7 +264,7 @@ class TestMonthlyTimesheetAggregationTask:
         mock_service.aggregate_monthly_timesheet.return_value = {"message": "月度汇总完成"}
 
         with patch(
-            "app.services.timesheet_aggregation_service.TimesheetAggregationService",
+            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
             return_value=mock_service,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import monthly_timesheet_aggregation_task
@@ -280,7 +280,7 @@ class TestMonthlyTimesheetAggregationTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_aggregation_service.TimesheetAggregationService",
+            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
             side_effect=Exception("month error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import monthly_timesheet_aggregation_task
@@ -310,7 +310,7 @@ class TestCalculateMonthlyLaborCostTask:
         }
 
         with patch(
-            "app.services.labor_cost_service.LaborCostCalculationService",
+            "app.services.cost.labor_cost_service.LaborCostCalculationService",
             return_value=mock_service,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import calculate_monthly_labor_cost_task
@@ -326,7 +326,7 @@ class TestCalculateMonthlyLaborCostTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.labor_cost_service.LaborCostCalculationService",
+            "app.services.cost.labor_cost_service.LaborCostCalculationService",
             side_effect=Exception("cost error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import calculate_monthly_labor_cost_task

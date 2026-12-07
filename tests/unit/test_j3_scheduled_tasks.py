@@ -154,7 +154,7 @@ class TestSendNotificationForAlert:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_dispatcher": MagicMock(
+                "app.services.notification.notification_dispatcher": MagicMock(
                     NotificationDispatcher=MagicMock(return_value=mock_dispatcher)
                 )
             },
@@ -175,7 +175,7 @@ class TestSendNotificationForAlert:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_dispatcher": MagicMock(
+                "app.services.notification.notification_dispatcher": MagicMock(
                     NotificationDispatcher=MagicMock(side_effect=Exception("db error"))
                 )
             },
@@ -203,7 +203,7 @@ class TestSendNotificationForAlert:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_dispatcher": MagicMock(
+                "app.services.notification.notification_dispatcher": MagicMock(
                     NotificationDispatcher=MagicMock(return_value=mock_dispatcher)
                 )
             },
@@ -237,7 +237,7 @@ class TestEnqueueOrDispatchNotification:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_queue": MagicMock(
+                "app.services.notification.notification_queue": MagicMock(
                     enqueue_notification=MagicMock(return_value=True)
                 )
             },
@@ -269,7 +269,7 @@ class TestEnqueueOrDispatchNotification:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_queue": MagicMock(
+                "app.services.notification.notification_queue": MagicMock(
                     enqueue_notification=MagicMock(return_value=False)
                 )
             },
@@ -293,7 +293,7 @@ class TestEnqueueOrDispatchNotification:
         with patch.dict(
             "sys.modules",
             {
-                "app.services.notification_queue": MagicMock(
+                "app.services.notification.notification_queue": MagicMock(
                     enqueue_notification=MagicMock(return_value=False)
                 )
             },
@@ -451,7 +451,7 @@ class TestCheckAlertEscalation:
             alert_mod = importlib.import_module("app.utils.scheduled_tasks.alert_tasks")
 
             with patch(
-                "app.services.alert_escalation_service.AlertEscalationService",
+                "app.services.alert.alert_escalation_service.AlertEscalationService",
                 return_value=mock_service,
                 create=True,
             ):
@@ -486,7 +486,7 @@ class TestCheckAlertEscalation:
             with patch.dict(
                 "sys.modules",
                 {
-                    "app.services.alert_escalation_service": MagicMock(
+                    "app.services.alert.alert_escalation_service": MagicMock(
                         AlertEscalationService=MagicMock(return_value=mock_service)
                     )
                 },

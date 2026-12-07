@@ -48,11 +48,11 @@ class TestNotificationDispatcher:
         return user
 
     def test_init_dispatcher(self, db_session):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)
@@ -61,11 +61,11 @@ class TestNotificationDispatcher:
         assert dispatcher.unified_service == mock_service
 
     def test_compute_next_retry_schedule(self, db_session):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)
@@ -76,12 +76,12 @@ class TestNotificationDispatcher:
     def test_dispatch_system_channel_success(
         self, db_session, mock_notification, mock_alert, mock_user
     ):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         mock_service.send_notification.return_value = {"success": True}
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)
@@ -96,12 +96,12 @@ class TestNotificationDispatcher:
     def test_dispatch_email_channel_success(
         self, db_session, mock_notification, mock_alert, mock_user
     ):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         mock_service.send_notification.return_value = {"success": True}
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)
@@ -116,12 +116,12 @@ class TestNotificationDispatcher:
     def test_dispatch_unsupported_channel(
         self, db_session, mock_notification, mock_alert, mock_user
     ):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         mock_service.send_notification.return_value = {"success": True}
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)
@@ -134,12 +134,12 @@ class TestNotificationDispatcher:
         assert mock_service.send_notification.called
 
     def test_dispatch_with_exception(self, db_session, mock_notification, mock_alert, mock_user):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         mock_service = Mock()
         mock_service.send_notification.side_effect = Exception("Test error")
         with patch(
-            "app.services.notification_dispatcher.get_notification_service",
+            "app.services.notification.notification_dispatcher.get_notification_service",
             return_value=mock_service,
         ):
             dispatcher = NotificationDispatcher(db_session)

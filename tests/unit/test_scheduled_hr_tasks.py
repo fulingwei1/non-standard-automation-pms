@@ -365,7 +365,7 @@ class TestCheckEmployeeConfirmationReminder:
         mock_dispatcher = MagicMock()
 
         with patch(
-            "app.services.notification_dispatcher.NotificationDispatcher",
+            "app.services.notification.notification_dispatcher.NotificationDispatcher",
             return_value=mock_dispatcher,
         ):
             from app.utils.scheduled_tasks.hr_tasks import check_employee_confirmation_reminder

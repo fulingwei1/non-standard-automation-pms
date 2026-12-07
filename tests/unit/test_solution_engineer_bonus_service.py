@@ -14,7 +14,7 @@ class TestSolutionEngineerBonusServiceInit:
 
     def test_init_with_db_session(self, db_session):
         """测试使用数据库会话初始化"""
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         service = SolutionEngineerBonusService(db_session)
         assert service.db == db_session
@@ -25,7 +25,7 @@ class TestCalculateSolutionBonus:
 
     def test_period_not_found(self, db_session):
         """测试考核周期不存在"""
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         service = SolutionEngineerBonusService(db_session)
 
@@ -37,7 +37,7 @@ class TestCalculateSolutionBonus:
         from datetime import date
 
         from app.models.performance import PerformancePeriod
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         # 创建考核周期
         period = PerformancePeriod(
@@ -63,7 +63,7 @@ class TestCalculateSolutionBonus:
 
     def test_default_bonus_parameters(self, db_session):
         """测试默认奖金参数"""
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         service = SolutionEngineerBonusService(db_session)
 
@@ -83,7 +83,7 @@ class TestCalculateSolutionBonus:
         from datetime import date
 
         from app.models.performance import PerformancePeriod
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         period = PerformancePeriod(
             period_code="202501",
@@ -188,7 +188,7 @@ class TestGetSolutionScoreDetails:
 
     def test_period_not_found(self, db_session):
         """测试考核周期不存在"""
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         service = SolutionEngineerBonusService(db_session)
 
@@ -204,7 +204,7 @@ class TestBonusResultStructure:
         from datetime import date
 
         from app.models.performance import PerformancePeriod
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         period = PerformancePeriod(
             period_code="202501",
@@ -240,7 +240,7 @@ class TestBonusResultStructure:
         from datetime import date
 
         from app.models.performance import PerformancePeriod
-        from app.services.solution_engineer_bonus_service import SolutionEngineerBonusService
+        from app.services.bonus.solution_engineer_bonus_service import SolutionEngineerBonusService
 
         period = PerformancePeriod(
             period_code="202501",

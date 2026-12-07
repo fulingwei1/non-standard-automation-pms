@@ -181,7 +181,7 @@ class TestEnqueueOrDispatchNotification:
             content="c",
         )
 
-        with patch("app.services.notification_queue.enqueue_notification", return_value=False):
+        with patch("app.services.notification.notification_queue.enqueue_notification", return_value=False):
             result = enqueue_or_dispatch_notification(
                 dispatcher, notification, alert, user, request=request
             )
@@ -765,7 +765,7 @@ class TestTimesheetTasks:
 
         mock_module = MagicMock()
         mock_module.TimesheetAggregationService = mock_service_class
-        sys.modules["app.services.timesheet_aggregation_service"] = mock_module
+        sys.modules["app.services.timesheet.timesheet_aggregation_service"] = mock_module
 
         try:
             with patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session") as mock_db_ctx:
@@ -778,8 +778,8 @@ class TestTimesheetTasks:
                 assert result is not None
                 assert "message" in result
         finally:
-            if "app.services.timesheet_aggregation_service" in sys.modules:
-                del sys.modules["app.services.timesheet_aggregation_service"]
+            if "app.services.timesheet.timesheet_aggregation_service" in sys.modules:
+                del sys.modules["app.services.timesheet.timesheet_aggregation_service"]
 
     def test_weekly_aggregation_with_mock_service(self):
         """测试每周汇总 - 使用模拟服务"""
@@ -796,7 +796,7 @@ class TestTimesheetTasks:
 
         mock_module = MagicMock()
         mock_module.TimesheetAggregationService = mock_service_class
-        sys.modules["app.services.timesheet_aggregation_service"] = mock_module
+        sys.modules["app.services.timesheet.timesheet_aggregation_service"] = mock_module
 
         try:
             with patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session") as mock_db_ctx:
@@ -808,8 +808,8 @@ class TestTimesheetTasks:
 
                 assert result is not None
         finally:
-            if "app.services.timesheet_aggregation_service" in sys.modules:
-                del sys.modules["app.services.timesheet_aggregation_service"]
+            if "app.services.timesheet.timesheet_aggregation_service" in sys.modules:
+                del sys.modules["app.services.timesheet.timesheet_aggregation_service"]
 
     def test_monthly_aggregation_with_mock_service(self):
         """测试每月汇总 - 使用模拟服务"""
@@ -826,7 +826,7 @@ class TestTimesheetTasks:
 
         mock_module = MagicMock()
         mock_module.TimesheetAggregationService = mock_service_class
-        sys.modules["app.services.timesheet_aggregation_service"] = mock_module
+        sys.modules["app.services.timesheet.timesheet_aggregation_service"] = mock_module
 
         try:
             with patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session") as mock_db_ctx:
@@ -839,8 +839,8 @@ class TestTimesheetTasks:
                 assert result is not None
                 assert "message" in result
         finally:
-            if "app.services.timesheet_aggregation_service" in sys.modules:
-                del sys.modules["app.services.timesheet_aggregation_service"]
+            if "app.services.timesheet.timesheet_aggregation_service" in sys.modules:
+                del sys.modules["app.services.timesheet.timesheet_aggregation_service"]
 
     def test_calculate_monthly_labor_cost_with_mock_service(self):
         """测试月度人工成本计算 - 使用模拟服务"""

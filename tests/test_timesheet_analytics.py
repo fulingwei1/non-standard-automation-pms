@@ -19,7 +19,7 @@ try:
     from app.models.timesheet import Timesheet
     from app.models.user import User
     from app.services.timesheet_analytics_service import TimesheetAnalyticsService
-    from app.services.timesheet_forecast_service import TimesheetForecastService
+    from app.services.timesheet.timesheet_forecast_service import TimesheetForecastService
 except ImportError as e:
     pytest.skip(f"Timesheet analytics dependencies not available: {e}", allow_module_level=True)
 

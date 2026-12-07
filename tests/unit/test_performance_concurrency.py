@@ -35,7 +35,7 @@ class TestBatchTimesheetPerformance:
         """
         from datetime import date
 
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -64,11 +64,11 @@ class TestBatchTimesheetPerformance:
         # 模拟 get_month_range_by_ym、DB 查询、HourlyRateService
         with (
             patch(
-                "app.services.timesheet_sync_service.get_month_range_by_ym",
+                "app.services.timesheet.timesheet_sync_service.get_month_range_by_ym",
                 return_value=(date(2026, 2, 1), date(2026, 2, 28)),
             ),
-            patch("app.services.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet_sync_service.save_obj"),
+            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
+            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
         ):
 
             mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
@@ -123,7 +123,7 @@ class TestBatchTimesheetPerformance:
         """
         from datetime import date
 
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -149,11 +149,11 @@ class TestBatchTimesheetPerformance:
 
         with (
             patch(
-                "app.services.timesheet_sync_service.get_month_range_by_ym",
+                "app.services.timesheet.timesheet_sync_service.get_month_range_by_ym",
                 return_value=(date(2026, 2, 1), date(2026, 2, 28)),
             ),
-            patch("app.services.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet_sync_service.save_obj"),
+            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
+            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
         ):
 
             mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
@@ -507,7 +507,7 @@ class TestTimesheetLockProtection:
         未审批（非 APPROVED）的工时记录不允许同步到财务系统。
         sync_to_finance 应返回 success=False 并给出拒绝理由。
         """
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -526,7 +526,7 @@ class TestTimesheetLockProtection:
         """
         被驳回（REJECTED）的工时记录不允许同步。
         """
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -546,7 +546,7 @@ class TestTimesheetLockProtection:
         """
         from datetime import date
 
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -571,8 +571,8 @@ class TestTimesheetLockProtection:
         db.query.return_value = query_mock
 
         with (
-            patch("app.services.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet_sync_service.save_obj"),
+            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
+            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
         ):
             mock_hr.get_user_hourly_rate.return_value = Decimal("150.0")
             result = service.sync_to_finance(timesheet_id=3)
@@ -583,7 +583,7 @@ class TestTimesheetLockProtection:
         """
         未关联项目的工时记录无法同步到财务系统（业务约束）。
         """
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -635,7 +635,7 @@ class TestTimesheetLockProtection:
         """
         from datetime import date
 
-        from app.services.timesheet_sync_service import TimesheetSyncService
+        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
 
         db = MagicMock()
         service = TimesheetSyncService(db)
@@ -657,12 +657,12 @@ class TestTimesheetLockProtection:
         existing_cost = MagicMock()
         existing_cost.id = 999
 
-        with patch("app.services.timesheet_sync_service.HourlyRateService") as mock_hr:
+        with patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr:
             mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
 
             # 第一次：记录不存在 → create
             db.query.return_value.filter.return_value.first.return_value = None
-            with patch("app.services.timesheet_sync_service.save_obj"):
+            with patch("app.services.timesheet.timesheet_sync_service.save_obj"):
                 result1 = service._create_financial_cost_from_timesheet(ts)
 
             # 第二次（并发/重试）：记录已存在 → update（幂等）

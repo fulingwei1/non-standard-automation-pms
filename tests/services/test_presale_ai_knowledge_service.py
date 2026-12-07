@@ -36,7 +36,7 @@ def _make_case(**kw):
 
 class TestPresaleAIKnowledgeServiceInit:
     def test_init_sets_db(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         svc = PresaleAIKnowledgeService(db)
@@ -45,7 +45,7 @@ class TestPresaleAIKnowledgeServiceInit:
 
 class TestGetCase:
     def test_get_existing_case(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         case = _make_case(id=1)
@@ -55,7 +55,7 @@ class TestGetCase:
         assert result is case
 
     def test_get_nonexistent_case_returns_none(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         db.query.return_value.filter.return_value.first.return_value = None
@@ -66,19 +66,19 @@ class TestGetCase:
 
 class TestDeleteCase:
     def test_delete_existing_case_returns_true(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         case = _make_case(id=1)
         svc = PresaleAIKnowledgeService(db)
         svc.get_case = MagicMock(return_value=case)
-        with patch("app.services.presale_ai_knowledge_service.delete_obj") as mock_delete:
+        with patch("app.modules.presale.services.presale_ai_knowledge_service.delete_obj") as mock_delete:
             result = svc.delete_case(1)
         assert result is True
         mock_delete.assert_called_once_with(db, case)
 
     def test_delete_nonexistent_case_returns_false(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         svc = PresaleAIKnowledgeService(db)
@@ -89,7 +89,7 @@ class TestDeleteCase:
 
 class TestSearchKnowledgeBase:
     def test_search_with_keyword(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         case1 = _make_case(id=1)
@@ -110,7 +110,7 @@ class TestSearchKnowledgeBase:
         assert len(cases) == 2
 
     def test_search_returns_empty_when_no_match(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         mock_query = MagicMock()
@@ -129,7 +129,7 @@ class TestSearchKnowledgeBase:
 
 class TestGetAllTags:
     def test_get_all_tags_from_cases(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         case1 = MagicMock(tags=["汽车", "ICT", "ADAS"])
@@ -144,7 +144,7 @@ class TestGetAllTags:
         assert result["tag_counts"]["ICT"] == 2
 
     def test_get_all_tags_empty(self):
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         db.query.return_value.all.return_value = []
@@ -158,7 +158,7 @@ class TestGetAllTags:
 class TestSemanticSearch:
     def test_no_cases_returns_empty(self):
         from app.schemas.presale_ai_knowledge import SemanticSearchRequest
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         db.query.return_value.filter.return_value.all.return_value = []
@@ -171,7 +171,7 @@ class TestSemanticSearch:
 
     def test_keyword_similarity_fallback(self):
         from app.schemas.presale_ai_knowledge import SemanticSearchRequest
-        from app.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+        from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
         case = _make_case(embedding=None)  # no embedding → keyword fallback

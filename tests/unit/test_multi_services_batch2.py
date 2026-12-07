@@ -64,7 +64,7 @@ class TestDbOnlyServices:
 
 
 IMPORT_MODULES = [
-    "app.services.data_scope_service_enhanced",
+    "app.services.data_scope.data_scope_service_enhanced",
     "app.services.loss_deep_analysis_service",
     "app.services.stock_count_service",
     "app.services.cost_review_service",
@@ -81,10 +81,10 @@ IMPORT_MODULES = [
     "app.services.collaboration_rating.selector",
     "app.services.collaboration_rating.statistics",
     "app.services.cost_overrun_analysis_service",
-    "app.services.cost_service",
-    "app.services.dashboard_cache_service",
+    "app.services.cost.cost_service",
+    "app.services.dashboard.dashboard_cache_service",
     "app.services.delay_root_cause_service",
-    "app.services.alert_pdf_service",
+    "app.services.alert.alert_pdf_service",
     "app.services.alert_response_service",
     "app.services.alert_trend_service",
     "app.services.acceptance.acceptance_service",
@@ -101,7 +101,7 @@ IMPORT_MODULES = [
     "app.services.business_support_reports.business_support_reports_service",
     "app.services.business_support_utils.service",
     "app.services.contract_approval.service",
-    "app.services.cpq_pricing_service",
+    "app.modules.presale.services.cpq_pricing_service",
     "app.services.data_sync_service",
     "app.services.ecn_integration.ecn_integration_service",
     "app.services.hr_profile_import_service",

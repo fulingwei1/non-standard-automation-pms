@@ -21,7 +21,7 @@ class TestAlertPdfService:
     """alert_pdf_service 测试"""
 
     def test_calculate_alert_statistics_empty(self):
-        from app.services.alert_pdf_service import calculate_alert_statistics
+        from app.services.alert.alert_pdf_service import calculate_alert_statistics
 
         result = calculate_alert_statistics([])
         assert result["total"] == 0
@@ -30,7 +30,7 @@ class TestAlertPdfService:
         assert result["by_type"] == {}
 
     def test_calculate_alert_statistics_multiple(self):
-        from app.services.alert_pdf_service import calculate_alert_statistics
+        from app.services.alert.alert_pdf_service import calculate_alert_statistics
 
         rule1 = MagicMock()
         rule1.rule_type = "COST"
@@ -62,7 +62,7 @@ class TestAlertPdfService:
         assert result["by_type"]["SCHEDULE"] == 1
 
     def test_calculate_alert_statistics_rule_none(self):
-        from app.services.alert_pdf_service import calculate_alert_statistics
+        from app.services.alert.alert_pdf_service import calculate_alert_statistics
 
         a = MagicMock()
         a.alert_level = "MEDIUM"
@@ -72,7 +72,7 @@ class TestAlertPdfService:
         assert result["by_type"]["UNKNOWN"] == 1
 
     def test_build_alert_query_no_filters(self):
-        from app.services.alert_pdf_service import build_alert_query
+        from app.services.alert.alert_pdf_service import build_alert_query
 
         db = MagicMock()
         q = MagicMock()
@@ -82,7 +82,7 @@ class TestAlertPdfService:
         assert db.query.called
 
     def test_build_alert_query_with_project_and_level(self):
-        from app.services.alert_pdf_service import build_alert_query
+        from app.services.alert.alert_pdf_service import build_alert_query
 
         db = MagicMock()
         chain = MagicMock()
@@ -93,7 +93,7 @@ class TestAlertPdfService:
         assert db.query.called
 
     def test_build_alert_query_with_dates(self):
-        from app.services.alert_pdf_service import build_alert_query
+        from app.services.alert.alert_pdf_service import build_alert_query
 
         db = MagicMock()
         chain = MagicMock()
@@ -214,14 +214,14 @@ class TestDashboardCacheService:
     """dashboard_cache_service 测试"""
 
     def test_init_without_redis(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService(redis_url=None, ttl=300)
         assert svc.cache_enabled is False
         assert svc.redis_client is None
 
     def test_get_cache_key(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         key = svc._get_cache_key("prefix", a=1, b="hello")
@@ -230,26 +230,26 @@ class TestDashboardCacheService:
         assert "b:hello" in key
 
     def test_get_returns_none_when_disabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         assert svc.get("some_key") is None
 
     def test_set_does_nothing_when_disabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         # Should not raise
         svc.set("key", {"data": 1})
 
     def test_delete_does_nothing_when_disabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         svc.delete("key")  # Should not raise
 
     def test_get_or_set_calls_func_when_disabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         called = []
@@ -265,7 +265,7 @@ class TestDashboardCacheService:
 
     def test_clear_pattern_when_disabled(self):
         """cache_enabled False 时 clear_pattern 应返回0"""
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService()
         count = svc.clear_pattern("dashboard:*")
@@ -425,7 +425,7 @@ class TestCostService:
     """cost_service 测试"""
 
     def test_get_project(self):
-        from app.services.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
         db = MagicMock()
         mock_project = MagicMock()
@@ -435,7 +435,7 @@ class TestCostService:
         assert result is mock_project
 
     def test_get_project_not_found(self):
-        from app.services.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
         db = MagicMock()
         db.query.return_value.filter.return_value.first.return_value = None
@@ -444,7 +444,7 @@ class TestCostService:
         assert result is None
 
     def test_calculate_variance(self):
-        from app.services.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
         result = CostService.calculate_variance(1000.0, 1200.0)
         # actual > budget → positive variance
@@ -452,7 +452,7 @@ class TestCostService:
         assert "budget_variance_pct" in result
 
     def test_calculate_variance_zero_budget(self):
-        from app.services.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
         result = CostService.calculate_variance(0.0, 500.0)
         # 预算为0时 variance=0, pct=0 (避免除零)
@@ -460,7 +460,7 @@ class TestCostService:
         assert "budget_variance_pct" in result
 
     def test_get_cost_breakdown(self):
-        from app.services.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
         db = MagicMock()
         total_mock = MagicMock()

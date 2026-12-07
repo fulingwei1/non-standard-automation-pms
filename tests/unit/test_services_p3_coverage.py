@@ -135,7 +135,7 @@ class TestDashboardCacheService:
     """Tests for DashboardCacheService"""
 
     def _svc(self, redis_url=None):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         return DashboardCacheService(redis_url=redis_url)
 
@@ -1081,7 +1081,7 @@ class TestTimesheetAggregationService:
     """Tests for timesheet_aggregation_service.py"""
 
     def _make_svc(self, db=None):
-        from app.services.timesheet_aggregation_service import TimesheetAggregationService
+        from app.services.timesheet.timesheet_aggregation_service import TimesheetAggregationService
 
         return TimesheetAggregationService(db or MagicMock())
 
@@ -1097,26 +1097,26 @@ class TestTimesheetAggregationService:
 
         with (
             patch(
-                "app.services.timesheet_aggregation_service.calculate_month_range",
+                "app.services.timesheet.timesheet_aggregation_service.calculate_month_range",
                 return_value=(date(2026, 1, 1), date(2026, 1, 31)),
             ),
-            patch("app.services.timesheet_aggregation_service.query_timesheets", return_value=[]),
+            patch("app.services.timesheet.timesheet_aggregation_service.query_timesheets", return_value=[]),
             patch(
-                "app.services.timesheet_aggregation_service.calculate_hours_summary",
+                "app.services.timesheet.timesheet_aggregation_service.calculate_hours_summary",
                 return_value={"total_hours": 0},
             ),
             patch(
-                "app.services.timesheet_aggregation_service.build_project_breakdown",
+                "app.services.timesheet.timesheet_aggregation_service.build_project_breakdown",
                 return_value={},
             ),
             patch(
-                "app.services.timesheet_aggregation_service.build_daily_breakdown", return_value={}
+                "app.services.timesheet.timesheet_aggregation_service.build_daily_breakdown", return_value={}
             ),
             patch(
-                "app.services.timesheet_aggregation_service.build_task_breakdown", return_value={}
+                "app.services.timesheet.timesheet_aggregation_service.build_task_breakdown", return_value={}
             ),
             patch(
-                "app.services.timesheet_aggregation_service.get_or_create_summary",
+                "app.services.timesheet.timesheet_aggregation_service.get_or_create_summary",
                 return_value=mock_summary,
             ),
         ):
@@ -1555,7 +1555,7 @@ class TestDashboardCacheWithMockRedis:
     """Test DashboardCacheService with a mocked Redis"""
 
     def test_get_returns_data_when_cached(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService.__new__(DashboardCacheService)
         svc.ttl = 300
@@ -1567,7 +1567,7 @@ class TestDashboardCacheWithMockRedis:
         assert result == {"key": "value"}
 
     def test_set_stores_data_when_enabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService.__new__(DashboardCacheService)
         svc.ttl = 300
@@ -1579,7 +1579,7 @@ class TestDashboardCacheWithMockRedis:
         mock_redis.setex.assert_called_once()
 
     def test_delete_key_when_enabled(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService.__new__(DashboardCacheService)
         svc.ttl = 300
@@ -1591,7 +1591,7 @@ class TestDashboardCacheWithMockRedis:
         assert result is True
 
     def test_clear_pattern_counts_deleted_keys(self):
-        from app.services.dashboard_cache_service import DashboardCacheService
+        from app.services.dashboard.dashboard_cache_service import DashboardCacheService
 
         svc = DashboardCacheService.__new__(DashboardCacheService)
         svc.ttl = 300

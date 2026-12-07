@@ -18,7 +18,7 @@ class TestNotificationDispatcherInit:
 
     def test_retry_schedule_exists(self):
         """测试重试计划存在"""
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         assert hasattr(NotificationDispatcher, "RETRY_SCHEDULE")
         assert isinstance(NotificationDispatcher.RETRY_SCHEDULE, list)
@@ -40,7 +40,7 @@ class TestComputeNextRetry:
 
     def test_retry_schedule_minutes(self):
         """测试重试间隔分钟数"""
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         schedule = NotificationDispatcher.RETRY_SCHEDULE
         # 默认为 [5, 15, 30, 60]
@@ -48,7 +48,7 @@ class TestComputeNextRetry:
 
     def test_max_retry_uses_last_schedule(self):
         """测试超过计划使用最后一个间隔"""
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         schedule = NotificationDispatcher.RETRY_SCHEDULE
         idx = min(10, len(schedule)) - 1
@@ -163,7 +163,7 @@ class TestDispatchSuccess:
         alert.id = 1
 
         with patch(
-            "app.services.notification_dispatcher.record_notification_success"
+            "app.services.notification.notification_dispatcher.record_notification_success"
         ) as record_success:
             result = dispatcher.dispatch(notification, alert, None)
 
@@ -191,7 +191,7 @@ class TestDispatchFailure:
             "message": "发送失败",
         }
         with patch(
-            "app.services.notification_dispatcher.record_notification_failure"
+            "app.services.notification.notification_dispatcher.record_notification_failure"
         ) as record_failure:
             result = dispatcher.dispatch(notification, alert, None)
 
@@ -214,7 +214,7 @@ class TestDispatchFailure:
             "success": False,
             "message": "发送失败",
         }
-        with patch("app.services.notification_dispatcher.record_notification_failure"):
+        with patch("app.services.notification.notification_dispatcher.record_notification_failure"):
             dispatcher.dispatch(notification, alert, None)
 
             assert notification.next_retry_at is not None
@@ -249,10 +249,10 @@ def mock_unified_service():
 def dispatcher(db_session, mock_unified_service):
     """创建通知分发器并注入统一通知服务"""
     with patch(
-        "app.services.notification_dispatcher.get_notification_service",
+        "app.services.notification.notification_dispatcher.get_notification_service",
         return_value=mock_unified_service,
     ):
-        from app.services.notification_dispatcher import NotificationDispatcher
+        from app.services.notification.notification_dispatcher import NotificationDispatcher
 
         return NotificationDispatcher(db_session)
 

@@ -38,7 +38,7 @@ class TestBaseModuleExtended:
         mock_alert.alert_no = "ALT-001"
         mock_logger = MagicMock()
 
-        with patch("app.services.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
+        with patch("app.services.notification.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
             mock_dispatcher = MagicMock()
             mock_dispatcher.dispatch_alert_notifications.return_value = {
                 "created": 2,
@@ -62,7 +62,7 @@ class TestBaseModuleExtended:
         mock_alert.alert_no = "ALT-002"
         mock_logger = MagicMock()
 
-        with patch("app.services.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
+        with patch("app.services.notification.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
             mock_dispatcher = MagicMock()
             mock_dispatcher.dispatch_alert_notifications.return_value = {
                 "created": 0,
@@ -85,7 +85,7 @@ class TestBaseModuleExtended:
         mock_alert.alert_no = "ALT-003"
         mock_logger = MagicMock()
 
-        with patch("app.services.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
+        with patch("app.services.notification.notification_dispatcher.NotificationDispatcher") as MockDispatcher:
             MockDispatcher.side_effect = RuntimeError("dispatcher init failed")
 
             from app.utils.scheduled_tasks.base import send_notification_for_alert
@@ -109,7 +109,7 @@ class TestBaseModuleExtended:
         user = MagicMock()
         request = SimpleNamespace(field="value")
 
-        with patch("app.services.notification_queue.enqueue_notification", return_value=True):
+        with patch("app.services.notification.notification_queue.enqueue_notification", return_value=True):
             result = enqueue_or_dispatch_notification(
                 dispatcher, notification, alert, user, request=request
             )
@@ -1234,7 +1234,7 @@ class TestAlertTasksExtended:
 
         with (
             patch("app.utils.scheduled_tasks.alert_tasks.get_db_session") as mock_ctx,
-            patch("app.services.alert_escalation_service.AlertEscalationService") as MockService,
+            patch("app.services.alert.alert_escalation_service.AlertEscalationService") as MockService,
         ):
             mock_session = MagicMock()
             mock_ctx.return_value.__enter__ = MagicMock(return_value=mock_session)

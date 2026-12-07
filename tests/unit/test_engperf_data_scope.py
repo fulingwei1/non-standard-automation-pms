@@ -71,10 +71,10 @@ class TestApplyDataScopeEngPerf:
 
     # ---- ALL 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_all_scope_returns_unfiltered_query(self, mock_get_scopes):
         """ALL 范围：返回原始查询，不做过滤"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.ALL.value}
         user = _make_user(user_id=1)
@@ -89,10 +89,10 @@ class TestApplyDataScopeEngPerf:
 
     # ---- OWN 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_own_scope_filters_by_owner(self, mock_get_scopes):
         """OWN 范围：只能看到自己的数据（通过 created_by 字段过滤）"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.OWN.value}
         user = _make_user(user_id=42)
@@ -107,11 +107,11 @@ class TestApplyDataScopeEngPerf:
 
     # ---- DEPARTMENT 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_department_scope_filters_by_dept(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围：只能看到本部门及子部门的数据"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.DEPARTMENT.value}
         mock_get_orgs.return_value = [10, 11, 12]  # 部门10及子部门11、12
@@ -125,11 +125,11 @@ class TestApplyDataScopeEngPerf:
         query.filter.assert_called()
         mock_get_orgs.assert_called_once_with(self.db, 1, ScopeType.DEPARTMENT.value)
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_department_scope_empty_orgs_returns_empty(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围：无关联组织单元时返回空结果"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.DEPARTMENT.value}
         mock_get_orgs.return_value = []  # 用户无关联组织
@@ -145,10 +145,10 @@ class TestApplyDataScopeEngPerf:
 
     # ---- 超级管理员 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_superuser_skips_scope_filter(self, mock_get_scopes):
         """超级管理员跳过数据权限过滤，返回原始查询"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         user = _make_user(user_id=99, is_superuser=True)
         query, _ = _make_query_with_model()
@@ -162,10 +162,10 @@ class TestApplyDataScopeEngPerf:
 
     # ---- 默认 scope 回退 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_no_scope_configured_defaults_to_own(self, mock_get_scopes):
         """未配置 engineer_performance 资源范围时，默认回退到 OWN"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         # 返回空字典，没有 engineer_performance 的配置
         mock_get_scopes.return_value = {}
@@ -181,10 +181,10 @@ class TestApplyDataScopeEngPerf:
 
     # ---- 异常 fail-closed ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_exception_returns_empty_result(self, mock_get_scopes):
         """权限查询异常时 fail-closed，返回空结果"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.side_effect = RuntimeError("DB down")
         user = _make_user(user_id=1)
@@ -210,10 +210,10 @@ class TestCanAccessDataEngPerf:
 
     # ---- OWN 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_own_scope_can_access_self(self, mock_get_scopes):
         """OWN 范围：可以访问自己的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.OWN.value}
         user = _make_user(user_id=5)
@@ -225,10 +225,10 @@ class TestCanAccessDataEngPerf:
         )
         assert result is True
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_own_scope_cannot_access_others(self, mock_get_scopes):
         """OWN 范围：不能访问他人的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.OWN.value}
         user = _make_user(user_id=5)
@@ -242,11 +242,11 @@ class TestCanAccessDataEngPerf:
 
     # ---- DEPARTMENT 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_dept_scope_can_access_same_dept(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围：可以访问同部门成员的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.DEPARTMENT.value}
         mock_get_orgs.return_value = [10, 11]
@@ -259,11 +259,11 @@ class TestCanAccessDataEngPerf:
         )
         assert result is True
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_dept_scope_cannot_access_other_dept(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围：不能访问其他部门的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.DEPARTMENT.value}
         mock_get_orgs.return_value = [10, 11]  # 只能访问部门10和11
@@ -276,11 +276,11 @@ class TestCanAccessDataEngPerf:
         )
         assert result is False
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_dept_scope_can_access_sub_dept(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围：可以访问子部门的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.DEPARTMENT.value}
         mock_get_orgs.return_value = [10, 11, 12]  # 10是父部门，11、12是子部门
@@ -295,10 +295,10 @@ class TestCanAccessDataEngPerf:
 
     # ---- ALL 范围 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_all_scope_can_access_any(self, mock_get_scopes):
         """ALL 范围：可以访问任何人的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: ScopeType.ALL.value}
         user = _make_user(user_id=1)
@@ -312,10 +312,10 @@ class TestCanAccessDataEngPerf:
 
     # ---- 超级管理员 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_superuser_can_access_any(self, mock_get_scopes):
         """超级管理员可以访问任何人的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         user = _make_user(user_id=99, is_superuser=True)
         data = _make_perf_result(user_id=888, department_id=50)
@@ -329,10 +329,10 @@ class TestCanAccessDataEngPerf:
 
     # ---- 异常 fail-closed ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_exception_denies_access(self, mock_get_scopes):
         """权限查询异常时 fail-closed，拒绝访问"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.side_effect = RuntimeError("DB down")
         user = _make_user(user_id=1)
@@ -346,10 +346,10 @@ class TestCanAccessDataEngPerf:
 
     # ---- 未配置默认回退 ----
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_no_scope_defaults_to_own_denies_other(self, mock_get_scopes):
         """未配置范围时默认 OWN，拒绝访问他人数据"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {}  # 没有配置 engineer_performance
         user = _make_user(user_id=5)
@@ -401,10 +401,10 @@ class TestEngPerfScopeScenarios:
     def setup_method(self):
         self.db = MagicMock()
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_engineer_cannot_view_colleague_detail(self, mock_get_scopes):
         """普通工程师(OWN)不能查看同事的绩效详情"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "OWN"}
         engineer = _make_user(user_id=10, department_id=5)
@@ -415,10 +415,10 @@ class TestEngPerfScopeScenarios:
             owner_field="created_by",
         ) is False
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_engineer_can_view_own_detail(self, mock_get_scopes):
         """普通工程师(OWN)可以查看自己的绩效详情"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "OWN"}
         engineer = _make_user(user_id=10, department_id=5)
@@ -429,11 +429,11 @@ class TestEngPerfScopeScenarios:
             owner_field="created_by",
         ) is True
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_manager_can_view_dept_member(self, mock_get_scopes, mock_get_orgs):
         """部门经理(DEPARTMENT)可以查看本部门工程师的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "DEPARTMENT"}
         mock_get_orgs.return_value = [5, 6]  # 部门5和子部门6
@@ -445,11 +445,11 @@ class TestEngPerfScopeScenarios:
             org_field="department_id",
         ) is True
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_manager_cannot_view_other_dept(self, mock_get_scopes, mock_get_orgs):
         """部门经理(DEPARTMENT)不能查看其他部门工程师的绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "DEPARTMENT"}
         mock_get_orgs.return_value = [5, 6]
@@ -461,10 +461,10 @@ class TestEngPerfScopeScenarios:
             org_field="department_id",
         ) is False
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_hr_admin_can_view_all(self, mock_get_scopes):
         """HR/管理员(ALL)可以查看全公司绩效"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "ALL"}
         hr = _make_user(user_id=100, department_id=1)
@@ -475,11 +475,11 @@ class TestEngPerfScopeScenarios:
             owner_field="created_by",
         ) is True
 
-    @patch("app.services.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.DataScopeServiceEnhanced.get_accessible_org_units")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_ranking_query_filtered_by_dept_scope(self, mock_get_scopes, mock_get_orgs):
         """DEPARTMENT 范围下排行榜查询只包含本部门数据"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "DEPARTMENT"}
         mock_get_orgs.return_value = [5]
@@ -493,10 +493,10 @@ class TestEngPerfScopeScenarios:
         # 应该对 query 调用 filter
         query.filter.assert_called()
 
-    @patch("app.services.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
+    @patch("app.services.data_scope.data_scope_service_enhanced.PermissionService.get_user_data_scopes")
     def test_ranking_query_unfiltered_for_all_scope(self, mock_get_scopes):
         """ALL 范围下排行榜查询不过滤"""
-        from app.services.data_scope_service_enhanced import DataScopeServiceEnhanced
+        from app.services.data_scope.data_scope_service_enhanced import DataScopeServiceEnhanced
 
         mock_get_scopes.return_value = {RESOURCE_TYPE: "ALL"}
         hr = _make_user(user_id=100)

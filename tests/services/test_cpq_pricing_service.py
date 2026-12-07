@@ -10,7 +10,7 @@ import pytest
 class TestCpqPricingService:
 
     def _make_service(self, rule_set=None, version=None):
-        from app.services.cpq_pricing_service import CpqPricingService
+        from app.modules.presale.services.cpq_pricing_service import CpqPricingService
 
         db = MagicMock()
         if rule_set is not None:

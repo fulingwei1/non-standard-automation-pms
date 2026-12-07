@@ -46,6 +46,7 @@ def create_mock_event(event_id=1, event_title="测试事件", status="OPEN", **k
     event.responsible_user_id = kwargs.get("responsible_user_id", None)
     event.responsible_dept = kwargs.get("responsible_dept", None)
     event.reported_by = kwargs.get("reported_by", None)
+    event.discovered_by = kwargs.get("discovered_by", None)
     event.created_by = kwargs.get("created_by", None)
     event.project = kwargs.get("project", None)
     return event
@@ -93,7 +94,6 @@ class TestExceptionEventsService(unittest.TestCase):
         self.assertEqual(result.page_size, 20)
         self.assertEqual(len(result.items), 3)
 
-    @unittest.expectedFailure
     def test_get_exception_events_with_filters(self):
         """测试带筛选条件的列表查询（预期失败 - joinedload不存在的关系）"""
         query_mock = MagicMock()
@@ -116,7 +116,6 @@ class TestExceptionEventsService(unittest.TestCase):
         # 验证filter被调用了4次
         self.assertEqual(query_mock.filter.call_count, 4)
 
-    @unittest.expectedFailure
     def test_get_exception_events_with_keyword(self):
         """测试关键词搜索（预期失败 - joinedload不存在的关系）"""
         query_mock = MagicMock()
@@ -166,12 +165,11 @@ class TestExceptionEventsService(unittest.TestCase):
     # 由于服务代码使用 title/description 而模型使用 event_title/event_description
     # 这些测试会失败，标记为预期失败
 
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.alert.exception_events_service.save_obj")
     @patch.object(ExceptionEventsService, "_auto_assign_handler")
     @patch.object(ExceptionEventsService, "_send_exception_notification")
-    @unittest.expectedFailure
     def test_create_exception_event_basic(self, mock_notify, mock_auto_assign, mock_save):
-        """测试创建异常事件（预期失败 - 字段名不匹配）"""
+        """测试创建异常事件"""
         event_data = ExceptionEventCreate(
             source_type="manual",
             event_type="quality_issue",
@@ -181,8 +179,12 @@ class TestExceptionEventsService(unittest.TestCase):
             project_id=1,
         )
 
-        # 这个测试会失败，因为服务代码使用 title 而非 event_title
         result = self.service.create_exception_event(event_data, self.current_user)
+
+        self.assertEqual(result.status, "OPEN")
+        self.assertEqual(result.event_title, "新异常")
+        self.assertEqual(result.created_by, 1)
+        mock_save.assert_called_once()
 
     # ========== update_exception_event() 测试 ==========
 
@@ -202,7 +204,7 @@ class TestExceptionEventsService(unittest.TestCase):
 
         self.assertIsNotNone(result)
         self.assertEqual(result.severity, "high")
-        self.assertEqual(result.updated_by, 1)
+        self.assertIsNotNone(result.updated_at)
         self.db_mock.commit.assert_called_once()
 
     def test_update_exception_event_not_found(self):
@@ -222,10 +224,9 @@ class TestExceptionEventsService(unittest.TestCase):
 
     # ========== resolve_exception_event() 测试 ==========
 
-    @unittest.expectedFailure
     @patch.object(ExceptionEventsService, "_send_exception_notification")
     def test_resolve_exception_event_success(self, mock_notify):
-        """测试解决异常事件（预期失败 - joinedload不存在的关系）"""
+        """测试解决异常事件"""
         existing_event = create_mock_event(1, "待解决事件", "OPEN")
 
         query_mock = MagicMock()
@@ -241,13 +242,14 @@ class TestExceptionEventsService(unittest.TestCase):
         result = self.service.resolve_exception_event(1, resolve_data, self.current_user)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.status, "resolved")
+        self.assertEqual(result.status, "RESOLVED")
         self.assertEqual(result.resolved_by, 1)
+        self.assertEqual(result.solution, "修复方案A")
         self.db_mock.commit.assert_called_once()
 
     def test_resolve_exception_event_already_resolved(self):
         """测试解决已解决的事件（预期失败 - joinedload不存在的关系）"""
-        existing_event = create_mock_event(1, "已解决", "resolved")
+        existing_event = create_mock_event(1, "已解决", "RESOLVED")
 
         query_mock = MagicMock()
         self.db_mock.query.return_value = query_mock
@@ -264,10 +266,9 @@ class TestExceptionEventsService(unittest.TestCase):
 
     # ========== verify_exception_event() 测试 ==========
 
-    @unittest.expectedFailure
     def test_verify_exception_event_success_verified(self):
-        """测试验证异常事件（预期失败 - joinedload不存在的关系）"""
-        existing_event = create_mock_event(1, "已解决", "resolved")
+        """测试验证异常事件（通过）"""
+        existing_event = create_mock_event(1, "已解决", "RESOLVED")
 
         query_mock = MagicMock()
         self.db_mock.query.return_value = query_mock
@@ -280,13 +281,12 @@ class TestExceptionEventsService(unittest.TestCase):
         result = self.service.verify_exception_event(1, verify_data, self.current_user)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.status, "verified")
+        self.assertEqual(result.status, "VERIFIED")
         self.assertEqual(result.verified_by, 1)
 
-    @unittest.expectedFailure
     def test_verify_exception_event_success_reopened(self):
-        """测试验证异常事件（预期失败 - joinedload不存在的关系）"""
-        existing_event = create_mock_event(1, "已解决", "resolved")
+        """测试验证异常事件（退回重开）"""
+        existing_event = create_mock_event(1, "已解决", "RESOLVED")
 
         query_mock = MagicMock()
         self.db_mock.query.return_value = query_mock
@@ -298,7 +298,7 @@ class TestExceptionEventsService(unittest.TestCase):
 
         result = self.service.verify_exception_event(1, verify_data, self.current_user)
 
-        self.assertEqual(result.status, "reopened")
+        self.assertEqual(result.status, "REOPENED")
 
     def test_verify_exception_event_not_resolved(self):
         """测试验证未解决的事件（预期失败 - joinedload不存在的关系）"""
@@ -319,10 +319,9 @@ class TestExceptionEventsService(unittest.TestCase):
 
     # ========== escalate_exception_event() 测试 ==========
 
-    @unittest.expectedFailure
     @patch.object(ExceptionEventsService, "_send_escalation_notification")
     def test_escalate_exception_event_success(self, mock_notify):
-        """测试升级异常事件（预期失败 - joinedload不存在的关系）"""
+        """测试升级异常事件"""
         existing_event = create_mock_event(1, "需要升级", "OPEN")
 
         query_mock = MagicMock()
@@ -340,16 +339,16 @@ class TestExceptionEventsService(unittest.TestCase):
         result = self.service.escalate_exception_event(1, escalation_data, self.current_user)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.status, "escalated")
+        self.assertEqual(result.status, "ESCALATED")
+        self.assertEqual(result.responsible_user_id, 5)
         self.db_mock.add.assert_called_once()
         self.db_mock.commit.assert_called_once()
 
     # ========== create_exception_from_issue() 测试 ==========
 
-    @patch("app.utils.db_helpers.save_obj")
-    @unittest.expectedFailure
+    @patch("app.services.alert.exception_events_service.save_obj")
     def test_create_exception_from_issue_success(self, mock_save):
-        """测试从问题创建异常事件（预期失败 - 字段名不匹配）"""
+        """测试从问题创建异常事件"""
         issue = MagicMock(spec=Issue)
         issue.id = 10
         issue.title = "质量问题"
@@ -455,8 +454,8 @@ class TestExceptionEventsService(unittest.TestCase):
 
     # ========== _send_exception_notification() 测试 ==========
 
-    @patch("app.services.channel_handlers.base.NotificationRequest")
-    @patch("app.services.unified_notification_service.get_notification_service")
+    @patch("app.services.alert.exception_events_service.NotificationRequest")
+    @patch("app.services.alert.exception_events_service.get_notification_service")
     def test_send_exception_notification_created(self, mock_get_service, mock_request_class):
         """测试发送异常事件通知（创建）"""
         mock_service = MagicMock()
@@ -465,14 +464,14 @@ class TestExceptionEventsService(unittest.TestCase):
 
         event = create_mock_event(1, "新事件", severity="high")
         event.responsible_user_id = 10
-        event.reported_by = 1
+        event.discovered_by = 1
 
         self.service._send_exception_notification(event, "created")
 
         # 应该调用了通知服务
         self.assertGreaterEqual(mock_service.send_notification.call_count, 1)
 
-    @patch("app.services.unified_notification_service.get_notification_service")
+    @patch("app.services.alert.exception_events_service.get_notification_service")
     def test_send_exception_notification_exception(self, mock_get_service):
         """测试发送通知异常（不应影响主流程）"""
         mock_get_service.side_effect = Exception("Notification service error")
@@ -487,8 +486,8 @@ class TestExceptionEventsService(unittest.TestCase):
 
     # ========== _send_escalation_notification() 测试 ==========
 
-    @patch("app.services.channel_handlers.base.NotificationRequest")
-    @patch("app.services.unified_notification_service.get_notification_service")
+    @patch("app.services.alert.exception_events_service.NotificationRequest")
+    @patch("app.services.alert.exception_events_service.get_notification_service")
     def test_send_escalation_notification_success(self, mock_get_service, mock_request_class):
         """测试发送升级通知（成功）"""
         mock_service = MagicMock()

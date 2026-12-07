@@ -49,10 +49,11 @@ def _make_event(**kwargs):
     ev.event_type = kwargs.get("event_type", "equipment_failure")
     ev.severity = kwargs.get("severity", "high")
     ev.project_id = kwargs.get("project_id", 5)
-    ev.status = kwargs.get("status", "pending")
+    ev.status = kwargs.get("status", "OPEN")
     ev.responsible_user_id = kwargs.get("responsible_user_id", None)
     ev.responsible_dept = kwargs.get("responsible_dept", None)
     ev.reported_by = kwargs.get("reported_by", 1)
+    ev.discovered_by = kwargs.get("discovered_by", 1)
     ev.created_by = kwargs.get("created_by", 1)
     ev.updated_by = kwargs.get("updated_by", None)
     ev.resolved_by = kwargs.get("resolved_by", None)
@@ -105,16 +106,14 @@ class TestCreateExceptionEvent:
     def test_creates_event_and_calls_auto_assign(self, service, mock_db):
         from app.schemas.alert import ExceptionEventCreate
 
-        event_data = MagicMock(spec=ExceptionEventCreate)
-        event_data.title = "设备故障"
-        event_data.description = "描述"
-        event_data.event_type = "equipment_failure"
-        event_data.severity = "high"
-        event_data.project_id = 1
-        event_data.occurred_at = None
-        event_data.location = None
-        event_data.impact_assessment = None
-        event_data.immediate_actions = None
+        event_data = ExceptionEventCreate(
+            source_type="manual",
+            event_type="equipment_failure",
+            severity="high",
+            event_title="设备故障",
+            event_description="描述",
+            project_id=1,
+        )
         current_user = _make_user()
 
         with (
@@ -126,20 +125,20 @@ class TestCreateExceptionEvent:
         mock_save.assert_called_once()
         mock_assign.assert_called_once()
         mock_notify.assert_called_once()
+        assert result.status == "OPEN"
+        assert result.created_by == 1
+        assert result.event_no.startswith("EX")
 
-    def test_sets_occurred_at_to_now_when_none(self, service, mock_db):
+    def test_sets_discovered_at_to_now(self, service, mock_db):
         from app.schemas.alert import ExceptionEventCreate
 
-        event_data = MagicMock(spec=ExceptionEventCreate)
-        event_data.title = "事件"
-        event_data.description = ""
-        event_data.event_type = "safety"
-        event_data.severity = "medium"
-        event_data.project_id = None
-        event_data.occurred_at = None
-        event_data.location = None
-        event_data.impact_assessment = None
-        event_data.immediate_actions = None
+        event_data = ExceptionEventCreate(
+            source_type="manual",
+            event_type="safety",
+            severity="medium",
+            event_title="事件",
+            event_description="",
+        )
         current_user = _make_user()
 
         with (
@@ -148,8 +147,8 @@ class TestCreateExceptionEvent:
             patch.object(service, "_send_exception_notification"),
         ):
             result = service.create_exception_event(event_data, current_user)
-        # verify the ExceptionEvent was created with reported_by set
-        assert result is not None
+        assert result.discovered_at is not None
+        assert result.discovered_by == 1
 
 
 # ---------------------------------------------------------------------------
@@ -167,16 +166,15 @@ class TestUpdateExceptionEvent:
         from app.schemas.alert import ExceptionEventUpdate
 
         ev = _make_event()
-        ev.status = "pending"
-        event_data = MagicMock(spec=ExceptionEventUpdate)
-        event_data.dict.return_value = {"title": "新标题", "severity": "critical"}
+        ev.status = "OPEN"
+        event_data = ExceptionEventUpdate(event_title="新标题", severity="critical")
         current_user = _make_user(2)
 
         with patch.object(service, "get_exception_event", return_value=ev):
-            mock_db.refresh.return_value = None
             result = service.update_exception_event(1, event_data, current_user)
         mock_db.commit.assert_called()
-        assert ev.updated_by == 2
+        assert ev.event_title == "新标题"
+        assert ev.severity == "critical"
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +191,7 @@ class TestResolveExceptionEvent:
     def test_raises_when_already_resolved(self, service, mock_db):
         from fastapi import HTTPException
 
-        ev = _make_event(status="resolved")
+        ev = _make_event(status="RESOLVED")
         with patch.object(service, "get_exception_event", return_value=ev):
             with pytest.raises(HTTPException) as exc_info:
                 service.resolve_exception_event(1, MagicMock(), _make_user())
@@ -202,21 +200,22 @@ class TestResolveExceptionEvent:
     def test_resolves_event_successfully(self, service, mock_db):
         from app.schemas.alert import ExceptionEventResolve
 
-        ev = _make_event(status="pending")
-        resolve_data = MagicMock(spec=ExceptionEventResolve)
-        resolve_data.resolution_method = "重启设备"
-        resolve_data.resolution_note = "已重启"
-        resolve_data.preventive_measures = "加强维护"
+        ev = _make_event(status="OPEN")
+        resolve_data = ExceptionEventResolve(
+            solution="重启设备",
+            resolution_note="已重启",
+            preventive_measures="加强维护",
+        )
         current_user = _make_user(3)
 
         with (
             patch.object(service, "get_exception_event", return_value=ev),
             patch.object(service, "_send_exception_notification") as mock_notify,
         ):
-            mock_db.refresh.return_value = None
             result = service.resolve_exception_event(1, resolve_data, current_user)
-        assert ev.status == "resolved"
+        assert ev.status == "RESOLVED"
         assert ev.resolved_by == 3
+        assert ev.solution == "重启设备"
         mock_notify.assert_called_once_with(ev, "resolved")
 
 
@@ -234,38 +233,33 @@ class TestVerifyExceptionEvent:
     def test_raises_when_not_resolved(self, service, mock_db):
         from fastapi import HTTPException
 
-        ev = _make_event(status="pending")
+        ev = _make_event(status="OPEN")
         with patch.object(service, "get_exception_event", return_value=ev):
             with pytest.raises(HTTPException) as exc_info:
                 service.verify_exception_event(1, MagicMock(), _make_user())
         assert exc_info.value.status_code == 400
 
-    def test_sets_verified_when_is_verified_true(self, service, mock_db):
+    def test_sets_verified_when_result_is_verified(self, service, mock_db):
         from app.schemas.alert import ExceptionEventVerify
 
-        ev = _make_event(status="resolved")
-        verify_data = MagicMock(spec=ExceptionEventVerify)
-        verify_data.is_verified = True
-        verify_data.verification_note = "验证通过"
+        ev = _make_event(status="RESOLVED")
+        verify_data = ExceptionEventVerify(verification_result="VERIFIED", note="验证通过")
 
         with patch.object(service, "get_exception_event", return_value=ev):
-            mock_db.refresh.return_value = None
-            result = service.verify_exception_event(1, verify_data, _make_user(4))
-        assert ev.status == "verified"
+            service.verify_exception_event(1, verify_data, _make_user(4))
+        assert ev.status == "VERIFIED"
         assert ev.verified_by == 4
+        assert ev.verification_result == "VERIFIED"
 
-    def test_sets_reopened_when_not_verified(self, service, mock_db):
+    def test_sets_reopened_when_result_is_rejected(self, service, mock_db):
         from app.schemas.alert import ExceptionEventVerify
 
-        ev = _make_event(status="resolved")
-        verify_data = MagicMock(spec=ExceptionEventVerify)
-        verify_data.is_verified = False
-        verify_data.verification_note = "不通过"
+        ev = _make_event(status="RESOLVED")
+        verify_data = ExceptionEventVerify(verification_result="REJECTED", note="不通过")
 
         with patch.object(service, "get_exception_event", return_value=ev):
-            mock_db.refresh.return_value = None
             service.verify_exception_event(1, verify_data, _make_user())
-        assert ev.status == "reopened"
+        assert ev.status == "REOPENED"
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +292,7 @@ class TestEscalateExceptionEvent:
         assert result is None
 
     def test_escalates_event_and_sends_notification(self, service, mock_db):
-        ev = _make_event(status="pending")
+        ev = _make_event(status="OPEN")
         escalation_data = {
             "escalation_level": 2,
             "escalated_to": 10,
@@ -310,8 +304,8 @@ class TestEscalateExceptionEvent:
         ):
             mock_db.refresh.return_value = None
             result = service.escalate_exception_event(1, escalation_data, _make_user())
-        assert ev.status == "escalated"
-        assert ev.assigned_to == 10
+        assert ev.status == "ESCALATED"
+        assert ev.responsible_user_id == 10
         mock_notify.assert_called_once()
 
 
@@ -439,7 +433,7 @@ class TestSendExceptionNotification:
     def test_does_not_send_when_no_recipients(self, service, mock_db):
         ev = _make_event()
         ev.responsible_user_id = None
-        ev.reported_by = None
+        ev.discovered_by = None
         ev.created_by = None
         mock_notif_service = MagicMock()
         with patch(

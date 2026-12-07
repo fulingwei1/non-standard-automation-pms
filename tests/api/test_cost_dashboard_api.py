@@ -315,7 +315,7 @@ class TestCacheAPI:
         mock_auth.return_value = mock_user
         headers = {"Authorization": f"Bearer {admin_token}"} if admin_token else {"Authorization": "Bearer test_token"}
 
-        with patch("app.services.dashboard_cache_service.get_cache_service") as mock_cache:
+        with patch("app.services.dashboard.dashboard_cache_service.get_cache_service") as mock_cache:
             mock_cache_instance = MagicMock()
             mock_cache_instance.clear_pattern.return_value = 5
             mock_cache.return_value = mock_cache_instance
@@ -333,7 +333,7 @@ class TestCacheAPI:
         mock_auth.return_value = mock_user
         headers = {"Authorization": f"Bearer {admin_token}"} if admin_token else {"Authorization": "Bearer test_token"}
 
-        with patch("app.services.dashboard_cache_service.get_cache_service") as mock_cache:
+        with patch("app.services.dashboard.dashboard_cache_service.get_cache_service") as mock_cache:
             mock_cache_instance = MagicMock()
             mock_cache_instance.clear_pattern.return_value = 3
             mock_cache.return_value = mock_cache_instance
@@ -355,7 +355,7 @@ class TestForceRefresh:
         mock_auth.return_value = mock_user
         headers = {"Authorization": f"Bearer {admin_token}"} if admin_token else {"Authorization": "Bearer test_token"}
 
-        with patch("app.services.dashboard_cache_service.get_cache_service") as mock_cache:
+        with patch("app.services.dashboard.dashboard_cache_service.get_cache_service") as mock_cache:
             mock_cache_instance = MagicMock()
             mock_cache_instance.get_or_set.return_value = {"total_projects": 10}
             mock_cache.return_value = mock_cache_instance

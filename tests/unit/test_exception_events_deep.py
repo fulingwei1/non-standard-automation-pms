@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """深入业务逻辑测试 - 异常事件服务"""
 import pytest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from datetime import datetime, date
 
 
@@ -83,8 +83,7 @@ class TestExceptionEventsServiceBusinessLogic:
 
             service = ExceptionEventsService(mock_db)
 
-            with pytest.raises(Exception):
-                service.get_exception_event(999)
+            assert service.get_exception_event(999) is None
         except ImportError:
             pytest.skip("Module not found")
 
@@ -103,18 +102,19 @@ class TestExceptionEventsServiceBusinessLogic:
             service = ExceptionEventsService(mock_db)
 
             event_data = ExceptionEventCreate(
-                title="设备故障",
-                description="生产线设备停机",
+                source_type="manual",
+                event_title="设备故障",
+                event_description="生产线设备停机",
                 severity="HIGH",
                 event_type="EQUIPMENT",
                 project_id=1,
-                occurred_at=datetime.now()
             )
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.create_exception_event(event_data, 1)
+            result = service.create_exception_event(event_data, 1)
 
-                assert result is not None
+            assert result is not None
+            assert result.status == "OPEN"
+            assert result.event_no.startswith("EX")
         except ImportError:
             pytest.skip("Module not found")
 
@@ -135,14 +135,13 @@ class TestExceptionEventsServiceBusinessLogic:
             service = ExceptionEventsService(mock_db)
 
             update_data = ExceptionEventUpdate(
-                title="新标题",
-                description="更新描述"
+                event_title="新标题",
+                event_description="更新描述",
             )
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.update_exception_event(1, update_data)
+            result = service.update_exception_event(1, update_data, 1)
 
-                assert result.title == "新标题"
+            assert result.event_title == "新标题"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -156,7 +155,7 @@ class TestExceptionEventsServiceBusinessLogic:
 
             mock_event = MagicMock()
             mock_event.id = 1
-            mock_event.status = "OPEN"
+            mock_event.status = "RESOLVED"
 
             mock_user = MagicMock()
             mock_user.id = 1
@@ -167,14 +166,13 @@ class TestExceptionEventsServiceBusinessLogic:
             service = ExceptionEventsService(mock_db)
 
             verify_data = ExceptionEventVerify(
-                verified=True,
-                verification_comment="已确认"
+                verification_result="VERIFIED",
+                note="已确认",
             )
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.verify_exception_event(1, verify_data, 1)
+            result = service.verify_exception_event(1, verify_data, 1)
 
-                assert result.status == "VERIFIED"
+            assert result.status == "VERIFIED"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -188,22 +186,22 @@ class TestExceptionEventsServiceBusinessLogic:
 
             mock_event = MagicMock()
             mock_event.id = 1
-            mock_event.status = "VERIFIED"
+            mock_event.status = "OPEN"
 
             mock_db.query.return_value.options.return_value.filter.return_value.first.return_value = mock_event
 
             service = ExceptionEventsService(mock_db)
 
             resolve_data = ExceptionEventResolve(
-                resolution="问题已修复",
-                root_cause="设备老化",
-                preventive_action="定期维护"
+                solution="问题已修复",
+                resolution_note="设备老化",
+                preventive_measures="定期维护",
             )
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.resolve_exception_event(1, resolve_data, 1)
+            result = service.resolve_exception_event(1, resolve_data, 1)
 
-                assert result.status == "RESOLVED"
+            assert result.status == "RESOLVED"
+            assert result.solution == "问题已修复"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -222,10 +220,18 @@ class TestExceptionEventsServiceBusinessLogic:
 
             service = ExceptionEventsService(mock_db)
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.escalate_exception_event(1, 1, "需要上级关注")
+            result = service.escalate_exception_event(
+                1,
+                {
+                    "escalation_level": 1,
+                    "escalated_to": 2,
+                    "escalation_reason": "需要上级关注",
+                },
+                1,
+            )
 
-                assert result is not None
+            assert result is not None
+            assert result.status == "ESCALATED"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -281,13 +287,15 @@ class TestExceptionEventsServiceEdgeCases:
             from app.services.alert.exception_events_service import ExceptionEventsService
 
             mock_db = MagicMock()
-            mock_db.query.return_value.options.return_value.filter.return_value.count.return_value = 0
-            mock_db.query.return_value.options.return_value.filter.return_value.order_by.return_value.all.return_value = []
+            ordered_query = mock_db.query.return_value.options.return_value.order_by.return_value
+            ordered_query.count.return_value = 0
+            ordered_query.limit.return_value.all.return_value = []
 
             service = ExceptionEventsService(mock_db)
             result = service.get_exception_events()
 
             assert result.total == 0
+            assert result.items == []
         except ImportError:
             pytest.skip("Module not found")
 
@@ -303,17 +311,18 @@ class TestExceptionEventsServiceEdgeCases:
             service = ExceptionEventsService(mock_db)
 
             event_data = ExceptionEventCreate(
-                title="无项目异常",
-                description="测试",
+                source_type="manual",
+                event_title="无项目异常",
+                event_description="测试",
                 severity="LOW",
-                event_type="OTHER"
+                event_type="OTHER",
             )
 
-            with patch('app.utils.db_helpers.save_obj'):
-                result = service.create_exception_event(event_data, 1)
+            result = service.create_exception_event(event_data, 1)
 
-                # 应该能创建（即使没有项目）
-                assert result is not None
+            # 应该能创建（即使没有项目）
+            assert result is not None
+            assert result.project_id is None
         except ImportError:
             pytest.skip("Module not found")
 
@@ -332,12 +341,11 @@ class TestExceptionEventsServiceEdgeCases:
 
             service = ExceptionEventsService(mock_db)
 
-            resolve_data = ExceptionEventResolve(
-                resolution="直接解决"
-            )
+            resolve_data = ExceptionEventResolve(solution="直接解决")
 
-            # 可能需要先验证
-            with pytest.raises(Exception):
-                service.resolve_exception_event(1, resolve_data, 1)
+            # 未验证的事件也可以直接解决
+            result = service.resolve_exception_event(1, resolve_data, 1)
+
+            assert result.status == "RESOLVED"
         except ImportError:
             pytest.skip("Module not found")
