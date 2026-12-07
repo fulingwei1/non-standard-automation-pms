@@ -442,6 +442,13 @@ class TestPinyinUtils:
     def test_generate_unique_username_with_existing_set(self):
         """Test generating unique username with existing set"""
         mock_db = Mock()
+        mock_query = Mock()
+        mock_db.query.return_value = mock_query
+        mock_query.filter.return_value = mock_query
+        # 必须显式让 first() 返回 None：否则 Mock 恒为真值，
+        # generate_unique_username 的 while True 永不退出，Mock 调用记录还会持续堆积内存
+        mock_query.first.return_value = None
+
         existing_usernames = {"yaohong", "yaohong2"}
 
         with patch("app.utils.pinyin_utils.User"):
