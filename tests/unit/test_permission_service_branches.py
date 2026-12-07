@@ -10,6 +10,8 @@
 - app/core/permissions/timesheet.py - 工时权限业务逻辑
 """
 
+from datetime import date
+
 import pytest
 from unittest.mock import Mock, patch, MagicMock
 from sqlalchemy.orm import Session
@@ -23,12 +25,14 @@ from app.models.permission import (
 from app.models.organization import (
     Department,
     EmployeeOrgAssignment,
+    OrganizationUnit,
     Position,
     PositionRole,
 )
 from app.models.project import Project
 from app.models.rd_project import RdProject
 from app.models.timesheet import Timesheet
+from app.services.cache_service import CacheService
 from app.services.permission_service import PermissionService
 from app.services.permission_cache_service import (
     PermissionCacheService,
@@ -42,6 +46,20 @@ from app.core.permissions.timesheet import (
     check_bulk_timesheet_approval_permission,
     has_timesheet_approval_access,
 )
+
+
+@pytest.fixture(autouse=True)
+def reset_permission_cache():
+    """清掉权限引擎的进程级内存缓存。
+
+    每个用例都用全新的临时库，user_id 都从 1 开始；缓存键 perm:tsystem:user:1
+    会把上一个用例的权限当成当前用户的，表现为 check_any_permission /
+    get_user_permissions 拿到别人的权限。
+    （不能用 invalidate_all()：内存后端按前缀 "perm:t:" 匹配，匹配不到系统级键。）
+    """
+    CacheService._shared_memory_cache.clear()
+    yield
+    CacheService._shared_memory_cache.clear()
 
 
 # ============================================================
@@ -226,35 +244,31 @@ class TestPermissionServiceBranches:
         db_session.add(UserRole(user_id=user.id, role_id=role.id))
         db_session.flush()
 
-        # Mock 抛出异常，触发降级逻辑
-        with patch.object(
-            db_session, "query", side_effect=[SQLAlchemyError("DB Error"), Mock()]
-        ):
-            # 第一个query抛异常,第二个query是降级查询(execute)
-            with patch.object(
-                db_session,
-                "execute",
-                return_value=MagicMock(
-                    __iter__=lambda self: iter(
-                        [
-                            MagicMock(
-                                id=role.id,
-                                role_code=role.role_code,
-                                role_name=role.role_name,
-                            )
-                        ]
-                    )
-                ),
-            ):
-                roles = PermissionService.get_user_effective_roles(
-                    db_session, user.id
-                )
-                # 降级查询应该返回角色
-                assert len(roles) > 0
+        # 实现里第一次 query 是查用户本身（在 try 之外），必须放行；
+        # 第二次 query（查 UserRole）抛异常才会进入原生 SQL 降级分支。
+        original_query = db_session.query
+        call_count = {"n": 0}
 
-    # 1.10 角色继承查询失败回退分支
-    def test_get_user_permissions_inheritance_fallback(self, db_session: Session):
-        """测试角色继承查询失败时回退到简单查询"""
+        def query_side_effect(*args, **kwargs):
+            call_count["n"] += 1
+            if call_count["n"] == 1:
+                return original_query(*args, **kwargs)
+            raise SQLAlchemyError("DB Error")
+
+        with patch.object(db_session, "query", side_effect=query_side_effect):
+            roles = PermissionService.get_user_effective_roles(db_session, user.id)
+
+        # 降级查询应该返回角色
+        assert len(roles) > 0
+        assert roles[0].role_code == "TEST_ROLE"
+
+    # 1.10 权限查询失败降级分支
+    def test_get_user_permissions_db_error_degrades_to_empty(self, db_session: Session):
+        """测试权限查询失败时降级为空权限（不抛异常）
+
+        权限引擎现在只有一条 WITH RECURSIVE 查询，没有"简单查询"回退；
+        查询失败时返回空集合，由调用方按无权限处理。
+        """
         user = User(username="inherit_user", password_hash="test_hash")
         db_session.add(user)
         db_session.flush()
@@ -274,20 +288,15 @@ class TestPermissionServiceBranches:
         db_session.add(RoleApiPermission(role_id=role.id, permission_id=perm.id))
         db_session.flush()
 
-        # Mock execute 第一次抛异常(继承查询),第二次成功(简单查询)
-        original_execute = db_session.execute
-
-        def side_effect_execute(sql, *args, **kwargs):
-            sql_str = str(sql)
-            if "RECURSIVE" in sql_str:
-                raise SQLAlchemyError("Recursive query failed")
-            else:
-                return original_execute(sql, *args, **kwargs)
-
-        with patch.object(db_session, "execute", side_effect=side_effect_execute):
+        # 注意不能 patch db.execute：ORM 的 Query.first() 内部也走 Session.execute，
+        # 会连用户查询一起打断。直接让引擎的 DB 查询抛错，走它的降级分支。
+        with patch(
+            "app.core.permission_engine._load_permissions_from_db",
+            side_effect=SQLAlchemyError("Recursive query failed"),
+        ):
             permissions = PermissionService.get_user_permissions(db_session, user.id)
-            # 简单查询应该返回权限
-            assert "test:inherit" in permissions
+
+        assert permissions == []
 
     # 1.11 check_any_permission 分支
     def test_check_any_permission_granted(self, db_session: Session):
@@ -532,10 +541,20 @@ class TestPermissionServiceBranches:
         db_session.add(user)
         db_session.flush()
 
-        # 创建岗位和角色
+        # 创建组织单元、岗位和角色
+        org_unit = OrganizationUnit(
+            unit_code="ORG001",
+            unit_name="Test Org Unit",
+            unit_type="DEPARTMENT",
+        )
+        db_session.add(org_unit)
+        db_session.flush()
+
         position = Position(
             position_code="POS001",
             position_name="Test Position",
+            position_category="TECHNICAL",
+            org_unit_id=org_unit.id,
             is_active=True,
         )
         db_session.add(position)
@@ -560,6 +579,7 @@ class TestPermissionServiceBranches:
         db_session.add(
             EmployeeOrgAssignment(
                 employee_id=user.employee_id,
+                org_unit_id=org_unit.id,
                 position_id=position.id,
                 is_active=True,
             )
@@ -860,8 +880,8 @@ class TestTimesheetPermissionBranches:
         db_session.flush()
 
         project = Project(
-            code="PJ001",
-            name="Test Project",
+            project_code="PJ001",
+            project_name="Test Project",
             pm_id=user.id,
         )
         db_session.add(project)
@@ -877,8 +897,10 @@ class TestTimesheetPermissionBranches:
         db_session.flush()
 
         rd_project = RdProject(
-            project_code="RD001",
+            project_no="RD001",
             project_name="R&D Project",
+            category_type="SELF",
+            initiation_date=date(2024, 1, 1),
             project_manager_id=user.id,
         )
         db_session.add(rd_project)
@@ -951,7 +973,7 @@ class TestTimesheetPermissionBranches:
         timesheet = Timesheet(
             user_id=user.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -977,7 +999,7 @@ class TestTimesheetPermissionBranches:
         timesheet = Timesheet(
             user_id=other_user.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -996,7 +1018,7 @@ class TestTimesheetPermissionBranches:
         timesheet = Timesheet(
             user_id=user.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1014,8 +1036,8 @@ class TestTimesheetPermissionBranches:
         db_session.flush()
 
         project = Project(
-            code="PJ001",
-            name="Test Project",
+            project_code="PJ001",
+            project_name="Test Project",
             pm_id=pm.id,
         )
         db_session.add(project)
@@ -1025,7 +1047,7 @@ class TestTimesheetPermissionBranches:
             user_id=member.id,
             project_id=project.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1041,8 +1063,10 @@ class TestTimesheetPermissionBranches:
         db_session.flush()
 
         rd_project = RdProject(
-            project_code="RD001",
+            project_no="RD001",
             project_name="R&D Project",
+            category_type="SELF",
+            initiation_date=date(2024, 1, 1),
             project_manager_id=rd_pm.id,
         )
         db_session.add(rd_project)
@@ -1052,7 +1076,7 @@ class TestTimesheetPermissionBranches:
             user_id=member.id,
             rd_project_id=rd_project.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1081,7 +1105,7 @@ class TestTimesheetPermissionBranches:
             user_id=member.id,
             department_id=dept.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1096,18 +1120,21 @@ class TestTimesheetPermissionBranches:
     ):
         """测试直接上级可审批下属工时"""
         manager = User(username="manager", password_hash="test_hash")
+        db_session.add(manager)
+        db_session.flush()  # 先拿到 manager.id，否则 reporting_to 会是 None
+
         subordinate = User(
             username="subordinate",
             password_hash="test_hash",
             reporting_to=manager.id,
         )
-        db_session.add_all([manager, subordinate])
+        db_session.add(subordinate)
         db_session.flush()
 
         timesheet = Timesheet(
             user_id=subordinate.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1129,7 +1156,7 @@ class TestTimesheetPermissionBranches:
         timesheet = Timesheet(
             user_id=user2.id,
             hours=8.0,
-            work_date="2024-01-01",
+            work_date=date(2024, 1, 1),
         )
         db_session.add(timesheet)
         db_session.flush()
@@ -1152,8 +1179,8 @@ class TestTimesheetPermissionBranches:
         db_session.flush()
 
         timesheets = [
-            Timesheet(user_id=user.id, hours=8.0, work_date="2024-01-01"),
-            Timesheet(user_id=user.id, hours=8.0, work_date="2024-01-02"),
+            Timesheet(user_id=user.id, hours=8.0, work_date=date(2024, 1, 1)),
+            Timesheet(user_id=user.id, hours=8.0, work_date=date(2024, 1, 2)),
         ]
         db_session.add_all(timesheets)
         db_session.flush()
@@ -1173,16 +1200,16 @@ class TestTimesheetPermissionBranches:
         db_session.add_all([pm, user1, user2])
         db_session.flush()
 
-        project = Project(code="PJ001", name="Test Project", pm_id=pm.id)
+        project = Project(project_code="PJ001", project_name="Test Project", pm_id=pm.id)
         db_session.add(project)
         db_session.flush()
 
         timesheets = [
             Timesheet(
-                user_id=user1.id, project_id=project.id, hours=8.0, work_date="2024-01-01"
+                user_id=user1.id, project_id=project.id, hours=8.0, work_date=date(2024, 1, 1)
             ),
             Timesheet(
-                user_id=user2.id, hours=8.0, work_date="2024-01-02"
+                user_id=user2.id, hours=8.0, work_date=date(2024, 1, 2)
             ),  # 无项目关联
         ]
         db_session.add_all(timesheets)
@@ -1222,12 +1249,15 @@ class TestTimesheetPermissionBranches:
     ):
         """测试对下属有审批访问权限"""
         manager = User(username="manager", password_hash="test_hash")
+        db_session.add(manager)
+        db_session.flush()  # 先拿到 manager.id，否则 reporting_to 会是 None
+
         subordinate = User(
             username="subordinate",
             password_hash="test_hash",
             reporting_to=manager.id,
         )
-        db_session.add_all([manager, subordinate])
+        db_session.add(subordinate)
         db_session.flush()
 
         has_access = has_timesheet_approval_access(
@@ -1275,7 +1305,7 @@ class TestTimesheetPermissionBranches:
         db_session.add(pm)
         db_session.flush()
 
-        project = Project(code="PJ001", name="Test Project", pm_id=pm.id)
+        project = Project(project_code="PJ001", project_name="Test Project", pm_id=pm.id)
         db_session.add(project)
         db_session.flush()
 

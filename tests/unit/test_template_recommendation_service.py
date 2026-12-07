@@ -114,7 +114,10 @@ class TestTemplateRecommendationService:
         assert isinstance(result, list)
         assert len(result) > 0
         assert all(r["template_id"] in [test_template1.id, test_template2.id] for r in result)
-        assert all(r["match_type"] == "project_type" for r in result)
+        # 命中项目类型的模板，理由里应带出项目类型匹配
+        assert all(
+            any("项目类型匹配" in reason for reason in r["reasons"]) for r in result
+        )
 
     def test_recommend_templates_by_product_category(self, db_session, test_template1):
         """测试根据产品类别推荐"""
@@ -125,7 +128,8 @@ class TestTemplateRecommendationService:
         assert isinstance(result, list)
         assert len(result) > 0
         assert any(r["template_id"] == test_template1.id for r in result)
-        assert any(r["match_type"] == "product_category" for r in result)
+        matched = [r for r in result if r["template_id"] == test_template1.id]
+        assert any("产品类别匹配" in reason for reason in matched[0]["reasons"])
 
     def test_recommend_templates_by_industry(self, db_session, test_template1):
         """测试根据行业推荐"""
@@ -136,7 +140,8 @@ class TestTemplateRecommendationService:
         assert isinstance(result, list)
         assert len(result) > 0
         assert any(r["template_id"] == test_template1.id for r in result)
-        assert any(r["match_type"] == "industry" for r in result)
+        matched = [r for r in result if r["template_id"] == test_template1.id]
+        assert any("行业匹配" in reason for reason in matched[0]["reasons"])
 
     def test_recommend_templates_multiple_criteria(self, db_session, test_template1):
         """测试多条件推荐"""
@@ -165,7 +170,8 @@ class TestTemplateRecommendationService:
         assert isinstance(result, list)
         # 应该返回使用频率高的模板
         assert len(result) > 0
-        assert all(r["match_type"] == "usage_frequency" for r in result)
+        # 无任何命中时只剩通用推荐理由
+        assert all(r["reasons"] == ["通用模板推荐"] for r in result)
 
     def test_recommend_templates_limit(
         self, db_session, test_template1, test_template2, test_template3
@@ -208,8 +214,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 项目类型匹配"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template1, project_type="AUTOMATION", product_category=None, industry=None
+        score, _ = service._score_template(
+            test_template1,
+            project_type="AUTOMATION",
+            product_category=None,
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert score >= 40.0  # 基础分10 + 项目类型30
@@ -218,8 +230,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 产品类别匹配"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template1, project_type=None, product_category="ICT", industry=None
+        score, _ = service._score_template(
+            test_template1,
+            project_type=None,
+            product_category="ICT",
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert score >= 35.0  # 基础分10 + 产品类别25
@@ -228,11 +246,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 行业匹配"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template1,
+        score, _ = service._score_template(
+            test_template1,
             project_type=None,
             product_category=None,
             industry="ELECTRONICS",
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert score >= 30.0  # 基础分10 + 行业20
@@ -241,11 +262,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 全部匹配"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template1,
+        score, _ = service._score_template(
+            test_template1,
             project_type="AUTOMATION",
             product_category="ICT",
             industry="ELECTRONICS",
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert score >= 70.0  # 基础分10 + 项目类型30 + 产品类别25 + 行业20
@@ -254,8 +278,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 使用频率加分"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template3, project_type=None, product_category=None, industry=None
+        score, _ = service._score_template(
+            test_template3,
+            project_type=None,
+            product_category=None,
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         # 基础分10 + 使用频率加分（最高15）
@@ -266,11 +296,14 @@ class TestTemplateRecommendationService:
         """测试计算评分 - 无匹配"""
         service = TemplateRecommendationService(db_session)
 
-        score = service._calculate_score(
-            template=test_template1,
+        score, _ = service._score_template(
+            test_template1,
             project_type="NONEXISTENT",
             product_category="NONEXISTENT",
             industry="NONEXISTENT",
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         # 只有基础分10 + 使用频率加分
@@ -280,8 +313,14 @@ class TestTemplateRecommendationService:
         """测试获取推荐理由 - 项目类型"""
         service = TemplateRecommendationService(db_session)
 
-        reasons = service._get_recommendation_reasons(
-            template=test_template1, project_type="AUTOMATION", product_category=None, industry=None
+        _, reasons = service._score_template(
+            test_template1,
+            project_type="AUTOMATION",
+            product_category=None,
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert isinstance(reasons, list)
@@ -291,8 +330,14 @@ class TestTemplateRecommendationService:
         """测试获取推荐理由 - 产品类别"""
         service = TemplateRecommendationService(db_session)
 
-        reasons = service._get_recommendation_reasons(
-            template=test_template1, project_type=None, product_category="ICT", industry=None
+        _, reasons = service._score_template(
+            test_template1,
+            project_type=None,
+            product_category="ICT",
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert isinstance(reasons, list)
@@ -302,11 +347,14 @@ class TestTemplateRecommendationService:
         """测试获取推荐理由 - 行业"""
         service = TemplateRecommendationService(db_session)
 
-        reasons = service._get_recommendation_reasons(
-            template=test_template1,
+        _, reasons = service._score_template(
+            test_template1,
             project_type=None,
             product_category=None,
             industry="ELECTRONICS",
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert isinstance(reasons, list)
@@ -316,12 +364,19 @@ class TestTemplateRecommendationService:
         """测试获取推荐理由 - 使用频率"""
         service = TemplateRecommendationService(db_session)
 
-        reasons = service._get_recommendation_reasons(
-            template=test_template1, project_type=None, product_category=None, industry=None
+        _, reasons = service._score_template(
+            test_template1,
+            project_type=None,
+            product_category=None,
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert isinstance(reasons, list)
-        assert any("使用频率高" in r for r in reasons)
+        # 使用频率只加分、不产生理由；无命中时只有通用推荐理由
+        assert reasons == ["通用模板推荐"]
 
     def test_get_recommendation_reasons_no_matches(self, db_session):
         """测试获取推荐理由 - 无匹配"""
@@ -341,8 +396,14 @@ class TestTemplateRecommendationService:
 
         service = TemplateRecommendationService(db_session)
 
-        reasons = service._get_recommendation_reasons(
-            template=template, project_type=None, product_category=None, industry=None
+        _, reasons = service._score_template(
+            template,
+            project_type=None,
+            product_category=None,
+            industry=None,
+            customer=None,
+            contract_amount=None,
+            history_patterns={},
         )
 
         assert isinstance(reasons, list)
@@ -368,4 +429,5 @@ class TestTemplateRecommendationService:
         assert isinstance(result, list)
         # 应该返回使用频率高的模板
         assert len(result) > 0
-        assert all(r["match_type"] == "usage_frequency" for r in result)
+        # 无任何命中时只剩通用推荐理由
+        assert all(r["reasons"] == ["通用模板推荐"] for r in result)

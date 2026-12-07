@@ -11,7 +11,20 @@ from app.core.security import get_password_hash
 from app.models.base import get_session
 from app.models.organization import Employee
 from app.models.user import ApiPermission, Role, RoleApiPermission, User
+from app.services.cache_service import CacheService
 from app.services.permission_service import PermissionService
+
+
+@pytest.fixture(autouse=True)
+def reset_permission_cache():
+    """清掉权限引擎的进程级内存缓存。
+
+    每个用例都是新临时库、user_id 从 1 开始，缓存键 perm:tsystem:user:1 会把
+    上一个用例（或同进程其他文件）的权限当成当前用户的。
+    """
+    CacheService._shared_memory_cache.clear()
+    yield
+    CacheService._shared_memory_cache.clear()
 
 
 @pytest.fixture(scope="function")
@@ -93,26 +106,26 @@ class TestPermissionService:
         db_session.commit()
 
         result = PermissionService.check_permission(
-            db_session, test_user_with_role.id, "project:read", "PROJECT"
+            db_session, test_user_with_role.id, "project:read", test_user_with_role
         )
         assert result is True
 
     def test_check_permission_user_has_permission(self, db_session: Session, test_user_with_role):
         """测试用户有特定权限。"""
         result = PermissionService.check_permission(
-            db_session, test_user_with_role.id, "project:read", "PROJECT"
+            db_session, test_user_with_role.id, "project:read", test_user_with_role
         )
         assert result is True
 
         # 测试无权限
         result = PermissionService.check_permission(
-            db_session, test_user_with_role.id, "project:delete", "PROJECT"
+            db_session, test_user_with_role.id, "project:delete", test_user_with_role
         )
         assert result is False
 
     def test_check_permission_user_no_user(self, db_session: Session):
         """测试不存在的用户没有权限。"""
-        result = PermissionService.check_permission(db_session, 9999, "project:read", "PROJECT")
+        result = PermissionService.check_permission(db_session, 9999, "project:read")
         assert result is False
 
     def test_get_user_permissions_basic(self, db_session: Session, test_user_with_role):
@@ -147,6 +160,6 @@ class TestPermissionService:
     ):
         """测试普通用户有特定权限返回True。"""
         result = PermissionService.check_any_permission(
-            db_session, test_user_with_role.id, ["project:read"], "PROJECT"
+            db_session, test_user_with_role.id, ["project:read"], test_user_with_role
         )
         assert result is True
