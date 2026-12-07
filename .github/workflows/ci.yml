@@ -38,10 +38,11 @@ jobs:
           ruff check .
 
       # -n auto 并行；--dist loadfile 让同一文件的用例落在同一 worker，减少用例间状态污染
-      # --timeout=600 防止单个用例卡死拖垮整轮（串行实测 41 分钟仅跑到 9%）
+      # --timeout=60：实测有失控用例以约 150MB/s 无限增长内存（Mock 未配置导致 while True 死循环），
+      # 600s 足够把 16GB runner 撑爆并被托管 agent 强杀（runner shutdown signal）；60s 可在 OOM 前砍掉
       - name: Run pytest
         run: |
-          pytest tests/ -v --cov=app --cov-report=xml -n auto --dist loadfile --timeout=600
+          pytest tests/ -v --cov=app --cov-report=xml -n auto --dist loadfile --timeout=60
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
