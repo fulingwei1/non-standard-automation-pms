@@ -5301,3 +5301,25 @@
 - 关于"第二个失控用例"：修复前并行运行死在 23% 进度，而已修的 pinyin 用例在 43% 位置，说明当时另有元凶；但修复后的完整并行运行里没有任何用例触发 60s 超时，连此前必超时的 `tests/integration/test_users_api_ai.py::test_sync_from_employees` 本轮也未挂起。因此该现象**未能在修复后复现，无法确认存在第二个稳定的失控用例**；`--timeout=60` 已作为兜底，即使偶发也不会再撑爆 runner。
 - 本地复现尝试均未触发：`tests/api`+`audit_p0`+`common`+`core` 串行峰值 1.7GB；`integration`/`middleware`/`performance`/`scenarios`/`schemas`/`security`/`services` 串行峰值 1.77GB；按 xdist 方式把全量文件轮转分给 4 个并发进程（内存库各自独立、共享文件系统）内存同样稳定。本地 `.venv` 缺 pytest-timeout/psutil 等 CI 依赖，与 CI 环境不完全等价。
 - 后端整套结果（`test.yml` 串行 + redis + `--timeout=30`，1:50:47 完整跑完，未被 OOM）：`1352 failed, 18729 passed, 1456 skipped, 12 xfailed, 3 xpassed, 437 errors`。既有失败主因：sqlite `FOREIGN KEY constraint failed` / `UNIQUE constraint failed: projects.project_code` / `database is locked`、路由 404、config/email/redis 环境断言、2 个 >30s 超时（`tests/integration/test_users_api_ai.py::test_sync_from_employees` 与上述 pinyin 用例）。
+
+## 2026-12-07 维护：后端既有失败收敛（第二批）
+
+- 范围：只动测试与其直接对应的实现缺陷，不改业务语义；全仓 `ruff check .` 通过。
+- 修复内容：
+  - 误缩进类体：`tests/unit/test_number_generator_utils.py`（8 处）与 `tests/unit/test_logger.py`（3 处）把断言代码写进了局部 `class MockModel` / `class TestError` 的类体，导致 `NameError: cannot access free variable`。按 AST 定位后整体回退 4 空格缩进。
+  - 漏导入：`tests/unit/test_exception_events_deep.py` 补 `from unittest.mock import MagicMock, patch`。
+  - fixture 误用：`tests/services/test_timesheet_quality_service.py` 的 `_make_service()` 引用了不存在的 `db_session`，改为使用局部 `db`。
+  - 缺失依赖：`api/requirements.txt` 增加 `simpleeval>=1.0.2`（`kpi_collector/calculation.py` 与 `alert/rule_engine/condition_evaluator.py` 依赖）。
+  - 陈旧模块路径：批量替换 16 组 `app.services.*` 旧路径（23 个测试文件），替换前逐个 `importlib` 验证新路径可导入。
+  - `ExceptionEventsService`（`app/services/alert/exception_events_service.py`）按当前 schema 与模型重写 5 个方法：create/update/resolve/verify/escalate，状态统一为 `OPEN/RESOLVED/VERIFIED/REOPENED/ESCALATED`（与活服务 `AlertExceptionsService` 一致），异常编号改为内部生成 `EX+yymmdd+3位序号`，通知请求改为按 `NotificationRequest` 必填参数构造。同步更新 4 个测试文件。
+  - `app/utils/number_generator.py`：`get_material_category_code` 返回 None 时回退 `"OT"`，避免生成 `MAT-None-xxxxx`。
+- 该服务为死代码（无任何 API 端点或业务引用，活端点用 `exception_service.AlertExceptionsService`），按用户决定保留并修好，而非删除。
+- 修服务时发现并修掉的两个真实缺陷：
+  - `create/resolve/verify` 读取 schema 中已不存在的字段（`title` / `occurred_at` / `resolution_method` / `is_verified`），一旦调用必抛 `AttributeError`。
+  - 通知请求 `NotificationRequest()` 缺 5 个必填参数，异常被 `try/except` 吞掉，通知实际从未发出。
+- 验证（本地 `.venv`，`--tb=line`）：
+  - 本批涉及文件在 CI 上的失败数 → 本地剩余：`test_exception_events_deep` 9→0、`test_exception_events_n3` 9→0、`test_exception_events_service` 4→0、`test_number_generator_utils` 12→0、`test_logger` 4→0、`test_timesheet_quality_service` 10→0、`test_pipeline_health_service` 22→5。
+  - 23 个路径替换文件合计 CI 239 → 本地 66。
+  - 异常事件相关 5 个文件 104 用例全绿（1 个既有 xfail）。
+  - `tests/audit_p0/test_p0_11_notification_fake_success.py::test_alert_records_backlog_documented` 本地失败属环境依赖（需带积压数据的 sandbox 库），CI 上该文件 0 失败，与本次改动无关。
+- 未提交：改动仍在工作区（27+ 个文件），等待用户决定是否提交/推送。
