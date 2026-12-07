@@ -5371,4 +5371,14 @@
 - `tests/unit/test_permission_service_practical.py` 4 → 0：测试把字符串 `"PROJECT"` 当成 `check_permission` / `check_any_permission` 的第 4 个位置参数（签名里是 `user`）传，报 `'str' object has no attribute 'is_superuser'`；改成传真实 User 对象或省略，并加同样的权限缓存隔离 fixture。
 - 验证：四个文件本地全绿（59 + 31 + 22 + 6 用例）；`ruff check .` 通过；`pytest tests/unit -k permission` 与 stash 前后对比：无新增失败，其余失败（`test_role_service`、`test_roles_endpoint`、`test_pm_involvement_misc14` 等）改动前后完全一致，属既有问题。
 
+## 2026-12-07 维护：后端既有失败收敛（第六批，合同增强服务）
+
+- `tests/unit/test_contract_enhanced_n2.py` 12 → 0（31 → 43 用例），未改生产代码：
+  - `approve_contract` / `reject_contract` 已是停用入口（`app/services/sales/contract_enhanced.py:306-318` 直接 `raise ValueError("旧合同审批记录入口已下线，请使用统一审批任务ID审批")`）。7 个用例改为断言"无论旧审批记录是否存在、处于 pending / approved / rejected，都抛停用异常且不读写数据库"（`db.query` / `db.commit` 均未被调用，审批记录与合同状态不被改写），并单独断言异常文案引导到统一审批任务ID。
+  - `get_pending_approvals` 已委托 `UnifiedContractApprovalService(db).get_pending_tasks(user_id=...)`，取 `(items, total)` 的 items；测试改为 patch 该类，断言构造参数、调用参数与返回值。
+  - 条款 / 附件已委托 `ContractTermService` / `ContractAttachmentService`：包装层模块内不再有 `save_obj`（只剩 `delete_obj`，且 `delete_term` 也不再调用它）。4 个用例改为 patch 子服务类断言委托参数与返回值透传，新增两条边界：子服务返回 `None` / `False` 时包装层不提交。
+  - 顺带把方法名改成与实际断言一致（原 `test_sets_approval_to_approved` 现在断言"不得改写"，名字会误导）。
+- 验证：目标文件 43 passed；`pytest tests/unit -k contract` stash 前后对比 FAILED 26 → 14、ERROR 2 → 2，diff 只减少本文件 12 条、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过（shasum 校验一致还原）。
+- 经验：`pytest.ini` 的 `addopts` 已含 `-q`，命令里再加 `-q` 会变成 `-qq`，pytest 不再打印末尾的 `N passed` 计数行——要计数就别加 `-q`。
+
 
