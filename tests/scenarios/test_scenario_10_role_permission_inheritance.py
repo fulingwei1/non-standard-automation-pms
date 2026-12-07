@@ -1,7 +1,11 @@
 """
 场景10：角色权限继承
 
-测试角色权限的继承关系和权限传递
+测试角色权限的继承关系和权限传递。
+
+fixture 与用例一律只 flush()、不 commit()：db_session 只回滚未提交的更改，
+原实现 commit() 后 BASE_ROLE / CHILD_ROLE / READ_PROJECT 等唯一键会留到会话结束，
+第二个用例起就在 fixture 阶段撞唯一约束。
 """
 
 import pytest
@@ -24,7 +28,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add(role)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(role)
         return role
 
@@ -40,7 +44,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add(role)
-        db_session.commit()
+        db_session.flush()
         db_session.refresh(role)
         return role
 
@@ -72,7 +76,7 @@ class TestRolePermissionInheritance:
         ]
         for perm in permissions:
             db_session.add(perm)
-        db_session.commit()
+        db_session.flush()
         return permissions
 
     def test_01_basic_role_permission_assignment(
@@ -85,7 +89,7 @@ class TestRolePermissionInheritance:
             permission_id=test_permissions[0].id,
         )
         db_session.add(role_perm)
-        db_session.commit()
+        db_session.flush()
 
         # 验证权限关联
         perms = (
@@ -105,7 +109,7 @@ class TestRolePermissionInheritance:
             permission_id=test_permissions[0].id,
         )
         db_session.add(role_perm)
-        db_session.commit()
+        db_session.flush()
 
         # 获取子角色的有效权限（包括继承的）
         def get_effective_permissions(session, role_id):
@@ -149,7 +153,7 @@ class TestRolePermissionInheritance:
             permission_id=test_permissions[1].id,
         )
         db_session.add(role_perm2)
-        db_session.commit()
+        db_session.flush()
 
         # 子角色应该拥有读+编辑权限
         child_direct_perms = (
@@ -176,7 +180,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add(level2_role)
-        db_session.commit()
+        db_session.flush()
 
         level3_role = Role(
             role_code="LEVEL3_ROLE",
@@ -185,7 +189,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add(level3_role)
-        db_session.commit()
+        db_session.flush()
 
         # 各级分配不同权限
         db_session.add(
@@ -206,7 +210,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[2].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         # 三级角色应该拥有所有权限
         # 实际实现中需要递归查询继承链
@@ -224,7 +228,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[0].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         # 子角色明确禁止读权限（通过删除或标记）
         # 在实际实现中可能需要额外的字段来表示"明确拒绝"
@@ -255,7 +259,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add_all([role1, role2])
-        db_session.commit()
+        db_session.flush()
 
         # 角色A：读权限
         db_session.add(
@@ -272,7 +276,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[1].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         # 创建用户并分配两个角色
         from app.models.organization import Employee
@@ -284,7 +288,7 @@ class TestRolePermissionInheritance:
             role="ENGINEER",
         )
         db_session.add(employee)
-        db_session.commit()
+        db_session.flush()
 
         from app.core.security import get_password_hash
 
@@ -296,12 +300,12 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add(user)
-        db_session.commit()
+        db_session.flush()
 
         # 分配两个角色
         db_session.add(UserRole(user_id=user.id, role_id=role1.id))
         db_session.add(UserRole(user_id=user.id, role_id=role2.id))
-        db_session.commit()
+        db_session.flush()
 
         # 用户应该拥有两个角色的权限并集
         user_roles = db_session.query(UserRole).filter(UserRole.user_id == user.id).all()
@@ -329,7 +333,7 @@ class TestRolePermissionInheritance:
             is_active=True,
         )
         db_session.add_all([viewer_role, editor_role, admin_role])
-        db_session.commit()
+        db_session.flush()
 
         # 查看者：只读
         db_session.add(
@@ -370,7 +374,7 @@ class TestRolePermissionInheritance:
                 ),
             ]
         )
-        db_session.commit()
+        db_session.flush()
 
         # 验证权限数量
         viewer_perms = (
@@ -404,7 +408,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[0].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         initial_count = (
             db_session.query(RoleApiPermission)
@@ -420,7 +424,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[1].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         new_count = (
             db_session.query(RoleApiPermission)
@@ -434,7 +438,7 @@ class TestRolePermissionInheritance:
             RoleApiPermission.role_id == base_role.id,
             RoleApiPermission.permission_id == test_permissions[0].id,
         ).delete()
-        db_session.commit()
+        db_session.flush()
 
         final_count = (
             db_session.query(RoleApiPermission)
@@ -451,7 +455,7 @@ class TestRolePermissionInheritance:
             is_active=False,  # 非活跃
         )
         db_session.add(inactive_role)
-        db_session.commit()
+        db_session.flush()
 
         db_session.add(
             RoleApiPermission(
@@ -459,7 +463,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[0].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         # 查询活跃角色的权限（应过滤非活跃角色）
         active_role_perms = (
@@ -485,7 +489,7 @@ class TestRolePermissionInheritance:
                 permission_id=test_permissions[0].id,
             )
         )
-        db_session.commit()
+        db_session.flush()
 
         # 权限检查函数
         def has_permission(session, role_id, permission_code):
