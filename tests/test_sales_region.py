@@ -110,12 +110,28 @@ class TestSalesRegionService:
 # Fixtures
 @pytest.fixture
 def db():
-    """数据库会话 fixture"""
-    from app.models.base import get_session, init_db
+    """独立内存库会话。
 
-    init_db(database_url="sqlite:///:memory:", drop_all=True)
-    session = get_session()
+    原实现调 init_db(database_url="sqlite:///:memory:", drop_all=True)，但 get_engine() 在
+    全局引擎已存在时会直接返回旧引擎、忽略传入的 URL，于是 drop_all 把 conftest 播种的共享测试库
+    整库清空，同进程后续用例全部受影响。这里改为自建引擎与 session，不再触碰全局状态。
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.models  # noqa: F401  确保全部模型注册到 Base.metadata
+    from app.models.base import Base
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
     yield session
 
     session.close()
+    engine.dispose()

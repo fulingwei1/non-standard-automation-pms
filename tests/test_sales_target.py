@@ -21,6 +21,19 @@ from app.schemas.sales_team import SalesTeamCreate
 from app.services.sales_target_service import SalesTargetService
 from app.services.sales_team_service import SalesTeamService
 
+# 销售目标 V2 链已退役（见 docs/database/table-survival-ledger-20260705.md）：
+# sales_targets_v2 / target_breakdown_logs 已在 2026-07-05 合并进 sales_targets 并从主库删除，
+# app/models/sales/__init__.py 停止注册这两个模型，SalesTargetService 也没有任何 API 入口。
+# 另外该表本身写不进去：target_type 用 Enum(TargetTypeEnumV2) 落库的是枚举名（COMPANY），
+# 而 chk_target_type_v2 约束按小写值（company）比较，任何 INSERT 都会撞 CHECK 约束。
+pytestmark = pytest.mark.xfail(
+    reason=(
+        "销售目标 V2 链已退役（表已删、ORM 停止注册、无 API 入口），"
+        "且 chk_target_type_v2 与 Enum 落库值矛盾导致该表无法写入"
+    ),
+    strict=False,
+)
+
 
 class TestSalesTargetService:
     """销售目标服务测试"""
@@ -272,12 +285,29 @@ class TestSalesTargetStatistics:
 # Fixtures
 @pytest.fixture
 def db():
-    """数据库会话 fixture"""
-    from app.models.base import get_session, init_db
+    """独立内存库会话。
 
-    init_db(database_url="sqlite:///:memory:", drop_all=True)
-    session = get_session()
+    原实现调 init_db(database_url="sqlite:///:memory:", drop_all=True)，但 get_engine() 在
+    全局引擎已存在时会直接返回旧引擎、忽略传入的 URL，于是 drop_all 把 conftest 播种的共享测试库
+    整库清空，同进程后续用例（含本文件自身的外键引用）全部受影响。这里改为自建引擎与 session，
+    不再触碰全局状态。
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.models  # noqa: F401  确保全部模型注册到 Base.metadata
+    from app.models.base import Base
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
     yield session
 
     session.close()
+    engine.dispose()
