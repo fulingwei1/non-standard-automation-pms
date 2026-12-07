@@ -5284,3 +5284,20 @@
   - `python -m ruff check ...` 和 `python -m py_compile ...` 通过。
   - `from app.main import app` 路由加载通过，路由失败汇总 0 项。
   - 真实库复核：`ecn_approvals` / `ecn_approval_matrix` 已不存在；归档库两表各 3 行，manifest 完整；`PRAGMA foreign_key_check` 未新增问题，仍只有既有孤儿外键项。
+
+## 2026-12-07 维护：CI pytest 被中断的根因定位与修复
+
+- 现象：`ci.yml` 的 `Run pytest` 步骤反复在 4–10 分钟被中断，日志为 `The runner has received a shutdown signal` + `The operation was canceled`，job 结论是 `failure`（不是 `cancelled`）。
+- 排查结论：不是外部取消、不是并发组、不是账号配额。
+  - job 结论为 `failure` 而非 `cancelled`，且只有该步骤为 cancelled；`ci.yml` 未声明 concurrency。
+  - 仓库为 public，公开仓库 Actions 分钟数不限；计费/审计 API 无权限（404）。
+  - 在 `develop` 分支给 pytest 步骤加资源采样器（内存/磁盘/负载 + `ps` 进程明细）后确认：单个 pytest-xdist worker（execnet worker，ppid 指向 controller）RSS 从 1.45GB 涨到 13.3GB，整机 `15896/15983 MB`、可用 84MB，随后 runner 收到 SIGTERM（exit 143）。
+- 根因：`tests/unit/test_batch_utils_1.py::TestPinyinUtils::test_generate_unique_username_with_existing_set` 用未配置的 `Mock()` 当 db，`.first()` 恒为真值，`app/utils/pinyin_utils.py` 的 `generate_unique_username` 里 `while True` 永不退出，Mock 调用记录持续堆积。本地实测 25 秒涨到 3897MB（约 156MB/s）。`test.yml` 用 `--timeout=30` 能砍掉它，`ci.yml` 当时用 `--timeout=600`，两分钟就够把 16GB runner 撑爆。
+- 修复（已推 `origin/main`）：
+  - `27f436dfd` test：显式设置 `mock_query.first.return_value = None`；`TestPinyinUtils` 11 个用例全绿，峰值内存 3897MB → 290MB。
+  - `b3291a1cd` ci：`ci.yml` 的 `--timeout=600` → `--timeout=60`。
+  - `61eb61f3e` ci：`test.yml` 的 `name: CI` → `name: Backend Tests`，消除与 `ci.yml` 共用并发组 `CI-main` 互相取消的问题（README 徽章按文件路径引用，不受影响）。
+- 修复后的验证（`origin/main` run `47723754152`，4 worker 并行）：`Run pytest` **正常跑完**（42:59，结论 `failure` 而非 `cancelled`），`shutdown signal` 0 次、pytest-timeout 触发 0 次、worker 崩溃 0 次、内存异常 0 次。结果 `1354 failed, 18767 passed, 1453 skipped, 400 errors`。
+- 关于"第二个失控用例"：修复前并行运行死在 23% 进度，而已修的 pinyin 用例在 43% 位置，说明当时另有元凶；但修复后的完整并行运行里没有任何用例触发 60s 超时，连此前必超时的 `tests/integration/test_users_api_ai.py::test_sync_from_employees` 本轮也未挂起。因此该现象**未能在修复后复现，无法确认存在第二个稳定的失控用例**；`--timeout=60` 已作为兜底，即使偶发也不会再撑爆 runner。
+- 本地复现尝试均未触发：`tests/api`+`audit_p0`+`common`+`core` 串行峰值 1.7GB；`integration`/`middleware`/`performance`/`scenarios`/`schemas`/`security`/`services` 串行峰值 1.77GB；按 xdist 方式把全量文件轮转分给 4 个并发进程（内存库各自独立、共享文件系统）内存同样稳定。本地 `.venv` 缺 pytest-timeout/psutil 等 CI 依赖，与 CI 环境不完全等价。
+- 后端整套结果（`test.yml` 串行 + redis + `--timeout=30`，1:50:47 完整跑完，未被 OOM）：`1352 failed, 18729 passed, 1456 skipped, 12 xfailed, 3 xpassed, 437 errors`。既有失败主因：sqlite `FOREIGN KEY constraint failed` / `UNIQUE constraint failed: projects.project_code` / `database is locked`、路由 404、config/email/redis 环境断言、2 个 >30s 超时（`tests/integration/test_users_api_ai.py::test_sync_from_employees` 与上述 pinyin 用例）。
