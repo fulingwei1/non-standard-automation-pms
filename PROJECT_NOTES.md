@@ -5412,4 +5412,14 @@
 - 验证：目标文件 18 passed；`pytest tests/unit -k "timesheet or reminder"` stash 前后对比 21 failed → 10 failed，diff 只减少本文件 11 条、无新增；`ruff check .` 通过；隐藏 `.env.local` 模拟 CI 通过。
 - 同根因相邻失败一并修掉：`tests/unit/test_scheduled_tasks_h2.py::TestTimesheetTasksExtended::test_daily_timesheet_reminder_success_returns_count` 原先用 `sys.modules["app.services.timesheet_reminder"] = mock_reminder` 注入旧模块名，迁移后真实函数被调用、返回 0，断言 `0 == 7` 失败；改为直接 patch `app.services.timesheet.reminder.notify_timesheet_missing`。该文件 4 failed → 3 failed，剩余 3 条 `TestKitRateTasksNew`（套件率计算）与本次无关、改动前后一致。
 
+## 2026-12-07 维护：后端既有失败收敛（第十批，销售目标与销售团队/区域）
+
+- 三个文件共 27 个失败 → 0（`tests/test_sales_target.py` 11 → 11 xfailed、`tests/test_sales_team.py` 9 → 0、`tests/test_sales_region.py` 7 → 0），只改测试，未改生产代码。
+- 根因一（共享测试库被清空，三个文件同源）：三个文件的 `db` fixture 都是 `init_db(database_url="sqlite:///:memory:", drop_all=True)` + `get_session()`。但 `app/models/base.py` 的 `get_engine()` 在全局引擎已存在时直接返回旧引擎、忽略传入的 URL，于是 `drop_all=True` 实际把 conftest 播种的共享测试库整库清空——同进程里后续任何依赖播种数据的用例都会失败（用临时探针复验：单跑 `USER_COUNT=1`，先跑 `test_sales_team.py` 后 `USER_COUNT=0`）。
+  - 改为自建 `create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)` + `Base.metadata.create_all(engine)` + `sessionmaker`，不触碰全局引擎与会话工厂。
+- 根因二（销售目标 V2 链已退役）：`sales_targets_v2` / `target_breakdown_logs` 已在 2026-07-05 合并进 `sales_targets` 并从主库删除（`docs/database/table-survival-ledger-20260705.md`、`migrations/20260705_z_drop_unused_residual_tables_sqlite.sql`），`app/models/sales/__init__.py` 停止注册这两个模型，`app/services/sales_target_service.py` 在 `app/` 内没有任何 API 入口引用。11 个用例按第三批先例整体标模块级 `xfail(strict=False)` 保留，而不是删除。
+  - 顺带证实一个真实模型缺陷（未修）：`app/models/sales/target_v2.py` 里 `target_type` 用 `Enum(TargetTypeEnumV2)`，SQLAlchemy 默认落库枚举**名**（`COMPANY`），而 `chk_target_type_v2` 约束按小写**值**（`company`）比较，导致该表任何 INSERT 都报 `CHECK constraint failed: chk_target_type_v2`（`str-lower` 与 `enum-member` 两种写法都复现）。`app/models/change_request.py` 已有正确写法 `Enum(..., values_callable=lambda enum_cls: [item.value for item in enum_cls])`，`target_v2.py` 漏了。表已删、ORM 已停止注册，修它等于复活死代码，所以只记录不修。
+- 验证：三文件连跑 `17 passed, 11 xfailed`；stash 前后对比（含 `tests/unit/test_sales_target_deep.py` 与 `tests/integration/test_sales_target_management.py`）FAILED 34 → 6，diff 只减少 28 条、无新增；`ruff check .` 通过。
+- 遗留：CI 上 `tests/unit/test_sales_target_deep.py`（4 failed）与 `tests/integration/test_sales_target_management.py`（2 failed）未处理，根因与 V2 退役链相关，需单独评估。
+
 
