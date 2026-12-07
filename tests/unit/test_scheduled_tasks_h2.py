@@ -959,26 +959,24 @@ class TestTimesheetTasksExtended:
 
     def test_daily_timesheet_reminder_success_returns_count(self):
         """测试每日工时提醒成功返回 reminder_count"""
-        import sys
+        from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_reminder_task
 
-        mock_reminder = MagicMock()
-        mock_reminder.notify_timesheet_missing = MagicMock(return_value=7)
-        sys.modules["app.services.timesheet_reminder"] = mock_reminder
+        # 提醒服务已迁到 app.services.timesheet.reminder 包，直接 patch 新路径
+        with (
+            patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session") as mock_ctx,
+            patch(
+                "app.services.timesheet.reminder.notify_timesheet_missing",
+                return_value=7,
+            ),
+        ):
+            mock_session = MagicMock()
+            mock_ctx.return_value.__enter__ = MagicMock(return_value=mock_session)
+            mock_ctx.return_value.__exit__ = MagicMock(return_value=False)
 
-        try:
-            from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_reminder_task
+            result = daily_timesheet_reminder_task()
 
-            with patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session") as mock_ctx:
-                mock_session = MagicMock()
-                mock_ctx.return_value.__enter__ = MagicMock(return_value=mock_session)
-                mock_ctx.return_value.__exit__ = MagicMock(return_value=False)
-
-                result = daily_timesheet_reminder_task()
-
-            assert result["reminder_count"] == 7
-            assert "timestamp" in result
-        finally:
-            sys.modules.pop("app.services.timesheet_reminder", None)
+        assert result["reminder_count"] == 7
+        assert "timestamp" in result
 
 
 # ============================================================================

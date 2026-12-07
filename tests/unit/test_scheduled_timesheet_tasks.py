@@ -31,7 +31,7 @@ class TestDailyTimesheetReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_timesheet_missing",
+            "app.services.timesheet.reminder.notify_timesheet_missing",
             return_value=5,
         ) as mock_notify:
             from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_reminder_task
@@ -49,7 +49,7 @@ class TestDailyTimesheetReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_timesheet_missing",
+            "app.services.timesheet.reminder.notify_timesheet_missing",
             side_effect=Exception("DB error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_reminder_task
@@ -66,7 +66,7 @@ class TestDailyTimesheetReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_timesheet_missing",
+            "app.services.timesheet.reminder.notify_timesheet_missing",
             return_value=0,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_reminder_task
@@ -90,7 +90,7 @@ class TestWeeklyTimesheetReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_weekly_timesheet_missing",
+            "app.services.timesheet.reminder.notify_weekly_timesheet_missing",
             return_value=3,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import weekly_timesheet_reminder_task
@@ -106,7 +106,7 @@ class TestWeeklyTimesheetReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_weekly_timesheet_missing",
+            "app.services.timesheet.reminder.notify_weekly_timesheet_missing",
             side_effect=RuntimeError("weekly error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import weekly_timesheet_reminder_task
@@ -130,7 +130,7 @@ class TestTimesheetApprovalTimeoutReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_approval_timeout",
+            "app.services.timesheet.reminder.notify_approval_timeout",
             return_value=7,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import (
@@ -148,7 +148,7 @@ class TestTimesheetApprovalTimeoutReminderTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_approval_timeout",
+            "app.services.timesheet.reminder.notify_approval_timeout",
             side_effect=Exception("approval error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import (
@@ -174,7 +174,7 @@ class TestTimesheetSyncFailureAlertTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_sync_failure",
+            "app.services.timesheet.reminder.notify_sync_failure",
             return_value=2,
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import timesheet_sync_failure_alert_task
@@ -190,7 +190,7 @@ class TestTimesheetSyncFailureAlertTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         with patch(
-            "app.services.timesheet_reminder.notify_sync_failure",
+            "app.services.timesheet.reminder.notify_sync_failure",
             side_effect=Exception("sync error"),
         ):
             from app.utils.scheduled_tasks.timesheet_tasks import timesheet_sync_failure_alert_task
@@ -358,15 +358,15 @@ class TestTimesheetAnomalyAlertTask:
 
         with (
             patch(
-                "app.services.timesheet_reminder.anomaly_detector.TimesheetAnomalyDetector",
+                "app.services.timesheet.reminder.anomaly_detector.TimesheetAnomalyDetector",
                 return_value=mock_detector,
             ),
             patch(
-                "app.services.timesheet_reminder.notification_sender.NotificationSender",
+                "app.services.timesheet.reminder.notification_sender.NotificationSender",
                 return_value=mock_sender,
             ),
             patch(
-                "app.services.timesheet_reminder.reminder_manager.TimesheetReminderManager",
+                "app.services.timesheet.reminder.reminder_manager.TimesheetReminderManager",
                 return_value=mock_manager,
             ),
             patch(
@@ -405,15 +405,15 @@ class TestTimesheetAnomalyAlertTask:
 
         with (
             patch(
-                "app.services.timesheet_reminder.anomaly_detector.TimesheetAnomalyDetector",
+                "app.services.timesheet.reminder.anomaly_detector.TimesheetAnomalyDetector",
                 return_value=mock_detector,
             ),
             patch(
-                "app.services.timesheet_reminder.notification_sender.NotificationSender",
+                "app.services.timesheet.reminder.notification_sender.NotificationSender",
                 return_value=mock_sender,
             ),
             patch(
-                "app.services.timesheet_reminder.reminder_manager.TimesheetReminderManager",
+                "app.services.timesheet.reminder.reminder_manager.TimesheetReminderManager",
                 return_value=mock_manager,
             ),
             patch(
