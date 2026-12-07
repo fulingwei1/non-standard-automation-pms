@@ -19,6 +19,17 @@ from pydantic import ValidationError
 from app.core.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def isolated_env(monkeypatch):
+    """隔离 tests/conftest.py 注入的环境变量与本地 .env/.env.local（CI 上没有这些文件）。
+
+    用例自己用 patch.dict 显式提供所需变量，断言因此只依赖被测代码本身。
+    """
+    for key in list(os.environ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
 class TestSettingsBasicLoading:
     """测试基本配置加载"""
 

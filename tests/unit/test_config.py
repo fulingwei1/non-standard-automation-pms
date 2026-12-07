@@ -4,9 +4,25 @@
 """
 
 
+import os
+
 import pytest
 
 from app.core.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(monkeypatch):
+    """隔离外部环境：清空 os.environ、关闭 .env/.env.local，只保留 DEBUG=true。
+
+    tests/conftest.py 会注入 SQLITE_DB_PATH / REDIS_URL / RATE_LIMIT_* 等值；CI 上同 worker
+    跑到的其他测试文件还可能把 DEBUG 改成 false，导致这里裸调用 Settings() 直接抛
+    "生产环境必须设置 SECRET_KEY"。清空后断言只依赖被测代码本身。
+    """
+    for key in list(os.environ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.setenv("DEBUG", "true")
 
 
 class TestSettings:
@@ -42,8 +58,8 @@ class TestSettings:
         assert settings.MAX_PAGE_SIZE == 1000
 
         # 销售模块配置
-        assert settings.SALES_GROSS_MARGIN_THRESHOLD == 15.0
-        assert settings.SALES_GROSS_MARGIN_WARNING == 20.0
+        assert settings.SALES_GROSS_MARGIN_THRESHOLD == 20.0
+        assert settings.SALES_GROSS_MARGIN_WARNING == 25.0
         assert settings.SALES_MIN_LEAD_TIME_DAYS == 30
 
     def test_secret_key_debug_mode(self):

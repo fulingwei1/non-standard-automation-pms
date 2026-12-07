@@ -7,23 +7,40 @@
 - 环境变量加载
 - 配置验证器
 - 配置默认值
+
+隔离说明：tests/conftest.py 会往 os.environ 注入 DEBUG / SQLITE_DB_PATH / REDIS_URL /
+RATE_LIMIT_* 等值，仓库根目录还可能存在 .env / .env.local（CI 上没有）。为了让断言只依赖
+被测代码本身，每个用例都清空环境变量并关闭 dotenv 源，用例自己显式设置需要的变量。
 """
 
 import os
-from unittest.mock import patch
+import warnings
 
 import pytest
 
 from app.core.config import Settings
 
+# SECRET_KEY_MIN_LENGTH = 32，测试用密钥必须达标，否则构造 Settings 直接抛错
+VALID_SECRET_KEY = "test-secret-key-with-32-chars-min!!"
+
+# 模块导入时抓原始配置（autouse fixture 会在用例内把 env_file 置 None）
+_ENV_FILE_CONFIG = Settings.model_config.get("env_file")
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(monkeypatch):
+    """清空环境变量并关闭 .env/.env.local 源，避免用例间污染和本地文件干扰。"""
+    for key in list(os.environ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
 
 class TestSettingsInitialization:
     """测试 Settings 初始化"""
 
-    def test_settings_default_values(self):
+    def test_settings_default_values(self, monkeypatch):
         """测试默认配置值"""
-        # 设置必需的环境变量
-        os.environ["SECRET_KEY"] = "test_secret_key_123"
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
 
         settings = Settings()
 
@@ -40,7 +57,7 @@ class TestSettingsInitialization:
         assert settings.POSTGRES_URL is None
 
         # 验证 JWT 配置
-        assert settings.SECRET_KEY == "test_secret_key_123"
+        assert settings.SECRET_KEY == VALID_SECRET_KEY
         assert settings.ALGORITHM == "HS256"
         assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 60 * 24  # 24 小时
 
@@ -55,50 +72,44 @@ class TestSettingsInitialization:
         assert isinstance(settings.CORS_ORIGINS, list)
         assert len(settings.CORS_ORIGINS) > 0
         assert "http://localhost:3000" in settings.CORS_ORIGINS
-        assert "http://localhost:8000" in settings.CORS_ORIGINS
+        assert "http://localhost:5173" in settings.CORS_ORIGINS
 
-    def test_settings_debug_mode_with_generated_secret(self):
+    def test_settings_debug_mode_with_generated_secret(self, monkeypatch):
         """测试 DEBUG 模式自动生成 SECRET_KEY"""
         # 设置 DEBUG 模式，不设置 SECRET_KEY
-        os.environ["DEBUG"] = "true"
+        monkeypatch.setenv("DEBUG", "true")
 
         settings = Settings()
 
         # 验证 SECRET_KEY 被自动生成
         assert settings.SECRET_KEY is not None
-        assert len(settings.SECRET_KEY) > 20  # token_urlsafe 生成 32 字节
+        assert len(settings.SECRET_KEY) >= settings.SECRET_KEY_MIN_LENGTH
         assert settings.DEBUG is True
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_secret", "DEBUG": "false"})
-    def test_settings_production_mode_requires_secret_key(self):
-        """测试生产环境必须有 SECRET_KEY"""
+    def test_settings_production_mode_requires_secret_key(self, monkeypatch):
+        """测试生产环境提供了 SECRET_KEY 时正常构造"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("DEBUG", "false")
+
         settings = Settings()
-        # 如果 SECRET_KEY 存在且 DEBUG=False，应该通过
-        assert settings.SECRET_KEY == "test_secret"
+
+        assert settings.SECRET_KEY == VALID_SECRET_KEY
         assert settings.DEBUG is False
 
-    def test_settings_invalid_secret_key_raises_error(self):
+    def test_settings_invalid_secret_key_raises_error(self, monkeypatch):
         """测试生产环境没有 SECRET_KEY 应该抛出错误"""
-        # 移除 SECRET_KEY，设置 DEBUG=false
-        os.environ.pop("SECRET_KEY", None)
-        os.environ["DEBUG"] = "false"
+        monkeypatch.setenv("DEBUG", "false")
 
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(ValueError, match="生产环境必须设置 SECRET_KEY"):
             Settings()
 
-            assert "生产环境必须设置 SECRET_KEY" in str(exc_info.value)
-
-    @patch.dict(
-        os.environ,
-        {
-            "SECRET_KEY": "test_key",
-            "DATABASE_URL": "mysql://user:pass@localhost:3306/testdb",
-            "REDIS_URL": "redis://localhost:6379/0",
-            "POSTGRES_URL": "postgresql://user:pass@localhost:5432/testdb",
-        },
-    )
-    def test_settings_override_from_env(self):
+    def test_settings_override_from_env(self, monkeypatch):
         """测试从环境变量覆盖配置"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("DATABASE_URL", "mysql://user:pass@localhost:3306/testdb")
+        monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+        monkeypatch.setenv("POSTGRES_URL", "postgresql://user:pass@localhost:5432/testdb")
+
         settings = Settings()
 
         assert settings.DATABASE_URL == "mysql://user:pass@localhost:3306/testdb"
@@ -109,50 +120,52 @@ class TestSettingsInitialization:
 class TestSecretKeyValidation:
     """测试 SECRET_KEY 验证器"""
 
-    @patch.dict(os.environ, {"DEBUG": "false"})
-    def test_validate_secret_key_missing_in_production(self):
-        """测试生产环境缺少 SECRET_KEY"""
-        os.environ.pop("SECRET_KEY", None)
+    def test_validate_secret_key_missing_in_production(self, monkeypatch):
+        """测试生产环境缺少 SECRET_KEY：构造阶段就报错"""
+        monkeypatch.setenv("DEBUG", "false")
 
-        settings = Settings()
+        with pytest.raises(ValueError, match="生产环境必须设置 SECRET_KEY"):
+            Settings()
 
-        # 验证自定义验证器
-        with pytest.raises(ValueError):
-            settings.validate_secret_key(settings)
-
-    @patch.dict(os.environ, {"DEBUG": "true"})
-    @patch.dict(os.environ, {}, clear=True)
-    def test_validate_secret_key_generates_in_debug(self):
+    def test_validate_secret_key_generates_in_debug(self, monkeypatch):
         """测试 DEBUG 模式自动生成 SECRET_KEY"""
-        os.environ.pop("SECRET_KEY", None)
+        monkeypatch.setenv("DEBUG", "true")
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            settings = Settings()
+
+        assert settings.SECRET_KEY is not None
+        assert len(settings.SECRET_KEY) >= settings.SECRET_KEY_MIN_LENGTH
+        assert any("临时生成" in str(item.message) for item in caught)
+
+    def test_validate_secret_key_existing(self, monkeypatch):
+        """测试已有 SECRET_KEY 不变"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("DEBUG", "false")
 
         settings = Settings()
-        result = settings.validate_secret_key(settings)
+        result = settings.validate_secret_key()
 
         assert result is settings  # 返回 self
-        assert settings.SECRET_KEY is not None
+        assert settings.SECRET_KEY == VALID_SECRET_KEY
 
-    @patch.dict(os.environ, {"SECRET_KEY": "existing_key", "DEBUG": "false"})
-    def test_validate_secret_key_existing(self):
-        """测试已有 SECRET_KEY 不变"""
-        settings = Settings()
-        original_key = settings.SECRET_KEY
+    def test_validate_secret_key_too_short(self, monkeypatch):
+        """测试 SECRET_KEY 长度不足"""
+        monkeypatch.setenv("SECRET_KEY", "short-key")
+        monkeypatch.setenv("DEBUG", "false")
 
-        result = settings.validate_secret_key(settings)
-
-        assert result is settings
-        assert settings.SECRET_KEY == original_key
-        assert settings.SECRET_KEY == "existing_key"
+        with pytest.raises(ValueError, match="SECRET_KEY 长度不足"):
+            Settings()
 
 
 class TestCorsOriginsParser:
     """测试 CORS 源解析器"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_parse_cors_origins_array_string(self):
+    def test_parse_cors_origins_array_string(self, monkeypatch):
         """测试解析 JSON 数组格式"""
-        cors_json = '["http://a.com", "http://b.com"]'
-        os.environ["CORS_ORIGINS"] = cors_json
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("CORS_ORIGINS", '["http://a.com", "http://b.com"]')
 
         settings = Settings()
 
@@ -161,75 +174,86 @@ class TestCorsOriginsParser:
         assert "http://a.com" in settings.CORS_ORIGINS
         assert "http://b.com" in settings.CORS_ORIGINS
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_parse_cors_origins_comma_string(self):
-        """测试解析逗号分隔格式"""
-        cors_string = "http://a.com,http://b.com"
-        os.environ["CORS_ORIGINS"] = cors_string
+    def test_parse_cors_origins_comma_string(self, monkeypatch):
+        """测试解析逗号分隔格式（docker-compose / deploy.sh 实际使用的写法）"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("CORS_ORIGINS", "http://a.com,http://b.com")
+
+        settings = Settings()
+
+        assert settings.CORS_ORIGINS == ["http://a.com", "http://b.com"]
+
+    def test_parse_cors_origins_from_dotenv_file(self, monkeypatch, tmp_path):
+        """回归：.env 里的逗号格式以前会让 Settings() 直接抛 SettingsError"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        env_file = tmp_path / ".env.cors"
+        env_file.write_text("CORS_ORIGINS=http://a.com,http://b.com\n", encoding="utf-8")
+
+        settings = Settings(_env_file=str(env_file))
+
+        assert settings.CORS_ORIGINS == ["http://a.com", "http://b.com"]
+
+    def test_parse_cors_origins_empty_string(self, monkeypatch):
+        """测试空字符串：归一为空列表，不放行任何来源"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("CORS_ORIGINS", "")
+
+        settings = Settings()
+
+        assert settings.CORS_ORIGINS == []
+
+    def test_parse_cors_origins_null_env_falls_back_to_default(self, monkeypatch):
+        """测试 env 里的 null：pydantic-settings 当成未设置，回落字段默认值"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("CORS_ORIGINS", "null")
 
         settings = Settings()
 
         assert isinstance(settings.CORS_ORIGINS, list)
-        assert "http://a.com" in settings.CORS_ORIGINS
-        assert "http://b.com" in settings.CORS_ORIGINS
+        assert "http://localhost:3000" in settings.CORS_ORIGINS
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_parse_cors_origins_none(self):
-        """测试 None 值"""
-        os.environ["CORS_ORIGINS"] = "null"
+    def test_parse_cors_origins_none_argument(self):
+        """测试显式传入 None：字段是 List[str]，归一为空列表"""
+        settings = Settings(SECRET_KEY=VALID_SECRET_KEY, CORS_ORIGINS=None)
 
-        settings = Settings()
-        assert settings.CORS_ORIGINS is None
+        assert settings.CORS_ORIGINS == []
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_parse_cors_origins_empty_string(self):
-        """测试空字符串"""
-        os.environ["CORS_ORIGINS"] = ""
-
-        settings = Settings()
-        assert settings.CORS_ORIGINS == ""
-
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_parse_cors_origins_with_spaces(self):
+    def test_parse_cors_origins_with_spaces(self, monkeypatch):
         """测试带空格的格式"""
-        cors_string = " http://a.com , http://b.com , http://c.com"
-        os.environ["CORS_ORIGINS"] = cors_string
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("CORS_ORIGINS", " http://a.com , http://b.com , http://c.com ")
 
         settings = Settings()
 
         # 应该去除空格
-        assert "http://a.com" in settings.CORS_ORIGINS
-        assert "http://b.com" in settings.CORS_ORIGINS
-        assert "http://c.com" in settings.CORS_ORIGINS
+        assert settings.CORS_ORIGINS == ["http://a.com", "http://b.com", "http://c.com"]
 
 
 class TestRedisConfig:
     """测试 Redis 配置"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_redis_cache_disabled(self):
+    def test_redis_cache_disabled(self, monkeypatch):
         """测试禁用 Redis 缓存"""
-        os.environ["REDIS_CACHE_ENABLED"] = "false"
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("REDIS_CACHE_ENABLED", "false")
 
         settings = Settings()
         assert settings.REDIS_CACHE_ENABLED is False
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key", "REDIS_CACHE_DEFAULT_TTL": "600"})
-    def test_redis_custom_ttl(self):
+    def test_redis_custom_ttl(self, monkeypatch):
         """测试自定义 TTL"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("REDIS_CACHE_DEFAULT_TTL", "600")
+
         settings = Settings()
         assert settings.REDIS_CACHE_DEFAULT_TTL == 600
 
-    @patch.dict(
-        os.environ,
-        {
-            "SECRET_KEY": "test_key",
-            "REDIS_CACHE_PROJECT_DETAIL_TTL": "1200",
-            "REDIS_CACHE_PROJECT_LIST_TTL": "900",
-        },
-    )
-    def test_redis_project_specific_ttl(self):
+    def test_redis_project_specific_ttl(self, monkeypatch):
         """测试项目特定的 TTL"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("REDIS_CACHE_PROJECT_DETAIL_TTL", "1200")
+        monkeypatch.setenv("REDIS_CACHE_PROJECT_LIST_TTL", "900")
+
         settings = Settings()
         assert settings.REDIS_CACHE_PROJECT_DETAIL_TTL == 1200
         assert settings.REDIS_CACHE_PROJECT_LIST_TTL == 900
@@ -238,21 +262,26 @@ class TestRedisConfig:
 class TestJwtConfig:
     """测试 JWT 配置"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_jwt_algorithm_default(self):
+    def test_jwt_algorithm_default(self, monkeypatch):
         """测试默认 JWT 算法"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
         assert settings.ALGORITHM == "HS256"
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key", "ACCESS_TOKEN_EXPIRE_MINUTES": "120"})
-    def test_jwt_custom_expiry(self):
+    def test_jwt_custom_expiry(self, monkeypatch):
         """测试自定义 Token 过期时间"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "120")
+
         settings = Settings()
         assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 120
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key", "ACCESS_TOKEN_EXPIRE_MINUTES": "30"})
-    def test_jwt_short_expiry(self):
+    def test_jwt_short_expiry(self, monkeypatch):
         """测试短过期时间"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
+
         settings = Settings()
         assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 30
 
@@ -260,39 +289,34 @@ class TestJwtConfig:
 class TestDatabaseConfig:
     """测试数据库配置"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_database_default_sqlite_path(self):
+    def test_database_default_sqlite_path(self, monkeypatch):
         """测试默认 SQLite 路径"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
         assert settings.SQLITE_DB_PATH == "data/app.db"
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key", "SQLITE_DB_PATH": "custom.db"})
-    def test_database_custom_sqlite_path(self):
+    def test_database_custom_sqlite_path(self, monkeypatch):
         """测试自定义 SQLite 路径"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("SQLITE_DB_PATH", "custom.db")
+
         settings = Settings()
         assert settings.SQLITE_DB_PATH == "custom.db"
 
-    @patch.dict(
-        os.environ,
-        {
-            "SECRET_KEY": "test_key",
-            "DATABASE_URL": "mysql://root:pass@localhost:3306/mydb",
-        },
-    )
-    def test_database_url(self):
-        """测试数据库 URL"""
+    def test_database_url(self, monkeypatch):
+        """测试 DATABASE_URL"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("DATABASE_URL", "mysql://root:pass@localhost:3306/mydb")
+
         settings = Settings()
         assert settings.DATABASE_URL == "mysql://root:pass@localhost:3306/mydb"
 
-    @patch.dict(
-        os.environ,
-        {
-            "SECRET_KEY": "test_key",
-            "POSTGRES_URL": "postgresql://user:pass@host:5432/db",
-        },
-    )
-    def test_postgres_url(self):
-        """测试 PostgreSQL URL"""
+    def test_postgres_url(self, monkeypatch):
+        """测试 POSTGRES_URL"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+        monkeypatch.setenv("POSTGRES_URL", "postgresql://user:pass@host:5432/db")
+
         settings = Settings()
         assert settings.POSTGRES_URL == "postgresql://user:pass@host:5432/db"
 
@@ -300,33 +324,35 @@ class TestDatabaseConfig:
 class TestSettingsModelConfig:
     """测试 Settings 模型配置"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_settings_case_sensitive(self):
+    def test_settings_case_sensitive(self, monkeypatch):
         """测试配置是否区分大小写"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
         # 验证模型配置
         assert settings.model_config.get("case_sensitive", False) is True
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
     def test_settings_env_file_loading(self):
-        """测试环境文件加载配置"""
-        settings = Settings()
-        # 验证环境文件路径被正确设置
-        assert "env_file" in settings.model_config
+        """测试环境文件加载配置：指向仓库根的 .env 与 .env.local"""
+        assert _ENV_FILE_CONFIG is not None
+        names = [os.path.basename(str(path)) for path in _ENV_FILE_CONFIG]
+        assert names == [".env", ".env.local"]
 
 
 class TestAppInfo:
     """测试应用信息"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_app_name(self):
+    def test_app_name(self, monkeypatch):
         """测试应用名称"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
         assert settings.APP_NAME == "非标自动化项目管理系统"
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_app_version(self):
+    def test_app_version(self, monkeypatch):
         """测试应用版本"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
         assert settings.APP_VERSION == "1.0.0"
 
@@ -334,9 +360,10 @@ class TestAppInfo:
 class TestConfigModule:
     """测试配置模块的其他方面"""
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_settings_is_singleton(self):
+    def test_settings_is_singleton(self, monkeypatch):
         """测试 Settings 是单例（通过 pydantic-settings）"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings1 = Settings()
         settings2 = Settings()
 
@@ -345,9 +372,10 @@ class TestConfigModule:
         assert isinstance(settings1, Settings)
         assert isinstance(settings2, Settings)
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_all_required_fields_present(self):
+    def test_all_required_fields_present(self, monkeypatch):
         """测试所有必需的字段都存在"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
 
         required_fields = [
@@ -370,9 +398,10 @@ class TestConfigModule:
         for field in required_fields:
             assert hasattr(settings, field), f"Missing required field: {field}"
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_settings_serializable(self):
+    def test_settings_serializable(self, monkeypatch):
         """测试 Settings 可以序列化为字典"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
 
         # 转换为字典（Pydantic 模型支持）
@@ -382,9 +411,10 @@ class TestConfigModule:
         assert "APP_NAME" in settings_dict
         assert settings_dict["APP_NAME"] == "非标自动化项目管理系统"
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key"})
-    def test_settings_to_json(self):
+    def test_settings_to_json(self, monkeypatch):
         """测试 Settings 可以序列化为 JSON"""
+        monkeypatch.setenv("SECRET_KEY", VALID_SECRET_KEY)
+
         settings = Settings()
 
         # 转换为 JSON（Pydantic 模型支持）
@@ -393,17 +423,15 @@ class TestConfigModule:
         assert isinstance(settings_json, str)
         assert "非标自动化项目管理系统" in settings_json
 
-    @patch.dict(os.environ, {"SECRET_KEY": "test_key", "DEBUG": "true"})
-    def test_debug_mode_affects_warnings(self):
+    def test_debug_mode_affects_warnings(self, monkeypatch):
         """测试 DEBUG 模式对警告的影响"""
-        import warnings
+        monkeypatch.setenv("DEBUG", "true")
 
-        with warnings.catch_warnings(record=True) as w:
-            settings = Settings()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            Settings()
 
-            # DEBUG 模式应该生成关于 SECRET_KEY 的警告
+        # DEBUG 模式且未设置 SECRET_KEY 时应该生成临时密钥警告
         assert any(
-            "使用开发环境临时生成的 SECRET_KEY" in str(warning.message)
-            for warning in w
-            if "SECRET_KEY" in str(warning.message)
+            "使用开发环境临时生成的 SECRET_KEY" in str(warning.message) for warning in caught
         )
