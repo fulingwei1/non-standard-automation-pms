@@ -5322,4 +5322,9 @@
   - 23 个路径替换文件合计 CI 239 → 本地 66。
   - 异常事件相关 5 个文件 104 用例全绿（1 个既有 xfail）。
   - `tests/audit_p0/test_p0_11_notification_fake_success.py::test_alert_records_backlog_documented` 本地失败属环境依赖（需带积压数据的 sandbox 库），CI 上该文件 0 失败，与本次改动无关。
-- 未提交：改动仍在工作区（27+ 个文件），等待用户决定是否提交/推送。
+- 已推送 `origin/main`（4 个提交）：
+  - `6c982ed9c` fix：异常事件服务字段对齐与通知构造修复 + 物料编码兜底
+  - `7559f5ad6` chore：补充 simpleeval 依赖
+  - `df64a1eee` test：陈旧模块路径与误缩进修正
+  - `1055c67d7` docs：本节记录
+- `develop` 诊断分支已收尾：py-spy 抓栈运行（run `47719990732`，job `146305178401`）跑了 2 小时 15 分未结束，已手动取消（`completed/cancelled`）；远程与本地 `develop` 分支均已删除。第二个失控用例始终未复现，`ci.yml` 的 `--timeout=60` 作为兜底保留。
