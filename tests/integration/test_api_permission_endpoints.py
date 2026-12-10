@@ -997,6 +997,102 @@ class TestRoleBasedAccessControl:
                 )
 
 
+@pytest.mark.integration
+class TestProjectListCacheIsolation:
+    """项目列表缓存的调用者隔离（第十九批回归）
+
+    read_projects 只在没有任何筛选参数时走缓存，缓存键由 page / page_size / is_active
+    组成（app/api/v1/endpoints/projects/project_crud.py:151-156）。列表内容本身由
+    DataScopeService 按用户数据范围收窄、租户隔离由 TEN-02 按请求租户上下文注入，
+    两者在缓存命中时都不会重新执行——所以键里必须带调用者维度，否则首个调用者的
+    列表会被返回给其他用户、其他租户（CacheService._shared_memory_cache 是类级字典，
+    无 Redis 时同进程共享；线上走 Redis 时是跨进程共享）。
+    """
+
+    def test_project_list_cache_is_scoped_per_user_and_tenant(self, client: TestClient, db_session):
+        from app.services.cache_service import CacheService
+
+        # 缓存是进程级共享的，先清掉其他用例留下的条目，保证这条用例自洽。
+        CacheService._shared_memory_cache.clear()
+
+        tenants = []
+        for code in ("CACHE-ISO-A", "CACHE-ISO-B"):
+            tenant = db_session.query(Tenant).filter(Tenant.tenant_code == code).first()
+            if not tenant:
+                tenant = Tenant(
+                    tenant_code=code,
+                    tenant_name=f"缓存隔离租户-{code}",
+                    status="ACTIVE",
+                )
+                db_session.add(tenant)
+                db_session.flush()
+            tenants.append(tenant)
+
+        users = []
+        projects = []
+        for idx, tenant in enumerate(tenants):
+            suffix = uuid.uuid4().hex[:8]
+
+            # 非超管必须带 tenant_id（TEN-06 fail-closed），无角色时数据范围回退 OWN，
+            # 所以让每个用户同时是自己项目的 created_by / pm_id。
+            user = User(
+                username=f"cache_iso_{idx}_{suffix}",
+                password_hash=get_password_hash("iso123"),
+                real_name=f"缓存隔离用户{idx}",
+                email=f"cache_iso_{idx}_{suffix}@test.com",
+                is_active=True,
+                is_superuser=False,
+                tenant_id=tenant.id,
+            )
+            db_session.add(user)
+            db_session.flush()
+            users.append(user)
+
+            customer = Customer(
+                customer_code=f"CUST-CACHE-ISO-{suffix}",
+                customer_name="缓存隔离客户",
+                contact_person="联系人",
+                contact_phone="13800138000",
+                status="ACTIVE",
+                tenant_id=tenant.id,
+            )
+            db_session.add(customer)
+            db_session.flush()
+
+            project = Project(
+                project_code=f"PJ-CACHE-ISO-{idx}-{suffix}",
+                project_name=f"缓存隔离项目{idx}",
+                customer_id=customer.id,
+                customer_name=customer.customer_name,
+                stage="S1",
+                status="ST01",
+                health="H1",
+                tenant_id=tenant.id,
+                created_by=user.id,
+                pm_id=user.id,
+            )
+            db_session.add(project)
+            db_session.flush()
+            projects.append(project)
+
+        db_session.commit()
+
+        helper = APITestHelper(client)
+        # 不传任何筛选参数，走 read_projects 的缓存分支。
+        resp_a = helper.get("/projects", username=users[0].username, password="iso123")
+        resp_b = helper.get("/projects", username=users[1].username, password="iso123")
+
+        assert resp_a["status_code"] == 200, resp_a.get("text", "")
+        assert resp_b["status_code"] == 200, resp_b.get("text", "")
+
+        codes_a = {item.get("project_code") for item in resp_a["data"]["items"]}
+        codes_b = {item.get("project_code") for item in resp_b["data"]["items"]}
+
+        assert projects[0].project_code in codes_a
+        assert projects[1].project_code not in codes_a, "租户 A 的列表里出现了租户 B 的项目"
+        assert projects[1].project_code in codes_b
+        assert projects[0].project_code not in codes_b, "租户 B 命中了租户 A 的缓存列表"
+
 def pytest_sessionfinish(session, exitstatus):
     """测试会话结束时生成报告"""
     output_file = Path(__file__).parent.parent.parent / "api_permission_test_report.md"

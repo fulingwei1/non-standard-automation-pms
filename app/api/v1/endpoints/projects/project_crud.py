@@ -152,6 +152,16 @@ def read_projects(
                 "page": pagination.page,
                 "page_size": pagination.page_size,
                 "is_active": is_active,
+                # 缓存键必须带调用者维度：列表内容由 DataScopeService 按当前用户的数据范围
+                # 收窄、租户隔离由 TEN-02（app/core/database/tenant_scope.py）按请求租户上下文
+                # 注入，而缓存命中时这两者都不会重新执行。原来的键只有分页与 is_active，
+                # 首个调用者的列表会被返回给其他用户、其他租户（无 Redis 时走类级
+                # _shared_memory_cache，同进程共享；有 Redis 时跨进程共享）。
+                # tenant_id 取自 current_user，与 TEN-06 中间件设置的租户上下文同源
+                # （app/core/middleware/tenant_middleware.py:134-139）。
+                "user_id": current_user.id,
+                "tenant_id": current_user.tenant_id,
+                "is_superuser": bool(current_user.is_superuser),
             }
             cached_data = cache_service.get_project_list(**cache_key_params)
             if cached_data:
