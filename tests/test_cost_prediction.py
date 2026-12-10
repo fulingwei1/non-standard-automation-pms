@@ -12,6 +12,7 @@
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import uuid4
 from unittest.mock import Mock, patch
 
 import pytest
@@ -33,11 +34,36 @@ from app.services.cost.cost_prediction_service import (
 # ==================== Fixtures ====================
 
 
+@pytest.fixture(autouse=True)
+def api_tenant_context(engineer_user):
+    """让本文件写入的数据归属接口调用者（engineer 账号）的租户。
+
+    TEN-02 在 ORM 层按当前请求的 tenant_id 过滤所有带 tenant_id 的模型。测试会话
+    没有请求上下文，before_flush 不会补 tenant_id，新建行是 NULL；接口侧的 engineer
+    账号有租户，一律查不到这些行，表现为 400/404「项目不存在」。这里显式补上上下文：
+    写入侧自动填 tenant_id，读取侧与接口口径一致。
+    """
+    from app.core.middleware.tenant_middleware import (
+        set_current_tenant_id,
+        set_current_user_is_superuser,
+    )
+
+    set_current_tenant_id(engineer_user.tenant_id or 1)
+    set_current_user_is_superuser(False)
+    try:
+        yield
+    finally:
+        set_current_tenant_id(None)
+        set_current_user_is_superuser(None)
+
+
 @pytest.fixture
 def test_project(db: Session) -> Project:
     """创建测试项目"""
     project = Project(
-        project_code="TEST-COST-001",
+        # 每个用例用唯一项目编码：本文件混有 API 测试，数据必须留在共享测试库里，
+        # 不能靠回滚隔离，固定编码会让第二个用例起撞 projects.project_code 唯一约束。
+        project_code=f"TEST-COST-{uuid4().hex[:8]}",
         project_name="成本预测测试项目",
         budget_amount=Decimal("1000000.00"),
         planned_start_date=date.today() - timedelta(days=180),
@@ -81,8 +107,11 @@ def test_evm_history(db: Session, test_project: Project) -> list:
     """创建EVM历史数据"""
     history = []
 
-    # 创建6个月的历史数据，模拟CPI逐渐下降
-    base_date = date.today() - timedelta(days=150)
+    # 创建6个月的历史数据，模拟CPI逐渐下降。
+    # 起点必须早于当期 EVM（test_evm_data 用 date.today()）至少一个月：
+    # earned_value_data 上有 (project_id, period_type, period_date) 唯一约束，
+    # 历史最后一条若也落在今天，就会与当期数据撞约束。
+    base_date = date.today() - timedelta(days=180)
     cpi_values = [1.05, 1.02, 0.98, 0.95, 0.92, 0.9375]
 
     for i in range(6):
@@ -145,7 +174,7 @@ class TestCostPredictionModel:
         db.refresh(prediction)
 
         assert prediction.id is not None
-        assert prediction.project_code == "TEST-COST-001"
+        assert prediction.project_code == test_project.project_code
         assert prediction.predicted_eac == Decimal("1066667.00")
         assert prediction.risk_level == "MEDIUM"
 
@@ -511,7 +540,7 @@ class TestCostPredictionAPI:
     ):
         """测试创建预测API"""
         response = client.post(
-            "/api/v1/projects/costs/predictions",
+            f"/api/v1/projects/{test_project.id}/costs/predictions",
             json={
                 "project_id": test_project.id,
                 "prediction_version": "V1.0",
@@ -543,7 +572,8 @@ class TestCostPredictionAPI:
 
         # 获取详情
         response = client.get(
-            f"/api/v1/projects/costs/predictions/{prediction.id}", headers=auth_headers
+            f"/api/v1/projects/{test_project.id}/costs/predictions/{prediction.id}",
+            headers=auth_headers,
         )
 
         assert response.status_code == 200
@@ -566,7 +596,7 @@ class TestCostPredictionAPI:
         )
 
         response = client.get(
-            f"/api/v1/projects/costs/predictions/project/{test_project.id}/latest",
+            f"/api/v1/projects/{test_project.id}/costs/predictions/latest",
             headers=auth_headers,
         )
 
@@ -591,7 +621,8 @@ class TestCostPredictionAPI:
 
         # 审批
         response = client.post(
-            f"/api/v1/projects/costs/predictions/{prediction.id}/approve", headers=auth_headers
+            f"/api/v1/projects/{test_project.id}/costs/predictions/{prediction.id}/approve",
+            headers=auth_headers,
         )
 
         assert response.status_code == 200
@@ -614,7 +645,7 @@ class TestCostPredictionAPI:
         )
 
         response = client.get(
-            f"/api/v1/projects/costs/projects/{test_project.id}/cost-health", headers=auth_headers
+            f"/api/v1/projects/{test_project.id}/costs/cost-health", headers=auth_headers
         )
 
         assert response.status_code == 200
@@ -664,7 +695,8 @@ class TestOptimizationSuggestionAPI:
 
         # 获取列表
         response = client.get(
-            f"/api/v1/projects/costs/predictions/{prediction.id}/suggestions", headers=auth_headers
+            f"/api/v1/projects/{test_project.id}/costs/predictions/{prediction.id}/suggestions",
+            headers=auth_headers,
         )
 
         assert response.status_code == 200
@@ -691,7 +723,9 @@ class TestOptimizationSuggestionAPI:
             prediction_id=prediction.id,
             project_id=test_project.id,
             project_code=test_project.project_code,
-            suggestion_code="OPT-TEST-002",
+            # suggestion_code 全局唯一，本文件前面的模型用例已用过固定编码，
+            # 这里必须唯一，否则跨用例撞唯一约束。
+            suggestion_code=f"OPT-TEST-REVIEW-{uuid4().hex[:8]}",
             suggestion_title="测试建议",
             suggestion_type="VENDOR_NEGOTIATION",
             priority="HIGH",
@@ -703,7 +737,7 @@ class TestOptimizationSuggestionAPI:
 
         # 审核
         response = client.post(
-            f"/api/v1/projects/costs/suggestions/{suggestion.id}/review",
+            f"/api/v1/projects/{test_project.id}/costs/suggestions/{suggestion.id}/review",
             json={"decision": "APPROVED", "comments": "同意实施"},
             headers=auth_headers,
         )
@@ -789,4 +823,5 @@ class TestEdgeCases:
         )
 
         score = service._calculate_data_quality([evm1, evm2])
-        assert score == Decimal("80.00")  # 100 - 15 (少于6条) - 5 (一条未验证)
+        # 2 条 < 3 条 → 扣 30；一条未验证 → 扣 5；100 - 30 - 5 = 65
+        assert score == Decimal("65.00")

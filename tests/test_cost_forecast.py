@@ -15,6 +15,7 @@
 import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
@@ -35,11 +36,37 @@ from app.services.cost.cost_forecast_service import CostForecastService
 # ============================================================================
 
 
+@pytest.fixture(autouse=True)
+def api_tenant_context(engineer_user):
+    """让本文件写入的数据归属接口调用者（engineer 账号）的租户。
+
+    TEN-02 在 ORM 层按当前请求的 tenant_id 过滤所有带 tenant_id 的模型。测试会话
+    没有请求上下文，before_flush 不会补 tenant_id，新建行是 NULL；接口侧的 engineer
+    账号有租户，一律查不到这些行，表现为 400/404「项目不存在」。这里显式补上上下文：
+    写入侧自动填 tenant_id，读取侧与接口口径一致。
+    """
+    from app.core.middleware.tenant_middleware import (
+        set_current_tenant_id,
+        set_current_user_is_superuser,
+    )
+
+    set_current_tenant_id(engineer_user.tenant_id or 1)
+    set_current_user_is_superuser(False)
+    try:
+        yield
+    finally:
+        set_current_tenant_id(None)
+        set_current_user_is_superuser(None)
+
+
+
 @pytest.fixture
 def test_project(db: Session, test_user: User) -> Project:
     """创建测试项目"""
     project = Project(
-        project_code="TEST-FORECAST-001",
+        # 每个用例用唯一项目编码：本文件混有 API 测试，数据必须留在共享测试库里，
+        # 不能靠回滚隔离，固定编码会让第二个用例起撞 projects.project_code 唯一约束。
+        project_code=f"TEST-FORECAST-{uuid4().hex[:8]}",
         project_name="成本预测测试项目",
         customer_name="测试客户",
         budget_amount=Decimal("1000000.00"),
@@ -174,7 +201,6 @@ def test_cost_alert_rule_model_creation(db: Session, test_user: User):
         is_enabled=True,
         priority=10,
         created_by=test_user.id,
-        target_type="PROJECT",
     )
 
     db.add(rule)
@@ -467,7 +493,6 @@ def test_alert_rules_loading(
         alert_type="OVERSPEND",
         rule_config={"warning_threshold": 70, "critical_threshold": 90},
         is_enabled=True,
-        target_type="PROJECT",
     )
     db.add(rule)
     db.commit()

@@ -21,6 +21,35 @@ from app.models.project import Project
 from app.models.user import User
 
 
+@pytest.fixture
+def db():
+    """独立内存库会话（覆盖 conftest 的共享 db）。
+
+    本文件的 fixture 用固定唯一码（TEST-CAT / MAT-TEST-001 / test@example.com 等）并 commit，
+    而 conftest 的 db_session 只回滚未提交内容，第二个用例起就撞唯一约束。
+    这里每个用例自建一个干净的内存库。
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.models  # noqa: F401  确保全部模型注册到 Base.metadata
+    from app.models.base import Base
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+
+    yield session
+
+    session.close()
+    engine.dispose()
+
+
 class TestMaterialBatch:
     """批次管理测试"""
 
@@ -348,7 +377,6 @@ class TestMaterialAlertRule:
             lead_time_days=3,
             buffer_ratio=1.2,
             is_active=True,
-            target_type="PROJECT",
         )
 
         db.add(rule)
@@ -369,7 +397,6 @@ class TestMaterialAlertRule:
             threshold_type="PERCENTAGE",
             threshold_value=30,
             is_active=True,
-            target_type="PROJECT",
         )
 
         db.add(rule)
@@ -387,7 +414,6 @@ class TestMaterialAlertRule:
             threshold_value=20,
             priority=1,
             is_active=True,
-            target_type="PROJECT",
         )
 
         rule2 = MaterialAlertRule(
@@ -398,7 +424,6 @@ class TestMaterialAlertRule:
             threshold_value=30,
             priority=10,  # 高优先级
             is_active=True,
-            target_type="PROJECT",
         )
 
         db.add_all([rule1, rule2])
@@ -686,9 +711,8 @@ def test_user(db: Session) -> User:
 def test_project(db: Session) -> Project:
     """测试项目"""
     project = Project(
-        project_no="PRJ-TEST-001",
+        project_code="PRJ-TEST-001",
         project_name="测试项目",
-        project_type="标准项目",
         status="IN_PROGRESS",
     )
     db.add(project)

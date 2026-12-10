@@ -26,6 +26,36 @@ from app.services.quality_service import QualityService
 
 
 @pytest.fixture
+def db():
+    """独立内存库会话（覆盖 conftest 的共享 db）。
+
+    本文件的 fixture 用固定唯一码（quality@test.com / MAT-TEST-001 / WO-TEST-001）并 commit，
+    而 conftest 的 db_session 只回滚未提交内容，第二个用例起就撞唯一约束。
+    这里每个用例自建一个干净的内存库，避免跨用例残留。
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.models  # noqa: F401  确保全部模型注册到 Base.metadata
+    from app.models.base import Base
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+
+    yield session
+
+    session.close()
+    engine.dispose()
+
+
+
+@pytest.fixture
 def test_user(db: Session):
     """创建测试用户"""
     user = User(
@@ -291,7 +321,7 @@ class TestSPCControl:
 
     def test_spc_calculation(self, db: Session, test_user: User, test_material: Material):
         """测试3σ控制限计算"""
-        # 创建测量数据 (均值=25, 标准差≈2)
+        # 创建测量数据 (均值=24.9, 标准差≈1.2)
         test_values = [23, 24, 25, 26, 27, 24, 25, 26, 25, 24]
 
         for value in test_values:
@@ -318,7 +348,8 @@ class TestSPCControl:
             end_date=datetime.now() + timedelta(days=1),
         )
 
-        assert result["control_limits"].cl == 25.0  # 中心线应该是均值
+        # 中心线是 10 个测量值的算术平均：249 / 10 = 24.9
+        assert result["control_limits"].cl == 24.9
         assert result["control_limits"].ucl > result["control_limits"].cl
         assert result["control_limits"].lcl < result["control_limits"].cl
 
@@ -326,8 +357,11 @@ class TestSPCControl:
         self, db: Session, test_user: User, test_material: Material
     ):
         """测试失控点检测"""
-        # 创建正常数据和异常数据
-        normal_values = [25, 25, 25, 25, 25]
+        # 创建正常数据和异常数据。
+        # 注意：3σ 控制限由全部样本算出，样本太少时异常点自己会把 σ 撑大，
+        # 5 个相同值 + 1 个异常值在数学上永远检不出（UCL = 均值 + 1.39d > 异常值），
+        # 所以这里给足 20 个正常样本，让 σ 回到正常水平。
+        normal_values = [25] * 20
         abnormal_value = 50  # 明显超出3σ
 
         for value in normal_values:
@@ -658,7 +692,6 @@ class TestQualityAlert:
             min_sample_size=3,
             alert_level="WARNING",
             enabled=1,
-            target_type="PROJECT",
         )
         db.add(rule)
         db.commit()
