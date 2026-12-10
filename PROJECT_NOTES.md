@@ -5457,6 +5457,21 @@
 - 观察（未改）：同文件另外 3 个用例（decompose / tracking / adjustment）之所以通过，只是因为对应端点不存在返回 404、断言里允许 404，实际没有覆盖任何真实契约。
 - 验证：两个文件 `4 passed + 5 xfailed`；连同销售目标相关文件与整个 `tests/integration` 一起跑，stash 前后失败/错误行数 `142 → 136`，差集正好是这 6 条、**无新增**（确认新写入的 `sales_targets` 记录没有污染同库其它用例）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍全绿（shasum 校验已还原）。
 
+## 2026-12-10 维护：后端既有失败收敛（第十四批，销售审批流程集成测试）
+
+- 先按文件归类 `tests/integration` 剩余 136 个失败/错误：最大一簇是 `test_sales_approval_flow.py` 14 条（7 failed + 7 errors），其次 `test_api_permission_endpoints.py` 13 errors、`test_alert_rule_trigger.py` 7、`test_project_document_flow.py` 7、`test_ecn_approval_flow.py` 6、`test_suppliers_api.py` 6、`test_crm_complete_flow.py` 6、`test_project_milestone_tracking.py` 6、`test_project_team_collaboration.py` 6，其余为 5/4/3/2/1 条散落。
+- 本批处理最大一簇：`tests/integration/test_sales_approval_flow.py` 14 → 14 xfailed，**只改测试，未改生产代码**。
+- 判定为**遗留审批适配器面**，按第三 / 十 / 十三批先例标模块级 `xfail(strict=False)` 保留而不删除（证据写在文件头注释里）：
+  - `submit_quote_for_approval` / `submit_contract_for_approval` / `submit_invoice_for_approval` / `create_sales_approval_records` 在 `app/` 内根本不存在，适配器只提供 `submit_for_approval(实体对象, initiator_id, ...)`。
+  - 生产链路不走这些适配器：报价走 `services/quote_approval/quote_approval_service.py`，合同走 `services/contract_approval/service.py`，发票走 `services/approval_workflow_service.py`；合同适配器里的 `template_code` 还是 `"SALES_CONTRACT"`，而种子与生产用的是 `"SALES_CONTRACT_APPROVAL"`。
+  - `QuoteApprovalAdapter.submit_for_approval` 读 `quote_version.quote_total` / `margin_percent`，这两个字段在 `QuoteVersion` 上已不存在（现有 `total_price` / `cost_total` / `gross_margin`），调用即 `AttributeError`。
+  - `WorkflowEngine` 自身已废弃（导入即 `DeprecationWarning`，源码注释写明后续版本删除）。
+  - 夹具按旧模型写的：`QuoteVersion` 无 `quote_total`、`Contract` 必填 `contract_name` 且用 `contract_amount` / `signing_date`、`Invoice` 必填 `contract_id`。
+- 不为让遗留测试通过去改无人调用的死代码（沿用第十批「只记录不修」的做法）。
+- 验证：目标文件 `14 xfailed`；整个 `tests/integration` stash 前后 `104 failed + 32 errors / 766 passed / 1 xfailed` → `97 failed + 25 errors / 766 passed / 15 xfailed`，失败/错误行 `136 → 122`，差集正好是这 14 条、**无新增**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `14 xfailed`（shasum 校验已还原）。
+- 遗留：`tests/integration` 还有 122 条（97 failed + 25 errors），下一批入口是 `test_api_permission_endpoints.py` 13 errors。
+
+
 
 
 
