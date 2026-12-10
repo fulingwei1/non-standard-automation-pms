@@ -188,20 +188,30 @@ class ProjectFilterService:
                 # 通过部门名称查找部门ID
                 dept = db.query(Department).filter(Department.dept_name == dept_name).first()
                 if dept:
-                    # 查询同部门的项目
+                    # 查询同部门的项目 + 自己参与的项目
                     dept_ids = [dept.id]
                     # 可以扩展为包含子部门
-                    return query.filter(Project.dept_id.in_(dept_ids))
+                    return query.filter(
+                        or_(
+                            Project.dept_id.in_(dept_ids),
+                            Project.id.in_(UserScopeService.get_user_project_ids(db, user.id)),
+                        )
+                    )
 
-            # 如果没有部门信息，降级为OWN
-            return ProjectFilterService._filter_own_projects(query, user)
+            # 如果没有部门信息，与 get_accessible_project_ids 的 DEPT 分支保持一致：
+            # 部门项目为空集，退化为「自己创建/负责 + 自己参与」。
+            return ProjectFilterService._filter_own_or_member_projects(db, query, user)
         elif data_scope == DataScopeEnum.SUBORDINATE.value:
-            # 下属项目可见：自己的项目 + 直接下属创建/负责的项目
+            # 下属项目可见：自己的项目 + 直接下属创建/负责的项目 + 自己参与的项目
             subordinate_ids = UserScopeService.get_subordinate_ids(db, user.id)
             # 包括自己和所有下属
             allowed_user_ids = subordinate_ids | {user.id}
             return query.filter(
-                or_(Project.created_by.in_(allowed_user_ids), Project.pm_id.in_(allowed_user_ids))
+                or_(
+                    Project.created_by.in_(allowed_user_ids),
+                    Project.pm_id.in_(allowed_user_ids),
+                    Project.id.in_(UserScopeService.get_user_project_ids(db, user.id)),
+                )
             )
         elif data_scope == DataScopeEnum.PROJECT.value:
             # 参与项目可见
@@ -218,12 +228,38 @@ class ProjectFilterService:
                 # 没有参与任何项目，返回空结果
                 return query.filter(Project.id == -1)  # 永远不匹配的条件
         else:  # OWN
-            # 自己创建/负责的项目可见
-            return ProjectFilterService._filter_own_projects(query, user)
+            # 自己创建/负责的项目 + 自己参与的项目
+            return ProjectFilterService._filter_own_or_member_projects(db, query, user)
+
+    @staticmethod
+    def _filter_own_or_member_projects(db: Session, query: Query, user: User) -> Query:
+        """过滤「自己创建/负责 + 自己作为 active 成员参与」的项目。
+
+        口径与 get_accessible_project_ids 的 OWN / DEPT（无部门）分支一致：
+        数据范围决定可见性，项目成员关系是额外的可见性来源。
+
+        这里刻意保留 created_by / pm_id 的原始 SQL 条件，而不是直接用
+        UserScopeService.get_user_project_ids 的结果做唯一条件——后者内部对
+        own 项目额外加了 Project.is_active 过滤（user_scope.py:52-59），
+        而本函数按调用方 query 的口径决定是否过滤 is_active（例如归档列表要看到
+        is_active=False 的项目）。两者 or 起来既补上成员关系，又不改变
+        「非 active 的自己项目仍可见」的既有行为。
+        """
+        return query.filter(
+            or_(
+                Project.created_by == user.id,
+                Project.pm_id == user.id,
+                Project.id.in_(UserScopeService.get_user_project_ids(db, user.id)),
+            )
+        )
 
     @staticmethod
     def _filter_own_projects(query: Query, user: User) -> Query:
-        """过滤自己创建或负责的项目"""
+        """过滤自己创建或负责的项目（不含成员关系）。
+
+        保留供 DataScopeService._filter_own_projects 导出与既有测试引用；
+        过滤口径已统一到 _filter_own_or_member_projects，业务路径不再调用本方法。
+        """
         return query.filter(or_(Project.created_by == user.id, Project.pm_id == user.id))
 
     @staticmethod

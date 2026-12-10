@@ -1113,6 +1113,193 @@ class TestProjectListCacheIsolation:
         assert projects[1].project_code in codes_b
         assert projects[0].project_code not in codes_b, "租户 B 命中了租户 A 的缓存列表"
 
+
+@pytest.mark.integration
+class TestScopeMemberVisibility:
+    """数据范围与项目成员关系的可见性口径（第二十一批回归）
+
+    filter_projects_by_scope 与 get_accessible_project_ids 原来对 OWN / DEPT /
+    SUBORDINATE 的口径不一致：前者只看数据范围，后者额外并入项目成员关系。同一个
+    用户因此在项目列表里看不到自己参与的项目，却能打开它的详情、看到它的成员与
+    里程碑。本类锁定统一后的口径：
+
+    - 可见性 = 数据范围 ∪ active 项目成员（列表口径与关联资源口径一致）；
+    - 写口径 check_project_access 保持严格——成员可读不等于成员可写；
+    - is_active=False 的成员关系不产生可见性；
+    - 本函数不额外加 Project.is_active 过滤，is_active 仍由调用方 query 决定
+      （归档列表要看到 is_active=False 的项目）。
+    """
+
+    @staticmethod
+    def _build_member_project(db_session: Session, scope: str):
+        """建一个 scope 范围的用户 + 一个别人创建/负责、属于其他部门的项目，
+        并把该用户设为项目的 active 成员。
+
+        项目刻意放在「其他部门」且 created_by / pm_id 都是别人，这样三个 scope 下
+        可见性都只能来自成员关系，断言才精准。
+        """
+        from app.models.organization import Department
+
+        suffix = uuid.uuid4().hex[:8]
+
+        tenant = db_session.query(Tenant).order_by(Tenant.id.asc()).first()
+        if not tenant:
+            tenant = Tenant(tenant_code="DEFAULT", tenant_name="默认测试租户", status="ACTIVE")
+            db_session.add(tenant)
+            db_session.flush()
+
+        home_dept = Department(
+            tenant_id=tenant.id,
+            dept_code=f"VIS-HOME-{suffix}",
+            dept_name=f"可见性测试部门-{suffix}",
+            is_active=True,
+        )
+        other_dept = Department(
+            tenant_id=tenant.id,
+            dept_code=f"VIS-OTHER-{suffix}",
+            dept_name=f"可见性测试其他部门-{suffix}",
+            is_active=True,
+        )
+        db_session.add_all([home_dept, other_dept])
+        db_session.flush()
+
+        # Role 在 TEN-02 里是 NULL=共享语义，不设 tenant_id 也不会被过滤掉；
+        # UserRole 不是共享表，必须显式给 tenant_id，否则请求内会被框架级过滤掉。
+        role = Role(
+            role_code=f"SCOPE-VIS-{scope}-{suffix}",
+            role_name=f"可见性测试角色-{scope}",
+            data_scope=scope,
+            is_system=False,
+            is_active=True,
+        )
+        db_session.add(role)
+        db_session.flush()
+
+        member_user = User(
+            username=f"scope_vis_member_{suffix}",
+            password_hash=get_password_hash("vis123"),
+            real_name="可见性测试成员",
+            email=f"scope_vis_member_{suffix}@test.com",
+            is_active=True,
+            is_superuser=False,
+            tenant_id=tenant.id,
+            department=home_dept.dept_name,
+        )
+        owner_user = User(
+            username=f"scope_vis_owner_{suffix}",
+            password_hash=get_password_hash("vis123"),
+            real_name="可见性测试创建人",
+            email=f"scope_vis_owner_{suffix}@test.com",
+            is_active=True,
+            is_superuser=False,
+            tenant_id=tenant.id,
+        )
+        db_session.add_all([member_user, owner_user])
+        db_session.flush()
+
+        db_session.add(
+            UserRole(tenant_id=tenant.id, user_id=member_user.id, role_id=role.id)
+        )
+        db_session.flush()
+
+        customer = Customer(
+            customer_code=f"CUST-VIS-{suffix}",
+            customer_name="可见性测试客户",
+            contact_person="联系人",
+            contact_phone="13800138000",
+            status="ACTIVE",
+            tenant_id=tenant.id,
+        )
+        db_session.add(customer)
+        db_session.flush()
+
+        project = Project(
+            project_code=f"PJ-VIS-{suffix}",
+            project_name="可见性测试项目",
+            customer_id=customer.id,
+            customer_name=customer.customer_name,
+            stage="S1",
+            status="ST01",
+            health="H1",
+            tenant_id=tenant.id,
+            dept_id=other_dept.id,
+            created_by=owner_user.id,
+            pm_id=owner_user.id,
+        )
+        db_session.add(project)
+        db_session.flush()
+
+        member = ProjectMember(
+            tenant_id=tenant.id,
+            project_id=project.id,
+            user_id=member_user.id,
+            role_code="MEMBER",
+            start_date=date.today(),
+            is_active=True,
+        )
+        db_session.add(member)
+        db_session.commit()
+
+        return member_user, project, member
+
+    @pytest.mark.parametrize("scope", ["OWN", "DEPT", "SUBORDINATE"])
+    def test_active_member_visible_in_both_list_and_id_set(self, db_session: Session, scope: str):
+        """active 成员在列表口径与关联资源口径下都能看到参与的项目"""
+        from app.services.data_scope import DataScopeService
+
+        user, project, _ = self._build_member_project(db_session, scope)
+
+        scoped = (
+            DataScopeService.filter_projects_by_scope(db_session, db_session.query(Project), user)
+            .filter(Project.id == project.id)
+            .first()
+        )
+        assert scoped is not None, f"{scope} 范围下 active 成员应在列表口径里看到参与的项目"
+        assert project.id in DataScopeService.get_accessible_project_ids(db_session, user)
+
+    @pytest.mark.parametrize("scope", ["OWN", "DEPT", "SUBORDINATE"])
+    def test_write_scope_stays_strict_for_member(self, db_session: Session, scope: str):
+        """写口径不变：只是成员并不带来 check_project_access 的放行"""
+        from app.services.data_scope import DataScopeService
+
+        user, project, _ = self._build_member_project(db_session, scope)
+
+        assert DataScopeService.check_project_access(db_session, user, project.id) is False
+
+    @pytest.mark.parametrize("scope", ["OWN", "DEPT", "SUBORDINATE"])
+    def test_inactive_member_not_visible(self, db_session: Session, scope: str):
+        """is_active=False 的成员关系不产生可见性"""
+        from app.services.data_scope import DataScopeService
+
+        user, project, member = self._build_member_project(db_session, scope)
+        member.is_active = False
+        db_session.commit()
+
+        scoped = (
+            DataScopeService.filter_projects_by_scope(db_session, db_session.query(Project), user)
+            .filter(Project.id == project.id)
+            .first()
+        )
+        assert scoped is None
+        assert project.id not in DataScopeService.get_accessible_project_ids(db_session, user)
+
+    def test_member_sees_project_in_list_api(self, client: TestClient, db_session: Session):
+        """端到端：OWN 范围的用户能在 GET /projects 里看到自己参与的项目"""
+        user, project, _ = self._build_member_project(db_session, "OWN")
+
+        helper = APITestHelper(client)
+        # 显式传 sort 绕开项目列表缓存（见 TestDataScopeFiltering 的说明）。
+        response = helper.get(
+            "/projects",
+            username=user.username,
+            password="vis123",
+            params={"sort": "created_at_desc"},
+        )
+
+        assert response["status_code"] == 200, response.get("text", "")
+        codes = {item.get("project_code") for item in response["data"]["items"]}
+        assert project.project_code in codes
+
 def pytest_sessionfinish(session, exitstatus):
     """测试会话结束时生成报告"""
     output_file = Path(__file__).parent.parent.parent / "api_permission_test_report.md"
