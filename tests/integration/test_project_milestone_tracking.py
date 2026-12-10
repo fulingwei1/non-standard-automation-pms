@@ -22,6 +22,20 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 
+@pytest.fixture(scope="function")
+def auth_headers(admin_auth_headers):
+    """覆盖共用夹具的 auth_headers，改用超管 token。
+
+    共用夹具登录的是 engineer_test，其 ENGINEER 角色只被授予
+    engineer:read / engineer:create / cost:read（tests/conftest.py 的
+    ENGINEER_PERMISSION_SPECS），调本文件的合同 / 客户 / 里程碑 / 项目 /
+    报价 / 财务写接口会拿到 403「权限不足: xxx」。
+    超管在 check_permission 与 check_sales_data_permission 里都走 is_superuser
+    快速放行；本文件测的是业务流程而不是权限边界，所以改用超管。
+    """
+    return admin_auth_headers
+
+
 @pytest.mark.integration
 class TestProjectMilestoneTracking:
     """项目里程碑跟踪集成测试"""
