@@ -5448,6 +5448,16 @@
 - `tests/api/test_path_param_route_contracts.py`（1 个，**与成本无关**）：用例请求 `/api/v1/sales/templates/{id}/flows` 得 404。该端点只存在于 `/api/v1/approvals/templates/{template_id}/flows`（`app/api/v1/endpoints/approvals/templates.py:244`），销售模板路由只聚合报价/合同/CPQ，`git log -S` 证实 `/sales` 下从未有过 flows 端点。改路径并同步把用例名从 `test_sales_template_flow_...` 改为 `test_approval_template_flow_...`，避免名实不符。
 - 验证：三个文件 `70 passed`；含第十一批四个文件在内的 16 个文件合计 `285 passed / 7 skipped`；stash 前后对比只减少这 10 条、无新增；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `70 passed`（shasum 校验已还原）。
 
+## 2026-12-10 维护：后端既有失败收敛（第十三批，销售目标剩余 6 个）
+
+- 第十批遗留的销售目标 6 个失败全部收敛（`4 passed + 5 xfailed`），**只改测试，未改生产代码**。
+- `tests/unit/test_sales_target_deep.py`（4 个）→ 模块级 `xfail(strict=False)`：`SalesTargetService` 是退役链上的死代码——整体构建在 `app/models/sales/target_v2.py` 的 `SalesTargetV2` / `TargetBreakdownLog` 上，这两张表 2026-07-05 已合并进 `sales_targets` 并从主库删除、ORM 停止注册，`app/` 内除自身定义外零引用（复查确认）。用例本身也与实现不符：全部方法都是 `@staticmethod`（db 是第一个参数，不是构造函数参数）、`create_target` / `breakdown_target` 第二个参数是 pydantic 请求体、`calculate_target_performance` 在该类上根本不存在（活的是 `SalesTeamService` 的同名方法）。沿用第三批 / 第十批先例标 xfail 而不删除。
+- `tests/integration/test_sales_target_management.py::test_target_setting` → **真实修复**：原来发 `{"year", "target_amount", "employee_id"}`，与当前 `SalesTargetCreate`（`target_scope` / `target_type` / `target_period` / `period_value` / `target_value` 必填）完全不符，接口返回 422。改为按当前契约构造 PERSONAL 目标并断言 201 与回显字段。
+- `::test_target_achievement_analysis` → `xfail(strict=False)`：`app/` 内不存在任何 achievement-analysis 路由；请求路径形状恰好匹配 `PUT /targets/{target_id}`，所以 GET 得到 405 而不是 404。活的目标端点只有 `GET /targets`、`POST /targets`、`PUT /targets/{target_id}`。
+- 观察（未改）：同文件另外 3 个用例（decompose / tracking / adjustment）之所以通过，只是因为对应端点不存在返回 404、断言里允许 404，实际没有覆盖任何真实契约。
+- 验证：两个文件 `4 passed + 5 xfailed`；连同销售目标相关文件与整个 `tests/integration` 一起跑，stash 前后失败/错误行数 `142 → 136`，差集正好是这 6 条、**无新增**（确认新写入的 `sales_targets` 记录没有污染同库其它用例）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍全绿（shasum 校验已还原）。
+
+
 
 
 
