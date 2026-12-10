@@ -316,7 +316,6 @@ class TestApprovalTaskAssignment:
             assignee_name=approver.real_name,
             assignee_type="NORMAL",
             status="PENDING",
-            is_active=True,
         )
         db.add(task)
         db.commit()
@@ -359,7 +358,6 @@ class TestApprovalApprove:
             assignee_name=approver.real_name,
             assignee_type="NORMAL",
             status="PENDING",
-            is_active=True,
         )
         db.add(task)
         db.flush()
@@ -425,7 +423,6 @@ class TestApprovalApprove:
             assignee_name=approver.real_name,
             assignee_type="NORMAL",
             status="PENDING",
-            is_active=True,
         )
         db.add(task)
         db.flush()
@@ -588,14 +585,12 @@ class TestApprovalMultiStep:
             assignee_name=approver1.real_name,
             assignee_type="NORMAL",
             status="PENDING",
-            is_active=True,
         )
         db.add(task1)
         db.flush()
 
         # 一级审批通过
         task1.status = "APPROVED"
-        task1.is_active = False
         ApprovalActionLog(
             instance_id=instance.id,
             task_id=task1.id,
@@ -618,7 +613,6 @@ class TestApprovalMultiStep:
             assignee_name=approver2.real_name,
             assignee_type="NORMAL",
             status="PENDING",
-            is_active=True,
         )
         db.add(task2)
         db.flush()

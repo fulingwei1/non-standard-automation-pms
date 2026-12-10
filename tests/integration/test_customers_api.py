@@ -135,7 +135,9 @@ class TestCustomersAPI:
             json=customer_data,
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert response.status_code == 400
+        # 重复编码走通用 CRUD 服务的唯一性校验，返回 409 Conflict
+        # （app/common/crud/exceptions.py:raise_already_exists），不再是 400
+        assert response.status_code == 409
         assert "已存在" in response.json().get("detail", "")
 
     def test_create_customer_validation_error(self, client, admin_token):
@@ -190,7 +192,6 @@ class TestCustomersAPI:
             contact_person="测试",
             contact_phone="13800000000",
             status="ACTIVE",
-            is_active=True,
         )
         db_session.add(customer)
         db_session.commit()
@@ -213,14 +214,18 @@ class TestCustomersAPI:
             contact_person="测试",
             contact_phone="13800000000",
             status="ACTIVE",
-            is_active=True,
         )
         db_session.add(customer)
         db_session.commit()
         db_session.refresh(customer)
 
-        # 关联到项目
-        test_project.customer_id = customer.id
+        # 关联到项目：test_project 由 ProjectFactory 在独立会话中创建，
+        # 直接改它的属性再用 db_session.commit() 不会落库，必须在 db_session 中重新查询后赋值。
+        from app.models.project import Project
+
+        project = db_session.query(Project).filter(Project.id == test_project.id).first()
+        assert project is not None
+        project.customer_id = customer.id
         db_session.commit()
 
         # 尝试删除
