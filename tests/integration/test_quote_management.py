@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """销售管理集成测试 - 报价管理"""
+import uuid
 from datetime import date
 
 import pytest
@@ -21,10 +22,52 @@ def auth_headers(admin_auth_headers):
     return admin_auth_headers
 
 
+def _create_customer_and_opportunity(client: TestClient, auth_headers):
+    """落一条真实客户 + 商机，返回 (customer_id, opportunity_id)。
+
+    报价创建是裸 dict 入参，但 app/modules/presale/api/quotes/quotes.py:361-366
+    要求 opportunity_id / customer_id 必填（缺任一 → 422）且商机必须存在（否则 404）。
+    """
+    customer = client.post(
+        "/api/v1/customers",
+        json={
+            "customer_name": "报价管理测试客户",
+            "customer_code": f"CUST-QT-{uuid.uuid4().hex[:10].upper()}",
+            "industry": "装备制造",
+            "contact_name": "测试联系人",
+            "contact_phone": "13800138001",
+            "contact_email": "quote-management@example.com",
+        },
+        headers=auth_headers,
+    )
+    assert customer.status_code in [200, 201], customer.text
+    # 客户创建响应是 ResponseModel 包裹的：{"success":..,"code":..,"data":{...}}
+    customer_id = customer.json()["data"]["id"]
+
+    opportunity = client.post(
+        "/api/v1/sales/opportunities",
+        json={
+            "opportunity_name": "报价管理测试商机",
+            "customer_id": customer_id,
+            "stage": "DISCOVERY",
+            "probability": 30,
+        },
+        headers=auth_headers,
+    )
+    assert opportunity.status_code in [200, 201], opportunity.text
+    return customer_id, opportunity.json()["id"]
+
+
 @pytest.mark.integration
 class TestQuoteManagement:
     def test_quote_creation(self, client: TestClient, db: Session, auth_headers, test_employee):
-        data = {"quote_number": "QT-001", "customer_id": 1, "total_amount": 3000000.00}
+        customer_id, opportunity_id = _create_customer_and_opportunity(client, auth_headers)
+        data = {
+            "quote_number": "QT-001",
+            "opportunity_id": opportunity_id,
+            "customer_id": customer_id,
+            "total_amount": 3000000.00,
+        }
         response = client.post("/api/v1/sales/quotes", json=data, headers=auth_headers)
         assert response.status_code in [200, 201]
 

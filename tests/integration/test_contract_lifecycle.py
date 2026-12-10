@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """销售管理集成测试 - 合同生命周期"""
+import uuid
 from datetime import date
 
 import pytest
@@ -21,10 +22,53 @@ def auth_headers(admin_auth_headers):
     return admin_auth_headers
 
 
+def _create_customer_and_opportunity(client: TestClient, auth_headers):
+    """落一条真实客户 + 商机，返回 (customer_id, opportunity_id)。
+
+    合同创建会强校验商机与客户都存在：
+    app/api/v1/endpoints/sales/contracts/basic.py:340-354 缺 opportunity_id → 400
+    「商机不能为空」、商机不存在 → 404、缺/不存在 customer_id → 400/404。
+    """
+    customer = client.post(
+        "/api/v1/customers",
+        json={
+            "customer_name": "合同生命周期测试客户",
+            "customer_code": f"CUST-LC-{uuid.uuid4().hex[:10].upper()}",
+            "industry": "装备制造",
+            "contact_name": "测试联系人",
+            "contact_phone": "13800138000",
+            "contact_email": "contract-lifecycle@example.com",
+        },
+        headers=auth_headers,
+    )
+    assert customer.status_code in [200, 201], customer.text
+    # 客户创建响应是 ResponseModel 包裹的：{"success":..,"code":..,"data":{...}}
+    customer_id = customer.json()["data"]["id"]
+
+    opportunity = client.post(
+        "/api/v1/sales/opportunities",
+        json={
+            "opportunity_name": "合同生命周期测试商机",
+            "customer_id": customer_id,
+            "stage": "DISCOVERY",
+            "probability": 30,
+        },
+        headers=auth_headers,
+    )
+    assert opportunity.status_code in [200, 201], opportunity.text
+    return customer_id, opportunity.json()["id"]
+
+
 @pytest.mark.integration
 class TestContractLifecycle:
     def test_contract_drafting(self, client: TestClient, db: Session, auth_headers, test_employee):
-        data = {"contract_number": "CON-001", "customer_id": 1, "contract_amount": 5000000.00}
+        customer_id, opportunity_id = _create_customer_and_opportunity(client, auth_headers)
+        data = {
+            "contract_number": "CON-001",
+            "opportunity_id": opportunity_id,
+            "customer_id": customer_id,
+            "contract_amount": 5000000.00,
+        }
         response = client.post("/api/v1/sales/contracts", json=data, headers=auth_headers)
         assert response.status_code in [200, 201]
 
@@ -34,8 +78,31 @@ class TestContractLifecycle:
         assert response.status_code in [200, 404]
 
     def test_contract_signing(self, client: TestClient, db: Session, auth_headers, test_employee):
-        data = {"signed_date": str(date.today()), "signed_by": "客户代表"}
-        response = client.post("/api/v1/sales/contracts/1/sign", json=data, headers=auth_headers)
+        # 签署前置：合同须已审批通过
+        # （app/api/v1/endpoints/sales/contracts/sign_project.py:68-77），
+        # 否则 400「合同未审批通过，不能签署」。
+        customer_id, opportunity_id = _create_customer_and_opportunity(client, auth_headers)
+        contract = client.post(
+            "/api/v1/sales/contracts",
+            json={
+                "opportunity_id": opportunity_id,
+                "customer_id": customer_id,
+                "contract_amount": 5000000.00,
+                "status": "APPROVED",
+            },
+            headers=auth_headers,
+        )
+        assert contract.status_code in [200, 201], contract.text
+        contract_id = contract.json()["id"]
+
+        data = {
+            "signed_date": str(date.today()),
+            "signed_by": "客户代表",
+            "auto_create_project": False,
+        }
+        response = client.post(
+            f"/api/v1/sales/contracts/{contract_id}/sign", json=data, headers=auth_headers
+        )
         assert response.status_code in [200, 404]
 
     def test_contract_execution_tracking(

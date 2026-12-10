@@ -2,7 +2,7 @@
 """
 财务管理集成测试 - 回款管理流程
 """
-
+import uuid
 from datetime import date, timedelta
 
 import pytest
@@ -24,6 +24,43 @@ def auth_headers(admin_auth_headers):
     return admin_auth_headers
 
 
+def _create_customer_and_opportunity(client: TestClient, auth_headers):
+    """落一条真实客户 + 商机，返回 (customer_id, opportunity_id)。
+
+    合同创建会强校验商机与客户都存在：
+    app/api/v1/endpoints/sales/contracts/basic.py:340-354 缺 opportunity_id → 400
+    「商机不能为空」、商机不存在 → 404、缺/不存在 customer_id → 400/404。
+    """
+    customer = client.post(
+        "/api/v1/customers",
+        json={
+            "customer_name": "回款流程测试客户",
+            "customer_code": f"CUST-PAY-{uuid.uuid4().hex[:10].upper()}",
+            "industry": "装备制造",
+            "contact_name": "测试联系人",
+            "contact_phone": "13800138003",
+            "contact_email": "payment-collection@example.com",
+        },
+        headers=auth_headers,
+    )
+    assert customer.status_code in [200, 201], customer.text
+    # 客户创建响应是 ResponseModel 包裹的：{"success":..,"code":..,"data":{...}}
+    customer_id = customer.json()["data"]["id"]
+
+    opportunity = client.post(
+        "/api/v1/sales/opportunities",
+        json={
+            "opportunity_name": "回款流程测试商机",
+            "customer_id": customer_id,
+            "stage": "DISCOVERY",
+            "probability": 30,
+        },
+        headers=auth_headers,
+    )
+    assert opportunity.status_code in [200, 201], opportunity.text
+    return customer_id, opportunity.json()["id"]
+
+
 @pytest.mark.integration
 class TestPaymentCollectionFlow:
 
@@ -31,9 +68,11 @@ class TestPaymentCollectionFlow:
         self, client: TestClient, db: Session, auth_headers, test_employee
     ):
         """测试：回款计划创建"""
+        customer_id, opportunity_id = _create_customer_and_opportunity(client, auth_headers)
         contract_data = {
             "contract_number": "CON-2024-001",
-            "customer_id": 1,
+            "opportunity_id": opportunity_id,
+            "customer_id": customer_id,
             "contract_amount": 10000000.00,
             "payment_milestones": [
                 {"milestone": "签约", "percentage": 30, "amount": 3000000.00},

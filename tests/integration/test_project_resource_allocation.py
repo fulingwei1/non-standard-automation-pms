@@ -24,7 +24,14 @@ def auth_headers(admin_auth_headers):
 @pytest.mark.integration
 class TestProjectResourceAllocation:
     def test_resource_planning(self, client: TestClient, db: Session, auth_headers, test_employee):
-        plan_data = {"project_id": 1, "resource_type": "人力", "quantity": 10}
+        # ResourcePlanCreate（app/schemas/resource_plan.py:14-44）必填 stage_code（^S[1-9]$），
+        # role_code 可由 role_name 推导；resource_type / quantity 不在 schema 内。
+        plan_data = {
+            "project_id": 1,
+            "stage_code": "S1",
+            "role_name": "人力",
+            "headcount": 10,
+        }
         response = client.post(
             "/api/v1/projects/1/resource-plan", json=plan_data, headers=auth_headers
         )

@@ -20,6 +20,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from tests.factories import UserFactory
+
 
 @pytest.fixture(scope="function")
 def auth_headers(admin_auth_headers):
@@ -35,12 +37,23 @@ def auth_headers(admin_auth_headers):
     return admin_auth_headers
 
 
+@pytest.fixture(scope="function")
+def team_users():
+    """建 4 个真实 User，供成员端点使用。
+
+    ProjectMemberCreate（app/schemas/project/project_core.py:258-269）必填 user_id +
+    role_code，服务层 app/services/project_members/service.py:113-136 用
+    get_or_404(User, user_id) 校验用户存在，所以不能拿 employee_id 充数。
+    """
+    return UserFactory.create_batch(4)
+
+
 @pytest.mark.integration
 class TestProjectTeamCollaboration:
     """项目成员协作集成测试"""
 
     def test_create_project_team(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：项目团队组建"""
         # 1. 创建项目
@@ -60,44 +73,29 @@ class TestProjectTeamCollaboration:
         project = response.json()
         project_id = project["id"]
 
-        # 2. 添加项目成员
+        # 2. 添加项目成员（POST 返回 201，app/api/v1/endpoints/projects/members/crud.py:108）
         members = [
-            {
-                "employee_id": test_employee.id,
-                "role_name": "项目经理",
-                "join_date": str(date.today()),
-            },
-            {
-                "employee_id": test_employee.id + 1,
-                "role_name": "技术负责人",
-                "join_date": str(date.today()),
-            },
-            {
-                "employee_id": test_employee.id + 2,
-                "role_name": "开发工程师",
-                "join_date": str(date.today()),
-            },
-            {
-                "employee_id": test_employee.id + 3,
-                "role_name": "测试工程师",
-                "join_date": str(date.today()),
-            },
+            {"user_id": team_users[0].id, "role_code": "PM"},
+            {"user_id": team_users[1].id, "role_code": "TECH_LEAD"},
+            {"user_id": team_users[2].id, "role_code": "DEV"},
+            {"user_id": team_users[3].id, "role_code": "QA"},
         ]
 
         for member in members:
+            member["start_date"] = str(date.today())
             response = client.post(
                 f"/api/v1/projects/{project_id}/members", json=member, headers=auth_headers
             )
-            assert response.status_code == 200
+            assert response.status_code in [200, 201]
 
-        # 3. 验证团队组建成功
+        # 3. 验证团队组建成功（列表接口返回 PaginatedResponse，成员在 items 里）
         response = client.get(f"/api/v1/projects/{project_id}/members", headers=auth_headers)
         assert response.status_code == 200
-        team_members = response.json()
+        team_members = response.json()["items"]
         assert len(team_members) >= 4
 
     def test_member_permission_assignment(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：成员权限分配"""
         # 1. 创建项目
@@ -116,32 +114,33 @@ class TestProjectTeamCollaboration:
         assert response.status_code == 200
         project_id = response.json()["id"]
 
-        # 2. 添加成员并分配权限
+        # 2. 添加成员并指定角色
+        # 该系统的成员权限由 role_code 承载，ProjectMemberCreate 里没有 permissions 字段。
         member_data = {
-            "employee_id": test_employee.id + 1,
-            "role_name": "技术负责人",
-            "join_date": str(date.today()),
-            "permissions": ["read", "write", "approve"],
+            "user_id": team_users[0].id,
+            "role_code": "TECH_LEAD",
+            "start_date": str(date.today()),
         }
 
         response = client.post(
             f"/api/v1/projects/{project_id}/members", json=member_data, headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code in [200, 201]
+        member_id = response.json()["id"]
 
-        # 3. 验证权限分配
+        # 3. 验证角色落库
+        # 生产侧没有 /members/{member_id}/permissions 子资源
+        # （app/api/v1/endpoints/projects/members/crud.py 只有 /、/conflicts、/batch、
+        # /contribution、/{member_id}、/{member_id}/workload 等），改按成员详情校验角色。
         response = client.get(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}/permissions",
+            f"/api/v1/projects/{project_id}/members/{member_id}",
             headers=auth_headers,
         )
         assert response.status_code == 200
-        permissions = response.json()
-        assert "read" in permissions
-        assert "write" in permissions
-        assert "approve" in permissions
+        assert response.json()["role_code"] == "TECH_LEAD"
 
     def test_member_collaboration_tasks(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：成员协作任务"""
         # 1. 创建项目
@@ -162,19 +161,21 @@ class TestProjectTeamCollaboration:
 
         # 2. 添加团队成员
         members = [
-            {"employee_id": test_employee.id, "role_name": "项目经理"},
-            {"employee_id": test_employee.id + 1, "role_name": "设计师"},
-            {"employee_id": test_employee.id + 2, "role_name": "工程师"},
+            {"user_id": team_users[0].id, "role_code": "PM"},
+            {"user_id": team_users[1].id, "role_code": "DESIGNER"},
+            {"user_id": team_users[2].id, "role_code": "ENGINEER"},
         ]
 
         for member in members:
-            member["join_date"] = str(date.today())
+            member["start_date"] = str(date.today())
             client.post(f"/api/v1/projects/{project_id}/members", json=member, headers=auth_headers)
 
         # 3. 创建协作任务
+        # 任务创建端点（app/api/v1/endpoints/progress_compat.py:314）声明 status_code=201，
+        # 并把请求里的 assigned_to 原样回填到响应。
         task_data = {
             "task_name": "需求分析",
-            "assigned_to": [test_employee.id, test_employee.id + 1],
+            "assigned_to": [team_users[0].id, team_users[1].id],
             "start_date": str(date.today()),
             "end_date": str(date.today() + timedelta(days=7)),
             "description": "完成产品需求分析文档",
@@ -183,13 +184,15 @@ class TestProjectTeamCollaboration:
         response = client.post(
             f"/api/v1/progress/projects/{project_id}/tasks", json=task_data, headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code in [200, 201]
         task = response.json()
 
         # 4. 验证任务分配
         assert len(task.get("assigned_to", [])) >= 2
 
-    def test_member_role_change(self, client: TestClient, db: Session, auth_headers, test_employee):
+    def test_member_role_change(
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
+    ):
         """测试：成员角色变更"""
         # 1. 创建项目并添加成员
         project_data = {
@@ -209,21 +212,24 @@ class TestProjectTeamCollaboration:
 
         # 2. 添加成员
         member_data = {
-            "employee_id": test_employee.id + 1,
-            "role_name": "开发工程师",
-            "join_date": str(date.today()),
+            "user_id": team_users[0].id,
+            "role_code": "DEV",
+            "start_date": str(date.today()),
         }
 
         response = client.post(
             f"/api/v1/projects/{project_id}/members", json=member_data, headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code in [200, 201]
+        member_id = response.json()["id"]
 
         # 3. 变更角色
-        update_data = {"role_name": "技术负责人", "change_reason": "工作表现优秀，晋升为技术负责人"}
+        # 动态路由 /{member_id} 用的是 ProjectMember 主键而不是 user_id，
+        # 更新字段是 role_code（ProjectMemberUpdate，app/schemas/project/project_core.py:272-282）。
+        update_data = {"role_code": "TECH_LEAD"}
 
         response = client.put(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}",
+            f"/api/v1/projects/{project_id}/members/{member_id}",
             json=update_data,
             headers=auth_headers,
         )
@@ -231,14 +237,14 @@ class TestProjectTeamCollaboration:
 
         # 4. 验证角色变更
         response = client.get(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}", headers=auth_headers
+            f"/api/v1/projects/{project_id}/members/{member_id}", headers=auth_headers
         )
         assert response.status_code == 200
         member = response.json()
-        assert member["role_name"] == "技术负责人"
+        assert member["role_code"] == "TECH_LEAD"
 
     def test_member_leave_project(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：成员退出项目"""
         # 1. 创建项目并添加成员
@@ -259,39 +265,33 @@ class TestProjectTeamCollaboration:
 
         # 2. 添加成员
         member_data = {
-            "employee_id": test_employee.id + 1,
-            "role_name": "开发工程师",
-            "join_date": str(date.today()),
+            "user_id": team_users[0].id,
+            "role_code": "DEV",
+            "start_date": str(date.today()),
         }
 
         response = client.post(
             f"/api/v1/projects/{project_id}/members", json=member_data, headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code in [200, 201]
+        member_id = response.json()["id"]
 
         # 3. 成员退出项目
-        leave_data = {
-            "leave_date": str(date.today() + timedelta(days=30)),
-            "leave_reason": "调往其他项目",
-        }
-
-        response = client.post(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}/leave",
-            json=leave_data,
-            headers=auth_headers,
+        # 生产侧没有 /members/{member_id}/leave；退出走 DELETE /members/{member_id}
+        # （app/api/v1/endpoints/projects/members/crud.py:322，status_code=204）。
+        response = client.delete(
+            f"/api/v1/projects/{project_id}/members/{member_id}", headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code in [200, 204]
 
-        # 4. 验证成员状态
+        # 4. 验证成员已退出
         response = client.get(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}", headers=auth_headers
+            f"/api/v1/projects/{project_id}/members/{member_id}", headers=auth_headers
         )
-        assert response.status_code == 200
-        member = response.json()
-        assert member.get("leave_date") is not None
+        assert response.status_code == 404
 
     def test_cross_project_member_sharing(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：跨项目成员共享"""
         # 1. 创建两个项目
@@ -328,9 +328,9 @@ class TestProjectTeamCollaboration:
 
         # 2. 将同一成员添加到两个项目
         member_data = {
-            "employee_id": test_employee.id + 1,
-            "role_name": "技术顾问",
-            "join_date": str(date.today()),
+            "user_id": team_users[0].id,
+            "role_code": "CONSULTANT",
+            "start_date": str(date.today()),
         }
 
         response1 = client.post(
@@ -341,19 +341,20 @@ class TestProjectTeamCollaboration:
             f"/api/v1/projects/{project2_id}/members", json=member_data, headers=auth_headers
         )
 
-        assert response1.status_code == 200
-        assert response2.status_code == 200
+        assert response1.status_code in [200, 201]
+        assert response2.status_code in [200, 201]
 
-        # 3. 验证成员在两个项目中的工时分配
-        response = client.get(
-            f"/api/v1/employees/{test_employee.id + 1}/projects", headers=auth_headers
-        )
-        assert response.status_code == 200
-        projects = response.json()
-        assert len(projects) >= 2
+        # 3. 验证同一成员同时出现在两个项目的成员列表里
+        # 没有 /api/v1/employees/{id}/projects（组织路由挂在 /api/v1/org 下），
+        # 改用两个项目的成员列表交叉校验。
+        for pid in (project1_id, project2_id):
+            response = client.get(f"/api/v1/projects/{pid}/members", headers=auth_headers)
+            assert response.status_code == 200
+            user_ids = [item["user_id"] for item in response.json()["items"]]
+            assert team_users[0].id in user_ids
 
     def test_member_work_hours_statistics(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：成员工时统计"""
         # 1. 创建项目并添加成员
@@ -374,9 +375,9 @@ class TestProjectTeamCollaboration:
 
         # 2. 添加成员
         member_data = {
-            "employee_id": test_employee.id + 1,
-            "role_name": "开发工程师",
-            "join_date": str(date.today()),
+            "user_id": team_users[0].id,
+            "role_code": "DEV",
+            "start_date": str(date.today()),
         }
 
         client.post(
@@ -386,7 +387,7 @@ class TestProjectTeamCollaboration:
         # 3. 提交工时记录
         timesheet_entries = [
             {
-                "employee_id": test_employee.id + 1,
+                "employee_id": team_users[0].id,
                 "project_id": project_id,
                 "work_date": str(date.today() - timedelta(days=i)),
                 "hours": 8.0,
@@ -405,7 +406,7 @@ class TestProjectTeamCollaboration:
         end_date = date.today()
 
         response = client.get(
-            f"/api/v1/projects/{project_id}/members/{test_employee.id + 1}/work-hours"
+            f"/api/v1/projects/{project_id}/members/{team_users[0].id}/work-hours"
             f"?start_date={start_date}&end_date={end_date}",
             headers=auth_headers,
         )
@@ -418,7 +419,7 @@ class TestProjectTeamCollaboration:
             assert "total_hours" in work_hours or isinstance(work_hours, list)
 
     def test_team_communication_log(
-        self, client: TestClient, db: Session, auth_headers, test_employee
+        self, client: TestClient, db: Session, auth_headers, test_employee, team_users
     ):
         """测试：团队沟通记录"""
         # 1. 创建项目
@@ -439,26 +440,26 @@ class TestProjectTeamCollaboration:
 
         # 2. 添加团队成员
         members = [
-            {"employee_id": test_employee.id, "role_name": "项目经理"},
-            {"employee_id": test_employee.id + 1, "role_name": "iOS开发"},
-            {"employee_id": test_employee.id + 2, "role_name": "Android开发"},
+            {"user_id": team_users[0].id, "role_code": "PM"},
+            {"user_id": team_users[1].id, "role_code": "IOS_DEV"},
+            {"user_id": team_users[2].id, "role_code": "ANDROID_DEV"},
         ]
 
         for member in members:
-            member["join_date"] = str(date.today())
+            member["start_date"] = str(date.today())
             client.post(f"/api/v1/projects/{project_id}/members", json=member, headers=auth_headers)
 
         # 3. 创建团队沟通记录
         communication_log = {
             "project_id": project_id,
-            "participants": [test_employee.id, test_employee.id + 1, test_employee.id + 2],
+            "participants": [team_users[0].id, team_users[1].id, team_users[2].id],
             "meeting_type": "技术评审会",
             "meeting_date": str(datetime.now()),
             "topics": ["架构设计", "API接口定义", "数据库设计"],
             "decisions": ["采用MVVM架构", "使用RESTful API", "MySQL数据库"],
             "action_items": [
-                {"assignee": test_employee.id + 1, "task": "完成iOS端架构设计"},
-                {"assignee": test_employee.id + 2, "task": "完成Android端架构设计"},
+                {"assignee": team_users[1].id, "task": "完成iOS端架构设计"},
+                {"assignee": team_users[2].id, "task": "完成Android端架构设计"},
             ],
         }
 
