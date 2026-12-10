@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 
 from app.models.ecn import (
     Ecn,
-    EcnApprovalMatrix,
     EcnEvaluation,
 )
 from app.services.approval_engine.adapters.ecn import EcnApprovalAdapter
@@ -44,16 +43,10 @@ class TestEcnApprovalFlow:
         )
         db_session.add(ecn)
 
-        # 创建审批矩阵
-        for level in [1, 2, 3]:
-            matrix = EcnApprovalMatrix(
-                ecn_type="物料变更",
-                approval_level=level,
-                approval_role=f"LEVEL{level}",
-                is_active=True,
-            )
-            db_session.add(matrix)
-
+        # 不再创建审批矩阵：EcnApprovalMatrix 已退役为 __abstract__ 兼容壳
+        # （app/modules/ecn/models/config.py:29-36），适配器也不再查旧矩阵表
+        # （app/services/approval_engine/adapters/ecn.py:452-466 的 matrix 参数
+        # 注释「仅保留兼容，不再查询旧矩阵表」），审批人改从统一审批任务取。
         db_session.commit()
 
         return ecn
@@ -141,11 +134,15 @@ class TestEcnApprovalFlow:
         )
 
         # 验证结果
-        assert len(approval_records) == 3  # 应该创建3个级别的审批记录
+        # 旧契约是「按审批矩阵建 3 个级别的 ecn_approvals 行」；表退役后
+        # create_ecn_approval_records 只返回该实例下的统一审批任务
+        # （app/services/approval_engine/adapters/ecn.py:429-449），不再有 ecn_id /
+        # approval_level 字段，条数也由审批流节点决定。
+        assert len(approval_records) >= 1
         for record in approval_records:
-            assert record.ecn_id == ecn_sample.id
+            assert record.instance_id == instance.id
+            assert record.task_type == "APPROVAL"
             assert record.status == "PENDING"
-            assert record.approval_level in [1, 2, 3]
 
     def test_sync_from_approval_instance_approved(self, db_session: Session, ecn_sample: Ecn):
         """测试审批通过后的同步"""

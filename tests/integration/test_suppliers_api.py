@@ -112,7 +112,8 @@ class TestSuppliersAPI:
             json=supplier_data,
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert response.status_code == 400
+        # 重复编码现在是 409 Conflict（app/api/v1/endpoints/suppliers.py），不再是 400
+        assert response.status_code == 409
         assert "已存在" in response.json().get("detail", "")
 
     def test_create_supplier_validation_error(self, client, admin_token):
@@ -168,9 +169,10 @@ class TestSuppliersAPI:
         response_data = response.json()
         # 使用统一响应格式辅助函数提取数据
         data = assert_success_response(response_data)
-        assert data["quality_rating"] == Decimal("4.5")
-        assert data["delivery_rating"] == Decimal("4.0")
-        assert data["service_rating"] == Decimal("4.2")
+        # 评级在响应里是字符串（"4.50"），先转成 Decimal 再比
+        assert Decimal(str(data["quality_rating"])) == Decimal("4.5")
+        assert Decimal(str(data["delivery_rating"])) == Decimal("4.0")
+        assert Decimal(str(data["service_rating"])) == Decimal("4.2")
 
     def test_update_supplier_rating_partial(self, client, admin_token, test_supplier):
         """测试部分更新供应商评级"""
@@ -183,7 +185,7 @@ class TestSuppliersAPI:
         response_data = response.json()
         # 使用统一响应格式辅助函数提取数据
         data = assert_success_response(response_data)
-        assert data["quality_rating"] == Decimal("3.5")
+        assert Decimal(str(data["quality_rating"])) == Decimal("3.5")
 
     def test_delete_supplier(self, client, admin_token, db_session):
         """测试删除供应商"""
