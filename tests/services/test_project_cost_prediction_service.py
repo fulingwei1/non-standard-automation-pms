@@ -490,35 +490,110 @@ class TestPrivateMethods:
 # ==================== Fixtures ====================
 
 
+class _FakeQuery:
+    """按模型区分的假查询对象。
+
+    服务对不同模型走不同的查询链：Project 只 `filter().first()`，EVM / CostPrediction
+    还要 `order_by()` 与 `limit()`。原先所有模型共用一条 MagicMock 链，既无法表达
+    "项目查得到、EVM 查不到"，也让排序与 limit 断言落空（mock 不会真的排序）。
+    这里按真实语义实现：order_by 按列排序并识别 desc()，limit 截断。
+    """
+
+    def __init__(self, rows, count=None):
+        self._rows = list(rows)
+        self._order = []
+        self._count = count
+
+    @staticmethod
+    def _is_desc(criterion):
+        modifier = getattr(criterion, "modifier", None)
+        return getattr(modifier, "__name__", "") == "desc_op"
+
+    def _ordered(self):
+        rows = list(self._rows)
+        for criterion in reversed(self._order):
+            column = getattr(criterion, "element", criterion)
+            key = getattr(column, "key", None)
+            if key is None:
+                continue
+            rows.sort(key=lambda row: getattr(row, key), reverse=self._is_desc(criterion))
+        return rows
+
+    def filter(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *criteria):
+        self._order = list(criteria)
+        return self
+
+    def limit(self, n):
+        return _FakeQuery(self._ordered()[:n])
+
+    def all(self):
+        return self._ordered()
+
+    def first(self):
+        rows = self._ordered()
+        return rows[0] if rows else None
+
+    def count(self):
+        if self._count is not None:
+            return self._count()
+        return len(self._rows)
+
+
 @pytest.fixture
 def db_session():
-    """模拟数据库会话"""
+    """模拟数据库会话（按模型区分查询结果）"""
     session = MagicMock(spec=Session)
-    session.query.return_value.filter.return_value.first.return_value = None
-    session.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
-    session.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = (
-        []
-    )
-    session.query.return_value.filter.return_value.count.return_value = 0
+    session.added_objects = []
+    session.add.side_effect = session.added_objects.append
+
+    rows_by_model = {}
+    counts_by_model = {}
+
+    def added_of(model):
+        """本会话 add() 过的对象——mock 不落库，add 记录即"已写入"的数据"""
+        return [obj for obj in session.added_objects if isinstance(obj, model)]
+
+    def set_rows(model, rows):
+        rows_by_model[model] = list(rows)
+
+    def set_counts(model, values):
+        iterator = iter(values)
+        counts_by_model[model] = lambda: next(iterator)
+
+    def query(model):
+        rows = rows_by_model.get(model)
+        if rows is None:
+            rows = added_of(model)
+        return _FakeQuery(rows, counts_by_model.get(model))
+
+    session.query.side_effect = query
+    session.added_of = added_of
+    session.set_rows = set_rows
+    session.set_counts = set_counts
     return session
 
 
 @pytest.fixture
-def sample_project():
+def sample_project(db_session):
     """示例项目"""
-    return Project(
+    project = Project(
         id=1,
         project_code="PRJ001",
         project_name="测试项目",
         planned_start_date=date(2024, 1, 1),
         planned_end_date=date(2024, 12, 31),
     )
+    db_session.set_rows(Project, [project])
+    return project
 
 
 @pytest.fixture
-def sample_evm_data(sample_project):
+def sample_evm_data(sample_project, db_session):
     """示例EVM数据"""
-    return EarnedValueData(
+    evm = EarnedValueData(
         id=1,
         project_id=sample_project.id,
         period_date=date(2024, 6, 30),
@@ -530,12 +605,14 @@ def sample_evm_data(sample_project):
         schedule_performance_index=Decimal("0.9"),
         actual_percent_complete=Decimal("45"),
     )
+    db_session.set_rows(EarnedValueData, [evm])
+    return evm
 
 
 @pytest.fixture
-def sample_evm_history(sample_project):
+def sample_evm_history(sample_project, db_session):
     """示例EVM历史数据（最近3期）"""
-    return [
+    history = [
         EarnedValueData(
             id=i,
             project_id=sample_project.id,
@@ -549,6 +626,10 @@ def sample_evm_history(sample_project):
         )
         for i in range(4, 7)
     ]
+    # 故意按升序写入：服务要求 order_by(desc(period_date))，
+    # 假查询必须真的排序才能验证"取最新一条"。
+    db_session.set_rows(EarnedValueData, history)
+    return history
 
 
 @pytest.fixture
@@ -579,13 +660,8 @@ def sample_predictions(sample_project, sample_evm_data, db_session):
         for i in range(1, 4)
     ]
 
-    # Mock查询返回
-    db_session.query.return_value.filter.return_value.order_by.return_value.all.return_value = (
-        predictions
-    )
-    db_session.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
-        predictions[-1]
-    )
+    # 同样按升序写入，排序交给假查询
+    db_session.set_rows(CostPrediction, predictions)
 
     return predictions
 
@@ -614,9 +690,7 @@ def sample_healthy_prediction(sample_project, sample_evm_data, db_session):
         overrun_probability=Decimal("10"),
     )
 
-    db_session.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
-        prediction
-    )
+    db_session.set_rows(CostPrediction, [prediction])
     return prediction
 
 
@@ -644,9 +718,7 @@ def sample_risky_prediction(sample_project, sample_evm_data, db_session):
         overrun_probability=Decimal("75"),
     )
 
-    db_session.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
-        prediction
-    )
+    db_session.set_rows(CostPrediction, [prediction])
     return prediction
 
 
@@ -700,16 +772,8 @@ def sample_prediction_with_suggestions(sample_project, sample_evm_data, db_sessi
         overrun_probability=Decimal("60"),
     )
 
-    # Mock建议查询
-    def count_side_effect(*args, **kwargs):
-        # 根据filter条件返回不同的count
-        return 2  # pending
-
-    mock_filter = MagicMock()
-    mock_filter.count.side_effect = [2, 1, 1]  # pending, approved, in_progress
-    db_session.query.return_value.filter.return_value = mock_filter
-    db_session.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
-        prediction
-    )
+    db_session.set_rows(CostPrediction, [prediction])
+    # 三次 count() 依次对应 pending / approved / in_progress
+    db_session.set_counts(CostOptimizationSuggestion, [2, 1, 1])
 
     return prediction

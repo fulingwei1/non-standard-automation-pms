@@ -1121,7 +1121,7 @@ def test_sales_path_param_routes_tolerate_legacy_nulls_and_safe_export_headers(
     assert "filename*" in export_response.headers["content-disposition"]
 
 
-def test_sales_template_flow_and_contract_template_apply_routes_match_response_models(
+def test_approval_template_flow_and_contract_template_apply_routes_match_response_models(
     client: TestClient, admin_token: str, db_session: Session
 ):
     suffix = uuid4().hex[:8]
@@ -1180,7 +1180,9 @@ def test_sales_template_flow_and_contract_template_apply_routes_match_response_m
 
     headers = _auth_headers(admin_token)
     flows = client.get(
-        f"{settings.API_V1_PREFIX}/sales/templates/{approval_template.id}/flows",
+        # 模板流程列表端点只在 /approvals/templates/{template_id}/flows，
+        # /sales/templates 下从来没有过该路由（销售模板路由只聚合报价/合同/CPQ）。
+        f"{settings.API_V1_PREFIX}/approvals/templates/{approval_template.id}/flows",
         headers=headers,
         follow_redirects=False,
     )
