@@ -5586,3 +5586,31 @@
   - 其中 3 个文件（`test_alert_rule_trigger.py`、`test_project_milestone_tracking.py`、`test_project_team_collaboration.py`）在第十五批已被覆盖成超管，所以不受影响；剩下 3 个按**同一写法**补上模块级 `auth_headers` 覆盖（`@pytest.fixture` + `return admin_auth_headers`），理由与第十五批一致：这些文件测业务流程而不是权限边界。
 - 验证：权限文件 16 用例全绿；全量 `tests/integration` `60 failed / 826 passed / 12 skipped / 19 xfailed`，与第十九批基线（`60 failed / 824 passed / 20 xfailed`）对比**新增 0 条、消除 0 条**——passed +2 是摘掉的 xfail 与新增的销售用例；`tests/security` + `tests/unit` 中引用 `/api/v1/projects` 的 7 个文件 stash 前后失败集合完全一致（既有 ERROR，无新增）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum 校验已还原）。
 - 遗留：第十八批记录的另一条生产问题仍未修——`app/services/data_scope/project_filter.py` 两处 OWN 语义不一致（`filter_projects_by_scope:220-227` 只按 `created_by`/`pm_id`，同模块 `get_accessible_project_ids:101-118` 却并入项目成员关系）。`tests/integration` 仍剩 60 条 failed。
+
+## 2026-12-10 维护：后端既有失败收敛（第二十一批，统一数据范围与成员关系的可见性口径）
+
+- 背景：第十八批记录的最后一个生产问题——`app/services/data_scope/project_filter.py` 里两处 OWN 语义不一致。评估后确认**不是两处而是四套口径**，同一个「active 成员但非创建人/PM」的项目，四个入口给出三种答案：
+  - A 列表/统计/导出 `filter_projects_by_scope`（OWN/DEPT/SUBORDINATE 都不含成员）— 18 处 / 16 文件；
+  - B 关联资源过滤 `get_accessible_project_ids`（三个分支都并入成员）— 16 处 / 5 文件；
+  - C 写/删除 `check_project_access`（不含成员）— 199 处 / 39 文件；
+  - D 读详情 `check_project_read_access_or_raise`（**显式放行 active 成员**）— 26 处 / 9 文件。
+  - D 的注释（`app/utils/permission_helpers.py:55`）明写「读取场景允许通用数据范围内的项目，也允许 active 项目成员读取；写入/删除场景仍应使用 `check_project_access_or_raise`」——「成员可读、写从严」已是既定设计意图，A 是遗漏。
+- 三项决策（实施前定案）：
+  - ① **写口径 C 不含成员**，保持「成员可读、写从严」，不把「参与即可写」一次性引入 199 处调用；
+  - ② **`is_active` 不统一**，A 保持不加、由调用方 query 决定——`archive.py:172` 用 `Project.is_archived` 查归档，统一加 `is_active` 会把归档项目过滤掉；
+  - ③ **`project_ids` 保持现状**（只有 PROJECT 分支取交集）——核实生产**无任何调用传第 4 个参数**，改所有分支取交集会引入无调用覆盖的行为变化。
+- 改法（只改 A，三个分支并入 `UserScopeService.get_user_project_ids`）：
+  - DEPT（有部门）：`dept_id IN (...) OR id IN (成员∪own)`；DEPT（无部门）：退化为「自己创建/负责 + 参与」，与 B 一致；
+  - SUBORDINATE：`created_by/pm_id IN (自己+下属) OR id IN (成员∪own)`；
+  - OWN：新增 `_filter_own_or_member_projects`，`created_by OR pm_id OR id IN (成员∪own)`。
+  - 刻意保留 `created_by` / `pm_id` 的原始 SQL 条件而不是只用 `get_user_project_ids` 的结果：后者内部对 own 项目额外加了 `Project.is_active`（`user_scope.py:52-59`），而 A 按调用方 query 的口径决定是否过滤 `is_active`。两者 `or` 起来既补上成员关系，又不改变「非 active 的自己项目仍可见」的既有行为（决策 ②）。
+  - `_filter_own_projects` 保留定义（`DataScopeService._filter_own_projects` 仍导出、`tests/unit/test_data_scope_services.py:531` 断言其存在），业务路径不再调用。
+- 回归测试：`tests/integration/test_api_permission_endpoints.py::TestScopeMemberVisibility`，10 个用例：
+  - `_build_member_project` 建 scope 范围用户 + **别人创建/负责、属于其他部门**的项目 + active 成员关系——三个 scope 下可见性都只能来自成员关系，断言才精准；
+  - `test_active_member_visible_in_both_list_and_id_set[OWN/DEPT/SUBORDINATE]`：列表口径与 `get_accessible_project_ids` 都可见；
+  - `test_write_scope_stays_strict_for_member[...]`：`check_project_access` 仍为 False（写口径不变）；
+  - `test_inactive_member_not_visible[...]`：`is_active=False` 的成员关系不产生可见性；
+  - `test_member_sees_project_in_list_api`：OWN 用户端到端在 `GET /projects`（带 `sort` 绕缓存）里看到参与的项目。
+  - **红绿验证**：只回退生产文件时，前 3 条 + API 那条共 4 条失败；写口径与非 active 两组前后都通过，证明它们锁定的是「不变」的行为。
+- 验证：权限文件 26 用例全绿；全量 `tests/integration` `60 failed / 836 passed / 12 skipped / 19 xfailed`，与第二十批基线（`60 failed / 826 passed`）对比**新增 0 条、消除 0 条**（passed +10 = 新增的 10 个回归用例）；相关集合（`tests/unit/test_data_scope_services.py`、`test_permission_helpers.py`、`test_project_filter.py`、`test_batch_services_3.py`、`test_utils_extras.py`、`tests/api/test_projects*.py` ×3、`tests/services/project_crud`）stash 前后均 0 失败 0 错误；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum 校验已还原）。
+- 遗留：`generic_filter.py:142` 的 OWN 是「只看 owner 字段、无 owner 字段则完全不可见」，`issue_filter.py:63` 的 OWN 是「参与者条件」——整个 `data_scope` 模块对 OWN 的解释还有这两种变体，不在本次范围。`tests/integration` 仍剩 60 条 failed。
