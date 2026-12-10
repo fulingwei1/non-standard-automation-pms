@@ -5571,3 +5571,18 @@
   - `get_project_statistics` / `set_project_statistics`（`cache_service.py:256-264`）无调用点；
   - `project:detail:{project_id}`（`cache_service.py:225-235`）目前**只写不读**——`set_project_detail` 在 `project_crud.py:310` 写入，但 `get_project_detail` 只被上面那个死代码装饰器调用。将来若启用详情缓存的读路径，会重现同类跨租户问题。
 - 遗留：第十八批记录的另外两条生产问题仍未修——① `POST /api/v1/projects` 无权限码校验；② `project_filter.py` 两处 OWN 语义不一致。`tests/integration` 仍剩 60 条 failed。
+
+## 2026-12-10 维护：后端既有失败收敛（第二十批，POST /api/v1/projects 补权限码校验）
+
+- 背景：第十八批记录的生产问题之一——`create_project` 只用 `security.get_current_active_user` 校验登录态，**没有任何权限码校验**，任何登录用户都能建项目。本批**改生产代码 + 补回归测试 + 适配受影响的测试账号**。
+- 改法：`current_user` 的依赖从 `security.get_current_active_user` 换成 `security.require_permission("project:create")`，与同模块 `risks.py:47` / `:298` 的写法一致。超管 / 系统管理员由 `check_permission`（`app/core/auth.py:860-872`）走 `is_superuser` 快速放行。
+  - 权限码已存在：`app/utils/init_permissions_data.py:66-68` 定义 `project:create`，`ROLE_PERMISSIONS_MAPPING` 里只授予 `ADMIN`（全部权限）、`PM`、`pm`；`GM` / `SALES` / `ENGINEER` / `ME` / `EE` 都没有。
+- 回归测试：
+  - `test_engineer_cannot_create_project` 摘掉 `xfail(strict=False)`，转为真实断言（修复前它拿不到 403）。
+  - 新增 `test_sales_cannot_create_project`：销售同样无 `project:create`，断言 `status_code == 403` **且响应体含 `project:create`**，比只判状态码更严格。
+  - 权限文件由 15 个用例变 16 个，全绿。
+- 爆炸半径与适配：全仓 `POST /api/v1/projects` 只出现在 6 个 integration 文件（共 36 处），全部用共享夹具 `auth_headers`——它登录的是 `engineer_test`，角色 `ENGINEER` 只被授予 `engineer:read` / `engineer:create` / `cost:read`（`tests/conftest.py` 的 `ENGINEER_PERMISSION_SPECS`），**没有 `project:create`**。
+  - 改完生产先跑全量量化：新增失败正好 5 条（`test_cost_accounting_flow.py` ×3、`test_project_cost_tracking.py` ×1、`test_project_document_flow.py` ×1）。
+  - 其中 3 个文件（`test_alert_rule_trigger.py`、`test_project_milestone_tracking.py`、`test_project_team_collaboration.py`）在第十五批已被覆盖成超管，所以不受影响；剩下 3 个按**同一写法**补上模块级 `auth_headers` 覆盖（`@pytest.fixture` + `return admin_auth_headers`），理由与第十五批一致：这些文件测业务流程而不是权限边界。
+- 验证：权限文件 16 用例全绿；全量 `tests/integration` `60 failed / 826 passed / 12 skipped / 19 xfailed`，与第十九批基线（`60 failed / 824 passed / 20 xfailed`）对比**新增 0 条、消除 0 条**——passed +2 是摘掉的 xfail 与新增的销售用例；`tests/security` + `tests/unit` 中引用 `/api/v1/projects` 的 7 个文件 stash 前后失败集合完全一致（既有 ERROR，无新增）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum 校验已还原）。
+- 遗留：第十八批记录的另一条生产问题仍未修——`app/services/data_scope/project_filter.py` 两处 OWN 语义不一致（`filter_projects_by_scope:220-227` 只按 `created_by`/`pm_id`，同模块 `get_accessible_project_ids:101-118` 却并入项目成员关系）。`tests/integration` 仍剩 60 条 failed。
