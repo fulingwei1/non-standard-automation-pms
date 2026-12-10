@@ -804,12 +804,6 @@ class TestProjectManagementPermissions:
         )
         assert passed
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason="生产侧 POST /api/v1/projects 只校验登录态、没有任何权限码校验"
-        "（app/api/v1/endpoints/projects/project_crud.py:246-258 用的是 "
-        "security.get_current_active_user），所以工程师也能建项目，拿不到 403",
-    )
     def test_engineer_cannot_create_project(self, client: TestClient, setup_test_data):
         """测试工程师不能创建项目"""
         helper = APITestHelper(client)
@@ -843,6 +837,32 @@ class TestProjectManagementPermissions:
             ),
         )
         assert passed
+
+    def test_sales_cannot_create_project(self, client: TestClient, setup_test_data):
+        """测试销售不能创建项目（无 project:create 权限码）
+
+        第二十批回归：create_project 从只校验登录态改为
+        Depends(security.require_permission("project:create"))。生产矩阵
+        （app/utils/init_permissions_data.py）里 project:create 只授予 ADMIN / PM，
+        销售与工程师一样拿不到，断言 403 且响应体点名权限码。
+        """
+        helper = APITestHelper(client)
+        test_data = setup_test_data
+        project_data = {
+            "project_code": f"PJ-SALES-{datetime.now().timestamp()}",
+            "project_name": "销售尝试创建的项目",
+            "customer_id": test_data["customer"].id,
+            "stage": "S1",
+            "status": "ST01",
+            "health": "H1",
+        }
+
+        response = helper.post(
+            "/projects", data=project_data, username="test_sales", password="sales123"
+        )
+
+        assert response["status_code"] == 403, response.get("text", "")
+        assert "project:create" in response.get("text", "")
 
 
 @pytest.mark.integration

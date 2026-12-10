@@ -258,10 +258,15 @@ def create_project(
     *,
     db: Session = Depends(deps.get_db),
     project_in: ProjectCreate,
-    current_user: User = Depends(security.get_current_active_user),
+    # 原来只校验登录态（get_current_active_user），任何登录用户都能建项目。
+    # 与同模块 risks.py:47 / :298 的写法保持一致。
+    # 超管 / 系统管理员由 check_permission（app/core/auth.py:860-872）直接放行。
+    current_user: User = Depends(security.require_permission("project:create")),
 ) -> Any:
     """
     Create new project.
+
+    需要权限：project:create
     """
     service = ProjectCrudService(db)
     project = service.create_project(project_in)
