@@ -5614,3 +5614,20 @@
   - **红绿验证**：只回退生产文件时，前 3 条 + API 那条共 4 条失败；写口径与非 active 两组前后都通过，证明它们锁定的是「不变」的行为。
 - 验证：权限文件 26 用例全绿；全量 `tests/integration` `60 failed / 836 passed / 12 skipped / 19 xfailed`，与第二十批基线（`60 failed / 826 passed`）对比**新增 0 条、消除 0 条**（passed +10 = 新增的 10 个回归用例）；相关集合（`tests/unit/test_data_scope_services.py`、`test_permission_helpers.py`、`test_project_filter.py`、`test_batch_services_3.py`、`test_utils_extras.py`、`tests/api/test_projects*.py` ×3、`tests/services/project_crud`）stash 前后均 0 失败 0 错误；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum 校验已还原）。
 - 遗留：`generic_filter.py:142` 的 OWN 是「只看 owner 字段、无 owner 字段则完全不可见」，`issue_filter.py:63` 的 OWN 是「参与者条件」——整个 `data_scope` 模块对 OWN 的解释还有这两种变体，不在本次范围。`tests/integration` 仍剩 60 条 failed。
+
+## 2026-12-10 维护：后端既有失败收敛（第二十二批，审批任务与客户 API 的模型字段漂移）
+
+- 背景：`tests/integration` 剩 60 条 failed，本批取 `test_approval_integration.py`（4 条）与 `test_customers_api.py`（3 条）共 7 条。三条根因**全部是测试侧的数据/契约漂移**，本批未改任何生产代码。
+- 根因一（模型字段不存在）：`ApprovalTask` 与 `Customer` 都没有 `is_active` 列。
+  - `test_approval_integration.py` 有 5 处 `ApprovalTask(..., is_active=True)` + 1 处 `task1.is_active = False`——审批任务的活跃度用 `status`（`PENDING` / `APPROVED`）表示，没有 `is_active`；
+  - `test_customers_api.py` 有 2 处 `Customer(..., is_active=True)`——客户启停用 `status`（默认 `"ACTIVE"`），生产列表端点的 `is_active` 查询参数也是翻译成 `Customer.status == ("ACTIVE" if is_active else "INACTIVE")`（`app/api/v1/endpoints/customers/crud_refactored.py:100-101`）。
+  - 改法：删掉这些不存在的字段（各用例本来就已经给了正确的 `status=`）。修掉 5 条（审批 4 条 + `test_delete_customer` 1 条）。
+- 根因二（契约漂移）：`test_create_customer_duplicate_code` 断言 400，实际 409。
+  - `POST /api/v1/customers/` 走 `CustomerService.create(..., check_unique={"customer_code": ...})`（`crud_refactored.py:144-146`），唯一性冲突由 `app/common/crud/exceptions.py:raise_already_exists` 抛 **409 Conflict**（detail 为「客户 的 customer_code=... 已存在」）。与第十八批供应商重复编码同一类漂移，按同一先例把断言改成 409，并保留 `已存在` 的文案断言。
+  - 顺带记录（未改）：`app/api/v1/endpoints/sales/customers.py:313` 的旧端点重复编码仍返回 400，两套客户端点口径不一致；`sales/customers.py:426` 的删除端点返回 204 且**没有**关联项目校验。
+- 根因三（测试夹具没落库，不是生产缺保护）：`test_delete_customer_with_projects` 断言 400，实际 200。
+  - 生产**有**保护：`CustomerService._before_delete`（`app/services/customer_service.py:77-87`）统计 `Project.customer_id == object_id`，>0 时抛 400「该客户下还有 N 个项目，无法删除」，且 `BaseCRUDService.delete`（`app/common/crud/base_crud_service.py:211`）确实会调用该钩子。
+  - 真正原因是 `test_project` 由 `ProjectFactory` 在**独立会话**里创建（`tests/factories.py:199`，`BaseFactory` 用 `app.models.base.get_session`），测试直接 `test_project.customer_id = customer.id` 再 `db_session.commit()`，改的是另一个会话里的对象、根本没 flush，库里 `customer_id` 仍是 NULL → 计数 0 → 200。
+  - 改法：在 `db_session` 里按 `test_project.id` 重新查一次再赋值，并加 `assert project is not None`，防止查询落空时静默通过。
+- 验证：两个目标文件 35 用例全绿；全量 `tests/integration` `60 failed / 836 passed / 12 skipped / 19 xfailed` → `53 failed / 843 passed / 12 skipped / 19 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 7 条**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 53 条 failed，分布为 `test_project_document_flow.py` 7、`test_production_api_ai.py` 5、`test_attendance_punch_flow.py` 5、`test_notifications_api.py` 4、`test_timesheet_api_ai.py` / `test_sales_flow_integration.py` / `test_purchase_api.py` / `test_cost_accounting_flow.py` 各 3，其余 1–2 条分散在 14 个文件。
