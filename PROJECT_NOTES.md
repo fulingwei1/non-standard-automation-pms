@@ -5550,3 +5550,24 @@
   - ③ `GET /api/v1/projects` 的列表缓存键缺用户与租户维度（见上），首个调用者的项目列表会被返回给其他用户/其他租户，属跨用户、跨租户缓存污染。
   - ④ `test_admin_can_create_user` 是否改为走 `POST /api/v1/tenants/{tenant_id}/init` 留待决策（当前断言已改成匹配生产的 400）。
 - 遗留：`tests/integration` 还剩 60 条 failed（已无 error），下一批入口是这些 failed。第十七批遗留的两条仍未动：`MilestoneUpdate.deliverables` 仍是 `Optional[str]`；`test_milestone_creation_and_planning:122` 的 `assert len(milestones_list) >= 5` 是空断言。另发现 `test_role_permission_matrix` 全程只往 report 里 `add_result`、没有任何 `assert`，恒通过。
+
+## 2026-12-10 维护：后端既有失败收敛（第十九批，项目列表缓存键补调用者维度）
+
+- 背景：第十八批定位到 `GET /api/v1/projects` 的列表缓存键只含 `page` / `page_size` / `is_active`，**不含用户也不含租户**，首个调用者的列表会被缓存 5 分钟返回给其他用户、其他租户。本批**改生产代码 + 新增回归测试**。
+- 根因：`read_projects`（`app/api/v1/endpoints/projects/project_crud.py:126-158`）在无任何筛选参数时走缓存，命中即 `return PaginatedResponse(**cached_data)`，直接跳过两道路径：
+  - 数据范围：`DataScopeService.filter_projects_by_scope`（`app/services/data_scope/project_filter.py:160-222`）按当前用户角色收窄；
+  - 租户隔离：TEN-02 框架级过滤（`app/core/database/tenant_scope.py:157-208`）按请求租户上下文给所有 ORM SELECT 注入 `tenant_id` 条件。
+  - 两者在缓存命中时都不会重新执行，而 key 里没有任何调用者维度。`CacheService._shared_memory_cache` 是**类级**字典（`app/services/cache_service.py:39`），无 Redis 时同进程共享；线上走 Redis 时跨进程共享。
+- 改法：`cache_key_params` 补 `user_id` / `tenant_id` / `is_superuser` 三个维度（get 与 set 共用同一个局部变量，只改一处定义）。`tenant_id` 取自 `current_user`，与 TEN-06 中间件设置的租户上下文同源（`app/core/middleware/tenant_middleware.py:134-139`，中间件就是从 `request.state.user.tenant_id` 取的，无 header 覆盖）。
+  - 副作用：缓存条目按用户收窄，命中率必然下降——这是修复的固有代价，原来「所有用户共享一条」正是泄露本身。
+  - 失效逻辑不受影响：`invalidate_project_list` 走 `delete_pattern("project:list:*")`，key 仍是 `project:list:{hash}` 前缀。
+- 回归测试：`tests/integration/test_api_permission_endpoints.py::TestProjectListCacheIsolation::test_project_list_cache_is_scoped_per_user_and_tenant`——建两个租户、两个非超管用户、各自一个项目，两人都用**不带任何筛选参数**的 `GET /projects`（走缓存分支），断言互不可见。
+  - 修复前实测为红：租户 B 的用户拿到 `{'PJ-CACHE-ISO-0-...'}`（租户 A 的项目），完整复现跨租户泄露。
+  - 修复后转绿。用例开头显式 `CacheService._shared_memory_cache.clear()`（沿用 `tests/unit/test_permission_service_practical.py:25` 的既有做法），因为缓存是进程级共享的。
+- 验证：权限文件 15 个用例全绿（14 passed + 1 xfail）；全量 `tests/integration` `60 failed / 824 passed / 12 skipped / 20 xfailed`，与第十八批基线（`60 failed / 823 passed`）对比**新增 0 条、消除 0 条**，多出的 1 条 passed 就是新回归测试；相关集合（`tests/api/test_projects*.py` ×3、`tests/performance/test_project_list_performance.py`、`tests/services/project_crud/test_service.py`、`tests/unit/test_cache_service_*.py` ×2、`tests/unit/test_permission_service_practical.py`）stash 前后失败集合完全一致（2 条既有失败，无新增）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum 校验已还原）。
+- 顺带核实（本批未改，均为死代码或只写不读，不构成泄露）：
+  - `app/utils/cache_decorator.py:127` 的 `cache_project_list` 装饰器 `filters` 取自入参、同样不含调用者维度，但**全仓无调用点**；
+  - `app/services/cache/business_cache.py:20-45` 的另一套 `project:list` 缓存同样无调用点；
+  - `get_project_statistics` / `set_project_statistics`（`cache_service.py:256-264`）无调用点；
+  - `project:detail:{project_id}`（`cache_service.py:225-235`）目前**只写不读**——`set_project_detail` 在 `project_crud.py:310` 写入，但 `get_project_detail` 只被上面那个死代码装饰器调用。将来若启用详情缓存的读路径，会重现同类跨租户问题。
+- 遗留：第十八批记录的另外两条生产问题仍未修——① `POST /api/v1/projects` 无权限码校验；② `project_filter.py` 两处 OWN 语义不一致。`tests/integration` 仍剩 60 条 failed。
