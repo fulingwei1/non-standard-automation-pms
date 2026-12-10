@@ -6,7 +6,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -114,9 +114,14 @@ class PredictionDetailSchema(PredictionResultSchema):
     model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
     # 完整分析数据
-    risk_factors: Optional[dict]
+    # 注意：模型里 risk_factors / cpi_trend_data 是 JSON 数组（见
+    # app/models/cost_prediction.py 的字段注释与示例），服务写入的也是 list。
+    # 早先声明成 Optional[dict]，任何一条真实预测都会在响应序列化阶段抛
+    # ResponseValidationError（接口 500）。这里放宽为 dict/list 兼容，
+    # 兼容存量行可能出现的两种形状。
+    risk_factors: Optional[Union[dict, List[Any]]]
     trend_analysis: Optional[str]
-    cpi_trend_data: Optional[dict]
+    cpi_trend_data: Optional[Union[dict, List[Any]]]
     ai_analysis_summary: Optional[str]
     ai_insights: Optional[dict]
     sensitivity_analysis: Optional[dict]
@@ -207,9 +212,10 @@ class OptimizationSuggestionDetailSchema(OptimizationSuggestionSchema):
     """优化建议详情"""
 
     current_situation: Optional[str]
-    implementation_steps: Optional[dict]
+    # 同上：模型里这两个字段是 JSON 数组
+    implementation_steps: Optional[Union[dict, List[Any]]]
     ai_reasoning: Optional[str]
-    similar_cases: Optional[dict]
+    similar_cases: Optional[Union[dict, List[Any]]]
 
     # 实施跟踪
     assigned_to: Optional[int]

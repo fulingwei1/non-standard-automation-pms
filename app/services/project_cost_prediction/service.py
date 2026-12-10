@@ -159,7 +159,8 @@ class ProjectCostPredictionService:
         return (
             self.db.query(CostPrediction)
             .filter(CostPrediction.project_id == project_id)
-            .order_by(desc(CostPrediction.prediction_date))
+            # 同日多条预测时按 id 决胜，避免"最新"随机落到较早那条
+            .order_by(desc(CostPrediction.prediction_date), desc(CostPrediction.id))
             .first()
         )
 

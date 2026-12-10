@@ -779,11 +779,16 @@ class CostPredictionService:
             logging.getLogger(__name__).warning("优化建议生成失败: %s", e)
 
     def get_latest_prediction(self, project_id: int) -> Optional[CostPrediction]:
-        """获取项目最新的成本预测"""
+        """获取项目最新的成本预测
+
+        同一天可能存在多条预测（例如多次重算），只按 prediction_date 排序时
+        SQLite/MySQL 对并列行的返回顺序不保证，"最新"会随机落到较早那条，
+        因此追加 id 降序作为决胜条件。
+        """
         return (
             self.db.query(CostPrediction)
             .filter(CostPrediction.project_id == project_id)
-            .order_by(desc(CostPrediction.prediction_date))
+            .order_by(desc(CostPrediction.prediction_date), desc(CostPrediction.id))
             .first()
         )
 
