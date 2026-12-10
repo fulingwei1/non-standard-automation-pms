@@ -5437,5 +5437,17 @@
 - 清理：删除临时调试用例 `tests/test_zz_dbg_tmp.py`。
 - 验证：四文件 `91 passed`；受影响的 12 个成本相关测试文件 stash 前后对比，失败集合完全一致（10 failed，均为既有问题），无新增；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `91 passed`（shasum 校验已还原）。
 
+## 2026-12-10 维护：后端既有失败收敛（第十二批，成本预测服务测试与审批模板路由契约）
+
+- 第十一批遗留的 10 个失败全部收敛到 0；本批**只改测试，未改生产代码**。受影响集合 stash 前后：`10 failed / 275 passed` → `0 failed / 285 passed`，无新增。
+- `tests/services/test_project_cost_prediction_service.py`（8 个）：根因是 `db_session` 用 `MagicMock(spec=Session)` 让**所有模型共用一条查询链**——`query().filter().first()` 恒为 None，于是"项目存在但无 EVM 数据"这类场景根本表达不出来，`create_prediction` 一律抛"项目不存在"；同时 mock 不会真的排序和截断，历史降序与 `limit` 断言必然落空。
+  - 改为按模型区分的 `_FakeQuery`：`filter` 返回自身、`order_by` 按列排序并识别 `desc()`（`criterion.modifier.__name__ == "desc_op"`）、`limit` 截断、`first/all/count` 按真实语义返回。
+  - 会话夹具提供 `set_rows(model, rows)` / `set_counts(model, [..])` / `added_of(model)`；未显式配置时默认返回本会话 `add()` 过的对象，因此"高风险自动生成优化建议"可以直接按 `add()` 记录断言，不需要再手工塞 mock 链。
+  - 夹具数据故意按**升序**写入，排序完全交给假查询，避免断言退化成"mock 返回什么就是什么"。
+- `tests/unit/test_cost_prediction_deep.py::test_create_prediction`（1 个）：`service.create_prediction(1, 6)` 把 `6` 当成 `prediction_version` 传入（当前签名是 `(project_id, prediction_version, use_ai, ...)`），且裸 `MagicMock` 让 EVM 字段全是 MagicMock，`if cpi > 0` 直接 `TypeError`。改为显式构造 Project / EarnedValueData 并按服务实际的三条查询链配置 mock，调用改用关键字参数。
+- `tests/api/test_path_param_route_contracts.py`（1 个，**与成本无关**）：用例请求 `/api/v1/sales/templates/{id}/flows` 得 404。该端点只存在于 `/api/v1/approvals/templates/{template_id}/flows`（`app/api/v1/endpoints/approvals/templates.py:244`），销售模板路由只聚合报价/合同/CPQ，`git log -S` 证实 `/sales` 下从未有过 flows 端点。改路径并同步把用例名从 `test_sales_template_flow_...` 改为 `test_approval_template_flow_...`，避免名实不符。
+- 验证：三个文件 `70 passed`；含第十一批四个文件在内的 16 个文件合计 `285 passed / 7 skipped`；stash 前后对比只减少这 10 条、无新增；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `70 passed`（shasum 校验已还原）。
+
+
 
 
