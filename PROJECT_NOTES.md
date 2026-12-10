@@ -5422,4 +5422,20 @@
 - 验证：三文件连跑 `17 passed, 11 xfailed`；stash 前后对比（含 `tests/unit/test_sales_target_deep.py` 与 `tests/integration/test_sales_target_management.py`）FAILED 34 → 6，diff 只减少 28 条、无新增；`ruff check .` 通过。
 - 遗留：CI 上 `tests/unit/test_sales_target_deep.py`（4 failed）与 `tests/integration/test_sales_target_management.py`（2 failed）未处理，根因与 V2 退役链相关，需单独评估。
 
+## 2026-12-10 维护：后端既有失败收敛（第十一批，成本预报/成本预测/物料跟踪/质量管理）
+
+- 四个文件从基线 `2 failed + 80 errors`（82 个问题）收敛到 0，现在 `91 passed`。
+- 根因一（跨用例撞唯一约束）：`test_cost_forecast` / `test_cost_prediction` 混有 API 用例，数据必须留在共享测试库（接口走另一个会话，不能靠回滚隔离），固定 `project_code` 从第二个用例起撞唯一约束 → 改 `uuid4` 后缀。`test_material_tracking` / `test_quality_management` 改为自建独立内存库（`create_engine + StaticPool + create_all`，不碰全局引擎，沿用第十批做法）。
+- 根因二（模型漂移）：`CostAlertRule` / `MaterialAlertRule` / `QualityAlertRule` 已无 `target_type` 字段；`Project` 没有 `project_no`（只有 `project_code`）。
+- 根因三（真 bug，接口 500）：`cost_prediction_ai.py` 的 `PredictionDetailSchema` 把 `risk_factors` / `cpi_trend_data` 声明成 `Optional[dict]`，`OptimizationSuggestionDetailSchema` 把 `implementation_steps` / `similar_cases` 声明成 `Optional[dict]`，而模型字段注释和服务写入的都是 JSON 数组 → 任何一条真实预测都在响应序列化阶段抛 `ResponseValidationError`。改为 `Optional[Union[dict, List[Any]]]`。
+- 根因四（真 bug，最新预测不确定）：两个预测服务（`app/services/cost/cost_prediction_service.py`、`app/services/project_cost_prediction/service.py`）的 `get_latest_prediction` 只按 `prediction_date` 降序，同日多条预测时返回顺序不保证（实测返回较早那条）。追加 `desc(CostPrediction.id)` 作为决胜条件。
+- 根因五（接口契约漂移）：成本预测端点已挂到 `/api/v1/projects/{project_id}/costs/...`，测试仍在打 `/api/v1/projects/costs/...` 旧路径（7 个用例 404）。
+- 根因六（租户过滤）：TEN-02 在 ORM 层按当前请求的 tenant_id 过滤所有带 `tenant_id` 的模型；测试会话没有请求上下文，`before_flush` 不会补 tenant_id，新建行是 NULL，接口侧 engineer 账号有租户 → 一律「项目不存在」（400/404）。两个成本文件加 autouse 夹具设置租户上下文（依赖 conftest 的 `engineer_user`），teardown 复位，避免污染同 worker 的其它文件。
+- 根因七（EVM 唯一约束）：`earned_value_data` 上有 `(project_id, period_type, period_date)` 唯一约束，`test_evm_history` 最后一条（起点 +150 天）恰好落在今天，与 `test_evm_data` 撞约束 → 历史起点改到 180 天前。
+- 根因八（期望值写错）：`_calculate_data_quality` 对 2 条历史扣 30（<3 条）而不是 15，期望值应为 65 而非 80。
+- 根因九（SPC 数学）：3σ 控制限由全部样本算出，5 个相同值 + 1 个异常值在数学上永远检不出（UCL = 均值 + 1.39d），改为 20 个正常样本；中心线期望值按真实均值 24.9 修正。
+- 清理：删除临时调试用例 `tests/test_zz_dbg_tmp.py`。
+- 验证：四文件 `91 passed`；受影响的 12 个成本相关测试文件 stash 前后对比，失败集合完全一致（10 failed，均为既有问题），无新增；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `91 passed`（shasum 校验已还原）。
+
+
 
