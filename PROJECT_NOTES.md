@@ -5471,6 +5471,21 @@
 - 验证：目标文件 `14 xfailed`；整个 `tests/integration` stash 前后 `104 failed + 32 errors / 766 passed / 1 xfailed` → `97 failed + 25 errors / 766 passed / 15 xfailed`，失败/错误行 `136 → 122`，差集正好是这 14 条、**无新增**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 仍 `14 xfailed`（shasum 校验已还原）。
 - 遗留：`tests/integration` 还有 122 条（97 failed + 25 errors），下一批入口是 `test_api_permission_endpoints.py` 13 errors。
 
+## 2026-12-10 维护：后端既有失败收敛（第十五批，25 条 403 权限用例）
+
+- 背景：第十四批后剩余 122 条失败里已确认没有真 bug，其中 25 条是 403。本批逐条核对生产权限矩阵后判定**全部是测试账号漂移**，并修掉这一层 403。
+- 证据（逐条核对）：
+  - 25 条 403 全部来自 `auth_headers` 夹具登录的 `engineer_test`（`user_id=2, is_superuser=False`）。
+  - 该角色在 `tests/conftest.py` 的 `ENGINEER_PERMISSION_SPECS` 里只被授予 `engineer:read` / `engineer:create` / `cost:read`；生产矩阵 `ENGINEER`（`app/utils/init_permissions_data.py`）也只有 `project:read` / `task:read` / `task:update` / `approval:view|create|approve`。
+  - 被拒的权限码：`milestone:create` ×6、`project:update` ×7、`customer:create` ×3、`contract:create` ×3，`contract:sign` / `contract:update` / `project:create` / `quote:approve` / `finance:create` 各 1；另有 1 条是数据范围（`POST /quotes/{id}/versions` → `check_sales_data_permission` 的 owner 范围，报「无权访问该报价」）。这些码没有一条在两份清单里，拒绝是正确行为。
+  - 反向验证：同一账号的 `project:read` 检查是通过的（`risk_management` 另外两条报 422 而非 403），说明权限引擎在按权限精细判定，不是无脑全拒。
+- 修法：10 个文件各加一个模块级 `auth_headers` 覆盖，改用超管 token（`admin_auth_headers`），**只改测试，未改 conftest、未改生产代码**。
+  - 没选「在 conftest 按需创建并授予权限码」的原因：① 共享夹具一改会影响所有用 `auth_headers` 的用例；② 测试库不跑迁移，`milestone:create` / `customer:create` / `quote:approve` 这些码根本没落库（由 `migrations/20260205_api_permissions_seed_sqlite.sql` 等落库），授予前还得先造权限码；③ 数据范围那条靠授予权限码修不了，只有超管走 `check_sales_data_permission` 的 `is_superuser` 快速放行。
+- 验证：全量 `tests/integration` 实测 403 响应由 25 → **0**（剩余 401 共 55 次，全是 `*_without_token` / `*_unauthorized` 这类故意不带 token 的负向用例）；`97 failed + 25 errors / 766 passed` → `90 failed + 25 errors / 773 passed`，失败/错误行 `122 → 115`；stash 前后对比**新增 0 条**，转绿 7 条（`contract_archive`、`contract_signing`、`customer_filing_and_classification`、`customer_relationship_maintenance`、`critical_path_analysis`、`quote_approval`、`quote_version_management`）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 结果一致（这 10 个文件 `30 failed / 31 passed`，shasum 校验已还原）。
+- 遗留：这 10 个文件还有 30 条失败，全部是下一层的 422 / 404 / 400（请求契约漂移与端点不存在），不再有 403 与 500。**25 条 403 消除 ≠ 25 条转绿**。
+- 顺带记录的生产问题（未修）：`POST /api/v1/projects/{project_id}/risks` 与 `/risks/auto-scan` 要求的是 `project:create` 而非 `project:update`（`app/api/v1/endpoints/projects/risks.py:47`、`:298`），而生产矩阵里 GM 有 `project:update` 没有 `project:create` → 总经理无法给项目新增风险；PM 两者都有，不受影响。
+
+
 
 
 
