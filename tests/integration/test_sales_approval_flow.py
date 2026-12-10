@@ -17,7 +17,26 @@ from datetime import datetime
 
 import pytest
 
-pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
+# 本文件整体测的是已无人调用的遗留审批适配器面，按第三 / 十 / 十三批先例标记 xfail 而不删除：
+#   1. submit_quote_for_approval / submit_contract_for_approval / submit_invoice_for_approval
+#      以及 create_sales_approval_records 在 app/ 内根本不存在，适配器只提供
+#      submit_for_approval(实体对象, initiator_id, ...)。
+#   2. 生产链路不走这些适配器：报价走 services/quote_approval/quote_approval_service.py，
+#      合同走 services/contract_approval/service.py，发票走 services/approval_workflow_service.py；
+#      适配器里的 template_code 还是 "SALES_CONTRACT"，而种子与生产用的是 "SALES_CONTRACT_APPROVAL"。
+#   3. QuoteApprovalAdapter.submit_for_approval 读 quote_version.quote_total / margin_percent，
+#      这两个字段在 QuoteVersion 上已不存在（现有 total_price / gross_margin），调用即 AttributeError。
+#   4. WorkflowEngine 自身已废弃（导入即 DeprecationWarning，注释写明后续版本删除）。
+#   5. 夹具按旧模型写的：QuoteVersion 无 quote_total、Contract 必填 contract_name 且用
+#      contract_amount / signing_date、Invoice 必填 contract_id。
+# 适配器或 WorkflowEngine 若恢复，去掉本标记即可。
+pytestmark = [
+    pytest.mark.filterwarnings("ignore::DeprecationWarning"),
+    pytest.mark.xfail(
+        strict=False,
+        reason="测的是已无人调用的遗留审批适配器面（方法不存在、生产走独立服务、字段已漂移）",
+    ),
+]
 from sqlalchemy.orm import Session
 
 from app.models.sales import (
