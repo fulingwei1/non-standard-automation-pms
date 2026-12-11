@@ -2,22 +2,60 @@
 """
 生产管理模块 API 集成测试
 
-测试范围：
-- 车间管理 (GET/POST /workshops, GET/PUT /workshops/{id})
-- 工位管理 (GET /workshops/{id}/workstations, POST /workshops/{id}/workstations)
-- 生产计划 (GET/POST /production-plans, GET/PUT /production-plans/{id})
-- 工单管理 (GET/POST /work-orders, GET /work-orders/{id}, PUT /work-orders/{id}/start|complete|assign)
-- 工作报表 (GET /work-reports, POST /work-reports/start)
-- 生产仪表板 (GET /production/dashboard)
+真实路由前缀是 /api/v1/production（app/api/v1/api.py:110 以 prefix="/production" 挂载生产模块）。
+原文件 docstring 写的「实际路由前缀: ""」是错的，5 条用例因此 404。
 
-实际路由前缀: "" (api.py prefix="")
+已实现（本文件写真断言）：
+- GET  /production/workshops                     车间列表（分页 items/total/page/page_size/pages）
+- POST /production/workshops                     创建车间（裸对象，含 id）
+- GET  /production/workshops/{id}                车间详情（裸对象）
+- GET  /production/workshops/{id}/capacity       车间产能（含 worker_count / capacity_hours）
+- GET  /production/workshops/{id}/workstations   工位列表（裸数组）
+- POST /production/workshops/{id}/workstations   创建工位（裸对象，status=IDLE）
+- GET  /production/workshops/{id}/task-board     任务看板
+- GET  /production/workstations/{id}/status      工位状态
+- GET  /production/production-plans              生产计划列表（/production/plans 是同一处理函数的别名）
+- GET  /production/production-plans/{id}         生产计划详情
+- GET  /production/work-orders                   工单列表
+- POST /production/work-orders                   创建工单（裸对象，含 id / work_order_no）
+- GET  /production/work-orders/{id}              工单详情
+- GET  /production/work-reports                  报工列表
+- GET  /production/work-reports/my               我的报工（当前用户未关联工人时 400）
+- GET  /production/dashboard                     生产仪表板（统一响应，业务数据在 data）
+
+资源不存在时统一 404，文案分别是「车间不存在」「工位不存在」「工单不存在」「生产计划不存在」。
 """
 
+import uuid
 from datetime import date, timedelta
 
 import pytest
 
-from tests.integration.api_test_helper import APITestHelper, TestDataGenerator
+from tests.integration.api_test_helper import APITestHelper
+
+PRODUCTION_BASE = "/production"
+
+
+def _workshop_payload(**overrides):
+    payload = {
+        "workshop_code": f"WS-{uuid.uuid4().hex[:8]}",
+        "workshop_name": "机械加工车间",
+        "workshop_type": "MACHINING",
+        "location": "一楼东区",
+        "description": "主要进行机架、面板等机械件加工",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _workstation_payload(**overrides):
+    payload = {
+        "workstation_code": f"WST-{uuid.uuid4().hex[:8]}",
+        "workstation_name": "装配工位",
+        "workstation_type": "ASSEMBLY",
+    }
+    payload.update(overrides)
+    return payload
 
 
 @pytest.mark.integration
@@ -29,91 +67,85 @@ class TestProductionWorkshopsAPI:
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
         self.db = db_session
-        self.tracked_resources = []
-        self.helper.print_info("生产车间管理 API 测试")
+
+    def _create_workshop(self) -> dict:
+        response = self.helper.post(
+            f"{PRODUCTION_BASE}/workshops", _workshop_payload(), resource_type="workshop"
+        )
+        return self.helper.assert_success(response)
 
     def test_get_workshops_list(self):
         """测试获取车间列表"""
-        self.helper.print_info("测试获取车间列表...")
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops",
+            params={"page": 1, "page_size": 20},
+            resource_type="workshops_list",
+        )
 
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
-        response = self.helper.get("/workshops", params=params, resource_type="workshops_list")
-
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 个车间")
-        else:
-            self.helper.print_warning("获取车间列表响应不符合预期")
+        data = self.helper.assert_success(response)
+        for key in ("items", "total", "page", "page_size", "pages"):
+            assert key in data
+        assert isinstance(data["items"], list)
+        assert data["page"] == 1
+        assert data["page_size"] == 20
 
     def test_create_workshop(self):
         """测试创建车间"""
-        self.helper.print_info("测试创建车间...")
-
-        workshop_data = {
-            "workshop_code": f"WS-{TestDataGenerator.generate_order_no()}",
-            "workshop_name": "机械加工车间",
-            "workshop_type": "MACHINING",
-            "location": "一楼东区",
-            "description": "主要进行机架、面板等机械件加工",
-        }
-
-        response = self.helper.post("/workshops", workshop_data, resource_type="workshop")
-
-        result = self.helper.assert_success(response)
-        if result:
-            workshop_id = result.get("id")
-            if workshop_id:
-                self.tracked_resources.append(("workshop", workshop_id))
-                self.helper.print_success(f"车间创建成功，ID: {workshop_id}")
-            else:
-                self.helper.print_warning("车间创建成功，但未返回ID")
-        else:
-            self.helper.print_warning("创建车间响应不符合预期，继续测试")
-
-    def test_get_workshop_detail(self):
-        """测试获取车间详情（预期：无数据时返回404）"""
-        self.helper.print_info("测试获取车间详情...")
-
-        workshop_id = 1
-        response = self.helper.get(
-            f"/workshops/{workshop_id}", resource_type=f"workshop_{workshop_id}"
+        payload = _workshop_payload()
+        response = self.helper.post(
+            f"{PRODUCTION_BASE}/workshops", payload, resource_type="workshop"
         )
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("车间详情获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("车间不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取车间详情响应不符合预期")
+        data = self.helper.assert_success(response)
+        assert data["id"]
+        assert data["workshop_code"] == payload["workshop_code"]
+        assert data["workshop_name"] == payload["workshop_name"]
+        assert data["workshop_type"] == payload["workshop_type"]
+
+    def test_get_workshop_detail(self):
+        """测试获取车间详情"""
+        workshop = self._create_workshop()
+
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops/{workshop['id']}",
+            resource_type=f"workshop_{workshop['id']}",
+        )
+        data = self.helper.assert_success(response)
+        assert data["id"] == workshop["id"]
+        assert data["workshop_code"] == workshop["workshop_code"]
+
+        # 不存在的车间：404「车间不存在」
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops/999999", resource_type="workshop_missing"
+        )
+        assert response["status_code"] == 404
+        assert "车间不存在" in response["text"]
 
     def test_get_workshop_capacity(self):
-        """测试获取车间产能（预期：无数据时返回404）"""
-        self.helper.print_info("测试获取车间产能...")
+        """测试获取车间产能"""
+        workshop = self._create_workshop()
 
-        workshop_id = 1
-        try:
-            response = self.helper.get(
-                f"/workshops/{workshop_id}/capacity",
-                resource_type=f"workshop_{workshop_id}_capacity",
-            )
-        except AttributeError:
-            # 服务端 Workshop 模型缺少 worker_count 属性的已知问题
-            self.helper.print_warning("服务端 AttributeError（Workshop.worker_count 缺失），跳过")
-            return
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops/{workshop['id']}/capacity",
+            resource_type=f"workshop_{workshop['id']}_capacity",
+        )
+        data = self.helper.assert_success(response)
+        assert data["workshop_id"] == workshop["id"]
+        for key in ("worker_count", "capacity_hours", "plan_hours", "actual_hours"):
+            assert key in data
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("车间产能获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("车间不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取车间产能响应不符合预期")
+    def test_get_workshop_task_board(self):
+        """测试获取车间任务看板"""
+        workshop = self._create_workshop()
+
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops/{workshop['id']}/task-board",
+            resource_type=f"workshop_{workshop['id']}_task_board",
+        )
+        data = self.helper.assert_success(response)
+        assert data["workshop_id"] == workshop["id"]
+        for key in ("workstations", "work_orders", "workers"):
+            assert key in data
 
 
 @pytest.mark.integration
@@ -125,43 +157,58 @@ class TestProductionWorkstationsAPI:
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
         self.db = db_session
-        self.helper.print_info("生产工位管理 API 测试")
+
+    def _create_workshop_with_workstation(self):
+        workshop = self.helper.assert_success(
+            self.helper.post(f"{PRODUCTION_BASE}/workshops", _workshop_payload())
+        )
+        workstation = self.helper.assert_success(
+            self.helper.post(
+                f"{PRODUCTION_BASE}/workshops/{workshop['id']}/workstations",
+                _workstation_payload(),
+            )
+        )
+        return workshop, workstation
 
     def test_get_workstations_list(self):
-        """测试获取工位列表（预期：车间不存在时返回404）"""
-        self.helper.print_info("测试获取工位列表...")
+        """测试获取工位列表"""
+        workshop, workstation = self._create_workshop_with_workstation()
 
-        workshop_id = 1
         response = self.helper.get(
-            f"/workshops/{workshop_id}/workstations",
-            resource_type=f"workshop_{workshop_id}_workstations",
+            f"{PRODUCTION_BASE}/workshops/{workshop['id']}/workstations",
+            resource_type=f"workshop_{workshop['id']}_workstations",
         )
+        data = self.helper.assert_success(response)
+        assert isinstance(data, list)  # 裸数组，不是分页结构
+        assert workstation["id"] in {item["id"] for item in data}
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工位列表获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("车间不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取工位列表响应不符合预期")
+        # 不存在的车间：404「车间不存在」
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workshops/999999/workstations",
+            resource_type="workstations_missing_workshop",
+        )
+        assert response["status_code"] == 404
+        assert "车间不存在" in response["text"]
 
     def test_get_workstation_status(self):
-        """测试获取工位状态（预期：工位不存在时返回404）"""
-        self.helper.print_info("测试获取工位状态...")
+        """测试获取工位状态"""
+        _workshop, workstation = self._create_workshop_with_workstation()
 
-        workstation_id = 1
         response = self.helper.get(
-            f"/workstations/{workstation_id}/status",
-            resource_type=f"workstation_{workstation_id}_status",
+            f"{PRODUCTION_BASE}/workstations/{workstation['id']}/status",
+            resource_type=f"workstation_{workstation['id']}_status",
         )
+        data = self.helper.assert_success(response)
+        assert data["workstation_id"] == workstation["id"]
+        assert data["status"] == "IDLE"
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工位状态获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("工位不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取工位状态响应不符合预期")
+        # 不存在的工位：404「工位不存在」
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/workstations/999999/status",
+            resource_type="workstation_missing",
+        )
+        assert response["status_code"] == 404
+        assert "工位不存在" in response["text"]
 
 
 @pytest.mark.integration
@@ -174,44 +221,30 @@ class TestProductionPlansAPI:
         self.helper = APITestHelper(client, admin_token)
         self.db = db_session
         self.test_project_id = test_project.id if test_project else None
-        self.helper.print_info("生产计划管理 API 测试")
 
     def test_get_production_plans_list(self):
         """测试获取生产计划列表"""
-        self.helper.print_info("测试获取生产计划列表...")
-
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
         response = self.helper.get(
-            "/production-plans", params=params, resource_type="production_plans_list"
+            f"{PRODUCTION_BASE}/production-plans",
+            params={"page": 1, "page_size": 20},
+            resource_type="production_plans_list",
         )
 
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 个生产计划")
-        else:
-            self.helper.print_warning("获取生产计划列表响应不符合预期")
+        data = self.helper.assert_success(response)
+        for key in ("items", "total", "page", "page_size", "pages"):
+            assert key in data
+        assert isinstance(data["items"], list)
+        assert data["page"] == 1
+        assert data["page_size"] == 20
 
     def test_get_production_plan_detail(self):
-        """测试获取生产计划详情（预期：无数据时返回404）"""
-        self.helper.print_info("测试获取生产计划详情...")
-
-        plan_id = 1
+        """测试获取生产计划详情（不存在的计划返回 404）"""
         response = self.helper.get(
-            f"/production-plans/{plan_id}", resource_type=f"production_plan_{plan_id}"
+            f"{PRODUCTION_BASE}/production-plans/999999",
+            resource_type="production_plan_missing",
         )
-
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("生产计划详情获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("生产计划不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取生产计划详情响应不符合预期")
+        assert response["status_code"] == 404
+        assert "生产计划不存在" in response["text"]
 
 
 @pytest.mark.integration
@@ -225,30 +258,24 @@ class TestProductionWorkOrdersAPI:
         self.db = db_session
         self.test_project_id = test_project.id if test_project else None
         self.test_machine_id = test_machine.id if test_machine else None
-        self.helper.print_info("生产工单管理 API 测试")
 
     def test_get_work_orders_list(self):
         """测试获取工单列表"""
-        self.helper.print_info("测试获取工单列表...")
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/work-orders",
+            params={"page": 1, "page_size": 20},
+            resource_type="work_orders_list",
+        )
 
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
-        response = self.helper.get("/work-orders", params=params, resource_type="work_orders_list")
-
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 个工单")
-        else:
-            self.helper.print_warning("获取工单列表响应不符合预期")
+        data = self.helper.assert_success(response)
+        for key in ("items", "total", "page", "page_size", "pages"):
+            assert key in data
+        assert isinstance(data["items"], list)
+        assert data["page"] == 1
+        assert data["page_size"] == 20
 
     def test_create_work_order(self):
         """测试创建工单"""
-        self.helper.print_info("测试创建工单...")
-
         work_order_data = {
             "task_name": "机架焊接",
             "task_type": "MACHINING",
@@ -261,37 +288,31 @@ class TestProductionWorkOrdersAPI:
             "priority": "HIGH",
         }
 
-        response = self.helper.post("/work-orders", work_order_data, resource_type="work_order")
+        response = self.helper.post(
+            f"{PRODUCTION_BASE}/work-orders", work_order_data, resource_type="work_order"
+        )
+        data = self.helper.assert_success(response)
+        assert data["id"]
+        assert data["work_order_no"]
+        assert data["task_name"] == work_order_data["task_name"]
+        assert data["project_id"] == self.test_project_id
+        assert data["machine_id"] == self.test_machine_id
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            result = response.get("data", {})
-            work_order_id = result.get("id") if isinstance(result, dict) else None
-            if work_order_id:
-                self.helper.print_success(f"工单创建成功，ID: {work_order_id}")
-            else:
-                self.helper.print_success("工单创建成功")
-        elif status_code in (400, 422):
-            self.helper.print_warning(f"返回{status_code}（参数不匹配或数据冲突）")
-        else:
-            self.helper.print_warning("创建工单响应不符合预期，继续测试")
+        # 创建后详情可查
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/work-orders/{data['id']}",
+            resource_type=f"work_order_{data['id']}",
+        )
+        detail = self.helper.assert_success(response)
+        assert detail["id"] == data["id"]
 
     def test_get_work_order_detail(self):
-        """测试获取工单详情（预期：无数据时返回404）"""
-        self.helper.print_info("测试获取工单详情...")
-
-        work_order_id = 1
+        """测试获取工单详情（不存在的工单返回 404）"""
         response = self.helper.get(
-            f"/work-orders/{work_order_id}", resource_type=f"work_order_{work_order_id}"
+            f"{PRODUCTION_BASE}/work-orders/999999", resource_type="work_order_missing"
         )
-
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工单详情获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("工单不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取工单详情响应不符合预期")
+        assert response["status_code"] == 404
+        assert "工单不存在" in response["text"]
 
 
 @pytest.mark.integration
@@ -303,52 +324,36 @@ class TestProductionWorkReportsAPI:
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
         self.db = db_session
-        self.helper.print_info("生产工作报表 API 测试")
 
     def test_get_work_reports_list(self):
         """测试获取工作报表列表"""
-        self.helper.print_info("测试获取工作报表列表...")
-
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
         response = self.helper.get(
-            "/work-reports", params=params, resource_type="work_reports_list"
+            f"{PRODUCTION_BASE}/work-reports",
+            params={"page": 1, "page_size": 20},
+            resource_type="work_reports_list",
         )
 
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 条工作报表记录")
-        else:
-            self.helper.print_warning("获取工作报表列表响应不符合预期")
+        data = self.helper.assert_success(response)
+        for key in ("items", "total", "page", "page_size", "pages"):
+            assert key in data
+        assert isinstance(data["items"], list)
+        assert data["page"] == 1
+        assert data["page_size"] == 20
 
     def test_get_my_work_reports(self):
-        """测试获取我的报工记录"""
-        self.helper.print_info("测试获取我的报工记录...")
+        """测试获取我的报工记录
 
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
+        生产按 Worker.user_id == 当前用户 查工人（work_reports.py:362-364），admin 没有关联工人，
+        所以返回 400「当前用户未关联工人信息」。注意路由声明的是 {report_id:int}，
+        /work-reports/my 不会被当成 report_id 解析（不是 422）。
+        """
         response = self.helper.get(
-            "/work-reports/my", params=params, resource_type="my_work_reports"
+            f"{PRODUCTION_BASE}/work-reports/my",
+            params={"page": 1, "page_size": 20},
+            resource_type="my_work_reports",
         )
-
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            result = response.get("data", {})
-            items = result.get("items", []) if isinstance(result, dict) else []
-            self.helper.print_success(f"获取到 {len(items)} 条我的报工记录")
-        elif status_code == 422:
-            # /work-reports/my 与 /work-reports/{report_id} 路由冲突，
-            # "my" 被解析为整数路径参数导致422
-            self.helper.print_warning("返回422（路由冲突，'my'被解析为report_id），已知问题")
-        else:
-            self.helper.print_warning("获取我的报工记录响应不符合预期")
+        assert response["status_code"] == 400
+        assert "未关联工人信息" in response["text"]
 
 
 @pytest.mark.integration
@@ -360,15 +365,14 @@ class TestProductionDashboardAPI:
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
         self.db = db_session
-        self.helper.print_info("生产仪表板 API 测试")
 
     def test_get_production_dashboard(self):
         """测试获取生产仪表板数据"""
-        self.helper.print_info("测试获取生产仪表板数据...")
+        response = self.helper.get(
+            f"{PRODUCTION_BASE}/dashboard", resource_type="production_dashboard"
+        )
 
-        response = self.helper.get("/production/dashboard", resource_type="production_dashboard")
-
-        if self.helper.assert_success(response):
-            self.helper.print_success("生产仪表板数据获取成功")
-        else:
-            self.helper.print_warning("获取生产仪表板响应不符合预期")
+        body = self.helper.assert_success(response)
+        # 统一响应格式：业务数据在 data 里
+        assert body["success"] is True
+        assert isinstance(body["data"]["stats"], list)
