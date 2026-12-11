@@ -5647,3 +5647,20 @@
 - 顺带修掉一处假绿：原 `test_document_search_and_download` 是文件里唯一「绿」的用例，但它全程容忍 404、连创建都没断言，实际零覆盖；现在写真断言。
 - 验证：目标文件 `4 passed / 6 xfailed / 0 failed`（6 条都是 XFAIL，没有 XPASS）；全量 `tests/integration` `53 failed / 843 passed / 12 skipped / 19 xfailed` → `46 failed / 846 passed / 12 skipped / 25 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 7 条**（passed +3、xfailed +6）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
 - 遗留：`tests/integration` 仍剩 46 条 failed。
+
+## 2026-12-11 维护：后端既有失败收敛（第二十四批，文档 API 测试对齐真实契约）
+
+- 背景：`tests/integration` 剩 46 条 failed，本批取 `test_documents_api.py` 的 2 条。范围同第二十三批方案 B：**已实现能力写真断言、未实现能力标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因：请求体字段名与生产 schema 不符 → 422。`POST /api/v1/documents/` 的请求体是 `ProjectDocumentCreate`（`app/schemas/project/project_core.py:338`），必填 `doc_type` / `doc_name` / `file_path` / `file_name`；测试发的是 `document_name` / `document_code` / `document_type` / `category`。探针实测 422，四个 missing 正是这四个字段。
+- 只改字段名还不够的三点：
+  - ① 必须带存在的 `project_id`，否则 404「项目不存在」（`app/api/v1/endpoints/documents/crud_refactored.py:259-261`）——用例改为先建项目（`admin_token` 是超管，有 `project:create`）。
+  - ② 响应取值在 `data` 里（统一响应 `SuccessResponse`），原断言 `data["document_name"]` / `"id" in data` 改成读 `data`。
+  - ③ `test_create_document_duplicate_code` 的意图生产没有：`ProjectDocument.doc_no` 无唯一约束、`create_document` 也不做唯一性校验，重复两次都返回 200；原断言 `in [200, 400, 409]` 恰好容忍 200。
+- 探针实测（临时文件，跑完已删）：正确字段 + 有效 `project_id` → 200 `{success, code, message, data}`；不带 `project_id` → 404「项目不存在」；相同 `doc_no` 重复 → 200；旧字段 → 422；PUT → 200 裸对象；DELETE → 200 `{success, code, message, data: null}`；`?doc_type=` 生效，`?document_type=` / `?search=` / `?order_by=&order=` 全部被忽略。
+- 改法：整文件重写。
+  - 真断言（20 条）：列表分页响应结构与 page/page_size 回显；`doc_type` 与 `doc_category` 过滤（各建命中与不命中两条，逐条校验并断言不命中那条不在结果里）；详情；创建（回显 `doc_name` / `doc_type` / `doc_category` / `doc_no` / `project_id`）；不传 `project_id` → 404；更新（PUT 裸对象 + 详情同步）；删除（DELETE 后详情 404）；版本历史（裸数组含两条）；默认按 `created_at` 倒序；5 条 401 认证；缺必填字段 422。
+  - `xfail(strict=False)`（4 条）：重复编码唯一性、`doc_type` 枚举校验、关键词搜索、按名称排序——断言写的是期望契约，端点补齐后自动 XPASS。
+- 顺带修掉 4 处假绿：`test_update_document` / `test_delete_document` 的主体包在 `if response.status_code == 200:` 里从未执行；`?document_type=` / `?category=` / `?search=` / `?order_by=&order=` 生产都不认（真实参数是 `doc_type` / `doc_category`；`PaginationParams` 只有 page/page_size，列表固定 `desc(created_at)`）；`test_invalid_document_type` 的 422 来自缺必填字段而不是类型非法。
+- 一处细节：排序 xfail 用例最初意外 XPASS——先建 B 再建 A 时，默认的 `created_at` 倒序恰好等于名称升序；改成先建 A 再建 B 后，在当前实现下真的失败。
+- 验证：目标文件 `20 passed / 4 xfailed / 0 failed`（无 XPASS）；全量 `tests/integration` `46 failed / 846 passed / 12 skipped / 25 xfailed` → `44 failed / 845 passed / 12 skipped / 29 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 2 条**（passed −1、xfailed +4 是 4 条用例按方案转 xfail 加 1 条新增用例的净结果）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
+- 遗留：`tests/integration` 仍剩 44 条 failed。
