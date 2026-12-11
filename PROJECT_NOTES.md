@@ -5677,3 +5677,20 @@
 - 顺带修掉三处过时假设：① docstring「实际路由前缀: ""」；② `test_get_workshop_capacity` 的 `try/except AttributeError`「服务端 Workshop 模型缺少 `worker_count`」——实测 capacity 正常返回该字段；③ `test_get_my_work_reports` 注释「`/work-reports/my` 与 `/{report_id}` 路由冲突导致 422」——实际路由声明 `{report_id:int}`，无冲突，真实返回是 400。
 - 验证：目标文件 15 条全绿；全量 `tests/integration` `44 failed / 845 passed / 12 skipped / 29 xfailed` → `39 failed / 851 passed / 12 skipped / 29 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 5 条**（passed +6 = 修复 5 条 + 新增任务看板 1 条，xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
 - 遗留：`tests/integration` 仍剩 39 条 failed。
+
+## 2026-12-11 维护：后端既有失败收敛（第二十六批，考勤打卡测试对齐真实考勤壳）
+
+- 背景：`tests/integration` 剩 39 条 failed，本批取 `test_attendance_punch_flow.py` 的 5 条。范围同前三批方案 B：**已实现能力写真断言、未实现能力标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因（单一）：**被测功能在生产中完全未实现**。8 条用例打的 `/api/v1/hr/attendance/punch|records|anomalies|statistics|corrections|work-hours`、`/api/v1/hr/outing-applications`、`/api/v1/hr/overtime-applications`、`/api/v1/hr/work-mode-settings` 在全应用 2974 条路由里**全部不存在**（实测 404）；5 条失败全部卡在 `POST /api/v1/hr/attendance/punch` 的 `assert response.status_code in [200, 201]`。
+- 唯一存在的考勤路由是 `/api/v1/admin/attendance` 兼容壳（`app/api/v1/endpoints/admin_attendance.py`，7 条），其 docstring 自述「The project does not yet have a production attendance domain behind these admin routes」。
+- 探针实测（临时文件，跑完已删）：
+  - `GET /admin/attendance` → 200 `{items: [], total: 0, date, employee_total, attendance_data_available: false, source: "attendance-not-configured", message: "真实考勤域尚未接入，未返回合成考勤数据"}`；
+  - `GET /admin/attendance/statistics` → 200 全 0（`total/present/leave/late/earlyLeave/absence=0`、`attendanceRate=0.0`、`departments=[]`）+ 同样的未接入标记；
+  - `GET /admin/attendance/my-records` → 200 空；`GET /admin/attendance/export` → 200 只有 CSV 表头；
+  - `POST /admin/attendance/clock-in` / `clock-out` → **501**「真实考勤打卡/签退尚未接入」；`GET /admin/attendance/{record_id}` → **501**「真实考勤记录尚未接入」。
+  - `app/services` 搜不到任何 attendance/punch/clock-in 实现；`app/models` 没有考勤记录模型（只有 `AttendanceStatusEnum` 枚举与 `OvertimeApplication` 工时模型，而后者**没有任何 API 路由**）。
+- 改法：整文件重写，8 条保持 8 条。
+  - 5 条未实现流程标 `xfail(strict=False)`（正常打卡、迟到早退、外出打卡、加班记录、弹性工作制），reason 统一写明「生产未实现考勤域：`/api/v1/hr/attendance/*` 等路由不存在（404），真实考勤壳在 `/api/v1/admin/attendance` 且写入返回 501」。其中外出申请、加班申请、工作制设置三处断言从 `in [200, 201, 404]` 收紧为必须 2xx，确保在当前实现下必然 xfail 而不是假绿。
+  - 3 条假绿改写为对真实壳的真断言（补卡申请、考勤统计、异常处理）：HR 侧入口明确断言 404；壳 `clock-in`/`clock-out` 断言 501 且 message 含「尚未接入」；`my-records` 空载荷 + 未接入标记；统计全 0 + `attendanceRate=0.0` + `departments=[]`；列表空载荷且 `date` 回显；导出只有一行表头；`GET /admin/attendance/1` 501；`GET /admin/attendance/statistics` 返 200（验证静态路由未被 `/{record_id}` 捕获）。壳路由只依赖 `get_current_active_user`，engineer token 可用。
+- 验证：目标文件 `3 passed / 5 xfailed / 0 failed`（无 XPASS）；全量 `tests/integration` `39 failed / 851 passed / 12 skipped / 29 xfailed` → `34 failed / 851 passed / 12 skipped / 34 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 5 条**（passed 不变、xfailed +5）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 34 条 failed。
