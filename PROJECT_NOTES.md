@@ -5631,3 +5631,19 @@
   - 改法：在 `db_session` 里按 `test_project.id` 重新查一次再赋值，并加 `assert project is not None`，防止查询落空时静默通过。
 - 验证：两个目标文件 35 用例全绿；全量 `tests/integration` `60 failed / 836 passed / 12 skipped / 19 xfailed` → `53 failed / 843 passed / 12 skipped / 19 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 7 条**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 53 条 failed，分布为 `test_project_document_flow.py` 7、`test_production_api_ai.py` 5、`test_attendance_punch_flow.py` 5、`test_notifications_api.py` 4、`test_timesheet_api_ai.py` / `test_sales_flow_integration.py` / `test_purchase_api.py` / `test_cost_accounting_flow.py` 各 3，其余 1–2 条分散在 14 个文件。
+
+## 2026-12-11 维护：后端既有失败收敛（第二十三批，项目文档流测试对齐真实契约）
+
+- 背景：`tests/integration` 剩 53 条 failed，本批取 `test_project_document_flow.py` 的 7 条。修复范围按用户选择为方案 B：**已实现能力写真断言、未实现场景标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因（单一）：**测试打的是不存在的 URL**。文档模块在 `app/api/v1/api.py:587` 挂载前缀 `/api/v1/documents`，真实路径是 `/api/v1/documents/projects/{project_id}/documents`；`/api/v1/projects/{project_id}/documents` 在全应用 2974 条路由里不存在 → 404。7 条全部卡在同一处断言（上传文档那步的 `assert response.status_code in [200, 201]`）。导出路由表核对：文档相关只有 `/api/v1/documents/*`、机台版 `/api/v1/projects/{pid}/machines/{mid}/documents*`、研发项目版 `/api/v1/rd-projects/{pid}/documents*`。
+- 只改 URL 还不够的三处契约差异：
+  - ① 载荷字段：生产 `ProjectDocumentCreate`（`app/schemas/project/project_core.py:338`）必填 `doc_type` / `doc_name` / `file_path` / `file_name`，测试发的是 `document_name` / `document_type` / `upload_date` / `uploaded_by` / `file_extension`——只改 URL 会从 404 变 422；`uploaded_by` 生产用当前用户覆盖。
+  - ② 响应取值：创建走统一响应 `SuccessResponse`（`{success, code, message, data}`），id 在 `data.id`，原 `response.json().get("id")` 拿不到 → `doc_id=None`；项目文档列表是 `ListResponse`（`{items, total}`），原 `len(response.json()) >= 3` 必须改成读 `items`。
+  - ③ 隐藏地雷：`test_document_archive_management` 第 4 步 `GET /api/v1/documents/archived` 会被 `/api/v1/documents/{doc_id}`（int 路径参数）捕获，实测 **422**，而断言是 `in [200, 404]`——修好第 2 步后会从「404 卡第 2 步」变成「422 卡第 4 步」。
+- 探针实测（临时文件，跑完已删）：正确路径 POST 200 / GET 200 `{items, total}` / `GET /api/v1/documents/{doc_id}/versions` 200 裸数组；旧路径 404；审批、权限、归档、变更、分类、搜索子端点全部 404；`GET /api/v1/documents/archived` 422。
+- 改法：整文件重写。
+  - 已实现能力写真断言（4 条）：创建 + 项目列表 + 详情；版本历史（同 `doc_no` 建 V1.0 / V1.1，`GET /documents/{doc_id}/versions` 断言两条都在）；全局列表按 `project_id` + `doc_type` 过滤 + 下载（记录存在但磁盘无文件 → 404「文件不存在」）；PUT 更新（`response_model=ProjectDocumentResponse`，响应体是裸对象）+ DELETE + 详情 404。
+  - 未实现场景标 `xfail(strict=False)`（6 条）：版本上传（只有 GET versions）、审批、共享权限、归档、变更跟踪、分类。断言写的是**期望契约**，端点补齐后自动 XPASS 提示摘标记。
+- 顺带修掉一处假绿：原 `test_document_search_and_download` 是文件里唯一「绿」的用例，但它全程容忍 404、连创建都没断言，实际零覆盖；现在写真断言。
+- 验证：目标文件 `4 passed / 6 xfailed / 0 failed`（6 条都是 XFAIL，没有 XPASS）；全量 `tests/integration` `53 failed / 843 passed / 12 skipped / 19 xfailed` → `46 failed / 846 passed / 12 skipped / 25 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 7 条**（passed +3、xfailed +6）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
+- 遗留：`tests/integration` 仍剩 46 条 failed。
