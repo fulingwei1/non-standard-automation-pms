@@ -5664,3 +5664,16 @@
 - 一处细节：排序 xfail 用例最初意外 XPASS——先建 B 再建 A 时，默认的 `created_at` 倒序恰好等于名称升序；改成先建 A 再建 B 后，在当前实现下真的失败。
 - 验证：目标文件 `20 passed / 4 xfailed / 0 failed`（无 XPASS）；全量 `tests/integration` `46 failed / 846 passed / 12 skipped / 25 xfailed` → `44 failed / 845 passed / 12 skipped / 29 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 2 条**（passed −1、xfailed +4 是 4 条用例按方案转 xfail 加 1 条新增用例的净结果）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
 - 遗留：`tests/integration` 仍剩 44 条 failed。
+
+## 2026-12-11 维护：后端既有失败收敛（第二十五批，生产管理 API 测试补 /production 前缀）
+
+- 背景：`tests/integration` 剩 44 条 failed，本批取 `test_production_api_ai.py` 的 5 条。范围同前两批方案 B：**全部 URL 加前缀 + 已实现能力写真断言**，本批未改生产代码。
+- 根因（单一）：**测试 URL 少了 `/production` 前缀**。生产模块在 `app/api/v1/api.py:110` 以 `prefix="/production"` 挂载，真实路径是 `/api/v1/production/workshops`、`/production/production-plans`、`/production/work-orders`、`/production/work-reports`；测试打的是 `/api/v1/workshops` 等 → 404。5 条失败全部是 `assert_success` 拿到 404。原文件 docstring 写的「实际路由前缀: "" (api.py prefix="")」是错的。
+- 探针实测（两轮临时文件，跑完已删）：列表端点（workshops / production-plans / plans / work-orders / work-reports）均 200 且是分页结构 `{items, total, page, page_size, pages}`；POST workshops / work-orders / workstations 均 200 裸对象含 `id`（工单带 `work_order_no`，工位 `status=IDLE`）；车间详情 / capacity / workstations（裸数组）/ task-board / 工位状态均 200；`/production/dashboard` 是统一响应 `{success, code, message, data}`；资源不存在时 404，文案分别是「车间不存在」「工位不存在」「工单不存在」「生产计划不存在」；`GET /production/work-reports/my` 对未关联工人的 admin 返回 **400「当前用户未关联工人信息」**；`POST /production/work-reports/start` 在工单不存在时 404「工单不存在」。`/production/plans` 与 `/production/production-plans` 是同一处理函数的两个别名（`production/plans.py:32-33` 叠装饰器）。
+- 改法：整文件重写，14 条变 15 条。
+  - 5 条失败用例加前缀后转绿，并补真实断言：列表断言分页五字段与 page/page_size 回显；创建断言 `id` 与字段回显。
+  - 9 条「只 print 不断言」的假绿全部改成真断言：车间详情（先建再查 + 999999 → 404 文案）、车间产能（`worker_count` / `capacity_hours` / `plan_hours` / `actual_hours`）、工位列表（裸数组且含新建工位）、工位状态（`status=IDLE`）、生产计划详情（404 文案）、工单详情（404 文案）、工单创建（回显 + 创建后详情可查）、我的报工（400 契约）、仪表板（`success` + `data.stats`）。
+  - 新增 1 条：车间任务看板 `GET /production/workshops/{id}/task-board`。
+- 顺带修掉三处过时假设：① docstring「实际路由前缀: ""」；② `test_get_workshop_capacity` 的 `try/except AttributeError`「服务端 Workshop 模型缺少 `worker_count`」——实测 capacity 正常返回该字段；③ `test_get_my_work_reports` 注释「`/work-reports/my` 与 `/{report_id}` 路由冲突导致 422」——实际路由声明 `{report_id:int}`，无冲突，真实返回是 400。
+- 验证：目标文件 15 条全绿；全量 `tests/integration` `44 failed / 845 passed / 12 skipped / 29 xfailed` → `39 failed / 851 passed / 12 skipped / 29 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 5 条**（passed +6 = 修复 5 条 + 新增任务看板 1 条，xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合一致（shasum 校验已还原）。
+- 遗留：`tests/integration` 仍剩 39 条 failed。
