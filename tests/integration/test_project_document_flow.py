@@ -2,28 +2,36 @@
 """
 项目管理集成测试 - 项目文档流转
 
-测试场景：
-1. 文档创建与上传
-2. 文档版本管理
-3. 文档审批流程
-4. 文档共享与权限
-5. 文档检索与下载
-6. 文档归档管理
-7. 文档变更跟踪
+生产契约（app/api/v1/endpoints/documents/，在 app/api/v1/api.py:587 挂载前缀 /api/v1/documents）：
+
+已实现（本文件写真断言）：
+- POST   /api/v1/documents/projects/{project_id}/documents   创建项目文档（统一响应，业务数据在 data）
+- GET    /api/v1/documents/projects/{project_id}/documents   项目文档列表（ListResponse：items / total）
+- GET    /api/v1/documents/{doc_id}                          文档详情（统一响应，业务数据在 data）
+- PUT    /api/v1/documents/{doc_id}                          更新（response_model=ProjectDocumentResponse，裸对象）
+- DELETE /api/v1/documents/{doc_id}                          删除（ResponseModel）
+- GET    /api/v1/documents/{doc_id}/versions                 版本列表（裸数组，按 doc_no / doc_name 匹配）
+- GET    /api/v1/documents/{doc_id}/download                 下载（文件不存在 404，路径越界 403）
+- GET    /api/v1/documents/?project_id=&doc_type=            全局列表（分页响应）
+
+未实现（生产无对应路由，实测 404）：文档审批、文档共享权限、文档归档、文档变更跟踪、
+文档分类、版本上传（只有 GET versions，没有 POST versions）。这些场景标 xfail(strict=False)，
+断言写的是期望契约，端点补齐后会自动 XPASS 提示摘标记。
 """
 
-import base64
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
 _DES = f"DES-{uuid.uuid4().hex[:8]}"
 _DEV = f"DEV-{uuid.uuid4().hex[:8]}"
 _REQ = f"REQ-{uuid.uuid4().hex[:8]}"
 _TEST = f"TEST-{uuid.uuid4().hex[:8]}"
+
+# 文档模块挂载前缀（app/api/v1/api.py:587）
+DOCUMENTS_BASE = "/api/v1/documents"
 
 
 @pytest.fixture(scope="function")
@@ -39,243 +47,217 @@ def auth_headers(admin_auth_headers):
     """
     return admin_auth_headers
 
+
+def _create_project(client: TestClient, headers, project_name: str, employee_id: int, **overrides) -> int:
+    """建一个项目，返回 project_id。"""
+    project_data = {
+        "project_name": project_name,
+        "project_code": f"PRJ-DOC-{uuid.uuid4().hex[:8]}",
+        "project_type": "自动化改造",
+        "customer_id": 1,
+        "start_date": str(date.today()),
+        "expected_end_date": str(date.today() + timedelta(days=180)),
+        "contract_amount": 5000000.00,
+        "project_manager_id": employee_id,
+    }
+    project_data.update(overrides)
+    response = client.post("/api/v1/projects", json=project_data, headers=headers)
+    assert response.status_code == 200
+    return response.json()["id"]
+
+
+def _doc_payload(doc_name: str, doc_type: str, version: str = "V1.0", file_size: int = 1024000, file_ext: str = "pdf", **extra):
+    """构造 ProjectDocumentCreate 载荷。
+
+    必填字段见 app/schemas/project/project_core.py:338（doc_type / doc_name / file_path /
+    file_name）；uploaded_by 由生产用当前用户覆盖，不在载荷里传。file_path 不能以 /demo/
+    开头——列表端点会用 notlike('/demo/%') 过滤掉演示数据。
+    """
+    payload = {
+        "doc_name": doc_name,
+        "doc_type": doc_type,
+        "version": version,
+        "file_path": f"tests/{uuid.uuid4().hex}.{file_ext}",
+        "file_name": f"{doc_name}.{file_ext}",
+        "file_size": file_size,
+        "file_type": file_ext,
+    }
+    payload.update(extra)
+    return payload
+
+
+def _create_document(client: TestClient, headers, project_id: int, **kwargs) -> int:
+    """在指定项目下建一条文档记录，返回 doc_id。"""
+    response = client.post(
+        f"{DOCUMENTS_BASE}/projects/{project_id}/documents",
+        json=_doc_payload(**kwargs),
+        headers=headers,
+    )
+    assert response.status_code == 200
+    body = response.json()
+    # 统一响应格式：业务数据在 data 里
+    assert body["data"]["doc_name"] == kwargs["doc_name"]
+    assert body["data"]["project_id"] == project_id
+    return body["data"]["id"]
+
+
 @pytest.mark.integration
 class TestProjectDocumentFlow:
     """项目文档流转集成测试"""
 
-    def test_document_creation_and_upload(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档创建与上传"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "智能制造项目",
-            "project_code": f"PRJ-SMART-MFG-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "自动化改造",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=180)),
-            "contract_amount": 5000000.00,
-            "project_manager_id": test_employee.id,
-        }
+    def test_document_creation_and_upload(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档创建与上传（已实现）"""
+        project_id = _create_project(client, auth_headers, "智能制造项目", test_employee.id)
 
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传项目文档
         documents = [
-            {
-                "document_name": "项目方案书",
-                "document_type": "方案设计",
-                "version": "V1.0",
-                "upload_date": str(date.today()),
-                "uploaded_by": test_employee.id,
-                "file_size": 1024000,
-                "file_extension": "pdf",
-            },
-            {
-                "document_name": "需求规格说明书",
-                "document_type": "需求文档",
-                "version": "V1.0",
-                "upload_date": str(date.today()),
-                "uploaded_by": test_employee.id,
-                "file_size": 512000,
-                "file_extension": "docx",
-            },
-            {
-                "document_name": "技术方案",
-                "document_type": "技术文档",
-                "version": "V1.0",
-                "upload_date": str(date.today()),
-                "uploaded_by": test_employee.id,
-                "file_size": 2048000,
-                "file_extension": "pdf",
-            },
+            ("项目方案书", "方案设计", "V1.0", 1024000, "pdf"),
+            ("需求规格说明书", "需求文档", "V1.0", 512000, "docx"),
+            ("技术方案", "技术文档", "V1.0", 2048000, "pdf"),
+        ]
+        doc_ids = [
+            _create_document(
+                client,
+                auth_headers,
+                project_id,
+                doc_name=name,
+                doc_type=doc_type,
+                version=version,
+                file_size=file_size,
+                file_ext=file_ext,
+            )
+            for name, doc_type, version, file_size, file_ext in documents
         ]
 
-        for doc in documents:
-            response = client.post(
-                f"/api/v1/projects/{project_id}/documents", json=doc, headers=auth_headers
-            )
-            assert response.status_code in [200, 201]
-
-        # 3. 验证文档列表
-        response = client.get(f"/api/v1/projects/{project_id}/documents", headers=auth_headers)
-        assert response.status_code == 200
-        docs = response.json()
-        assert len(docs) >= 3
-
-    def test_document_version_management(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档版本管理"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "ERP升级项目",
-            "project_code": f"PRJ-ERP-UP-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "软件开发",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=240)),
-            "contract_amount": 8000000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传初始版本文档
-        doc_data = {
-            "document_name": "系统设计文档",
-            "document_type": "设计文档",
-            "version": "V1.0",
-            "upload_date": str(date.today()),
-            "uploaded_by": test_employee.id,
-            "file_size": 1536000,
-            "file_extension": "pdf",
-        }
-
-        response = client.post(
-            f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
-        )
-        assert response.status_code in [200, 201]
-        doc_id = response.json().get("id")
-
-        # 3. 上传新版本
-        versions = ["V1.1", "V1.2", "V2.0"]
-        for version in versions:
-            version_data = {
-                "version": version,
-                "upload_date": str(date.today() + timedelta(days=versions.index(version) * 7)),
-                "uploaded_by": test_employee.id,
-                "change_log": f"更新至{version}版本",
-                "file_size": 1536000 + versions.index(version) * 100000,
-            }
-
-            response = client.post(
-                f"/api/v1/projects/{project_id}/documents/{doc_id}/versions",
-                json=version_data,
-                headers=auth_headers,
-            )
-            assert response.status_code in [200, 201, 404]  # 允许404如果endpoint不存在
-
-        # 4. 查询版本历史
+        # 项目文档列表：ListResponse（items / total），不是裸数组
         response = client.get(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/versions", headers=auth_headers
+            f"{DOCUMENTS_BASE}/projects/{project_id}/documents", headers=auth_headers
         )
-        assert response.status_code in [200, 404]
-
-    def test_document_approval_flow(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档审批流程"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "生产线自动化",
-            "project_code": f"PRJ-AUTO-LINE-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "自动化改造",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=150)),
-            "contract_amount": 6000000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
         assert response.status_code == 200
-        project_id = response.json()["id"]
+        body = response.json()
+        assert "items" in body
+        listed_ids = {item["id"] for item in body["items"]}
+        assert set(doc_ids) <= listed_ids
 
-        # 2. 上传需要审批的文档
-        doc_data = {
-            "document_name": "设计变更单",
-            "document_type": "变更文档",
-            "version": "V1.0",
-            "upload_date": str(date.today()),
-            "uploaded_by": test_employee.id,
-            "requires_approval": True,
-            "file_size": 512000,
-            "file_extension": "pdf",
-        }
+        # 文档详情：统一响应，业务数据在 data
+        response = client.get(f"{DOCUMENTS_BASE}/{doc_ids[0]}", headers=auth_headers)
+        assert response.status_code == 200
+        assert response.json()["data"]["id"] == doc_ids[0]
+
+    def test_document_version_management(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档版本历史（已实现：GET /documents/{doc_id}/versions）"""
+        project_id = _create_project(client, auth_headers, "ERP升级项目", test_employee.id)
+        doc_no = f"DOC-VER-{uuid.uuid4().hex[:8]}"
+
+        # 版本列表按 doc_no（没有则按 doc_name）在同一项目内匹配
+        v1 = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="系统设计文档",
+            doc_type="设计文档",
+            version="V1.0",
+            file_size=1536000,
+            doc_no=doc_no,
+        )
+        v2 = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="系统设计文档",
+            doc_type="设计文档",
+            version="V1.1",
+            file_size=1636000,
+            doc_no=doc_no,
+        )
+
+        response = client.get(f"{DOCUMENTS_BASE}/{v1}/versions", headers=auth_headers)
+        assert response.status_code == 200
+        versions = response.json()  # 裸数组
+        assert isinstance(versions, list)
+        assert {v1, v2} <= {item["id"] for item in versions}
+        assert {"V1.0", "V1.1"} <= {item["version"] for item in versions}
+
+    @pytest.mark.xfail(
+        strict=False,
+        reason="生产只有 GET /api/v1/documents/{doc_id}/versions，没有 POST 版本上传端点（实测 404）",
+    )
+    def test_document_version_upload(self, client: TestClient, auth_headers, test_employee):
+        """测试：上传新版本（未实现）"""
+        project_id = _create_project(client, auth_headers, "版本上传项目", test_employee.id)
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="系统设计文档",
+            doc_type="设计文档",
+            version="V1.0",
+            doc_no=f"DOC-VER-{uuid.uuid4().hex[:8]}",
+        )
 
         response = client.post(
-            f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
+            f"{DOCUMENTS_BASE}/{doc_id}/versions",
+            json={
+                "version": "V2.0",
+                "upload_date": str(date.today()),
+                "change_log": "更新至V2.0版本",
+                "file_size": 1636000,
+            },
+            headers=auth_headers,
         )
         assert response.status_code in [200, 201]
-        doc_id = response.json().get("id")
 
-        # 3. 提交审批
+    @pytest.mark.xfail(strict=False, reason="生产无文档审批端点（实测 404）")
+    def test_document_approval_flow(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档审批流程（未实现）"""
+        project_id = _create_project(client, auth_headers, "生产线自动化", test_employee.id)
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="设计变更单",
+            doc_type="变更文档",
+            version="V1.0",
+            file_size=512000,
+        )
+
         approval_data = {
             "document_id": doc_id,
             "approvers": [test_employee.id + 1, test_employee.id + 2],
             "approval_type": "sequential",  # 顺序审批
             "due_date": str(date.today() + timedelta(days=3)),
         }
-
         response = client.post(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/approvals",
-            json=approval_data,
-            headers=auth_headers,
+            f"{DOCUMENTS_BASE}/{doc_id}/approvals", json=approval_data, headers=auth_headers
         )
-        assert response.status_code in [200, 201, 404]
+        assert response.status_code in [200, 201]
 
-        # 4. 审批人审批
-        if response.status_code in [200, 201]:
-            approval_id = response.json().get("id")
-
-            approval_action = {
+        approval_body = response.json()
+        approval_id = approval_body.get("id") or approval_body.get("data", {}).get("id")
+        response = client.post(
+            f"{DOCUMENTS_BASE}/{doc_id}/approvals/{approval_id}/actions",
+            json={
                 "action": "approve",
                 "comments": "设计方案合理，同意变更",
                 "approval_date": str(date.today()),
-            }
-
-            response = client.post(
-                f"/api/v1/projects/{project_id}/documents/{doc_id}/approvals/{approval_id}/actions",
-                json=approval_action,
-                headers=auth_headers,
-            )
-            assert response.status_code in [200, 404]
-
-    def test_document_sharing_and_permissions(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档共享与权限"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "数字化转型项目",
-            "project_code": f"PRJ-DIGITAL-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "信息化建设",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=300)),
-            "contract_amount": 12000000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传文档
-        doc_data = {
-            "document_name": "商业机密文档",
-            "document_type": "商务文档",
-            "version": "V1.0",
-            "upload_date": str(date.today()),
-            "uploaded_by": test_employee.id,
-            "is_confidential": True,
-            "file_size": 2048000,
-            "file_extension": "pdf",
-        }
-
-        response = client.post(
-            f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
+            },
+            headers=auth_headers,
         )
         assert response.status_code in [200, 201]
-        doc_id = response.json().get("id")
 
-        # 3. 设置文档权限
+    @pytest.mark.xfail(strict=False, reason="生产无文档权限/共享端点（实测 404）")
+    def test_document_sharing_and_permissions(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档共享与权限（未实现）"""
+        project_id = _create_project(client, auth_headers, "数字化转型项目", test_employee.id)
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="商业机密文档",
+            doc_type="商务文档",
+            version="V1.0",
+            file_size=2048000,
+        )
+
         permission_data = {
             "document_id": doc_id,
             "permissions": [
@@ -284,184 +266,99 @@ class TestProjectDocumentFlow:
                 {"employee_id": test_employee.id + 2, "permission": "read_only"},
             ],
         }
-
         response = client.post(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/permissions",
-            json=permission_data,
-            headers=auth_headers,
-        )
-        assert response.status_code in [200, 201, 404]
-
-        # 4. 验证权限设置
-        response = client.get(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/permissions", headers=auth_headers
-        )
-        assert response.status_code in [200, 404]
-
-    def test_document_search_and_download(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档检索与下载"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "仓储管理系统",
-            "project_code": f"PRJ-WMS-SYS-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "软件开发",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=200)),
-            "contract_amount": 4000000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传多个文档
-        documents = [
-            {"document_name": "需求文档", "document_type": "需求", "keywords": "需求,分析,用户"},
-            {"document_name": "设计文档", "document_type": "设计", "keywords": "设计,架构,数据库"},
-            {"document_name": "测试文档", "document_type": "测试", "keywords": "测试,用例,质量"},
-        ]
-
-        for doc in documents:
-            doc_data = {
-                **doc,
-                "version": "V1.0",
-                "upload_date": str(date.today()),
-                "uploaded_by": test_employee.id,
-                "file_size": 1024000,
-                "file_extension": "pdf",
-            }
-
-            client.post(
-                f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
-            )
-
-        # 3. 搜索文档
-        search_params = {
-            "keyword": "设计",
-            "document_type": "设计",
-            "start_date": str(date.today() - timedelta(days=7)),
-            "end_date": str(date.today()),
-        }
-
-        response = client.get(
-            f"/api/v1/projects/{project_id}/documents/search",
-            params=search_params,
-            headers=auth_headers,
-        )
-        assert response.status_code in [200, 404]
-
-        # 4. 下载文档
-        if response.status_code == 200:
-            docs = response.json()
-            if docs and len(docs) > 0:
-                doc_id = docs[0].get("id")
-                response = client.get(
-                    f"/api/v1/projects/{project_id}/documents/{doc_id}/download",
-                    headers=auth_headers,
-                )
-                assert response.status_code in [200, 404]
-
-    def test_document_archive_management(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档归档管理"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "产品开发项目",
-            "project_code": f"PRJ-PROD-DEV-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "研发项目",
-            "customer_id": 1,
-            "start_date": str(date.today() - timedelta(days=365)),
-            "expected_end_date": str(date.today() - timedelta(days=5)),
-            "contract_amount": 3000000.00,
-            "project_manager_id": test_employee.id,
-            "status": "completed",
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传项目文档
-        doc_data = {
-            "document_name": "项目总结报告",
-            "document_type": "总结报告",
-            "version": "V1.0",
-            "upload_date": str(date.today() - timedelta(days=10)),
-            "uploaded_by": test_employee.id,
-            "file_size": 5120000,
-            "file_extension": "pdf",
-        }
-
-        response = client.post(
-            f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
+            f"{DOCUMENTS_BASE}/{doc_id}/permissions", json=permission_data, headers=auth_headers
         )
         assert response.status_code in [200, 201]
-        doc_id = response.json().get("id")
 
-        # 3. 归档文档
+        response = client.get(f"{DOCUMENTS_BASE}/{doc_id}/permissions", headers=auth_headers)
+        assert response.status_code == 200
+
+    def test_document_search_and_download(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档检索与下载（已实现：全局列表过滤 + 下载端点）"""
+        project_id = _create_project(client, auth_headers, "仓储管理系统", test_employee.id)
+        _create_document(
+            client, auth_headers, project_id, doc_name="需求文档", doc_type="需求"
+        )
+        design_id = _create_document(
+            client, auth_headers, project_id, doc_name="设计文档", doc_type="设计"
+        )
+        _create_document(
+            client, auth_headers, project_id, doc_name="测试文档", doc_type="测试"
+        )
+
+        # 全局列表按 project_id + doc_type 过滤（分页响应）
+        response = client.get(
+            f"{DOCUMENTS_BASE}/",
+            params={"project_id": project_id, "doc_type": "设计"},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert "items" in body
+        assert body["items"], "按 doc_type 过滤应至少命中一条"
+        for item in body["items"]:
+            assert item["project_id"] == project_id
+            assert item["doc_type"] == "设计"
+        assert design_id in {item["id"] for item in body["items"]}
+
+        # 下载：记录存在但磁盘上没有对应文件 → 404「文件不存在」
+        response = client.get(f"{DOCUMENTS_BASE}/{design_id}/download", headers=auth_headers)
+        assert response.status_code == 404
+        assert "文件不存在" in response.text
+
+    @pytest.mark.xfail(strict=False, reason="生产无文档归档端点（实测 404）")
+    def test_document_archive_management(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档归档管理（未实现）"""
+        project_id = _create_project(
+            client,
+            auth_headers,
+            "产品开发项目",
+            test_employee.id,
+            start_date=str(date.today() - timedelta(days=365)),
+            expected_end_date=str(date.today() - timedelta(days=5)),
+            status="completed",
+        )
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="项目总结报告",
+            doc_type="总结报告",
+            version="V1.0",
+            file_size=5120000,
+        )
+
         archive_data = {
             "archive_date": str(date.today()),
             "archive_reason": "项目已完成，文档归档保存",
             "archive_location": "项目档案库/2024年/产品开发",
             "retention_period": 10,  # 保存10年
         }
-
         response = client.post(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/archive",
-            json=archive_data,
-            headers=auth_headers,
-        )
-        assert response.status_code in [200, 404]
-
-        # 4. 查询归档文档
-        response = client.get(
-            f"/api/v1/documents/archived?project_id={project_id}", headers=auth_headers
-        )
-        assert response.status_code in [200, 404]
-
-    def test_document_change_tracking(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档变更跟踪"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "质量体系认证",
-            "project_code": f"PRJ-ISO-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "体系认证",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=90)),
-            "contract_amount": 500000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
-        assert response.status_code == 200
-        project_id = response.json()["id"]
-
-        # 2. 上传文档
-        doc_data = {
-            "document_name": "质量手册",
-            "document_type": "体系文件",
-            "version": "V1.0",
-            "upload_date": str(date.today()),
-            "uploaded_by": test_employee.id,
-            "file_size": 3072000,
-            "file_extension": "pdf",
-        }
-
-        response = client.post(
-            f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
+            f"{DOCUMENTS_BASE}/{doc_id}/archive", json=archive_data, headers=auth_headers
         )
         assert response.status_code in [200, 201]
-        doc_id = response.json().get("id")
 
-        # 3. 记录文档变更
+        response = client.get(
+            f"{DOCUMENTS_BASE}/archived", params={"project_id": project_id}, headers=auth_headers
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.xfail(strict=False, reason="生产无文档变更跟踪端点（实测 404）")
+    def test_document_change_tracking(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档变更跟踪（未实现）"""
+        project_id = _create_project(client, auth_headers, "质量体系认证", test_employee.id)
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="质量手册",
+            doc_type="体系文件",
+            version="V1.0",
+            file_size=3072000,
+        )
+
         changes = [
             {
                 "change_type": "content_update",
@@ -489,44 +386,18 @@ class TestProjectDocumentFlow:
 
         for change in changes:
             response = client.post(
-                f"/api/v1/projects/{project_id}/documents/{doc_id}/changes",
-                json=change,
-                headers=auth_headers,
+                f"{DOCUMENTS_BASE}/{doc_id}/changes", json=change, headers=auth_headers
             )
-            assert response.status_code in [200, 201, 404]
+            assert response.status_code in [200, 201]
 
-        # 4. 查询变更历史
-        response = client.get(
-            f"/api/v1/projects/{project_id}/documents/{doc_id}/changes", headers=auth_headers
-        )
-        assert response.status_code in [200, 404]
-
-        if response.status_code == 200:
-            change_history = response.json()
-            # 验证变更记录存在（如果API实现了）
-            assert isinstance(change_history, (list, dict))
-
-    def test_document_category_management(
-        self, client: TestClient, db: Session, auth_headers, test_employee
-    ):
-        """测试：文档分类管理"""
-        # 1. 创建项目
-        project_data = {
-            "project_name": "知识管理系统",
-            "project_code": f"PRJ-KMS-2024-{uuid.uuid4().hex[:8]}",
-            "project_type": "软件开发",
-            "customer_id": 1,
-            "start_date": str(date.today()),
-            "expected_end_date": str(date.today() + timedelta(days=180)),
-            "contract_amount": 2500000.00,
-            "project_manager_id": test_employee.id,
-        }
-
-        response = client.post("/api/v1/projects", json=project_data, headers=auth_headers)
+        response = client.get(f"{DOCUMENTS_BASE}/{doc_id}/changes", headers=auth_headers)
         assert response.status_code == 200
-        project_id = response.json()["id"]
 
-        # 2. 创建文档分类
+    @pytest.mark.xfail(strict=False, reason="生产无文档分类端点（实测 404）")
+    def test_document_category_management(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档分类管理（未实现）"""
+        project_id = _create_project(client, auth_headers, "知识管理系统", test_employee.id)
+
         categories = [
             {"category_name": "需求文档", "category_code": _REQ, "parent_id": None},
             {"category_name": "设计文档", "category_code": _DES, "parent_id": None},
@@ -537,44 +408,64 @@ class TestProjectDocumentFlow:
         category_ids = {}
         for category in categories:
             response = client.post(
-                f"/api/v1/projects/{project_id}/document-categories",
+                f"{DOCUMENTS_BASE}/projects/{project_id}/document-categories",
                 json=category,
                 headers=auth_headers,
             )
-            if response.status_code in [200, 201]:
-                category_ids[category["category_code"]] = response.json().get("id")
-
-        # 3. 上传文档并分类
-        documents = [
-            {"document_name": "用户需求说明书", "category": _REQ},
-            {"document_name": "概要设计文档", "category": _DES},
-            {"document_name": "详细设计文档", "category": _DES},
-            {"document_name": "测试计划", "category": _TEST},
-        ]
-
-        for doc in documents:
-            doc_data = {
-                "document_name": doc["document_name"],
-                "document_type": doc["category"],
-                "version": "V1.0",
-                "upload_date": str(date.today()),
-                "uploaded_by": test_employee.id,
-                "file_size": 1024000,
-                "file_extension": "pdf",
-            }
-
-            if doc["category"] in category_ids:
-                doc_data["category_id"] = category_ids[doc["category"]]
-
-            response = client.post(
-                f"/api/v1/projects/{project_id}/documents", json=doc_data, headers=auth_headers
-            )
             assert response.status_code in [200, 201]
+            body = response.json()
+            category_ids[category["category_code"]] = body.get("id") or body.get("data", {}).get("id")
 
-        # 4. 按分类查询文档
-        for category_code in category_ids.keys():
+        for doc_name, category_code in [
+            ("用户需求说明书", _REQ),
+            ("概要设计文档", _DES),
+            ("详细设计文档", _DES),
+            ("测试计划", _TEST),
+        ]:
+            _create_document(
+                client,
+                auth_headers,
+                project_id,
+                doc_name=doc_name,
+                doc_type=category_code,
+                version="V1.0",
+                doc_category=category_code,
+            )
+
+        for category_code in category_ids:
             response = client.get(
-                f"/api/v1/projects/{project_id}/documents?category={category_code}",
+                f"{DOCUMENTS_BASE}/projects/{project_id}/documents",
+                params={"category": category_code},
                 headers=auth_headers,
             )
-            assert response.status_code in [200, 404]
+            assert response.status_code == 200
+            assert response.json()["items"], f"分类 {category_code} 下应有文档"
+
+    def test_document_update_and_delete(self, client: TestClient, auth_headers, test_employee):
+        """测试：文档更新与删除（已实现）"""
+        project_id = _create_project(client, auth_headers, "文档更新删除项目", test_employee.id)
+        doc_id = _create_document(
+            client,
+            auth_headers,
+            project_id,
+            doc_name="待更新文档",
+            doc_type="技术文档",
+            version="V1.0",
+        )
+
+        # PUT 的 response_model 是 ProjectDocumentResponse，响应体是裸对象
+        response = client.put(
+            f"{DOCUMENTS_BASE}/{doc_id}",
+            json={"doc_name": "更新后的文档名称", "version": "V2.0"},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        updated = response.json()
+        assert updated["doc_name"] == "更新后的文档名称"
+        assert updated["version"] == "V2.0"
+
+        response = client.delete(f"{DOCUMENTS_BASE}/{doc_id}", headers=auth_headers)
+        assert response.status_code == 200
+
+        response = client.get(f"{DOCUMENTS_BASE}/{doc_id}", headers=auth_headers)
+        assert response.status_code == 404
