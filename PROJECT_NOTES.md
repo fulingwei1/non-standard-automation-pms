@@ -5737,3 +5737,22 @@
 - 两处实现细节：① autouse 夹具 `clean_timesheets` 每个用例前后清空 `timesheet` 表与 `entity_type == "TIMESHEET"` 的审批实例/任务——`db_session` 只回滚未提交改动（`conftest.py:694-695`），commit 过的数据会跨用例残留，而统计/报表口径依赖 `status == "APPROVED"`、`pending-tasks` 会累积旧任务，不清场断言不稳定；② 当前用户 id 改从 `GET /api/v1/auth/me` 取，不再硬编码。
 - 验证：目标文件 23 条全绿；全量 `tests/integration` `30 failed / 859 passed / 12 skipped / 37 xfailed` → `27 failed / 875 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +16、xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 27 条 failed。
+
+## 2026-12-14 维护：后端既有失败收敛（第二十九批，销售流程测试改用统一审批引擎）
+
+- 背景：`tests/integration` 剩 27 条 failed，本批取 `test_sales_flow_integration.py` 的 3 条。范围同前六批方案 B：**对齐真实机制写真断言**，本批未改生产代码。该文件是**纯 ORM 层**测试（自带 module 级内存 SQLite，不走 API）。
+- 根因（单一）：**3 条用例 import 了已被「废表退役」删除的 ORM 模型** → `ImportError`。`from app.models.sales import Quote, QuoteApproval` 与 `from app.models.sales.contracts import Contract, ContractApproval` 都失败；`sales/quotes.py` 只有 `Quote`/`QuoteVersion`/`QuoteItem`/`QuoteCostTemplate`/`PurchaseMaterialCost`/`MaterialCostUpdateReminder`/`CpqRuleSet`/`QuoteTemplate`/`QuoteTemplateVersion`，`sales/contracts.py` 只有 `ContractTemplate`/`ContractTemplateVersion`/`Contract`/`ContractDeliverable`/`ContractAmendment`/`ContractTerm`/`ContractAttachment`。历史提交 `7ab5dc3b9 chore(db-retire): 废表退役与幽灵表治理`、`9c110a979 chore(dead-code-P0批1)` 删除了它们，`PROJECT_NOTES.md:1283-1284` 写明旧 `/approve`、`/reject` 返回 400、不再消费旧 `ContractApproval` 记录。
+- 真实机制（统一审批引擎）：
+  - 报价：`QuoteApprovalService.submit_quotes_for_approval()` → `ApprovalEngineService.submit(template_code="SALES_QUOTE_APPROVAL", entity_type="QUOTE", entity_id=quote_id, ...)`；适配器 `services/approval_engine/adapters/quote.py:118` 提交时写 `quote.status = "PENDING_APPROVAL"`，`:129` 通过时写 `"APPROVED"`，并落一条 `SalesOperationLog`（`QUOTE/SUBMIT`）。
+  - 合同：`services/contract_approval/service.py:133-138` → `template_code="SALES_CONTRACT_APPROVAL"`、`entity_type="CONTRACT"`；服务内对状态做大写归一（`_normalize_status`）。
+  - 记录模型：`ApprovalInstance`（`instance_no` 唯一，`template_id`/`flow_id`/`initiator_id` 非空，带 `entity_type`/`entity_id`/`status`/`submitted_at`/`completed_at`/`final_approver_id`/`final_comment`）+ `ApprovalTask`（`instance_id`/`node_id`/`assignee_id` 非空，结果记在 `status`/`action`/`comment`/`completed_at`）。
+- 改法：整文件重写，8 条仍是 8 条（无 xfail）。
+  - 新增 module 级夹具 `approval_seeds`：为 `QUOTE` 与 `CONTRACT` 各建一套最小种子行（`ApprovalTemplate` + `ApprovalFlowDefinition` + `ApprovalNodeDefinition`）——`ApprovalInstance.template_id`/`flow_id` 与 `ApprovalTask.node_id` 都是非空外键。
+  - 新增辅助 `_submit_approval()`：在 ORM 层复现引擎提交后的落库形态（实例 `status=PENDING` + 首个任务 `status=PENDING`）。
+  - `test_quote_submitted_for_approval`：报价状态 `PENDING_APPROVAL`（适配器口径）+ 按 `entity_type`/`entity_id` 查回唯一实例 + 首个任务 `PENDING`/`task_type=APPROVAL`/`action=None`。
+  - `test_quote_approval_approved`：任务 `COMPLETED` + `action=APPROVE` + `comment` + `completed_at`，实例 `APPROVED` + `final_approver_id`/`final_comment`，报价状态 `APPROVED`。
+  - `test_contract_signed_closes_flow`：合同状态改生产大写 `SIGNED`；合同审批实例/任务同样走统一引擎；保留全链路闭环断言，并补一条「报价侧与合同侧审批实例互不串号」。
+  - 顺带修掉已通过用例的假绿：`test_contract_created_from_quote` 的合同状态从非生产的小写 `"draft"` 改为 `DRAFT`，并补断言合同 `quote_id` 关联的是报价版本 ID。
+- 口径问题记录（未改生产）：`QuoteStatusEnum` 里**没有** `PENDING_APPROVAL`（枚举是 `DRAFT`/`SUBMITTED`/`APPROVED`/`REJECTED`/`ACCEPTED`/`EXPIRED`），而适配器实际写入 `PENDING_APPROVAL` —— 枚举与实现不一致，测试按实现口径断言；`app/schemas/sales/contract_enhanced.py:76-101` 仍留着 `ContractApprovalBase/Create/Update/Response` schema（已无对应 ORM，悬空）；`app/core/sales_permissions.py:533` 的 docstring 仍写「审批对象（QuoteApproval/ContractApproval/InvoiceApproval）」。
+- 验证：目标文件 8 条全绿；全量 `tests/integration` `27 failed / 875 passed / 12 skipped / 37 xfailed` → `24 failed / 878 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +3、xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 24 条 failed。
