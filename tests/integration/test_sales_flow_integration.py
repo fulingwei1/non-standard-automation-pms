@@ -2,6 +2,37 @@
 """
 K2组集成测试 - 销售线索到合同全流程
 流程：线索创建 → 线索评估 → 商机创建 → 报价 → 报价审批 → 合同签订
+
+本文件是**纯 ORM 层**测试：自带 module 级内存 SQLite（`db` fixture），不走 API。
+
+生产现状（2026-12-14 核实）：
+
+- 旧的 `QuoteApproval` / `ContractApproval` ORM 模型已在「废表退役」中删除
+  （commit `7ab5dc3b9`、`9c110a979`；`PROJECT_NOTES.md:1283-1284` 写明旧
+  `/approve`、`/reject` 返回 400，不再消费旧 `ContractApproval` 记录），
+  `app/models/sales/quotes.py` 与 `contracts.py` 里都没有这两个模型。
+- 审批记录现在由**统一审批引擎**承载：
+  - 报价：`QuoteApprovalService.submit_quotes_for_approval()` →
+    `ApprovalEngineService.submit(template_code="SALES_QUOTE_APPROVAL",
+    entity_type="QUOTE", entity_id=quote_id, ...)`；适配器
+    `app/services/approval_engine/adapters/quote.py:118` 提交时写
+    `quote.status = "PENDING_APPROVAL"`，`:129` 通过时写 `"APPROVED"`，
+    并落一条 `SalesOperationLog`（`QUOTE/SUBMIT`）。
+  - 合同：`app/services/contract_approval/service.py:133-138` →
+    `template_code="SALES_CONTRACT_APPROVAL"`、`entity_type="CONTRACT"`，
+    服务内对状态做大写归一。
+  - 记录模型：`ApprovalInstance`（`instance_no` 唯一，`template_id` / `flow_id` /
+    `initiator_id` 非空，带 `entity_type` / `entity_id` / `status`）+
+    `ApprovalTask`（`instance_id` / `node_id` / `assignee_id` 非空，
+    结果记在 `status` / `action` / `comment` / `completed_at`）。
+- 状态口径：`ContractStatusEnum` 是大写（`DRAFT` / `REVIEW` / `SIGNED` /
+  `ACTIVE` / `COMPLETED` / `CANCELLED`）；`QuoteStatusEnum` 里**没有**
+  `PENDING_APPROVAL`（枚举是 `DRAFT` / `SUBMITTED` / `APPROVED` / `REJECTED` /
+  `ACCEPTED` / `EXPIRED`），但适配器实际写入的是 `PENDING_APPROVAL` ——
+  枚举与实现不一致，本测试按实现口径断言。
+
+因此本文件在 ORM 层复现统一审批引擎的落库形态（模板 / 流程 / 节点种子行 +
+实例 + 任务），不再引用已退役的模型；合同状态统一用生产的大写口径。
 """
 
 import uuid
@@ -103,6 +134,106 @@ def sales_customer(db):
     db.commit()
     db.refresh(customer)
     return customer
+
+
+@pytest.fixture(scope="module")
+def approval_seeds(db):
+    """
+    统一审批引擎的最小种子数据：报价与合同各一套 模板 / 流程 / 节点。
+
+    `ApprovalInstance` 的 `template_id` / `flow_id` 与 `ApprovalTask` 的
+    `node_id` 都是非空外键，直接建实例前必须先有这三张表的行。
+    """
+    from app.models.approval import (
+        ApprovalFlowDefinition,
+        ApprovalNodeDefinition,
+        ApprovalTemplate,
+    )
+
+    seeds = {}
+    for entity_type, template_code, template_name in (
+        ("QUOTE", "SALES_QUOTE_APPROVAL", "销售报价审批"),
+        ("CONTRACT", "SALES_CONTRACT_APPROVAL", "销售合同审批"),
+    ):
+        template = ApprovalTemplate(
+            template_code=template_code,
+            template_name=template_name,
+            category="BUSINESS",
+            entity_type=entity_type,
+            is_published=True,
+            is_active=True,
+        )
+        db.add(template)
+        db.flush()
+
+        flow = ApprovalFlowDefinition(
+            template_id=template.id,
+            flow_name=f"{template_name}流程",
+            is_default=True,
+            is_active=True,
+        )
+        db.add(flow)
+        db.flush()
+
+        node = ApprovalNodeDefinition(
+            flow_id=flow.id,
+            node_code=f"{entity_type}_SALES_MANAGER",
+            node_name="销售经理审批",
+            node_order=1,
+            node_type="APPROVAL",
+            approval_mode="SINGLE",
+            approver_type="FIXED_USER",
+            is_active=True,
+        )
+        db.add(node)
+        db.flush()
+
+        seeds[entity_type] = {"template": template, "flow": flow, "node": node}
+
+    db.commit()
+    return seeds
+
+
+def _submit_approval(db, seeds, entity_type, entity_id, initiator, title, seq):
+    """
+    在 ORM 层复现统一审批引擎「提交」后的落库形态：
+    实例 `status=PENDING` + 首个审批任务 `status=PENDING`。
+    """
+    from app.models.approval import ApprovalInstance, ApprovalTask
+
+    seed = seeds[entity_type]
+    instance = ApprovalInstance(
+        instance_no=f"AP{date.today().strftime('%Y%m%d')}{seq:04d}",
+        template_id=seed["template"].id,
+        flow_id=seed["flow"].id,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        initiator_id=initiator.id,
+        initiator_name=initiator.real_name,
+        title=title,
+        status="PENDING",
+        urgency="NORMAL",
+        submitted_at=datetime.now(),
+        current_node_id=seed["node"].id,
+        current_node_order=1,
+    )
+    db.add(instance)
+    db.flush()
+
+    task = ApprovalTask(
+        instance_id=instance.id,
+        node_id=seed["node"].id,
+        task_type="APPROVAL",
+        task_order=1,
+        assignee_id=initiator.id,
+        assignee_name=initiator.real_name,
+        status="PENDING",
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(instance)
+    db.refresh(task)
+    return instance, task
 
 
 # ============================================================
@@ -281,61 +412,109 @@ class TestSalesFlowIntegration:
         assert abs(total - 750000.0) < 0.01
 
     # ─── 5. 报价提交审批 → 状态更新 ────────────────────────
-    def test_quote_submitted_for_approval(self, db, sales_user):
-        """报价提交审批后，状态变为 PENDING_APPROVAL"""
-        from app.models.sales import Quote, QuoteApproval
+    def test_quote_submitted_for_approval(self, db, sales_user, approval_seeds):
+        """
+        报价提交审批后，状态变为 PENDING_APPROVAL，并生成统一审批实例与任务。
+
+        审批记录由 `ApprovalInstance` / `ApprovalTask` 承载
+        （`entity_type="QUOTE"`、`entity_id=quote.id`），旧的 `QuoteApproval`
+        模型已退役。
+        """
+        from app.models.approval import ApprovalInstance, ApprovalTask
+        from app.models.sales.quotes import Quote
 
         quote = db.query(Quote).filter(Quote.quote_code == _QT_FLOW_001).first()
         assert quote is not None
 
-        # 提交审批
+        # 适配器在提交时写入的状态（approval_engine/adapters/quote.py:118）
         quote.status = "PENDING_APPROVAL"
         db.flush()
 
-        # 创建审批记录
-        approval = QuoteApproval(
-            quote_id=quote.id,
-            approval_level=1,
-            approval_role="SALES_MANAGER",
-            approver_id=sales_user.id,
-            approver_name=sales_user.real_name,
-            status="PENDING",
+        instance, task = _submit_approval(
+            db,
+            approval_seeds,
+            "QUOTE",
+            quote.id,
+            sales_user,
+            title=f"{quote.quote_code} 报价审批",
+            seq=1,
         )
-        db.add(approval)
-        db.commit()
         db.refresh(quote)
 
         assert quote.status == "PENDING_APPROVAL"
-        approvals = db.query(QuoteApproval).filter(QuoteApproval.quote_id == quote.id).all()
-        assert len(approvals) == 1
-        assert approvals[0].status == "PENDING"
+
+        # 实例按 entity_type + entity_id 关联到报价，状态为审批中
+        instances = (
+            db.query(ApprovalInstance)
+            .filter(
+                ApprovalInstance.entity_type == "QUOTE",
+                ApprovalInstance.entity_id == quote.id,
+            )
+            .all()
+        )
+        assert len(instances) == 1
+        assert instances[0].id == instance.id
+        assert instances[0].status == "PENDING"
+        assert instances[0].initiator_id == sales_user.id
+        assert instances[0].template_id == approval_seeds["QUOTE"]["template"].id
+        assert instances[0].submitted_at is not None
+
+        # 首个审批任务待处理
+        tasks = db.query(ApprovalTask).filter(ApprovalTask.instance_id == instance.id).all()
+        assert len(tasks) == 1
+        assert tasks[0].id == task.id
+        assert tasks[0].status == "PENDING"
+        assert tasks[0].task_type == "APPROVAL"
+        assert tasks[0].assignee_id == sales_user.id
+        assert tasks[0].action is None
 
     # ─── 6. 报价审批通过 ─────────────────────────────────────
-    def test_quote_approval_approved(self, db, sales_user):
-        """审批人通过报价，状态变为 APPROVED"""
-        from app.models.sales import Quote, QuoteApproval
+    def test_quote_approval_approved(self, db, sales_user, approval_seeds):
+        """审批人通过报价：任务完成、实例 APPROVED、报价状态 APPROVED"""
+        from app.models.approval import ApprovalInstance, ApprovalTask
+        from app.models.sales.quotes import Quote
 
         quote = db.query(Quote).filter(Quote.quote_code == _QT_FLOW_001).first()
-        approval = db.query(QuoteApproval).filter(QuoteApproval.quote_id == quote.id).first()
+        instance = (
+            db.query(ApprovalInstance)
+            .filter(
+                ApprovalInstance.entity_type == "QUOTE",
+                ApprovalInstance.entity_id == quote.id,
+            )
+            .first()
+        )
+        assert instance is not None
+        task = db.query(ApprovalTask).filter(ApprovalTask.instance_id == instance.id).first()
+        assert task is not None
 
-        # 审批通过
-        approval.status = "APPROVED"
-        approval.approval_result = "APPROVED"
-        approval.approval_opinion = "报价合理，毛利率符合要求"
-        approval.approved_at = datetime.now()
+        # 审批通过：任务记结果、实例收口、报价状态同步（adapters/quote.py:129）
+        now = datetime.now()
+        task.status = "COMPLETED"
+        task.action = "APPROVE"
+        task.comment = "报价合理，毛利率符合要求"
+        task.completed_at = now
+        instance.status = "APPROVED"
+        instance.completed_at = now
+        instance.final_approver_id = sales_user.id
+        instance.final_comment = "报价合理，毛利率符合要求"
         quote.status = "APPROVED"
         db.commit()
 
         db.refresh(quote)
-        db.refresh(approval)
+        db.refresh(instance)
+        db.refresh(task)
 
         assert quote.status == "APPROVED"
-        assert approval.status == "APPROVED"
-        assert approval.approval_result == "APPROVED"
+        assert instance.status == "APPROVED"
+        assert instance.final_approver_id == sales_user.id
+        assert task.status == "COMPLETED"
+        assert task.action == "APPROVE"
+        assert task.comment == "报价合理，毛利率符合要求"
+        assert task.completed_at is not None
 
     # ─── 7. 从报价创建合同 ──────────────────────────────────
     def test_contract_created_from_quote(self, db, sales_user, sales_customer):
-        """报价审批通过后，创建销售合同"""
+        """报价审批通过后，创建销售合同（状态用生产的大写口径）"""
         from app.models.sales import Quote, QuoteVersion
         from app.models.sales.contracts import Contract
 
@@ -355,7 +534,7 @@ class TestSalesFlowIntegration:
             expiry_date=date(2027, 12, 31),
             payment_terms="3-3-3-1分期付款",
             delivery_terms="合同签订后90天交付",
-            status="draft",
+            status="DRAFT",
             sales_owner_id=sales_user.id,
         )
         db.add(contract)
@@ -364,34 +543,47 @@ class TestSalesFlowIntegration:
 
         assert contract.id is not None
         assert contract.contract_code == _CT_FLOW_001
-        assert contract.status == "draft"
+        assert contract.status == "DRAFT"
         assert float(contract.total_amount) == 850000.00
         assert contract.customer_id == sales_customer.id
+        # 合同关联的是报价版本 ID，不是报价主表 ID
+        assert contract.quote_id == version.id
 
     # ─── 8. 合同签署 → 全流程闭环验证 ──────────────────────
-    def test_contract_signed_closes_flow(self, db, sales_user, sales_customer):
-        """合同签署后全流程闭环：线索→商机→报价→合同均已正确关联"""
-        from app.models.sales.contracts import Contract, ContractApproval
+    def test_contract_signed_closes_flow(self, db, sales_user, sales_customer, approval_seeds):
+        """
+        合同签署后全流程闭环：线索→商机→报价→合同均已正确关联。
+
+        合同审批记录同样由统一审批引擎承载（`entity_type="CONTRACT"`）。
+        """
+        from app.models.approval import ApprovalInstance, ApprovalTask
+        from app.models.sales.contracts import Contract
         from app.models.sales.leads import Lead, Opportunity
         from app.models.sales.quotes import Quote
 
-        # 合同通过审批并签署
+        # 合同通过审批并签署（生产状态枚举是大写 SIGNED）
         contract = db.query(Contract).filter(Contract.contract_code == _CT_FLOW_001).first()
-        contract.status = "signed"
+        contract.status = "SIGNED"
         db.flush()
 
-        # 创建合同审批记录
-        c_approval = ContractApproval(
-            contract_id=contract.id,
-            approval_level=1,
-            approval_role="SALES_MANAGER",
-            approver_id=sales_user.id,
-            approver_name=sales_user.real_name,
-            approval_status="APPROVED",
-            approval_opinion="合同条款合理，金额在授权范围内，同意签署",
-            approved_at=datetime.now(),
+        instance, task = _submit_approval(
+            db,
+            approval_seeds,
+            "CONTRACT",
+            contract.id,
+            sales_user,
+            title=f"{contract.contract_code} 合同审批",
+            seq=2,
         )
-        db.add(c_approval)
+        now = datetime.now()
+        task.status = "COMPLETED"
+        task.action = "APPROVE"
+        task.comment = "合同条款合理，金额在授权范围内，同意签署"
+        task.completed_at = now
+        instance.status = "APPROVED"
+        instance.completed_at = now
+        instance.final_approver_id = sales_user.id
+        instance.final_comment = "合同条款合理，金额在授权范围内，同意签署"
         db.commit()
 
         # ── 全流程闭环校验 ──
@@ -407,14 +599,41 @@ class TestSalesFlowIntegration:
         assert quote.opportunity_id == opp.id
         assert quote.status == "APPROVED"
         assert contract.opportunity_id == opp.id
-        assert contract.status == "signed"
+        assert contract.status == "SIGNED"
 
         # 验证金额一致性
         assert float(contract.total_amount) == float(opp.est_amount)
 
-        # 验证审批记录
-        approvals = (
-            db.query(ContractApproval).filter(ContractApproval.contract_id == contract.id).all()
+        # 验证审批记录：合同一条实例一条任务，均已通过
+        contract_instances = (
+            db.query(ApprovalInstance)
+            .filter(
+                ApprovalInstance.entity_type == "CONTRACT",
+                ApprovalInstance.entity_id == contract.id,
+            )
+            .all()
         )
-        assert len(approvals) == 1
-        assert approvals[0].approval_status == "APPROVED"
+        assert len(contract_instances) == 1
+        assert contract_instances[0].status == "APPROVED"
+        assert contract_instances[0].final_approver_id == sales_user.id
+
+        contract_tasks = (
+            db.query(ApprovalTask)
+            .filter(ApprovalTask.instance_id == contract_instances[0].id)
+            .all()
+        )
+        assert len(contract_tasks) == 1
+        assert contract_tasks[0].status == "COMPLETED"
+        assert contract_tasks[0].action == "APPROVE"
+
+        # 报价侧审批记录与合同侧互不串号
+        quote_instances = (
+            db.query(ApprovalInstance)
+            .filter(
+                ApprovalInstance.entity_type == "QUOTE",
+                ApprovalInstance.entity_id == quote.id,
+            )
+            .all()
+        )
+        assert len(quote_instances) == 1
+        assert quote_instances[0].id != contract_instances[0].id
