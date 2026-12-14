@@ -2,286 +2,597 @@
 """
 工时管理模块 API 集成测试
 
-测试范围：
-- 工时记录 CRUD (GET/POST /timesheet/records)
-- 工时统计 (GET /timesheet/statistics/statistics, /my-summary)
-- 待审核列表 (GET /timesheet/pending/pending-approval)
-- 工时审批流程 (POST /timesheet/workflow/submit)
-- 工时报表 (GET /reports/summary, /reports/detail)
+覆盖（模块实际挂载在 `/api/v1/timesheet`，另有一整套同构路由在
+`/api/v1/timesheet-reminders`）：
+- 工时记录 CRUD：`/timesheet/records`
+- 工时统计：`/timesheet/statistics`、`/timesheet/statistics/my-summary`
+- 待审核列表：`/timesheet/pending/pending-approval`
+- 审批流程：`/timesheet/workflow/submit`、`/workflow/pending-tasks`、
+  `/workflow/{id}/status`、`/workflow/{id}/history`
+- 工时报表：`/timesheet/reports/summary`、`/timesheet/reports/detail`
 
-实际路由前缀: 各子模块自带前缀，api.py 中 prefix=""
+生产现状（2026-12-14 核实）：
+
+- 统计与报表**只统计 `status == "APPROVED"` 的工时**
+  （`statistics.py:71`、`reports.py:44`、`reports.py:128`）。DRAFT / SUBMITTED
+  记录不会计入，所以未审批时统计与报表返回全 0 / 空是设计行为，不是缺陷；
+  `monthly/month-summary` 与 `weekly/week` 不带该过滤，会返回未审批工时。
+- `GET /timesheet/statistics` 返回裸对象（数值是字符串）；`my-summary`、
+  `reports/*`、`workflow/*` 返回统一响应 `{success, code, message, data}`；
+  `reports/*` 的 `year` / `month` 必填，缺了返 422。
+- `POST /timesheet/records` 返回 **201** 裸对象，`status=DRAFT`、
+  `is_billable` 恒为 true、`work_hours` 是字符串（如 `"8.00"`）。
+
+两处生产缺陷（本文件只记录、不触发）：
+
+1. `POST /timesheet/records` 传不存在的 `project_id` 会抛 500
+   `IntegrityError: FOREIGN KEY constraint failed`（应返 4xx）。测试不能触发它：
+   TestClient 默认把服务端异常直接抛出，用例会 ERROR 而不是 FAIL。
+2. `GET /timesheet/pending/pending-approval` 过滤 `Timesheet.status == "PENDING"`
+   （`pending.py:67`），而提交审批后写入的是 `SUBMITTED`（枚举里也没有 PENDING），
+   因此该端点永远返回空列表。
 """
 
 from datetime import date, timedelta
 
 import pytest
 
-from tests.integration.api_test_helper import APITestHelper
+
+def _auth(admin_token):
+    return {"Authorization": f"Bearer {admin_token}"}
+
+
+@pytest.fixture
+def current_user_id(client, admin_token):
+    """当前登录用户（admin）的 id。"""
+    response = client.get("/api/v1/auth/me", headers=_auth(admin_token))
+    assert response.status_code == 200
+    return response.json()["id"]
+
+
+@pytest.fixture(autouse=True)
+def clean_timesheets(db_session):
+    """
+    每个用例前后清空工时表。
+
+    `db_session` 只回滚未提交的改动（conftest.py:694-695），用例里 `commit()`
+    过的数据会跨用例、跨文件残留；统计与报表的口径依赖 `status == "APPROVED"`，
+    残留数据会让断言不稳定。
+    """
+    from app.models.approval import ApprovalInstance, ApprovalTask
+    from app.models.timesheet import Timesheet
+
+    def _purge():
+        # 提交审批会生成 TIMESHEET 审批实例与任务，一并清掉，
+        # 否则 pending-tasks 会累积本文件前面用例留下的任务
+        instance_ids = [
+            row.id
+            for row in db_session.query(ApprovalInstance.id).filter(
+                ApprovalInstance.entity_type == "TIMESHEET"
+            )
+        ]
+        if instance_ids:
+            db_session.query(ApprovalTask).filter(
+                ApprovalTask.instance_id.in_(instance_ids)
+            ).delete(synchronize_session=False)
+            db_session.query(ApprovalInstance).filter(
+                ApprovalInstance.id.in_(instance_ids)
+            ).delete(synchronize_session=False)
+        db_session.query(Timesheet).delete()
+        db_session.commit()
+
+    _purge()
+    yield
+    _purge()
+
+
+def _payload(project_id, **overrides):
+    payload = {
+        "project_id": project_id,
+        "work_date": date.today().isoformat(),
+        "work_hours": 8.0,
+        "work_type": "NORMAL",
+        "description": "完成了FCT设备的整体技术方案设计",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _create_record(client, admin_token, project_id, **overrides):
+    """创建一条工时记录并返回响应体（断言 201）。"""
+    response = client.post(
+        "/api/v1/timesheet/records",
+        json=_payload(project_id, **overrides),
+        headers=_auth(admin_token),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
 
 
 @pytest.mark.integration
 class TestTimesheetRecordsAPI:
     """工时记录 API 测试"""
 
-    @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
-        """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        self.db = db_session
-        self.test_project_id = test_project.id if test_project else None
-        self.helper.print_info("工时记录 API 测试")
+    def test_get_records_list(self, client, admin_token, test_project, current_user_id):
+        """测试获取工时记录列表：分页结构 + 字段回显"""
+        created = [
+            _create_record(client, admin_token, test_project.id, description=f"记录{i}")
+            for i in (1, 2, 3)
+        ]
 
-    def test_get_records_list(self):
-        """测试获取工时记录列表"""
-        self.helper.print_info("测试获取工时记录列表...")
-
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
-        response = self.helper.get(
-            "/timesheet/records",
-            params=params,
-            resource_type="timesheet_records_list",
+        response = client.get(
+            "/api/v1/timesheet/records?page=1&page_size=20", headers=_auth(admin_token)
         )
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {"items", "total", "page", "page_size", "pages"}
+        assert data["total"] == 3
+        assert data["page"] == 1
+        assert data["page_size"] == 20
+        assert data["pages"] == 1
+        assert {item["id"] for item in data["items"]} == {r["id"] for r in created}
 
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 条工时记录")
-        else:
-            self.helper.print_warning("获取工时记录列表响应不符合预期")
+        item = data["items"][0]
+        assert item["user_id"] == current_user_id
+        assert item["project_id"] == test_project.id
+        assert item["work_date"] == date.today().isoformat()
+        assert item["work_hours"] == "8.00"
+        assert item["work_type"] == "NORMAL"
+        assert item["is_billable"] is True
+        assert item["status"] == "DRAFT"
+        assert item["approved_by"] is None
 
-    def test_create_timesheet_record(self):
-        """测试创建工时记录"""
-        self.helper.print_info("测试创建工时记录...")
+    def test_get_records_list_pagination(self, client, admin_token, test_project):
+        """测试分页：page_size 生效、pages 计算、翻页不重不漏"""
+        created = [
+            _create_record(client, admin_token, test_project.id, description=f"分页{i}")
+            for i in range(12)
+        ]
 
-        if not self.test_project_id:
-            pytest.skip("没有可用的项目ID")
-
-        entry_data = {
-            "project_id": self.test_project_id,
-            "work_date": date.today().isoformat(),
-            "work_hours": 8.0,
-            "work_type": "NORMAL",
-            "description": "完成了FCT设备的整体技术方案设计",
-        }
-
-        response = self.helper.post(
-            "/timesheet/records",
-            entry_data,
-            resource_type="timesheet_record",
+        page1 = client.get(
+            "/api/v1/timesheet/records?page=1&page_size=5", headers=_auth(admin_token)
         )
+        assert page1.status_code == 200
+        data1 = page1.json()
+        assert data1["page"] == 1
+        assert data1["page_size"] == 5
+        assert data1["total"] == 12
+        assert data1["pages"] == 3
+        assert len(data1["items"]) == 5
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工时记录创建成功")
-        elif status_code in (400, 404, 422):
-            self.helper.print_warning(f"返回{status_code}是预期行为（项目不存在或数据冲突）")
-        else:
-            self.helper.print_warning("创建工时记录响应不符合预期")
-
-    def test_get_record_detail(self):
-        """测试获取工时记录详情（预期：测试DB中无数据时返回404）"""
-        self.helper.print_info("测试获取工时记录详情...")
-
-        record_id = 1
-        response = self.helper.get(
-            f"/timesheet/records/{record_id}",
-            resource_type=f"timesheet_record_{record_id}",
+        page3 = client.get(
+            "/api/v1/timesheet/records?page=3&page_size=5", headers=_auth(admin_token)
         )
+        assert page3.status_code == 200
+        data3 = page3.json()
+        assert data3["page"] == 3
+        assert len(data3["items"]) == 2
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工时记录详情获取成功")
-        elif status_code == 404:
-            self.helper.print_warning("工时记录不存在，返回404是预期行为")
-        else:
-            self.helper.print_warning("获取工时记录详情响应不符合预期")
+        ids1 = {item["id"] for item in data1["items"]}
+        ids3 = {item["id"] for item in data3["items"]}
+        assert ids1.isdisjoint(ids3)
+        assert ids1 | ids3 <= {r["id"] for r in created}
+
+    def test_create_timesheet_record(self, client, admin_token, test_project, current_user_id):
+        """测试创建工时记录：201 + 裸对象回显 + 详情可查"""
+        record = _create_record(client, admin_token, test_project.id)
+        assert isinstance(record["id"], int)
+        assert record["user_id"] == current_user_id
+        assert record["project_id"] == test_project.id
+        assert record["work_date"] == date.today().isoformat()
+        assert record["work_hours"] == "8.00"
+        assert record["work_type"] == "NORMAL"
+        assert record["description"] == "完成了FCT设备的整体技术方案设计"
+        assert record["is_billable"] is True
+        assert record["status"] == "DRAFT"
+        assert record["approved_by"] is None
+        assert record["approved_at"] is None
+
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["id"] == record["id"]
+
+    def test_create_timesheet_record_validation(self, client, admin_token, test_project):
+        """测试创建校验：缺必填字段 422、work_hours 必须大于 0"""
+        response = client.post(
+            "/api/v1/timesheet/records",
+            json={"project_id": test_project.id},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 422
+        assert response.json()["code"] == "VALIDATION_ERROR"
+
+        for hours in (0, -1.0):
+            response = client.post(
+                "/api/v1/timesheet/records",
+                json=_payload(test_project.id, work_hours=hours),
+                headers=_auth(admin_token),
+            )
+            assert response.status_code == 422
+            assert response.json()["code"] == "VALIDATION_ERROR"
+
+    def test_get_record_detail(self, client, admin_token, test_project):
+        """测试获取工时记录详情：存在 200、不存在 404"""
+        record = _create_record(client, admin_token, test_project.id)
+
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["description"] == "完成了FCT设备的整体技术方案设计"
+
+        response = client.get(
+            "/api/v1/timesheet/records/999999", headers=_auth(admin_token)
+        )
+        assert response.status_code == 404
+        assert response.json()["message"] == "工时记录不存在"
+
+    def test_update_record(self, client, admin_token, test_project):
+        """测试更新工时记录：回显 + 详情同步 + 不存在 404"""
+        record = _create_record(client, admin_token, test_project.id)
+
+        response = client.put(
+            f"/api/v1/timesheet/records/{record['id']}",
+            json={"work_hours": 6.0, "description": "方案设计（修订）"},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+        updated = response.json()
+        assert updated["id"] == record["id"]
+        assert updated["work_hours"] == "6.00"
+        assert updated["description"] == "方案设计（修订）"
+        assert updated["status"] == "DRAFT"
+
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["work_hours"] == "6.00"
+
+        response = client.put(
+            "/api/v1/timesheet/records/999999",
+            json={"work_hours": 1.0},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 404
+        assert response.json()["message"] == "工时记录不存在"
+
+    def test_delete_draft_record(self, client, admin_token, test_project):
+        """测试删除草稿工时：200 + 记录确实消失"""
+        record = _create_record(client, admin_token, test_project.id)
+
+        response = client.delete(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["message"] == "工时记录已删除"
+
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 404
 
 
 @pytest.mark.integration
 class TestTimesheetStatisticsAPI:
     """工时统计 API 测试"""
 
-    @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, db_session):
-        """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        self.db = db_session
-        self.helper.print_info("工时统计 API 测试")
+    def test_get_timesheet_statistics(self, client, admin_token, test_project):
+        """测试获取工时统计：裸对象 + 未审批工时不计入"""
+        _create_record(client, admin_token, test_project.id)
 
-    def test_get_timesheet_statistics(self):
-        """测试获取工时统计"""
-        self.helper.print_info("测试获取工时统计...")
-
-        params = {
-            "start_date": (date.today() - timedelta(days=30)).isoformat(),
-            "end_date": date.today().isoformat(),
+        response = client.get("/api/v1/timesheet/statistics", headers=_auth(admin_token))
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {
+            "total_hours",
+            "billable_hours",
+            "by_user",
+            "by_project",
+            "by_date",
+            "by_work_type",
         }
+        # 只统计 APPROVED：刚建的 DRAFT 记录不计入
+        assert data["total_hours"] == "0"
+        assert data["billable_hours"] == "0"
+        assert data["by_user"] == {}
+        assert data["by_project"] == {}
+        assert data["by_date"] == {}
+        assert data["by_work_type"] == {}
 
-        response = self.helper.get(
-            "/timesheet/statistics/statistics",
-            params=params,
-            resource_type="timesheet_statistics",
+        # 日期区间是可选参数，带上同样不改变口径
+        start = (date.today() - timedelta(days=30)).isoformat()
+        response = client.get(
+            f"/api/v1/timesheet/statistics?start_date={start}&end_date={date.today().isoformat()}",
+            headers=_auth(admin_token),
         )
+        assert response.status_code == 200
+        assert response.json()["total_hours"] == "0"
 
-        if self.helper.assert_success(response):
-            self.helper.print_success("工时统计获取成功")
-        else:
-            self.helper.print_warning("获取工时统计响应不符合预期")
+    def test_get_my_summary(self, client, admin_token, test_project, current_user_id):
+        """测试获取个人工时汇总：统一响应 + 未审批不计入"""
+        _create_record(client, admin_token, test_project.id)
 
-    def test_get_my_summary(self):
-        """测试获取个人工时汇总"""
-        self.helper.print_info("测试获取个人工时汇总...")
-
-        response = self.helper.get(
-            "/timesheet/statistics/my-summary",
-            resource_type="timesheet_my_summary",
+        response = client.get(
+            "/api/v1/timesheet/statistics/my-summary", headers=_auth(admin_token)
         )
-
-        if self.helper.assert_success(response):
-            self.helper.print_success("个人工时汇总获取成功")
-        else:
-            self.helper.print_warning("获取个人工时汇总响应不符合预期")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["code"] == 200
+        data = body["data"]
+        assert data["user_id"] == current_user_id
+        assert data["total_hours"] == 0.0
+        assert data["billable_hours"] == 0.0
+        assert data["non_billable_hours"] == 0.0
+        assert data["by_project"] == {}
+        assert data["by_date"] == {}
+        assert data["by_work_type"] == {}
+        assert data["start_date"] is None
+        assert data["end_date"] is None
 
 
 @pytest.mark.integration
 class TestTimesheetPendingAPI:
     """待审核工时 API 测试"""
 
-    @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, db_session):
-        """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        self.db = db_session
-        self.helper.print_info("待审核工时 API 测试")
+    def test_get_pending_approval(self, client, admin_token, test_project):
+        """
+        测试待审核列表：分页结构 + 提交后依然为空。
 
-    def test_get_pending_approval(self):
-        """测试获取待审核工时列表"""
-        self.helper.print_info("测试获取待审核工时列表...")
-
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
-        response = self.helper.get(
-            "/timesheet/pending/pending-approval",
-            params=params,
-            resource_type="timesheet_pending_approval",
+        生产按 `Timesheet.status == "PENDING"` 过滤（pending.py:67），而提交审批
+        写入的是 `SUBMITTED`，因此该端点永远返回空列表（口径漂移，见模块 docstring）。
+        """
+        record = _create_record(client, admin_token, test_project.id)
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
         )
+        assert response.status_code == 200
 
-        result = self.helper.assert_success(response)
-        if result:
-            items = result.get("items", [])
-            self.helper.print_success(f"获取到 {len(items)} 条待审核工时")
-        else:
-            self.helper.print_warning("获取待审核工时响应不符合预期")
+        response = client.get(
+            "/api/v1/timesheet/pending/pending-approval?page=1&page_size=20",
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {"items", "total", "page", "page_size", "pages"}
+        assert data["items"] == []
+        assert data["total"] == 0
 
 
 @pytest.mark.integration
 class TestTimesheetWorkflowAPI:
     """工时审批流程 API 测试"""
 
-    @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, db_session):
-        """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        self.db = db_session
-        self.helper.print_info("工时审批流程 API 测试")
+    def test_submit_timesheets(self, client, admin_token, test_project):
+        """测试提交工时审批：成功计数 + 状态变 SUBMITTED + 出现审批任务"""
+        record = _create_record(client, admin_token, test_project.id)
 
-    def test_submit_timesheets(self):
-        """测试提交工时审批（预期：无记录时返回400）"""
-        self.helper.print_info("测试提交工时审批...")
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["message"] == "提交完成：成功 1 条"
+        assert body["data"] == {"success_count": 1, "failed_count": 0, "failed_items": []}
 
-        submit_data = {
-            "timesheet_ids": [1],
-        }
+        response = client.get(
+            f"/api/v1/timesheet/workflow/{record['id']}/status", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        status_data = response.json()["data"]
+        assert status_data["timesheet_id"] == record["id"]
+        assert status_data["timesheet_status"] == "SUBMITTED"
 
-        response = self.helper.post(
-            "/timesheet/workflow/submit",
-            submit_data,
-            resource_type="timesheet_submit",
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == "SUBMITTED"
+
+    def test_submit_validation(self, client, admin_token, test_project):
+        """测试提交校验：空列表 / 记录不存在 / 重复提交 / 缺字段"""
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": []},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 400
+        assert response.json()["message"] == "请选择要提交的工时记录"
+
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [999999]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 400
+        assert response.json()["message"] == "提交失败: 工时记录不存在"
+
+        record = _create_record(client, admin_token, test_project.id)
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 400
+        assert (
+            response.json()["message"] == "提交失败: 当前状态(SUBMITTED)不允许提交审批"
         )
 
-        status_code = response.get("status_code") if isinstance(response, dict) else None
-        if status_code and 200 <= status_code < 300:
-            self.helper.print_success("工时提交审批成功")
-        elif status_code in (400, 404, 422):
-            self.helper.print_warning(f"返回{status_code}是预期行为（工时记录不存在或状态不允许）")
-        else:
-            self.helper.print_warning("提交工时审批响应不符合预期")
-
-    def test_get_pending_tasks(self):
-        """测试获取待审批任务列表"""
-        self.helper.print_info("测试获取待审批任务列表...")
-
-        params = {
-            "page": 1,
-            "page_size": 20,
-        }
-
-        response = self.helper.get(
-            "/timesheet/workflow/pending-tasks",
-            params=params,
-            resource_type="timesheet_pending_tasks",
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit", json={}, headers=_auth(admin_token)
         )
+        assert response.status_code == 422
 
-        if self.helper.assert_success(response):
-            self.helper.print_success("待审批任务列表获取成功")
-        else:
-            self.helper.print_warning("获取待审批任务列表响应不符合预期")
+    def test_get_pending_tasks(self, client, admin_token, test_project):
+        """测试待审批任务列表：提交后出现该工时的审批任务"""
+        record = _create_record(client, admin_token, test_project.id)
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+
+        response = client.get(
+            "/api/v1/timesheet/workflow/pending-tasks?page=1&page_size=20",
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+        data = response.json()["data"]
+        assert data["page"] == 1
+        assert data["page_size"] == 20
+        assert isinstance(data["items"], list)
+
+        mine = [item for item in data["items"] if item["entity_id"] == record["id"]]
+        assert len(mine) == 1
+        task = mine[0]
+        assert task["title"] == f"TIMESHEET审批 - {record['id']}"
+        assert task["timesheet"]["id"] == record["id"]
+        assert task["timesheet"]["hours"] == 8.0
+        assert task["instance_no"].startswith("AP")
+
+    def test_get_workflow_history(self, client, admin_token, test_project):
+        """测试审批历史：统一响应 + history 是列表"""
+        record = _create_record(client, admin_token, test_project.id)
+
+        response = client.get(
+            f"/api/v1/timesheet/workflow/{record['id']}/history", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert isinstance(body["data"]["history"], list)
+
+    def test_delete_submitted_record_rejected(self, client, admin_token, test_project):
+        """测试删除已提交工时：400 + 记录仍在"""
+        record = _create_record(client, admin_token, test_project.id)
+        response = client.post(
+            "/api/v1/timesheet/workflow/submit",
+            json={"timesheet_ids": [record["id"]]},
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+
+        response = client.delete(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 400
+        assert response.json()["message"] == "已提交或已批准的工时记录不能删除"
+
+        response = client.get(
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == "SUBMITTED"
 
 
 @pytest.mark.integration
 class TestTimesheetReportsAPI:
     """工时报表 API 测试"""
 
-    @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, db_session):
-        """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        self.db = db_session
-        self.helper.print_info("工时报表 API 测试")
+    def test_get_reports_summary(self, client, admin_token, test_project):
+        """测试获取工时报表汇总：统一响应 + 未审批工时不计入"""
+        _create_record(client, admin_token, test_project.id)
+        today = date.today()
 
-    def test_get_reports_summary(self):
-        """测试获取工时报表汇总"""
-        self.helper.print_info("测试获取工时报表汇总...")
-
-        params = {
-            "year": date.today().year,
-            "month": date.today().month,
-        }
-
-        response = self.helper.get(
-            "/reports/summary",
-            params=params,
-            resource_type="timesheet_reports_summary",
+        response = client.get(
+            f"/api/v1/timesheet/reports/summary?year={today.year}&month={today.month}",
+            headers=_auth(admin_token),
         )
-
-        if self.helper.assert_success(response):
-            self.helper.print_success("工时报表汇总获取成功")
-        else:
-            self.helper.print_warning("获取工时报表汇总响应不符合预期")
-
-    def test_get_reports_detail(self):
-        """测试获取工时报表明细"""
-        self.helper.print_info("测试获取工时报表明细...")
-
-        params = {
-            "year": date.today().year,
-            "month": date.today().month,
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["code"] == 200
+        data = body["data"]
+        assert set(data) == {
+            "year",
+            "month",
+            "total_hours",
+            "total_users",
+            "total_records",
+            "total_projects",
+            "department_id",
+            "users",
         }
+        assert data["year"] == today.year
+        assert data["month"] == today.month
+        # 只统计 APPROVED
+        assert data["total_hours"] == 0.0
+        assert data["total_users"] == 0
+        assert data["total_records"] == 0
+        assert data["total_projects"] == 0
+        assert data["department_id"] is None
+        assert data["users"] == []
 
-        response = self.helper.get(
-            "/reports/detail",
-            params=params,
-            resource_type="timesheet_reports_detail",
+    def test_get_reports_summary_missing_params(self, client, admin_token):
+        """测试报表汇总缺必填参数：422"""
+        response = client.get(
+            "/api/v1/timesheet/reports/summary", headers=_auth(admin_token)
         )
+        assert response.status_code == 422
+        assert response.json()["code"] == "VALIDATION_ERROR"
 
-        if self.helper.assert_success(response):
-            self.helper.print_success("工时报表明细获取成功")
-        else:
-            self.helper.print_warning("获取工时报表明细响应不符合预期")
+    def test_get_reports_detail(self, client, admin_token, test_project):
+        """测试获取工时报表明细：统一响应 + 未审批工时不计入"""
+        _create_record(client, admin_token, test_project.id)
+        today = date.today()
+
+        response = client.get(
+            f"/api/v1/timesheet/reports/detail?year={today.year}&month={today.month}",
+            headers=_auth(admin_token),
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        data = body["data"]
+        assert set(data) == {"year", "month", "records"}
+        assert data["year"] == today.year
+        assert data["month"] == today.month
+        assert data["records"] == []
+
+    def test_get_reports_detail_missing_params(self, client, admin_token):
+        """测试报表明细缺必填参数：422"""
+        response = client.get(
+            "/api/v1/timesheet/reports/detail", headers=_auth(admin_token)
+        )
+        assert response.status_code == 422
+        assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.integration
+class TestTimesheetAuthAPI:
+    """
+    工时 API 认证测试
+
+    401 由认证中间件在路由匹配之前返回（`error_code=MISSING_TOKEN`）。
+    """
+
+    @pytest.mark.parametrize(
+        "method,url",
+        [
+            ("GET", "/api/v1/timesheet/records"),
+            ("GET", "/api/v1/timesheet/statistics"),
+            ("GET", "/api/v1/timesheet/reports/summary?year=2026&month=12"),
+            ("GET", "/api/v1/timesheet/workflow/pending-tasks"),
+        ],
+    )
+    def test_without_token(self, client, method, url):
+        """测试无 token 访问：401"""
+        response = client.request(method, url)
+        assert response.status_code == 401
+        assert response.json()["error_code"] == "MISSING_TOKEN"
