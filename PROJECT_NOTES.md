@@ -5694,3 +5694,21 @@
   - 3 条假绿改写为对真实壳的真断言（补卡申请、考勤统计、异常处理）：HR 侧入口明确断言 404；壳 `clock-in`/`clock-out` 断言 501 且 message 含「尚未接入」；`my-records` 空载荷 + 未接入标记；统计全 0 + `attendanceRate=0.0` + `departments=[]`；列表空载荷且 `date` 回显；导出只有一行表头；`GET /admin/attendance/1` 501；`GET /admin/attendance/statistics` 返 200（验证静态路由未被 `/{record_id}` 捕获）。壳路由只依赖 `get_current_active_user`，engineer token 可用。
 - 验证：目标文件 `3 passed / 5 xfailed / 0 failed`（无 XPASS）；全量 `tests/integration` `39 failed / 851 passed / 12 skipped / 29 xfailed` → `34 failed / 851 passed / 12 skipped / 34 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 5 条**（passed 不变、xfailed +5）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 34 条 failed。
+
+## 2026-12-14 维护：后端既有失败收敛（第二十七批，通知 API 测试对齐真实契约）
+
+- 背景：`tests/integration` 剩 34 条 failed，本批取 `test_notifications_api.py` 的 4 条。范围同前四批方案 B：**已实现能力写真断言、未实现能力标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因一（3 条）：**通知详情接口在生产中不存在**。`/api/v1/notifications` 前缀下只有 8 条路由（`GET /`、`GET /unread-count`、`GET|PUT /settings`、`PUT /batch-read`、`PUT /read-all`、`PUT /{notification_id}/read`、`DELETE /{notification_id}`），**没有 `GET /{notification_id}`**。GET 打到该路径时路径能匹配 DELETE 路由，Starlette 返 **405 Method Not Allowed**——`test_get_notification_detail`（期望 200）、`test_get_notification_not_found`（期望 404）、`test_get_notification_invalid_id`（期望 404/422）实测全是 405。`app/api/v1/endpoints/notifications/crud_refactored.py` 里确实没有详情端点；`/api/v1/alert-notifications` 那套也只有列表、未读数、标记已读、批量已读。
+- 根因二（1 条）：**未读计数走统一响应包装**。`GET /notifications/unread-count` 返回 `{success, code, message, data: {unread_count}}`（`success_response`，`crud_refactored.py:105-120`），测试在顶层找 `count` / `unread_count` 必然失败。
+- 探针实测（临时文件，跑完已删）：列表是分页结构 `{items, total, page, page_size, pages}`（默认 `page_size=20`），`is_read` / `notification_type` / `priority` 过滤生效，按 `created_at` 倒序；`?is_read=invalid` → **422**（`bool_parsing`）；`?notification_type=INVALID` → **200 空列表**（无枚举校验）；`PUT /{id}/read` → 200 `{success, code, message, data: null}`，不存在或不属于当前用户 → 404「通知不存在」；`PUT /read-all` → `data.count`；`PUT /batch-read` → 空列表 **400**「通知ID列表不能为空」、部分不存在 **400**「部分通知不存在或不属于当前用户」、正常返 `data.count`；`DELETE /{id}` → 200 `data: null`，不存在 404；`GET /notifications/settings` → 200 裸对象；无 token → **401 来自认证中间件**（`error_code=MISSING_TOKEN`），在路由匹配之前拦截。
+- 改法：整文件重写，18 条变 25 条。
+  - `xfail(strict=False)`（3 条）：详情、详情不存在、无效 ID，reason 写明「生产未实现通知详情接口：`/api/v1/notifications/{notification_id}` 只注册了 DELETE 与 PUT .../read，GET 该路径返回 405」。
+  - 列表真断言（4 条）：分页五字段精确匹配、`created_at` 倒序、`page_size=10` 生效 + `pages=2` + 翻页不重不漏、`is_read` 命中与不命中、`notification_type` / `priority` / 两者组合过滤。
+  - 写操作真断言（5 条）：标记已读（统一响应 + 落库 `is_read`/`read_at` + 幂等不改写 `read_at`）、标记不存在 404、全部已读（`data.count=3` 只计未读 + 二次调用 `count=0`）、批量已读（正常 / 空列表 400 / 部分不存在 400）、删除（`data=null` + 记录确实消失 + 重复删除 404）。
+  - 未读计数（1 条）：取值改到 `data.unread_count`，并断言 `success`/`code`/`message`；建 2 未读 + 1 已读 → 2，标记一条 → 1，全部已读 → 0。
+  - 认证（6 条）：原有 4 条 + 批量已读、通知设置，断言 `error_code=MISSING_TOKEN`，并注明 401 验证的是中间件而不是端点依赖。
+  - 校验（3 条）：`notification_type=INVALID` 明确 200 空列表、`is_read=invalid` 明确 422 + `VALIDATION_ERROR`、批量已读缺 `notification_ids` 422。
+  - 通知设置（2 条，新增覆盖）：首次读取自动创建默认设置（9 个布尔字段 + 免打扰为空）、PUT 回显 + 再读一致 + 未提交字段保持默认。
+- 两处实现细节：① 加 autouse 夹具 `clean_notifications`——conftest 的 `db_session` 只回滚**未提交**改动（`tests/conftest.py:694-695`），用例 `commit()` 过的数据会跨用例、跨文件残留，不清场无法断言精确 `total`/`count`；② 当前用户 id 改从 `GET /api/v1/auth/me` 取，不再硬编码 `user_id=1`；③ 顺带记录一个坑：删除后不能再访问 ORM 实例属性（`expire_all()` 后读 `notification.id` 抛 `ObjectDeletedError`），改为先存 id 再按 id 查库。
+- 验证：目标文件 25 条全绿（22 passed + 3 xfailed，无 XPASS）；全量 `tests/integration` `34 failed / 851 passed / 12 skipped / 34 xfailed` → `30 failed / 859 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 4 条**（passed +8、xfailed +3）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 30 条 failed。
