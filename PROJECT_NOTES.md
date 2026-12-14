@@ -5756,3 +5756,31 @@
 - 口径问题记录（未改生产）：`QuoteStatusEnum` 里**没有** `PENDING_APPROVAL`（枚举是 `DRAFT`/`SUBMITTED`/`APPROVED`/`REJECTED`/`ACCEPTED`/`EXPIRED`），而适配器实际写入 `PENDING_APPROVAL` —— 枚举与实现不一致，测试按实现口径断言；`app/schemas/sales/contract_enhanced.py:76-101` 仍留着 `ContractApprovalBase/Create/Update/Response` schema（已无对应 ORM，悬空）；`app/core/sales_permissions.py:533` 的 docstring 仍写「审批对象（QuoteApproval/ContractApproval/InvoiceApproval）」。
 - 验证：目标文件 8 条全绿；全量 `tests/integration` `27 failed / 875 passed / 12 skipped / 37 xfailed` → `24 failed / 878 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +3、xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 24 条 failed。
+
+## 2026-12-14 维护：后端既有失败收敛（第三十批，采购订单测试对齐状态机契约）
+
+- 背景：`tests/integration` 剩 24 条 failed，本批取 `test_purchase_api.py` 的 3 条。范围同前七批方案 B：**对齐真实契约写真断言、未实现能力标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因（单一）：**测试对固定 ID `/api/v1/purchase-orders/1` 做写操作，且只容忍 `[200, 404, 422]`**。单跑该文件 19 条全绿，但在全量上下文里前面的测试文件（`purchase_material_inventory/*` 等）已把 id=1 的订单推进到 `RECEIVED`，于是 `test_update_purchase_order` / `test_submit_purchase_order` / `test_approve_purchase_order` 拿到真实状态机返回的 **400**，不在容忍集合里。
+- 探针实测（临时文件，跑完已删）：
+  - `PUT /{id}` → 400「只有草稿状态可更新」；`POST /{id}/submit` → 400「只有草稿状态可提交」；`POST /{id}/approve` → 400「只有已提交的订单可审批」；不存在 → 404「采购订单不存在」；
+  - `DELETE /{id}` → 200 但非草稿**不删除**（`data={id, status, deleted: False}`、message「非草稿采购订单不删除」）；
+  - `POST /{id}/reject` → **404 Not Found**（路由表里没有该端点，拒绝走 `POST /{id}/approve?approved=false`）；
+  - 创建：缺 `supplier_id` → 422「supplier_id 必填」；供应商非 `vendor_type == "MATERIAL"` → 404「供应商不存在」；无明细 → 带 `order_no` 422 / 不带 400，文案都是「采购订单至少需要 1 条明细」；`material_id` 不存在 → 422「第 N 行物料不存在」；**`order_no` 由服务端 `generate_order_no(db, "PO")` 生成，客户端传的被忽略**；成功返 **200**（不是 201）统一响应；
+  - 详情：200 统一响应 `{success, code, message: "获取采购订单详情成功", data}`；
+  - 列表：分页结构 `{items, total, page, page_size, pages}`；无 token → 401 `MISSING_TOKEN`（认证中间件）。
+- 端点实现要点（`app/api/v1/endpoints/purchase/orders_refactored.py`）：
+  - 列表只声明 `keyword`（匹配 `order_no` / `order_title`）、`supplier_id`、`status`、`start_date`、`end_date` 与 `page`/`page_size`，排序固定 `desc(created_at)`——**`order_no` / `project_id` / `order_by` / `order` / `skip` / `limit` 都不是声明参数，会被静默忽略**；
+  - 更新只接受 `order_title` / `required_date` / `remark`，**`status` 不可更新**；
+  - 提交要求有明细（无明细 400「采购订单没有明细」），成功 `data=None`、message「采购订单提交成功」；
+  - 审批限管理员或创建人直属上级（否则 403），query 参数 `approved`（默认 True）与 `approval_note`，`approved=false` 转 `REJECTED`；
+  - 删除需 `purchase:order:delete` 权限，草稿真删（`data={id, deleted: True}`、message「采购订单删除成功」）。
+- 改法：整文件重写，19 条变 23 条。
+  - 新增 `purchase_seed` 夹具：自建物料供应商（`Vendor.vendor_type="MATERIAL"`）与物料，每个用例自己创建订单，**不再依赖固定 ID**；
+  - 13 条主流程真断言：列表分页结构 + `keyword` 精确命中、分页（`page_size` 生效 / `pages` 计算 / 翻页不重）、`status` + `supplier_id` 组合过滤（命中与不命中）、详情（统一响应 + 明细 + 404）、创建（200 + 金额 1000/130/1130 + 订单号服务端生成）、多明细（逐行税率与汇总 1501/160.06/1661.06）、创建校验四类错误、更新（只有草稿可更新 + `status` 被忽略 + 提交后 400 + 404）、提交（转 `SUBMITTED` + 重复提交 400 + 404）、审批（草稿 400 + 转 `APPROVED` + 404）、审批拒绝（`approved=false` 转 `REJECTED`）、删除（草稿真删 + 非草稿不删 + 404）；
+  - 1 条 `xfail(strict=False)`：`test_reject_purchase_order`——生产未实现 `POST /{order_id}/reject`，reason 写明实测 404、拒绝走 `approve?approved=false`；
+  - 认证 4 条参数化（列表 / 详情 / 创建 / 删除 → 401 `MISSING_TOKEN`）；
+  - 搜索 4 条：`keyword` 生效、`supplier_id` 生效、`status` 生效，并**明确断言 `order_no` 与 `project_id` 参数被忽略**（带与不带总条数一致）；
+  - 排序 2 条：固定 `created_at` 倒序（后建排前），并断言 `order_by` / `order` 不改变顺序。
+- 顺带修掉的假绿：原文件 19 条里绝大多数只断言 `200` 或 `in [200, 404, 422]`，`skip`/`limit`、`order_no`、`project_id`、`order_by`/`order` 全部是被忽略的参数，`/reject` 用例靠容忍 404 通过，`test_create_purchase_order` 靠容忍 422 通过——实际零覆盖。
+- 验证：目标文件 23 条全绿（22 passed + 1 xfailed，无 XPASS）；全量 `tests/integration` `24 failed / 878 passed / 12 skipped / 37 xfailed` → `21 failed / 884 passed / 12 skipped / 38 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +6、xfailed +1）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 21 条 failed。
