@@ -5712,3 +5712,28 @@
 - 两处实现细节：① 加 autouse 夹具 `clean_notifications`——conftest 的 `db_session` 只回滚**未提交**改动（`tests/conftest.py:694-695`），用例 `commit()` 过的数据会跨用例、跨文件残留，不清场无法断言精确 `total`/`count`；② 当前用户 id 改从 `GET /api/v1/auth/me` 取，不再硬编码 `user_id=1`；③ 顺带记录一个坑：删除后不能再访问 ORM 实例属性（`expire_all()` 后读 `notification.id` 抛 `ObjectDeletedError`），改为先存 id 再按 id 查库。
 - 验证：目标文件 25 条全绿（22 passed + 3 xfailed，无 XPASS）；全量 `tests/integration` `34 failed / 851 passed / 12 skipped / 34 xfailed` → `30 failed / 859 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 4 条**（passed +8、xfailed +3）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 30 条 failed。
+
+## 2026-12-14 维护：后端既有失败收敛（第二十八批，工时 API 测试对齐真实契约）
+
+- 背景：`tests/integration` 剩 30 条 failed，本批取 `test_timesheet_api_ai.py` 的 3 条。范围同前五批方案 B：**已实现能力写真断言**，本批未改生产代码。
+- 根因（单一）：**3 条 URL 全写错**。`/timesheet/statistics/statistics` → 真实 `/timesheet/statistics`（`endpoints/timesheet/statistics.py:35` 的 router 自带 `prefix="/statistics"`、路径 `""`，测试多写了一层）；`/reports/summary`、`/reports/detail` → 真实 `/timesheet/reports/summary`、`/timesheet/reports/detail`（模块挂载在 `/api/v1/timesheet`，测试漏了前缀）。文件 docstring 写的「实际路由前缀: 各子模块自带前缀，api.py 中 prefix=""」是错的；`/api/v1/timesheet-reminders` 下还挂着一整套同构路由（26 条），容易看错。
+- 改 URL 后必须注意的真实口径：**统计与报表只统计 `status == "APPROVED"` 的工时**（`statistics.py:71`、`reports.py:44`、`reports.py:128`）。探针建了 8h + 4h 两条 DRAFT 记录，`statistics` / `my-summary` / `reports/summary` / `reports/detail` 仍返回全 0 / 空——这是设计行为不是缺陷（`monthly/month-summary`、`weekly/week` 不带该过滤，会返回未审批工时）。所以断言按「未审批时为 0」写，否则会从 404 变成假绿。
+- 探针实测契约（临时文件，跑完已删）：
+  - `GET /timesheet/statistics`：裸对象 `{total_hours, billable_hours, by_user, by_project, by_date, by_work_type}`，数值是字符串，`start_date`/`end_date`/`user_id`/`project_id` 可选；
+  - `my-summary` / `reports/*` / `workflow/*`：统一响应 `{success, code, message, data}`；`reports/*` 的 `year`、`month` 必填，缺了 422；
+  - `records`：列表 `{items,total,page,page_size,pages}`；POST 返 **201** 裸对象（`status=DRAFT`、`is_billable` 恒 true、`work_hours` 是字符串 `"8.00"`）；缺 `work_date`/`work_hours` → 422；`work_hours<=0` → 422；PUT 200 裸对象；不存在 → 404「工时记录不存在」；DELETE 草稿 → 200「工时记录已删除」，DELETE 已提交 → 400「已提交或已批准的工时记录不能删除」；
+  - `workflow/submit`：空列表 → 400「请选择要提交的工时记录」；ID 不存在 → 400「提交失败: 工时记录不存在」；成功 → 200 `{success_count, failed_count, failed_items}`，记录变 `SUBMITTED`，`pending-tasks` 出现审批任务（`data.items`，`title="TIMESHEET审批 - {id}"`、`instance_no` 以 `AP` 开头）；重复提交 → 400「提交失败: 当前状态(SUBMITTED)不允许提交审批」；缺字段 → 422；`workflow/{id}/status`、`/history` 都是统一响应；
+  - 无 token → 401 `MISSING_TOKEN`（认证中间件，路由匹配前拦截）。
+- 两处生产缺陷（只记录不修）：
+  - ① `POST /timesheet/records` 传不存在的 `project_id` → **500 `IntegrityError: FOREIGN KEY constraint failed`**（应返 4xx）。测试不能触发：TestClient 默认把服务端异常直接抛出，用例会 ERROR 而不是 FAIL。
+  - ② `GET /timesheet/pending/pending-approval` 过滤 `Timesheet.status == "PENDING"`（`pending.py:67`），而提交审批写入的是 `SUBMITTED`（状态枚举里也没有 PENDING），因此该端点永远返回空列表（口径漂移）。
+- 改法：整文件重写，10 条变 23 条，全部真断言（无 xfail）。
+  - 记录 CRUD（7 条）：列表分页结构 + 字段回显、分页（`page_size=5`、`pages=3`、翻页不重不漏）、创建 201 裸对象 + 详情可查、创建校验（缺字段 / `work_hours<=0` → 422）、详情 200 与不存在 404、更新回显 + 详情同步 + 不存在 404、删除草稿后详情 404。
+  - 统计（2 条）：`statistics` 裸对象六字段 + 未审批不计入（含日期区间参数）；`my-summary` 统一响应 + 九个字段口径。
+  - 待审（1 条）：提交后 `pending-approval` 仍为空（记录口径漂移）。
+  - 工作流（5 条）：提交成功（计数 + 状态 `SUBMITTED` + 状态端点）、提交校验四种契约、待审批任务（按 `entity_id` 定位、`title` / `timesheet.hours` / `instance_no`）、审批历史、删除已提交记录被拒。
+  - 报表（4 条）：汇总与明细的统一响应与字段集合 + 未审批不计入、各自缺 `year`/`month` → 422。
+  - 认证（4 条参数化）：`records` / `statistics` / `reports/summary` / `workflow/pending-tasks` 无 token → 401 `MISSING_TOKEN`。
+- 两处实现细节：① autouse 夹具 `clean_timesheets` 每个用例前后清空 `timesheet` 表与 `entity_type == "TIMESHEET"` 的审批实例/任务——`db_session` 只回滚未提交改动（`conftest.py:694-695`），commit 过的数据会跨用例残留，而统计/报表口径依赖 `status == "APPROVED"`、`pending-tasks` 会累积旧任务，不清场断言不稳定；② 当前用户 id 改从 `GET /api/v1/auth/me` 取，不再硬编码。
+- 验证：目标文件 23 条全绿；全量 `tests/integration` `30 failed / 859 passed / 12 skipped / 37 xfailed` → `27 failed / 875 passed / 12 skipped / 37 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +16、xfailed 不变）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 27 条 failed。
