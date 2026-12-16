@@ -199,6 +199,7 @@ class TestStatusTransitionIntegration:
         try:
             from app.models.project import Customer, Project
             from app.models.sales.contracts import Contract
+            from app.models.sales.leads import Opportunity
         except ImportError:
             pytest.skip("Required models not available")
 
@@ -215,55 +216,56 @@ class TestStatusTransitionIntegration:
             db_session.add(customer)
             db_session.flush()
 
-        # 创建合同需要 opportunity_id，先检查
-        try:
-            from app.models.sales.leads import Opportunity
+        opp_code = _unique_code("OP")
+        opportunity = Opportunity(
+            opp_code=opp_code,
+            opp_name=f"商机-{opp_code}",
+            customer_id=customer.id,
+            stage="NEGOTIATION",
+            probability=80,
+        )
+        db_session.add(opportunity)
+        db_session.flush()
 
-            opp_code = _unique_code("OP")
-            opportunity = Opportunity(
-                opp_code=opp_code,
-                opp_name=f"商机-{opp_code}",
-                customer_id=customer.id,
-                stage="NEGOTIATION",
-                probability=80,
-            )
-            db_session.add(opportunity)
-            db_session.flush()
+        # Contract 的 NOT NULL 列：contract_code / contract_name / contract_type /
+        # customer_id / total_amount（opportunity_id、quote_id、project_id 可空）
+        contract_code = _unique_code("CT")
+        contract = Contract(
+            contract_code=contract_code,
+            contract_name=f"合同-{contract_code}",
+            contract_type="sales",
+            opportunity_id=opportunity.id,
+            customer_id=customer.id,
+            status="SIGNED",
+            total_amount=Decimal("100000.00"),
+            signing_date=date.today(),
+        )
+        db_session.add(contract)
+        db_session.flush()
 
-            contract_code = _unique_code("CT")
-            contract = Contract(
-                contract_code=contract_code,
-                opportunity_id=opportunity.id,
-                customer_id=customer.id,
-                status="SIGNED",
-                total_amount=Decimal("100000.00"),
-                signed_date=date.today(),
-            )
-            db_session.add(contract)
-            db_session.flush()
+        # 创建项目并关联
+        project_code = _unique_code("PJ")
+        project = Project(
+            project_code=project_code,
+            project_name=f"合同项目-{project_code}",
+            customer_id=customer.id,
+            customer_name=customer.customer_name,
+            stage="S3",
+            status="ST08",
+            health="H1",
+        )
+        db_session.add(project)
+        db_session.flush()
 
-            # 创建项目并关联
-            project_code = _unique_code("PJ")
-            project = Project(
-                project_code=project_code,
-                project_name=f"合同项目-{project_code}",
-                customer_id=customer.id,
-                customer_name=customer.customer_name,
-                stage="S3",
-                status="ST08",
-                health="H1",
-            )
-            db_session.add(project)
-            db_session.flush()
+        contract.project_id = project.id
+        db_session.commit()
 
-            contract.project_id = project.id
-            db_session.commit()
-
-            db_session.refresh(contract)
-            assert contract.project_id == project.id
-        except Exception as e:
-            db_session.rollback()
-            pytest.skip(f"Contract-to-project test skipped: {e}")
+        db_session.refresh(contract)
+        assert contract.project_id == project.id
+        assert contract.status == "SIGNED"
+        assert contract.contract_name == f"合同-{contract_code}"
+        assert contract.contract_type == "sales"
+        assert contract.signing_date == date.today()
 
     def test_project_health_update(self, db_session: Session):
         """测试项目健康度手动更新"""
@@ -523,7 +525,7 @@ class TestSalesPipelineIntegration:
             from app.models.project import Customer
             from app.models.sales.contracts import Contract
             from app.models.sales.leads import Opportunity
-            from app.models.sales.quotes import Quote
+            from app.models.sales.quotes import Quote, QuoteVersion
         except ImportError:
             pytest.skip("Required models not available")
 
@@ -562,11 +564,25 @@ class TestSalesPipelineIntegration:
         db_session.add(quote)
         db_session.flush()
 
-        # Contract 实际列名：contract_code, opportunity_id(required), customer_id(required), status
+        # 合同挂的是报价版本（Contract.quote_id -> quote_versions.id），不是报价主表
+        quote_version = QuoteVersion(
+            quote_id=quote.id,
+            version_no="V1",
+            quote_code=quote.quote_code,
+            status="APPROVED",
+            total_price=Decimal("200000.00"),
+        )
+        db_session.add(quote_version)
+        db_session.flush()
+        quote.current_version_id = quote_version.id
+
         contract_code = _unique_code("CT")
         contract = Contract(
             contract_code=contract_code,
+            contract_name=f"合同-{contract_code}",
+            contract_type="sales",
             opportunity_id=opportunity.id,
+            quote_id=quote_version.id,
             customer_id=customer.id,
             status="DRAFT",
             total_amount=Decimal("200000.00"),
@@ -576,6 +592,10 @@ class TestSalesPipelineIntegration:
 
         db_session.refresh(contract)
         assert contract.opportunity_id == opportunity.id
+        assert contract.quote_id == quote_version.id
+        assert contract.quote_version.id == quote_version.id
+        assert contract.contract_name == f"合同-{contract_code}"
+        assert contract.contract_type == "sales"
 
     def test_full_sales_pipeline(self, db_session: Session):
         """测试完整销售管道：线索 → 商机 → 报价 → 合同 → 项目"""
@@ -583,7 +603,7 @@ class TestSalesPipelineIntegration:
             from app.models.project import Customer, Project
             from app.models.sales.contracts import Contract
             from app.models.sales.leads import Lead, Opportunity
-            from app.models.sales.quotes import Quote
+            from app.models.sales.quotes import Quote, QuoteVersion
         except ImportError:
             pytest.skip("Required models not available")
 
@@ -639,15 +659,30 @@ class TestSalesPipelineIntegration:
         db_session.add(quote)
         db_session.flush()
 
+        # 报价版本（合同通过 quote_id 关联报价版本）
+        quote_version = QuoteVersion(
+            quote_id=quote.id,
+            version_no="V1",
+            quote_code=quote.quote_code,
+            status="APPROVED",
+            total_price=Decimal("480000.00"),
+        )
+        db_session.add(quote_version)
+        db_session.flush()
+        quote.current_version_id = quote_version.id
+
         # 合同
         contract_code = _unique_code("CT")
         contract = Contract(
             contract_code=contract_code,
+            contract_name=f"合同-{contract_code}",
+            contract_type="sales",
             opportunity_id=opportunity.id,
+            quote_id=quote_version.id,
             customer_id=customer.id,
             status="SIGNED",
             total_amount=Decimal("480000.00"),
-            signed_date=date.today(),
+            signing_date=date.today(),
         )
         db_session.add(contract)
         db_session.flush()
@@ -681,4 +716,5 @@ class TestSalesPipelineIntegration:
         assert opportunity.lead_id == lead.id
         assert quote.opportunity_id == opportunity.id
         assert contract.project_id == project.id
+        assert contract.quote_id == quote_version.id
         assert project.contract_no == contract.contract_code
