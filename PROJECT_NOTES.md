@@ -5819,3 +5819,30 @@
 - 未处理（保持现状）：`TestApprovalWorkflowIntegration` 整类 4 条仍是 `except ImportError → pytest.skip`。`ApprovalWorkflow` / `ApprovalWorkflowStep` / `ApprovalRecord` 三个 ORM 模型在 `app/models/` 下**已不存在**（只剩 `app/models/enums/workflow.py` 的 `ApprovalRecordStatusEnum` 与 `app/models/base.py` 的 `ApprovalWorkflowMixin`），属于退役模型。是否按先例改成 `xfail(strict=False)` 留待后续决定，本批未动。
 - 验证：目标文件 12 条 = 8 passed + 4 skipped（退役模型 4 条）+ 0 failed（改前 5 skipped + 5 passed + 2 failed）；全量 `tests/integration` `18 failed / 886 passed / 12 skipped / 45 xfailed` → `16 failed / 889 passed / 11 skipped / 45 xfailed`，前后失败集合对比**新增 0 条、消除正好这 2 条**（passed +3 = 修好 2 条 + 解开 1 条假 skip，skipped -1）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原，无 `.cihidden` 残留）。
 - 遗留：`tests/integration` 仍剩 16 条 failed。
+
+## 2026-12-16 维护：后端既有失败收敛（第三十三批，销售漏斗测试对齐真实商机/线索端点）
+
+- 背景：`tests/integration` 剩 16 条 failed，本批取 `test_sales_funnel_conversion.py` 的 2 条（`test_opportunity_creation_and_progress`、`test_win_loss_analysis`）。只改测试，没动生产。
+- 根因（单一）：**测试硬编码 `customer_id: 1`，而测试库客户表为空**。`POST /api/v1/sales/opportunities` 在 `app/api/v1/endpoints/sales/opportunity_crud.py` 里先查 `Customer`，查不到就 `raise HTTPException(404, "客户不存在")`——探针实测响应体就是 `{"message":"客户不存在"}`，`GET /api/v1/sales/customers` 返回 `items: [] / total: 0`。端点本身存在，不是路由缺失。
+- 载荷字段漂移（同样导致覆盖为零）：`OpportunityCreate` 的字段是 `opp_name`（别名 `opportunity_name`）/ `customer_id` / `est_amount`（别名 `expected_amount`）/ `probability` / `stage`，测试传的 `estimated_value`、`sales_stage`、`result`、`win_reason` 都不是 schema 字段，被 pydantic 静默忽略；`LeadCreate` 的字段是 `customer_name` / `source` / `industry` / `contact_name` / `contact_phone` / `demand_summary`，测试传的 `company_name`、`estimated_value`、`lead_source` 同样被忽略，建出来的线索几乎是空的。
+- 假绿：其余 4 条用例断言容忍 404（`in [200, 404]`），打的 `/sales/leads/{id}/score`、`/sales/leads/{id}/nurturing`、`/sales/win-loss-analysis`、`/sales/conversion-rates`、`/sales/funnel-data` 探针实测**全部 404**。
+- 探针实测的真实契约（临时文件，跑完已删）：
+  - `POST /api/v1/sales/customers` → **201**，`customer_name` 必填，`status` 只接受 `potential/prospect/customer/lost`（传 `ACTIVE` → 422），`customer_type` 只接受 `enterprise/individual`，`customer_code` 留空由服务端生成（`CUS202612160001`），`customer_level` 自动算；
+  - `POST /api/v1/sales/opportunities` → **201**，`opp_code` 服务端生成（`O2612-001`），`owner_id` 默认当前用户；
+  - `PUT /api/v1/sales/opportunities/{opp_id}` → 200，**会走阶段流转守卫**（`validate_opportunity_stage_transition`），可同时改 `stage` + `probability`；
+  - `PUT /api/v1/sales/opportunities/{opp_id}/stage?stage=X` → 200（**query 参数**，不是 body）；非法阶段 → 400「无效的商机阶段，必须是: CLOSING, DISCOVERY, LOST, NEGOTIATION, PROPOSAL, QUALIFICATION, WON」；
+  - `POST /api/v1/sales/opportunities/{opp_id}/advance` → CLOSING 时 400「已在最后阶段(CLOSING)，请使用赢单或输单接口」；
+  - `PUT /{opp_id}/win` → 200（`stage=WON`、`gate_status=PASS`）；`PUT /{opp_id}/lose?lose_reason=...` → 200（`stage=LOST`）；终态再改阶段 → 400「非法商机阶段流转：LOST → PROPOSAL，终态商机不能通过通用更新改写」；
+  - `GET /api/v1/sales/reports/win-loss` → 200 `data={won:{count,amount}, lost:{count,amount}, win_rate, total_count}`，**`win_rate` 保留 2 位小数**（`statistics_reports.py:81`），`total_count = won + lost`；
+  - `GET /api/v1/sales/opportunities/funnel` → 200 `data.funnel.{STAGE}.{count,total_amount,avg_amount}`，含 7 个阶段；
+  - `GET /api/v1/sales/statistics/funnel` → 200 `data={leads, opportunities, quotes, contracts, total_opportunity_amount, total_contract_amount, conversion_rates:{lead_to_opp, opp_to_quote, quote_to_contract}}`；
+  - `GET /api/v1/sales/funnel/conversion-rates` → 200（**不包 `data`**）`{period:{start,end}, stages:[{stage, stage_name, count, conversion_to_next, avg_days_in_stage, trend}]}`；
+  - `POST /api/v1/sales/leads/{lead_id}/calculate-priority` → 200 `data={lead_id, lead_code, total_score, max_score, scores:{customer_importance/contract_amount/win_rate...}}`；
+  - `POST /api/v1/sales/leads/{lead_id}/follow-ups/quick` → **201**，支持 `template_key`（`contacted_waiting_quote` / `quote_sent_waiting_feedback` / `need_technical_support` / `onsite_visit_planned`）或 `summary`/`content`；`GET /leads/{lead_id}/follow-ups` → 200 **裸数组**。
+- 改法：整文件重写，6 条变 11 条。
+  - 6 条真断言：`test_lead_scoring`（建线索 + `calculate-priority` 评分结构）、`test_lead_nurturing`（3 个快捷跟进模板 + 跟进列表）、`test_opportunity_creation_and_progress`（自建客户 + 商机创建 + 三段阶段推进 + 非法阶段 400 + advance 400 + 赢单 + 详情）、`test_win_loss_analysis`（赢单 + 输单 + win-loss 增量 + 终态改写 400）、`test_conversion_rate_statistics`（`funnel/conversion-rates` + `statistics/funnel` 结构）、`test_funnel_visualization`（`opportunities/funnel` 7 阶段 + WON/LOST 增量）；
+  - 5 条 `xfail(strict=False)`：`/leads/{id}/score`、`/leads/{id}/nurturing`、`/sales/win-loss-analysis`、`/sales/conversion-rates`、`/sales/funnel-data`；
+  - 新增 `_create_customer` / `_create_lead` / `_create_opportunity` 三个模块级助手，每个用例自建数据，**不再依赖固定 `customer_id: 1`**；
+  - **全局聚合端点用「先取基线、再比对增量」**：`reports/win-loss`、`opportunities/funnel`、`statistics/funnel` 不按项目过滤，全量跑时其他文件也会造商机，断言绝对值必然 flaky，所以只断言增量与内部一致性（如 `total_count == won + lost`、`win_rate == round(won/total*100, 2)`）。
+- 验证：目标文件 11 条 = 6 passed + 5 xfailed，无 XPASS；全量 `tests/integration` `16 failed / 889 passed / 11 skipped / 45 xfailed` → `14 failed / 891 passed / 11 skipped / 50 xfailed`，前后失败集合对比**新增 0 条、消除正好这 2 条**（passed +2、xfailed +5）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 14 条 failed。
