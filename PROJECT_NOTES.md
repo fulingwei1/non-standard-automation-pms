@@ -5784,3 +5784,27 @@
 - 顺带修掉的假绿：原文件 19 条里绝大多数只断言 `200` 或 `in [200, 404, 422]`，`skip`/`limit`、`order_no`、`project_id`、`order_by`/`order` 全部是被忽略的参数，`/reject` 用例靠容忍 404 通过，`test_create_purchase_order` 靠容忍 422 通过——实际零覆盖。
 - 验证：目标文件 23 条全绿（22 passed + 1 xfailed，无 XPASS）；全量 `tests/integration` `24 failed / 878 passed / 12 skipped / 37 xfailed` → `21 failed / 884 passed / 12 skipped / 38 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**（passed +6、xfailed +1）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 21 条 failed。
+
+## 2026-12-16 维护：后端既有失败收敛（第三十一批，成本核算流程对齐真实成本/预算端点）
+
+- 背景：`tests/integration` 剩 21 条 failed，本批取 `test_cost_accounting_flow.py` 的 3 条。范围同前八批方案 B：**对齐真实契约写真断言、未实现能力标 `xfail(strict=False)`**，本批未改生产代码。
+- 根因（单一）：**测试打的 `/api/v1/finance/cost-budgets` 与 `/api/v1/finance/cost-records` 在生产路由表中不存在**。`/api/v1/finance` 前缀下只有 `GET /cash-flow`、`GET /cost-analysis`、`GET /monthly-trend`、`GET /project-profitability` 四条只读路由，没有任何 POST 写端点，于是 `assert response.status_code in [200, 201]` 撞 404。
+- 假绿：文件里另 4 条用例（归集分配 / 差异分析 / 核算报表 / 控制措施）因断言容忍 404（`in [200, 201, 404]`）而长期假绿，打的 `/finance/shared-costs`、`/finance/cost-allocation`、`/finance/cost-variance`、`/finance/variance-reports`、`/finance/cost-reports`、`/finance/cost-control-measures`、`/finance/measure-effectiveness`、`/finance/cost-alert-rules`、`/finance/cost-alerts` 经探针实测**全部 404**。
+- 探针实测的真实能力（临时文件，跑完已删）：
+  - `POST /api/v1/budgets/` → **201**，`total_amount` 由 `items` 求和覆盖请求值，`status=DRAFT`、`version=V1.0`、`budget_no=BUD-yymmdd-xxx`（`generate_budget_no` 取当日最大序号 +1）；`GET /api/v1/budgets/{id}`、`GET /api/v1/budgets/projects/{project_id}/budgets` → 200；
+  - `PUT /api/v1/projects/{id}/costs/budget` → 200 统一响应 `data={project_id, total_budget}`；`GET .../costs/budget` → `data={total_budget, actual_cost, variance}`（口径是 `projects.budget_amount`）；
+  - `POST /api/v1/projects/{id}/costs/entries` → **201** `data={id}`（`cost_type` 取 `cost_category.upper()`，vendor 落 `source_no`）；`GET .../costs/entries` → `{items, total}`；`GET .../costs/actual` / `/costs/breakdown` / `/costs/variance`（`variance = 预算 - 实际`，`variance_pct`）/ `/costs/summary`（`total_cost` + `by_type` + `budget` + `budget_used_pct`）/ `/costs/analysis/charts`（`categories` + `values`）全部 200；
+  - `POST /api/v1/cost-collection/collect?project_id=` → 200，扫描 `purchase_orders` / `bom_headers` / `work_orders` / `timesheets` 四类来源；`GET /api/v1/cost-collection/by-project` → 按项目汇总（无自动来源时全额落 `manual_cost`）；
+  - `GET /api/v1/cost-variance/{project_id}` → 200（`cost_breakdown` / `monthly_trend` / `top_costs` 来自 `project_costs`）；
+  - `GET /api/v1/projects/{id}/costs/budget-status` → 200，字段是**字符串**（`budget_amount` / `execution_rate` / `cost_breakdown.*`），`alert_level` 因 `forecast_remaining = 预算 - 已发生` 使 `forecast_rate` 恒为 100 而恒落 `RED`。
+- 生产缺陷（只记录不修，本批未动生产）：
+  - `POST /projects/{id}/costs/check-budget-alert` → **500**：`BudgetAlertService` 用了 PostgreSQL 专有的 `to_char`，SQLite 报 `no such function: to_char`；
+  - `POST /projects/{id}/costs/{cost_id}/allocate` → **抛 ImportError**：`app/services/cost/cost_allocation_service.py` 里没有 `CostAllocationService`（TestClient 直接把异常抛出，不是 500）；
+  - `GET /projects/{id}/costs/export` 是占位实现，`export_url` 恒为 `null`；
+  - `GET /api/v1/cost-variance/{project_id}` 的 `project.actual` 读 `projects.actual_cost` 列，与 `project_costs` 汇总不同步（录入成本后仍为 0，`pct_of_total` 恒为 0），故测试只断言明细维度。
+- 改法：整文件重写，7 条变 13 条。
+  - 6 条真断言：`test_project_cost_budget_preparation`（预算主表 + 6 条明细按类别核对 + 项目预算列表 + 回写 `costs/budget` + 预算/实际/差异）、`test_actual_cost_recording`（3 条录入 + 实际成本汇总 220 万 + 记录列表 + 分类分解）、`test_cost_aggregation`（归集触发四类来源 + by-project 手工成本）、`test_cost_variance_analysis`（预算 vs 实际 50% + 单项目偏差明细/月度趋势/Top 成本）、`test_cost_budget_status`（执行率 83.33 + 已发生/剩余 + `alert_level=RED`）、`test_cost_accounting_report`（汇总 400 万/80% + 分类 + 图表 + 明细）；
+  - 7 条 `xfail(strict=False)`：共享成本池、成本分摊到项目（服务缺失）、差异分析报告生成、预警规则配置、预警触发（`to_char` 500）、报表导出（占位）、成本控制措施及效果跟踪；
+  - 新增 `_create_project` / `_add_cost_entry` 两个模块级助手，每个用例自建项目与成本记录，**不再依赖固定 ID 或跨用例数据**；`auth_headers` 覆盖夹具的 docstring 补上 `budget:create` / `budget:read` / `cost:manage` 缺失说明。
+- 验证：目标文件 13 条全绿（6 passed + 7 xfailed，无 XPASS）；全量 `tests/integration` `21 failed / 884 passed / 12 skipped / 38 xfailed` → `18 failed / 886 passed / 12 skipped / 45 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 18 条 failed。
