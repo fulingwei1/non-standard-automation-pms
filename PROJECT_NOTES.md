@@ -5808,3 +5808,14 @@
   - 新增 `_create_project` / `_add_cost_entry` 两个模块级助手，每个用例自建项目与成本记录，**不再依赖固定 ID 或跨用例数据**；`auth_headers` 覆盖夹具的 docstring 补上 `budget:create` / `budget:read` / `cost:manage` 缺失说明。
 - 验证：目标文件 13 条全绿（6 passed + 7 xfailed，无 XPASS）；全量 `tests/integration` `21 failed / 884 passed / 12 skipped / 38 xfailed` → `18 failed / 886 passed / 12 skipped / 45 xfailed`，stash 前后失败集合对比**新增 0 条、消除正好这 3 条**；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 18 条 failed。
+
+## 2026-12-16 维护：后端既有失败收敛（第三十二批，销售管道测试补齐 Contract 必填列）
+
+- 背景：`tests/integration` 剩 18 条 failed，本批取 `test_workflow_integration.py` 的 2 条（`test_quote_to_contract_conversion`、`test_full_sales_pipeline`）。只改测试，没动生产。
+- 根因（单一）：**测试用 ORM 直接构造 `Contract` 时漏了两个 NOT NULL 列**。`app/models/sales/contracts.py` 的 `Contract` 有 5 个 `nullable=False` 列——`contract_code` / `contract_name` / `contract_type` / `customer_id` / `total_amount`，测试只给了 `contract_code` / `customer_id` / `total_amount`，于是 `db_session.commit()`（`:575`）与 `flush()`（`:653`）抛 `sqlite3.IntegrityError: NOT NULL constraint failed: contracts.contract_name`。`opportunity_id` / `quote_id` / `project_id` 实际可空，原注释「Contract 实际列名：contract_code, opportunity_id(required), customer_id(required), status」是错的。
+- 假绿：`test_contract_signed_creates_project`（`:197`）有**完全相同**的缺陷，但它把整段逻辑包在 `try: ... except Exception as e: db_session.rollback(); pytest.skip(...)` 里，异常被吞成 skip，所以平时显示 SKIPPED 而非 failed——已去掉这个吞异常写法，改成真断言。
+- 顺带修掉的覆盖缺口：`Contract.quote_id` 外键指向 `quote_versions.id`（不是 `quotes.id`），原来两条管道用例建了 `Quote` 却从不挂 `quote_id`，「报价转合同」实际没有测到报价关联。现在补建 `QuoteVersion`（`quote_id` + `version_no` 必填）、回写 `quote.current_version_id`，并断言 `contract.quote_id` / `contract.quote_version.id`。
+- 改法（3 处 `Contract` 构造）：全部补 `contract_name` + `contract_type="sales"`；`test_full_sales_pipeline` 与 `test_contract_signed_creates_project` 的 `signed_date`（property 别名）改为真实列 `signing_date`；`test_quote_to_contract_conversion` 与 `test_full_sales_pipeline` 增加报价版本关联与断言；`test_contract_signed_creates_project` 增加 `status` / `contract_name` / `contract_type` / `signing_date` 断言。
+- 未处理（保持现状）：`TestApprovalWorkflowIntegration` 整类 4 条仍是 `except ImportError → pytest.skip`。`ApprovalWorkflow` / `ApprovalWorkflowStep` / `ApprovalRecord` 三个 ORM 模型在 `app/models/` 下**已不存在**（只剩 `app/models/enums/workflow.py` 的 `ApprovalRecordStatusEnum` 与 `app/models/base.py` 的 `ApprovalWorkflowMixin`），属于退役模型。是否按先例改成 `xfail(strict=False)` 留待后续决定，本批未动。
+- 验证：目标文件 12 条 = 8 passed + 4 skipped（退役模型 4 条）+ 0 failed（改前 5 skipped + 5 passed + 2 failed）；全量 `tests/integration` `18 failed / 886 passed / 12 skipped / 45 xfailed` → `16 failed / 889 passed / 11 skipped / 45 xfailed`，前后失败集合对比**新增 0 条、消除正好这 2 条**（passed +3 = 修好 2 条 + 解开 1 条假 skip，skipped -1）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原，无 `.cihidden` 残留）。
+- 遗留：`tests/integration` 仍剩 16 条 failed。
