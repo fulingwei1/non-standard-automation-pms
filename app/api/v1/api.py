@@ -349,6 +349,16 @@ def create_api_router() -> APIRouter:
         print(f"✗ 验收管理模块加载失败: {e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[acceptance]: {e}") from e
+
+    # ==================== FAT/SAT 标准化调试点检 ====================
+    try:
+        from app.api.v1.endpoints.fat_sat_checklist import router as fat_sat_checklist_router
+        api_router.include_router(fat_sat_checklist_router)
+        print("✓ FAT/SAT调试点检模块加载成功")
+    except Exception as e:
+        print(f"✗ FAT/SAT调试点检模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[fat-sat-checklist]: {e}") from e
     
     # ==================== 进度跟踪兼容接口 ====================
     try:

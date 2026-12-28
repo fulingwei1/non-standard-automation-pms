@@ -248,6 +248,37 @@ API_PERMISSIONS = [
         "module": "APPROVAL",
         "action": "EDIT",
     },
+    # FAT/SAT 调试点检权限
+    {
+        "perm_code": "fat_sat_checklist:read",
+        "perm_name": "查看FAT/SAT点检",
+        "module": "FAT_SAT_CHECKLIST",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "fat_sat_checklist:create",
+        "perm_name": "创建FAT/SAT点检执行单",
+        "module": "FAT_SAT_CHECKLIST",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "fat_sat_checklist:update",
+        "perm_name": "更新FAT/SAT点检结果",
+        "module": "FAT_SAT_CHECKLIST",
+        "action": "UPDATE",
+    },
+    {
+        "perm_code": "fat_sat_checklist:manage",
+        "perm_name": "管理FAT/SAT点检模板",
+        "module": "FAT_SAT_CHECKLIST",
+        "action": "MANAGE",
+    },
+    {
+        "perm_code": "fat_sat_checklist:sign",
+        "perm_name": "FAT/SAT双签放行",
+        "module": "FAT_SAT_CHECKLIST",
+        "action": "APPROVE",
+    },
 ]
 
 # 定义角色权限映射（角色代码 -> 权限代码列表）
