@@ -1,159 +1,173 @@
-# -*- coding: utf-8 -*-
-"""报价 vs 实际成本对比分析"""
+"""报价预算与项目实际对比。总数、明细、月度共用同一口径。"""
 
-from typing import Any
-
-from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from collections import defaultdict
+from decimal import Decimal
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func
 from app.api import deps
+from app.models.project import Project, ProjectCost
 from app.models.user import User
+from app.services.cost.controls import visible
+from app.services.cost.cost_basis import actual_project_cost_filter
+from app.api.v1.endpoints.cost_ledger import authorize
+from app.services.cost.project_margin import (
+    contract_bases,
+    unreconciled,
+    cost_check,
+    rounded,
+    margin,
+)
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(deps.require_module("cost-finance"))])
 
 
-@router.get("/list", summary="全项目报价vs实际对比")
+def _rows(db, user, project_id=None):
+    authorize(db, user)
+    query = visible(db, user)
+    if project_id:
+        query = query.filter(Project.id == project_id)
+    else:
+        query = query.filter(Project.is_active.is_(True))
+    projects = query.order_by(Project.id).all()
+    contracts = contract_bases(db, projects)
+    pending = unreconciled(db, projects)
+    costs = defaultdict(dict)
+    for pid, kind, value in (
+        db.query(
+            ProjectCost.project_id, ProjectCost.cost_type, func.sum(ProjectCost.amount)
+        )
+        .filter(
+            ProjectCost.tenant_id == user.tenant_id,
+            ProjectCost.project_id.in_(query.with_entities(Project.id)),
+            actual_project_cost_filter(),
+        )
+        .group_by(ProjectCost.project_id, ProjectCost.cost_type)
+    ):
+        name = kind or "OTHER"
+        costs[pid][name] = costs[pid].get(name, Decimal(0)) + value
+    for p in projects:
+        basis = contracts[p.id]
+        if (
+            project_id is None
+            and not basis.gross
+            and not p.budget_amount
+            and not costs[p.id]
+        ):
+            continue
+        budget = p.budget_amount or Decimal(0)
+        parts = costs[p.id]
+        actual = sum(parts.values(), Decimal(0))
+        problem = cost_check(p, actual, pending)
+        planned = margin(basis.net, budget)
+        earned = None if problem else margin(basis.net, actual)
+        valid = not problem
+        yield dict(
+            project_id=p.id,
+            project_code=p.project_code,
+            project_name=p.project_name,
+            product_category=p.product_category,
+            stage=p.stage,
+            contract_amount=basis.gross,
+            amount_without_tax=basis.net,
+            margin_note=basis.reason or problem,
+            cost_note=problem,
+            budget_amount=budget,
+            actual_cost=actual,
+            cost_available=valid,
+            planned_margin=planned,
+            actual_margin=earned,
+            margin_gap=earned - planned
+            if earned is not None and planned is not None
+            else None,
+            budget_variance_pct=float(rounded((actual - budget) / budget * 100))
+            if budget > 0 and valid
+            else None,
+            overrun=actual > budget if budget > 0 and valid else None,
+            cost_breakdown={k: float(v) for k, v in parts.items()},
+        )
+
+
+@router.get("/list")
 def compare_list(
-    *,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
-) -> Any:
-    sql = text(
-        """
-        SELECT p.id, p.project_name, p.project_code, p.product_category, p.stage,
-               p.contract_amount, p.budget_amount, p.actual_cost
-        FROM projects p
-        WHERE p.is_active = 1 AND p.contract_amount > 0
-        ORDER BY p.id
-    """
+):
+    rows = list(_rows(db, current_user))
+
+    def total(k):
+        return sum((v[k] for v in rows if v[k] is not None), Decimal(0))
+
+    def combined(field, valid):
+        ready = [v for v in rows if v[valid] is not None]
+        return margin(
+            sum(v["amount_without_tax"] for v in ready), sum(v[field] for v in ready)
+        )
+
+    return dict(
+        projects=rows,
+        summary=dict(
+            total_projects=len(rows),
+            pending_count=sum(bool(v["margin_note"]) for v in rows),
+            planned_count=sum(v["planned_margin"] is not None for v in rows),
+            actual_count=sum(v["actual_margin"] is not None for v in rows),
+            total_contract=total("contract_amount"),
+            total_actual=total("actual_cost"),
+            total_budget=total("budget_amount"),
+            overrun_count=sum(v["overrun"] is True for v in rows),
+            overall_planned_margin=combined("budget_amount", "planned_margin"),
+            overall_actual_margin=combined("actual_cost", "actual_margin"),
+        ),
     )
-    rows = db.execute(sql).fetchall()
-
-    projects = []
-    for r in rows:
-        contract = float(r.contract_amount or 0)
-        budget = float(r.budget_amount or 0)
-        actual = float(r.actual_cost or 0)
-
-        # Cost breakdown
-        cost_sql = text(
-            """
-            SELECT cost_type, SUM(amount) as total
-            FROM project_costs WHERE project_id = :pid
-            GROUP BY cost_type ORDER BY total DESC
-        """
-        )
-        breakdown = {
-            c.cost_type: float(c.total) for c in db.execute(cost_sql, {"pid": r.id}).fetchall()
-        }
-
-        planned_margin = round((contract - budget) / contract * 100, 2) if contract > 0 else 0
-        actual_margin = round((contract - actual) / contract * 100, 2) if contract > 0 else 0
-        budget_var = round((actual - budget) / budget * 100, 2) if budget > 0 else 0
-
-        projects.append(
-            {
-                "project_id": r.id,
-                "project_name": r.project_name,
-                "project_code": r.project_code,
-                "product_category": r.product_category,
-                "stage": r.stage,
-                "contract_amount": contract,
-                "budget_amount": budget,
-                "actual_cost": actual,
-                "planned_margin": planned_margin,
-                "actual_margin": actual_margin,
-                "margin_gap": round(actual_margin - planned_margin, 2),
-                "budget_variance_pct": budget_var,
-                "overrun": actual > budget,
-                "cost_breakdown": breakdown,
-            }
-        )
-
-    total_contract = sum(p["contract_amount"] for p in projects)
-    total_budget = sum(p["budget_amount"] for p in projects)
-    total_actual = sum(p["actual_cost"] for p in projects)
-
-    return {
-        "summary": {
-            "total_projects": len(projects),
-            "total_contract": total_contract,
-            "total_budget": total_budget,
-            "total_actual": total_actual,
-            "overall_planned_margin": (
-                round((total_contract - total_budget) / total_contract * 100, 2)
-                if total_contract
-                else 0
-            ),
-            "overall_actual_margin": (
-                round((total_contract - total_actual) / total_contract * 100, 2)
-                if total_contract
-                else 0
-            ),
-            "overrun_count": sum(1 for p in projects if p["overrun"]),
-        },
-        "projects": projects,
-    }
 
 
-@router.get("/{project_id}", summary="单项目详细对比")
+@router.get("/{project_id}")
 def compare_detail(
-    *,
+    project_id: int,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
-    project_id: int,
-) -> Any:
-    proj_sql = text("SELECT * FROM projects WHERE id = :pid")
-    p = db.execute(proj_sql, {"pid": project_id}).fetchone()
-    if not p:
-        return {"error": "项目不存在"}
-
-    # Monthly cost accumulation
-    monthly_sql = text(
-        """
-        SELECT strftime('%Y-%m', cost_date) as month, cost_type, SUM(amount) as total
-        FROM project_costs WHERE project_id = :pid AND cost_date IS NOT NULL
-        GROUP BY month, cost_type ORDER BY month
-    """
+):
+    data = next(_rows(db, current_user, project_id), None)
+    if project_id <= 0 or not data:
+        raise HTTPException(404, "未找到可查看项目")
+    months = {}
+    counts = defaultdict(int)
+    for cost in db.query(ProjectCost).filter(
+        ProjectCost.tenant_id == current_user.tenant_id,
+        ProjectCost.project_id == project_id,
+        actual_project_cost_filter(),
+    ):
+        month = cost.cost_date.strftime("%Y-%m") if cost.cost_date else "未标期间"
+        kind = cost.cost_type or "OTHER"
+        counts[kind] += 1
+        row = months.setdefault(month, {"month": month, "total": Decimal(0)})
+        row[kind] = row.get(kind, Decimal(0)) + cost.amount
+        row["total"] += cost.amount
+    return dict(
+        project=dict(
+            id=project_id,
+            name=data["project_name"],
+            code=data["project_code"],
+            **{
+                k: data[k]
+                for k in (
+                    "contract_amount",
+                    "amount_without_tax",
+                    "cost_note",
+                    "margin_note",
+                    "actual_cost",
+                    "budget_amount",
+                    "actual_margin",
+                    "planned_margin",
+                )
+            },
+        ),
+        cost_breakdown=[
+            dict(cost_type=k, amount=v, records=counts[k])
+            for k, v in data["cost_breakdown"].items()
+        ],
+        monthly_trend=[
+            {k: float(v) if isinstance(v, Decimal) else v for k, v in months[m].items()}
+            for m in sorted(months)
+        ],
     )
-    monthly_rows = db.execute(monthly_sql, {"pid": project_id}).fetchall()
-
-    monthly = {}
-    for r in monthly_rows:
-        if r.month not in monthly:
-            monthly[r.month] = {"month": r.month, "total": 0}
-        monthly[r.month][r.cost_type] = float(r.total)
-        monthly[r.month]["total"] += float(r.total)
-
-    # Cost type breakdown
-    type_sql = text(
-        """
-        SELECT cost_type, SUM(amount) as total, COUNT(*) as records
-        FROM project_costs WHERE project_id = :pid
-        GROUP BY cost_type ORDER BY total DESC
-    """
-    )
-    types = [
-        {"cost_type": r.cost_type, "amount": float(r.total), "records": r.records}
-        for r in db.execute(type_sql, {"pid": project_id}).fetchall()
-    ]
-
-    contract = float(p.contract_amount or 0)
-    budget = float(p.budget_amount or 0)
-    actual = float(p.actual_cost or 0)
-
-    return {
-        "project": {
-            "id": p.id,
-            "name": p.project_name,
-            "code": p.project_code,
-            "contract_amount": contract,
-            "budget_amount": budget,
-            "actual_cost": actual,
-            "planned_margin": round((contract - budget) / contract * 100, 2) if contract else 0,
-            "actual_margin": round((contract - actual) / contract * 100, 2) if contract else 0,
-        },
-        "cost_breakdown": types,
-        "monthly_trend": sorted(monthly.values(), key=lambda x: x["month"]),
-    }

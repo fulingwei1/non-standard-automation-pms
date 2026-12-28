@@ -17,6 +17,7 @@ from app.api import deps
 from app.common.pagination import PaginationParams, get_pagination_query
 from app.core import security
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent, require_independent_tasks
 from app.schemas.common import ResponseModel
 from app.services.quote_approval import QuoteApprovalService
 
@@ -143,6 +144,7 @@ def perform_approval_action(
 
     对单个报价进行审批通过或驳回。
     """
+    require_independent_tasks(db, [request.task_id])
     service = QuoteApprovalService(db)
 
     try:
@@ -180,6 +182,7 @@ def perform_batch_approval(
 
     对多个报价进行批量审批通过或驳回。
     """
+    require_independent_tasks(db, request.task_ids)
     service = QuoteApprovalService(db)
     result = service.perform_batch_actions(
         task_ids=request.task_ids,
@@ -240,6 +243,7 @@ def withdraw_approval(
 
     撤回正在审批中的报价。
     """
+    require_independent(db, "QUOTE", request.quote_id)
     service = QuoteApprovalService(db)
 
     try:

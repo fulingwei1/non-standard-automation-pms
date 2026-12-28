@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""PROJ-23 契约：SAT 验收通过必须自动移交售后。
+"""PROJ-23 契约：终验收通过必须自动移交售后。
 
 1. 移交动作：创建 ACTIVE 质保记录（质保期 = 项目质保月数，缺省 12 个月）、
    回填项目质保起止日期（只补空）、回填机台质保信息与客户归属（只补空）。
 2. 幂等：已有 ACTIVE 质保不重复建档。
-3. complete_acceptance_order 的 SAT 分支必须接线移交钩子。
+3. complete_acceptance_order 的 FINAL 分支必须接线移交钩子。
 """
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 import pytest_asyncio
@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.models.after_sales import AfterSalesWarranty
+from app.models.acceptance import AcceptanceOrder
 from app.models.base import Base
 from app.models.project import Customer, Machine, Project
 
@@ -34,7 +35,7 @@ async def async_db():
     await engine.dispose()
 
 
-async def _seed(db: AsyncSession, warranty_months=None):
+async def _seed(db: AsyncSession, warranty_months=None, kind="FINAL"):
     customer = Customer(
         customer_code=_unique("CUST"),
         customer_name="移交客户",
@@ -59,6 +60,10 @@ async def _seed(db: AsyncSession, warranty_months=None):
         machine_code=_unique("M"),
         machine_name="移交机台",
     )
+    db.add(AcceptanceOrder(
+        project_id=project.id, order_no=_unique("AC"), acceptance_type=kind,
+        status="COMPLETED", overall_result="PASSED", actual_end_date=datetime.now(),
+    ))
     db.add(machine)
     await db.commit()
     return customer, project, machine
@@ -72,7 +77,7 @@ async def test_handover_creates_warranty_and_backfills(async_db):
 
     warranty = await AcceptanceService._handover_to_after_sales(async_db, project.id, completed_by=1)
 
-    assert warranty is not None, "SAT 验收通过未创建质保记录"
+    assert warranty is not None, "终验收通过未创建质保记录"
     assert warranty.status == "ACTIVE"
     assert warranty.customer_id == customer.id
     assert warranty.warranty_months == 24
@@ -117,10 +122,19 @@ async def test_handover_defaults_to_12_months(async_db):
     assert warranty.warranty_months == 12
 
 
-def test_sat_completion_wires_handover():
+@pytest.mark.asyncio
+async def test_sat_alone_does_not_start_warranty(async_db):
+    from app.services.acceptance.acceptance_service import AcceptanceService
+
+    _, project, _ = await _seed(async_db, kind="SAT")
+    assert await AcceptanceService._handover_to_after_sales(async_db, project.id, completed_by=1) is None
+    assert project.warranty_start_date is None
+
+
+def test_final_completion_wires_handover():
     import inspect
 
     from app.services.acceptance.acceptance_service import AcceptanceService
 
     src = inspect.getsource(AcceptanceService.complete_acceptance_order)
-    assert "_handover_to_after_sales" in src, "SAT 验收完成未接线售后移交钩子"
+    assert "_handover_to_after_sales" in src, "终验收完成未接线售后移交钩子"

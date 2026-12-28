@@ -141,16 +141,18 @@ export default function TimesheetDashboard() {
 
   const handleSync = async () => {
     try {
-      await timesheetApi.sync({
+      const syncResult = await timesheetApi.sync({
         year: selectedYear,
         month: selectedMonth,
         sync_target: "all"
       });
-      alert("数据同步成功！");
+      const detail=syncResult.data?.data;
+      if (!detail || detail.failed_count) throw new Error("同步未通过，请核对结果");
+      alert(detail.fallback_count ? "存在 "+detail.fallback_count+" 条默认费率待核，未计入正式人工" : "工时试算已同步，正式入账以月结复核为准。");
       loadDashboardData();
     } catch (error) {
       console.error("数据同步失败:", error);
-      alert("数据同步失败，请稍后重试");
+      alert(error.response?.data?.message || "同步未完成，请核对权限及期间");
     }
   };
 

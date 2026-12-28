@@ -112,13 +112,15 @@ class HourlyRateService:
                 fallback_reason="USER_NOT_FOUND",
             )
 
+        # 同一主体内选择生效费率，旧版未分配主体的人员只能读取同样未分配的配置。
+        scope = HourlyRateConfig.tenant_id == getattr(user, "tenant_id", None)
         # 1. 优先查找用户配置
         user_config = HourlyRateService._pick_latest_config(
             db.query(HourlyRateConfig)
             .filter(
                 HourlyRateConfig.config_type == "USER",
                 HourlyRateConfig.user_id == user_id,
-                HourlyRateService._valid_rate_window_filter(work_date),
+                scope, HourlyRateService._valid_rate_window_filter(work_date),
             )
         )
 
@@ -130,14 +132,14 @@ class HourlyRateService:
             )
 
         # 2. 查找角色配置（用户可能有多个角色，取第一个有效的）
-        user_roles = db.query(UserRole).filter(UserRole.user_id == user_id).all()
+        user_roles = db.query(UserRole).filter(UserRole.user_id == user_id).order_by(UserRole.role_id).all()
         for user_role in user_roles:
             role_config = HourlyRateService._pick_latest_config(
                 db.query(HourlyRateConfig)
                 .filter(
                     HourlyRateConfig.config_type == "ROLE",
                     HourlyRateConfig.role_id == user_role.role_id,
-                    HourlyRateService._valid_rate_window_filter(work_date),
+                    scope, HourlyRateService._valid_rate_window_filter(work_date),
                 )
             )
 
@@ -156,7 +158,7 @@ class HourlyRateService:
         if user.department:
             dept = (
                 db.query(Department)
-                .filter(Department.dept_name == user.department, Department.is_active)
+                .filter(Department.dept_name == user.department, Department.is_active, Department.tenant_id==getattr(user,"tenant_id",None))
                 .first()
             )
             if dept:
@@ -165,7 +167,7 @@ class HourlyRateService:
                     .filter(
                         HourlyRateConfig.config_type == "DEPT",
                         HourlyRateConfig.dept_id == dept.id,
-                        HourlyRateService._valid_rate_window_filter(work_date),
+                        scope, HourlyRateService._valid_rate_window_filter(work_date),
                     )
                 )
 
@@ -181,7 +183,7 @@ class HourlyRateService:
             db.query(HourlyRateConfig)
             .filter(
                 HourlyRateConfig.config_type == "DEFAULT",
-                HourlyRateService._valid_rate_window_filter(work_date),
+                scope, HourlyRateService._valid_rate_window_filter(work_date),
             )
         )
 

@@ -97,6 +97,13 @@ export const defaultNavGroups = [
         permissionLabel: "售前工作台"
       },
       // 业务功能
+      { name: "售前到交付", path: "/presales/lifecycle", icon: "Workflow", permissionAny: [
+          "presales:task:read", "presales:task:manage", "presale:manage", "quote:create",
+          "contract:create", "contract:sign", "project:create", "knowledge:read", "cost:read",
+          ["quote:approve", "quote:read"], ["contract:approve", "contract:read"],
+          ["approval:approve","approval:read","quote:read"], ["approval:approve","approval:read","contract:read"]
+        ], permissionLabel: "工单、核价或审批权限" },
+      { name: "历史项目与核价", path: "/presales/project-library", icon: "BookOpen", permissionAny: [["knowledge:read","project:read"], "cost:read"], permissionLabel: "项目及知识读取，或成本查看" },
       { name: "AI需求工作台", path: "/presales/ai-workbench", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "AI需求工作台(分析/方案/报价)" },
       { name: "售前智能体", path: "/presales/agent", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "售前智能体(需求→方案→报价→风险)" },
       { name: "方案审核", path: "/presales/proposal-review", icon: "CheckCircle", permission: "presales:task:manage", permissionLabel: "售前方案审核队列" },
@@ -268,6 +275,7 @@ export const defaultNavGroups = [
         permission: "cost:accounting:read",
         permissionLabel: "成本中心"
       },
+      { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

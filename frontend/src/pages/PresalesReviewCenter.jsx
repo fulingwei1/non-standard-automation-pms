@@ -106,6 +106,10 @@ export default function PresalesReviewCenter() {
     <div className="space-y-6">
       <PageHeader
         title="售前技术支持中心"
+        actions={[
+          { label: "售前到交付", onClick: () => navigate("/presales/lifecycle?" + searchParams.toString()) },
+          { label: "历史项目与核价", onClick: () => navigate("/presales/project-library?" + searchParams.toString()) },
+        ]}
         description="统一处理需求调研、技术方案、参数模板、成本估算、投标支持、知识模板与评审工单。"
       />
 

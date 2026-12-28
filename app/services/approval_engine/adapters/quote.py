@@ -89,7 +89,8 @@ class QuoteApprovalAdapter(ApprovalAdapter):
             gross_margin = version.gross_margin
             if gross_margin is not None:
                 # 如果已经是百分比形式（>1），保持不变；否则乘以100
-                if gross_margin <= Decimal("1"):
+                # 逐行核价版本本身已存百分数，0.8 表示 0.8%，不是 80%。
+                if gross_margin <= Decimal("1") and not str(getattr(version,"quote_code","") or "").startswith("COST-"):
                     gross_margin = gross_margin * 100
 
             data.update(

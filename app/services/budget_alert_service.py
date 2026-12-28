@@ -17,11 +17,13 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.alert import AlertRecord, AlertRule
 from app.models.budget import ProjectBudget
 from app.models.enums import AlertLevelEnum, AlertRuleTypeEnum, AlertStatusEnum
 from app.models.outsourcing import OutsourcingOrder
 from app.models.project import Project, ProjectCost
+from app.services.cost.cost_data_queries import _month_expr
 from app.models.project.financial import FinancialProjectCost
 from app.models.purchase import PurchaseOrder
 from app.schemas.budget_alert import (
@@ -365,7 +367,7 @@ class BudgetAlertService:
         # 财务成本
         fin_total = (
             self.db.query(func.coalesce(func.sum(FinancialProjectCost.amount), 0))
-            .filter(FinancialProjectCost.project_id == project_id)
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
             .scalar()
         )
         total = float(biz_total) + float(fin_total)
@@ -530,7 +532,7 @@ class BudgetAlertService:
         # 业务成本按月
         biz_monthly = (
             self.db.query(
-                func.to_char(ProjectCost.cost_date, "YYYY-MM").label("month"),
+                _month_expr(self.db, ProjectCost.cost_date).label("month"),
                 func.sum(ProjectCost.amount).label("amount"),
             )
             .filter(
@@ -538,7 +540,7 @@ class BudgetAlertService:
                 ProjectCost.cost_date.isnot(None),
                 actual_project_cost_filter(),
             )
-            .group_by(func.to_char(ProjectCost.cost_date, "YYYY-MM"))
+            .group_by(_month_expr(self.db, ProjectCost.cost_date))
             .all()
         )
 
@@ -547,15 +549,15 @@ class BudgetAlertService:
             self.db.query(
                 func.coalesce(
                     FinancialProjectCost.cost_month,
-                    func.to_char(FinancialProjectCost.cost_date, "YYYY-MM"),
+                    _month_expr(self.db, FinancialProjectCost.cost_date),
                 ).label("month"),
                 func.sum(FinancialProjectCost.amount).label("amount"),
             )
-            .filter(FinancialProjectCost.project_id == project_id)
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
             .group_by(
                 func.coalesce(
                     FinancialProjectCost.cost_month,
-                    func.to_char(FinancialProjectCost.cost_date, "YYYY-MM"),
+                    _month_expr(self.db, FinancialProjectCost.cost_date),
                 )
             )
             .all()

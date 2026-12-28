@@ -20,6 +20,38 @@ from app.schemas.common import ResponseModel
 router = APIRouter()
 
 
+def _scoped_project_ids(db: Session, user: User, requested: list[int] | None) -> list[int]:
+    """批量监控只允许扫描调用方数据范围内的本公司项目。
+
+    显式指定的项目若有任何一个不在范围内，整体拒绝，避免借批量接口探测或触发他人项目预警；
+    未指定时退化为范围内全部进行中项目，而不是全库活跃项目。
+    """
+    from app.models.project import Project
+    from app.services.cost.controls import visible
+    from app.services.project_status_normalization import is_project_open_expr
+
+    scope = visible(db, user)
+    if requested:
+        allowed = {pid for (pid,) in scope.with_entities(Project.id).filter(Project.id.in_(requested))}
+        if any(pid not in allowed for pid in requested):
+            raise HTTPException(404, "未找到可访问的本公司项目")
+        return list(requested)
+    return [pid for (pid,) in scope.filter(is_project_open_expr(Project)).with_entities(Project.id)]
+
+
+def _monitor_in_scope(service, project_ids: list[int], request: BudgetMonitorRequest, include_trend: bool):
+    if not project_ids:
+        # monitor_all 把空列表当作“全量扫描”，范围内无项目时必须直接返回空结果。
+        from app.schemas.budget_alert import BudgetMonitorSummary
+
+        return BudgetMonitorSummary(total_projects=0)
+    return service.monitor_all(
+        project_ids=project_ids,
+        include_trend=include_trend,
+        config=request.alert_config,
+    )
+
+
 @router.post("/check-budget-alert", response_model=ResponseModel)
 def check_project_budget_alert(
     *,
@@ -31,6 +63,8 @@ def check_project_budget_alert(
     手动检查项目预算执行情况并生成预警（含通知推送）
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         service = BudgetAlertService(db)
@@ -44,7 +78,8 @@ def check_project_budget_alert(
                 data={
                     "alert_id": alert.id,
                     "alert_no": alert.alert_no,
-                    "alert_level": alert.alert_level,
+                    "alert_level": (alert.alert_data or {}).get("alert_level",alert.alert_level),
+                    "severity":alert.alert_level,
                     "alert_title": alert.alert_title,
                     "alert_content": alert.alert_content,
                     "alert_data": alert.alert_data,
@@ -74,6 +109,8 @@ def get_project_budget_status(
     含：已发生成本/已承诺成本/预计总成本 vs 预算，分级预警，成本趋势预测
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         config = BudgetAlertConfig(
@@ -112,14 +149,13 @@ def batch_budget_monitor(
     支持指定项目列表或全量扫描活跃项目，返回各级预警统计和详情。
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
+    project_ids = _scoped_project_ids(db, current_user, request.project_ids)
 
     try:
         service = BudgetAlertService(db)
-        summary = service.monitor_all(
-            project_ids=request.project_ids,
-            include_trend=request.include_trend,
-            config=request.alert_config,
-        )
+        summary = _monitor_in_scope(service, project_ids, request, request.include_trend)
         return ResponseModel(
             code=200,
             message="success",
@@ -143,14 +179,13 @@ def check_all_projects_budget_alert(
     对每个超阈值项目创建预警记录并通知项目负责人/财务/PMO。
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
+    project_ids = _scoped_project_ids(db, current_user, request.project_ids)
 
     try:
         service = BudgetAlertService(db)
-        summary = service.monitor_all(
-            project_ids=request.project_ids,
-            include_trend=True,
-            config=request.alert_config,
-        )
+        summary = _monitor_in_scope(service, project_ids, request, True)
 
         alert_count = 0
         alert_results = []

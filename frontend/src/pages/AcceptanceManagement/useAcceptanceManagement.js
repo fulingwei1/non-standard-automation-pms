@@ -2,19 +2,34 @@
  * Acceptance Management — custom hook encapsulating all state and data logic
  */
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 import { toast } from "../../components/ui";
 import { acceptanceApi } from "../../services/api/acceptance";
 import { projectApi } from "../../services/api/projects";
 
+const EMPTY_STATS = { total: 0, passed: 0, conditional: 0, failed: 0, pending: 0 };
+
 const useAcceptanceManagement = () => {
   const [loading, setLoading] = useState(false);
   const [projects, setProjects] = useState([]);
   const [records, setRecords] = useState([]);
-  const [stats, setStats] = useState({ total: 0, passed: 0, failed: 0, pending: 0 });
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [searchText, setSearchText] = useState("");
-  const [filters, setFilters] = useState({ type: "", status: "" });
+  const [query, setQuery] = useState({ page: 1, keyword: "", filters: { type: "", status: "" } });
+  const { page, keyword, filters } = query;
+  const [pages, setPages] = useState(0);
+  const [loadError, setLoadError] = useState(false);
+  const requestId = useRef(0);
+  const setPage = (next) => setQuery(q => ({ ...q, page: next }));
+  const setFilters = (next) => setQuery(q => ({ ...q, page: 1, filters: next }));
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const term = searchText.trim();
+      setQuery(q => term === q.keyword ? q : { ...q, keyword: term, page: 1 });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchText]);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showDetailDialog, setShowDetailDialog] = useState(false);
@@ -23,11 +38,6 @@ const useAcceptanceManagement = () => {
   useEffect(() => {
     loadProjects();
   }, []);
-
-  // 加载验收记录
-  useEffect(() => {
-    loadRecords();
-  }, [filters]);
 
   const loadProjects = async () => {
     try {
@@ -39,47 +49,44 @@ const useAcceptanceManagement = () => {
     }
   };
 
-  const loadRecords = async () => {
+  // 筛选和统计都在分页前完成。较早的慢响应不能覆盖新筛选结果。
+  const loadRecords = useCallback(async () => {
+    const id = ++requestId.current;
     setLoading(true);
+    setLoadError(false);
     try {
-      const params = { page: 1, page_size: 100 };
+      const params = { page, page_size: 100 };
+      if (keyword) params.keyword = keyword;
       if (filters.type) params.acceptance_type = filters.type;
       if (filters.status) params.status = filters.status;
-
-      const res = await acceptanceApi.list(params);
-      const items = res?.data?.items || [];
-      setRecords(items);
-
-      // 计算统计
-      const total = items.length;
-      const passed = items.filter(r => r.status === "passed" || r.status === "signed").length;
-      const failed = items.filter(r => r.status === "failed").length;
-      const pending = items.filter(r => r.status === "draft" || r.status === "in_progress").length;
-
-      setStats({ total, passed, failed, pending });
-    } catch (_err) {
-      toast.error("加载验收记录失败");
+      const { data } = await acceptanceApi.list(params);
+      if (id !== requestId.current) return;
+      if (!data.stats || !Array.isArray(data.items)) {
+        throw new Error("验收统计数据缺失");
+      }
+      const last = Math.max(1, data.pages);
+      if (page > last) {
+        setQuery(q => ({ ...q, page: last }));
+        return;
+      }
+      setPages(data.pages);
+      setRecords(data.items);
+      setStats({ ...data.stats, total: data.total });
+    } catch {
+      if (id !== requestId.current) return;
+      setLoadError(true);
       setRecords([]);
-      setStats({ total: 0, passed: 0, failed: 0, pending: 0 });
+      setPages(0);
+      toast.error("加载验收记录失败");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  };
+  }, [page, keyword, filters]);
 
-  // 过滤数据
-  const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      const searchLower = (searchText || "").toLowerCase();
-      const matchesSearch =
-        !searchText ||
-        (record.title || "").toLowerCase().includes(searchLower) ||
-        (record.project_name || "").toLowerCase().includes(searchLower) ||
-        (record.acceptance_code || "").toLowerCase().includes(searchLower) ||
-        (record.customer_representative || "").toLowerCase().includes(searchLower);
-
-      return matchesSearch;
-    });
-  }, [records, searchText]);
+  useEffect(() => {
+    loadRecords();
+    return () => { requestId.current += 1; };
+  }, [loadRecords]);
 
   const handleCreate = async (formData) => {
     try {
@@ -116,7 +123,11 @@ const useAcceptanceManagement = () => {
     loading,
     projects,
     stats,
-    filteredRecords,
+    filteredRecords: records,
+    page,
+    pages,
+    setPage,
+    loadError,
     searchText,
     setSearchText,
     filters,

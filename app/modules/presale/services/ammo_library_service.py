@@ -321,16 +321,16 @@ class AmmoLibraryService:
         """
         从历史报价聚合同类设备的报价/毛利区间。
 
-        关联链：projects(customer_id) → customers → opportunities → quotes → quote_versions
+        按报价版本去重；设备属性仅从同商机项目取得。
         过滤：total_price > 0；毛利落在 [-50%, 80%] 区间（剔除脏数据）
         """
         sql = """
-            SELECT qv.total_price, qv.cost_total, qv.gross_margin, qv.lead_time_days
+            SELECT DISTINCT qv.id, qv.total_price, qv.cost_total, qv.gross_margin, qv.lead_time_days
             FROM quote_versions qv
             JOIN quotes q ON qv.quote_id = q.id
             JOIN opportunities o ON q.opportunity_id = o.id
             JOIN customers c ON o.customer_id = c.id
-            LEFT JOIN projects p ON p.customer_id = c.id
+            LEFT JOIN projects p ON p.opportunity_id = o.id AND p.customer_id = c.id
             WHERE qv.total_price > 0
         """
         params: Dict[str, Any] = {}

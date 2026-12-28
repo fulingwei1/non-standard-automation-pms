@@ -1,6 +1,6 @@
 /**
  * Project Settlement Page - Project financial settlement management
- * Features: Settlement creation, Settlement query, Settlement approval, Settlement statistics
+ * Settlement query, reconciled margin and local export.
  */
 
 import { useState, useMemo, useEffect } from "react";
@@ -8,7 +8,6 @@ import { motion } from "framer-motion";
 import {
   Receipt,
   Search,
-  Plus,
   Download,
   CheckCircle2,
   Clock,
@@ -16,8 +15,8 @@ import {
   FileText,
   CreditCard,
   TrendingUp,
-  TrendingDown } from
-"lucide-react";
+  TrendingDown,
+} from "lucide-react";
 import { PageHeader } from "../components/layout";
 import {
   Card,
@@ -33,43 +32,47 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter } from
-"../components/ui";
+  DialogFooter,
+} from "../components/ui";
 import { cn, formatCurrency } from "../lib/utils";
 import { fadeIn, staggerContainer } from "../lib/animations";
-import { settlementApi } from "../services/api";
+import { settlementApi } from "../services/api/projects";
+import {
+  settlementSummary,
+  downloadSettlement,
+} from "./ProjectSettlement/margin";
+const money = (v) => (v == null ? "待核" : formatCurrency(v));
+const pct = (v) => (v == null ? "待核" : Number(v).toFixed(2) + "%");
 
-// Mock data - 已移除，使用真实API
 const statusConfig = {
   DRAFT: {
     label: "草稿",
     color: "bg-slate-500/20 text-slate-400",
-    icon: FileText
+    icon: FileText,
   },
   PENDING: {
     label: "待确认",
     color: "bg-amber-500/20 text-amber-400",
-    icon: Clock
+    icon: Clock,
   },
   CONFIRMED: {
     label: "已确认",
     color: "bg-blue-500/20 text-blue-400",
-    icon: CheckCircle2
+    icon: CheckCircle2,
   },
   SETTLED: {
     label: "已结算",
     color: "bg-emerald-500/20 text-emerald-400",
-    icon: CheckCircle2
-  }
+    icon: CheckCircle2,
+  },
 };
 
 export default function ProjectSettlement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [selectedSettlement, setSelectedSettlement] = useState(null);
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [_loading, setLoading] = useState(false);
-  const [_error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [settlements, setSettlements] = useState([]);
 
   // Fetch settlements from API
@@ -79,7 +82,7 @@ export default function ProjectSettlement() {
       setError(null);
       try {
         const res = await settlementApi.list();
-        const data = res.data?.items || res.data?.items || res.data || [];
+        const data = res.data?.items || res.data || [];
         setSettlements(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Failed to load settlements:", err);
@@ -95,85 +98,57 @@ export default function ProjectSettlement() {
   const filteredSettlements = useMemo(() => {
     return (settlements || []).filter((settlement) => {
       const searchLower = (searchTerm || "").toLowerCase();
-    const matchesSearch =
-      !searchTerm ||
-      (settlement.settlementNo || "").toLowerCase().includes(searchLower) ||
-      (settlement.projectName || "").toLowerCase().includes(searchLower) ||
-      (settlement.customerName || "").toLowerCase().includes(searchLower) ||
-      (settlement.contractNo || "").toLowerCase().includes(searchLower);
+      const matchesSearch =
+        !searchTerm ||
+        (settlement.settlementNo || "").toLowerCase().includes(searchLower) ||
+        (settlement.projectName || "").toLowerCase().includes(searchLower) ||
+        (settlement.customerName || "").toLowerCase().includes(searchLower) ||
+        (settlement.contractNo || "").toLowerCase().includes(searchLower);
 
       const matchesStatus =
-      selectedStatus === "all" || settlement.status === selectedStatus;
+        selectedStatus === "all" || settlement.status === selectedStatus;
 
       return matchesSearch && matchesStatus;
     });
   }, [settlements, searchTerm, selectedStatus]);
 
-  // Statistics
-  const stats = useMemo(() => {
-    return {
-      total: filteredSettlements.length,
-      totalContractAmount: (filteredSettlements || []).reduce(
-        (sum, s) => sum + s.contractAmount,
-        0
-      ),
-      totalCost: (filteredSettlements || []).reduce((sum, s) => sum + s.totalCost, 0),
-      totalProfit: (filteredSettlements || []).reduce(
-        (sum, s) => sum + s.grossProfit,
-        0
-      ),
-      averageMargin:
-      filteredSettlements.length > 0 ?
-      (filteredSettlements || []).reduce((sum, s) => sum + s.grossMargin, 0) /
-      filteredSettlements.length :
-      0,
-      totalReceived: (filteredSettlements || []).reduce(
-        (sum, s) => sum + s.receivedAmount,
-        0
-      ),
-      totalReceivable: (filteredSettlements || []).reduce(
-        (sum, s) => sum + s.receivableAmount,
-        0
-      )
-    };
-  }, [filteredSettlements]);
+  const stats = useMemo(
+    () => settlementSummary(filteredSettlements),
+    [filteredSettlements],
+  );
+  if (loading) return <p role="status">正在加载项目结算…</p>;
+  if (error) return <p role="alert">{error}，请核对项目结算权限或稍后重试。</p>;
 
   return (
     <motion.div
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
-      className="space-y-6">
-
+      className="space-y-6"
+    >
       {/* Page Header */}
       <PageHeader
         title="项目结算"
-        description="项目财务结算、成本核算、利润分析"
+        description="按已签未税合同额与已归集成本测算。回款按合同总额核对，未完工项目仍可能追加成本。"
         icon={Receipt}
         actions={
-        <motion.div variants={fadeIn} className="flex gap-2">
-            <Button variant="outline" className="flex items-center gap-2">
-              <Download className="w-4 h-4" />
-              导出报表
-            </Button>
-            <Button
-            className="flex items-center gap-2"
-            onClick={() => setShowCreateDialog(true)}>
-
-              <Plus className="w-4 h-4" />
-              创建结算
-            </Button>
-        </motion.div>
-        } />
-
+          <Button
+            variant="outline"
+            disabled={!filteredSettlements.length}
+            onClick={() => downloadSettlement(filteredSettlements)}
+          >
+            <Download className="w-4 h-4 mr-2" /> 导出筛选结果
+          </Button>
+        }
+      />
 
       {/* Statistics */}
       <motion.div
         variants={staggerContainer}
         initial="hidden"
         animate="visible"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
+      >
         <Card className="bg-gradient-to-br from-slate-800/50 to-slate-900/50 border-slate-700/50">
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
@@ -201,15 +176,7 @@ export default function ProjectSettlement() {
                 <p className="text-2xl font-bold text-red-400">
                   {formatCurrency(stats.totalCost)}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  {stats.totalContractAmount > 0 ?
-                  (
-                  stats.totalCost / stats.totalContractAmount *
-                  100).
-                  toFixed(1) :
-                  0}
-                  %占比
-                </p>
+                <p className="text-xs text-slate-500 mt-1">仅含实际成本明细</p>
               </div>
               <div className="p-2 bg-red-500/20 rounded-lg">
                 <TrendingDown className="w-5 h-5 text-red-400" />
@@ -222,12 +189,13 @@ export default function ProjectSettlement() {
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-slate-400 mb-2">总利润</p>
+                <p className="text-sm text-slate-400 mb-2">测算毛利</p>
                 <p className="text-2xl font-bold text-emerald-400">
-                  {formatCurrency(stats.totalProfit)}
+                  {money(stats.totalProfit)}
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  平均利润率: {stats.averageMargin.toFixed(1)}%
+                  加权毛利率 {pct(stats.averageMargin)} · 已核 {stats.checked}{" "}
+                  项，待核 {stats.pending} 项
                 </p>
               </div>
               <div className="p-2 bg-emerald-500/20 rounded-lg">
@@ -243,12 +211,12 @@ export default function ProjectSettlement() {
               <div>
                 <p className="text-sm text-slate-400 mb-2">回款率</p>
                 <p className="text-2xl font-bold text-cyan-400">
-                  {stats.totalContractAmount > 0 ?
-                  (
-                  stats.totalReceived / stats.totalContractAmount *
-                  100).
-                  toFixed(1) :
-                  0}
+                  {stats.totalContractAmount > 0
+                    ? (
+                        (stats.totalReceived / stats.totalContractAmount) *
+                        100
+                      ).toFixed(1)
+                    : 0}
                   %
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
@@ -274,20 +242,20 @@ export default function ProjectSettlement() {
                   placeholder="搜索结算单号、项目、客户、合同号..."
                   value={searchTerm || "unknown"}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10" />
-
+                  className="pl-10"
+                />
               </div>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary">
-
+                className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary"
+              >
                 <option value="all">全部状态</option>
-                {Object.entries(statusConfig).map(([key, val]) =>
-                <option key={key} value={key}>
+                {Object.entries(statusConfig).map(([key, val]) => (
+                  <option key={key} value={key}>
                     {val.label}
-                </option>
-                )}
+                  </option>
+                ))}
               </select>
             </div>
           </CardContent>
@@ -317,8 +285,8 @@ export default function ProjectSettlement() {
                   <div
                     key={settlement.id}
                     className="p-4 bg-slate-800/40 rounded-lg border border-slate-700/50 hover:border-slate-600/80 transition-colors cursor-pointer"
-                    onClick={() => setSelectedSettlement(settlement)}>
-
+                    onClick={() => setSelectedSettlement(settlement)}
+                  >
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
@@ -327,8 +295,8 @@ export default function ProjectSettlement() {
                           </span>
                           <Badge
                             variant="outline"
-                            className={cn("text-xs", statusConf?.color)}>
-
+                            className={cn("text-xs", statusConf?.color)}
+                          >
                             <StatusIcon className="w-3 h-3 mr-1" />
                             {settlement.statusLabel}
                           </Badge>
@@ -342,12 +310,26 @@ export default function ProjectSettlement() {
                             合同: {settlement.contractNo} · 合同金额:{" "}
                             {formatCurrency(settlement.contractAmount)}
                           </div>
-                          {settlement.settlementDate &&
                           <div>
+                            未税合同额 {money(settlement.amountWithoutTax)}
+                          </div>
+                          {settlement.marginNote && (
+                            <div className="text-amber-400">
+                              {settlement.marginNote}
+                            </div>
+                          )}
+                          {settlement.costNote &&
+                            settlement.costNote !== settlement.marginNote && (
+                              <div className="text-amber-400">
+                                {settlement.costNote}
+                              </div>
+                            )}
+                          {settlement.settlementDate && (
+                            <div>
                               结算日期: {settlement.settlementDate} · 结算人:{" "}
                               {settlement.settledBy}
-                          </div>
-                          }
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right ml-4">
@@ -355,10 +337,10 @@ export default function ProjectSettlement() {
                           {formatCurrency(settlement.contractAmount)}
                         </div>
                         <div className="text-sm text-emerald-400 mb-1">
-                          利润: {formatCurrency(settlement.grossProfit)}
+                          测算毛利 {money(settlement.grossProfit)}
                         </div>
                         <div className="text-xs text-slate-400">
-                          利润率: {settlement.grossMargin.toFixed(1)}%
+                          毛利率 {pct(settlement.grossMargin)}
                         </div>
                       </div>
                     </div>
@@ -395,7 +377,8 @@ export default function ProjectSettlement() {
                         </div>
                         <div className="text-sm font-medium text-white">
                           {formatCurrency(
-                            settlement.expenseCost + settlement.otherCost
+                            Number(settlement.expenseCost) +
+                              Number(settlement.otherCost),
                           )}
                         </div>
                       </div>
@@ -420,21 +403,26 @@ export default function ProjectSettlement() {
                       </div>
                       <Progress
                         value={
-                        settlement.receivedAmount /
-                        settlement.contractAmount *
-                        100
+                          settlement.contractAmount > 0
+                            ? Math.min(
+                                100,
+                                (settlement.receivedAmount /
+                                  settlement.contractAmount) *
+                                  100,
+                              )
+                            : 0
                         }
-                        className="h-2 bg-slate-700/50" />
-
+                        className="h-2 bg-slate-700/50"
+                      />
                     </div>
-                  </div>);
-
+                  </div>
+                );
               })}
-              {filteredSettlements.length === 0 &&
-              <div className="text-center py-12 text-slate-500">
+              {filteredSettlements.length === 0 && (
+                <div className="text-center py-12 text-slate-500">
                   暂无结算单
-              </div>
-              }
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -443,14 +431,18 @@ export default function ProjectSettlement() {
       {/* Settlement Detail Dialog */}
       <Dialog
         open={!!selectedSettlement}
-        onOpenChange={() => setSelectedSettlement(null)}>
-
+        onOpenChange={() => setSelectedSettlement(null)}
+      >
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>结算单详情</DialogTitle>
+            <DialogDescription>
+              未税合同额 {money(selectedSettlement?.amountWithoutTax)} ·{" "}
+              {selectedSettlement?.marginNote || "毛利按已归集成本测算"}
+            </DialogDescription>
           </DialogHeader>
-          {selectedSettlement &&
-          <div className="py-4 space-y-6">
+          {selectedSettlement && (
+            <div className="py-4 space-y-6">
               {/* Basic Info */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -488,15 +480,15 @@ export default function ProjectSettlement() {
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-slate-400">利润</label>
+                  <label className="text-sm text-slate-400">测算毛利</label>
                   <p className="text-emerald-400 font-bold text-lg">
-                    {formatCurrency(selectedSettlement.grossProfit)}
+                    {money(selectedSettlement.grossProfit)}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-slate-400">利润率</label>
+                  <label className="text-sm text-slate-400">毛利率</label>
                   <p className="text-emerald-400 font-bold text-lg">
-                    {selectedSettlement.grossMargin.toFixed(1)}%
+                    {pct(selectedSettlement.grossMargin)}
                   </p>
                 </div>
               </div>
@@ -529,9 +521,9 @@ export default function ProjectSettlement() {
                     <div className="text-xs text-slate-400 mb-1">其他费用</div>
                     <div className="text-lg font-bold text-white">
                       {formatCurrency(
-                      selectedSettlement.expenseCost +
-                      selectedSettlement.otherCost
-                    )}
+                        selectedSettlement.expenseCost +
+                          selectedSettlement.otherCost,
+                      )}
                     </div>
                   </div>
                   <div className="p-3 bg-slate-800/40 rounded-lg border-2 border-red-500/30">
@@ -549,121 +541,80 @@ export default function ProjectSettlement() {
                   收款节点
                 </h3>
                 <div className="space-y-2">
-                  {(selectedSettlement.milestones || []).map((milestone, index) =>
-                <div
-                  key={index}
-                  className={cn(
-                    "p-3 rounded-lg border",
-                    milestone.received ?
-                    "bg-emerald-500/10 border-emerald-500/30" :
-                    "bg-slate-800/40 border-slate-700/50"
-                  )}>
-
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          {milestone.received ?
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400" /> :
-
-                      <Clock className="w-5 h-5 text-slate-400" />
-                      }
-                          <div>
-                            <div className="font-medium text-white">
-                              {milestone.name}
-                            </div>
-                            {milestone.received ?
-                        <div className="text-xs text-slate-400">
-                                已收 · {milestone.receivedDate}
-                        </div> :
-
-                        <div className="text-xs text-slate-400">
-                                待收 · 到期: {milestone.dueDate}
-                        </div>
-                        }
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div
+                  {(selectedSettlement.milestones || []).map(
+                    (milestone, index) => (
+                      <div
+                        key={index}
                         className={cn(
-                          "font-bold",
-                          milestone.received ?
-                          "text-emerald-400" :
-                          "text-amber-400"
-                        )}>
-
-                            {formatCurrency(milestone.amount)}
+                          "p-3 rounded-lg border",
+                          milestone.received
+                            ? "bg-emerald-500/10 border-emerald-500/30"
+                            : "bg-slate-800/40 border-slate-700/50",
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {milestone.received ? (
+                              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                            ) : (
+                              <Clock className="w-5 h-5 text-slate-400" />
+                            )}
+                            <div>
+                              <div className="font-medium text-white">
+                                {milestone.name}
+                              </div>
+                              {milestone.received ? (
+                                <div className="text-xs text-slate-400">
+                                  已收 · {milestone.receivedDate}
+                                </div>
+                              ) : (
+                                <div className="text-xs text-slate-400">
+                                  {milestone.collected > 0
+                                    ? "已收 " + money(milestone.collected)
+                                    : "待收"}{" "}
+                                  · 到期 {milestone.dueDate || "待定"}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div
+                              className={cn(
+                                "font-bold",
+                                milestone.received
+                                  ? "text-emerald-400"
+                                  : "text-amber-400",
+                              )}
+                            >
+                              {formatCurrency(milestone.amount)}
+                            </div>
                           </div>
                         </div>
                       </div>
-                </div>
-                )}
+                    ),
+                  )}
                 </div>
               </div>
-          </div>
-          }
+            </div>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setSelectedSettlement(null)}>
-
+              onClick={() => setSelectedSettlement(null)}
+            >
               关闭
             </Button>
-            {selectedSettlement?.status === "PENDING" &&
-            <Button>确认结算</Button>
-            }
-            <Button variant="outline">
+            <Button
+              variant="outline"
+              disabled={!selectedSettlement}
+              onClick={() => downloadSettlement([selectedSettlement])}
+            >
               <Download className="w-4 h-4 mr-2" />
               导出
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Create Settlement Dialog */}
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>创建结算单</DialogTitle>
-            <DialogDescription>为项目创建财务结算单</DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm text-slate-400">选择项目 *</label>
-              <select className="w-full px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white">
-                <option value="">请选择项目</option>
-                <option value="PJ250108001">BMS老化测试设备</option>
-                <option value="PJ250106002">EOL功能测试设备</option>
-                <option value="PJ250103003">ICT在线测试设备</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm text-slate-400">结算开始日期</label>
-                <Input type="date" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm text-slate-400">结算结束日期</label>
-                <Input type="date" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm text-slate-400">备注</label>
-              <textarea
-                placeholder="请输入备注信息..."
-                className="w-full px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white resize-none h-20" />
-
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowCreateDialog(false)}>
-
-              取消
-            </Button>
-            <Button onClick={() => setShowCreateDialog(false)}>创建</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </motion.div>);
-
+    </motion.div>
+  );
 }

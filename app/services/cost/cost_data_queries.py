@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.project import FinancialProjectCost, Project, ProjectCost
 from app.services.cost.cost_basis import actual_project_cost_filter
 
@@ -64,7 +65,7 @@ def get_project_actual_cost_from_records(db: Session, project_id: int) -> Decima
     ).scalar() or Decimal("0")
 
     fc = db.query(func.sum(FinancialProjectCost.amount)).filter(
-        FinancialProjectCost.project_id == project_id
+        additional_financial_filter(),FinancialProjectCost.project_id == project_id
     ).scalar() or Decimal("0")
 
     return Decimal(str(pc)) + Decimal(str(fc))
@@ -99,19 +100,20 @@ def get_monthly_cost_data(
     result1 = q1.group_by(project_cost_month_expr).all()
 
     # FinancialProjectCost
+    financial_month=func.coalesce(FinancialProjectCost.cost_month,_month_expr(db,FinancialProjectCost.cost_date))
     q2 = (
         db.query(
-            FinancialProjectCost.cost_month.label("month"),
+            financial_month.label("month"),
             func.sum(FinancialProjectCost.amount).label("monthly_cost"),
         )
-        .filter(FinancialProjectCost.project_id == project_id)
-        .filter(FinancialProjectCost.cost_month.isnot(None))
+        .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
+        .filter(financial_month.isnot(None))
     )
     if start_month:
-        q2 = q2.filter(FinancialProjectCost.cost_month >= start_month)
+        q2 = q2.filter(financial_month >= start_month)
     if end_month:
-        q2 = q2.filter(FinancialProjectCost.cost_month <= end_month)
-    result2 = q2.group_by("month").all()
+        q2 = q2.filter(financial_month <= end_month)
+    result2 = q2.group_by(financial_month).all()
 
     # 合并
     monthly_dict: Dict[str, float] = {}
@@ -156,13 +158,13 @@ def get_month_cost_total(
     )
     q2 = db.query(func.sum(FinancialProjectCost.amount)).filter(
         and_(
-            FinancialProjectCost.cost_date >= month_start,
+            additional_financial_filter(),FinancialProjectCost.cost_date >= month_start,
             FinancialProjectCost.cost_date <= month_end,
         )
     )
     if project_id:
         q1 = q1.filter(ProjectCost.project_id == project_id)
-        q2 = q2.filter(FinancialProjectCost.project_id == project_id)
+        q2 = q2.filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
 
     return float(q1.scalar() or 0) + float(q2.scalar() or 0)
 

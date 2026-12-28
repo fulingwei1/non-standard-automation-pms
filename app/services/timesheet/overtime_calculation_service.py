@@ -173,8 +173,7 @@ class OvertimeCalculationService:
         }
 
     def get_overtime_statistics(
-        self, year: int, month: int, department_id: Optional[int] = None
-    ) -> Dict[str, Any]:
+        self, year: int, month: int, department_id: Optional[int] = None, tenant_id: Optional[int] = None) -> Dict[str, Any]:
         """
         获取加班统计
 
@@ -194,6 +193,8 @@ class OvertimeCalculationService:
             Timesheet.work_date <= end_date,
         )
 
+        if tenant_id is not None:
+            query=query.filter(Timesheet.tenant_id==tenant_id)
         if department_id:
             query = query.filter(Timesheet.department_id == department_id)
 
@@ -202,13 +203,13 @@ class OvertimeCalculationService:
         # 统计
         total_users = len(set(ts.user_id for ts in timesheets))
         total_overtime_hours = sum(
-            float(ts.hours or 0) for ts in timesheets if ts.overtime_type != "NORMAL"
+            float(ts.hours or 0) for ts in timesheets if ts.overtime_type in ("OVERTIME","WEEKEND","HOLIDAY")
         )
         total_overtime_pay = Decimal("0")
 
         user_overtime_stats = {}
         for ts in timesheets:
-            if ts.overtime_type != "NORMAL":
+            if ts.overtime_type in ("OVERTIME","WEEKEND","HOLIDAY"):
                 if ts.user_id not in user_overtime_stats:
                     user_overtime_stats[ts.user_id] = {
                         "user_id": ts.user_id,

@@ -13,6 +13,7 @@ from app.core import security
 from app.models.sales import Quote, QuoteVersion
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.services.sales.quote_operation_audit import log_quote_operation, quote_audit_value
 from app.utils.db_helpers import get_or_404
@@ -204,6 +205,7 @@ def update_quote(
     # 数据权限检查
     if not security.check_sales_data_permission(quote, current_user, db, "owner_id"):
         raise HTTPException(status_code=403, detail="无权修改该报价")
+    require_independent(db, "QUOTE", quote.id)
 
     old_quote_value = quote_audit_value(quote)
 
@@ -252,6 +254,7 @@ def delete_quote(
     # 数据权限检查
     if not security.check_sales_data_permission(quote, current_user, db, "owner_id"):
         raise HTTPException(status_code=403, detail="无权删除该报价")
+    require_independent(db, "QUOTE", quote.id)
 
     # 检查状态：进入审批或已成交的报价不允许删除。
     # 注：原实现误用了不存在的状态 "CONTRACTED"，导致 ACCEPTED/CONVERTED 等

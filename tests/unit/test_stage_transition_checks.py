@@ -74,27 +74,17 @@ class TestStageTransitionChecks:
         ok, target, missing = check_s4_to_s5_transition(db, 1)
         assert ok is False
 
-    def test_s5_to_s6_passed(self):
-        import importlib
-        import sys
-
-        mock_gate_fn = MagicMock(return_value=(True, []))
-        # Ensure the projects module has check_gate_s5_to_s6
-        projects_mod = sys.modules.get("app.api.v1.endpoints.projects")
-        if projects_mod is None:
-            projects_mod = MagicMock()
-            sys.modules["app.api.v1.endpoints.projects"] = projects_mod
-        projects_mod.check_gate_s5_to_s6 = mock_gate_fn
-        # Force reimport
-        if "app.services.stage_transition_checks" in sys.modules:
-            importlib.reload(sys.modules["app.services.stage_transition_checks"])
+    @patch("app.api.v1.endpoints.projects.gate_checks.check_gate_s5_to_s6")
+    def test_s5_to_s6_passed(self, mock_gate):
         from app.services.stage_transition_checks import check_s5_to_s6_transition
 
-        db = MagicMock()
-        project = MagicMock()
+        db, project = MagicMock(), MagicMock()
+        mock_gate.return_value = (True, [])
         ok, target, missing = check_s5_to_s6_transition(db, project)
+        mock_gate.assert_called_once_with(db, project)
         assert ok is True
         assert target == "S6"
+        assert missing == []
 
     def test_s7_to_s8_fat_passed(self):
         from app.services.stage_transition_checks import check_s7_to_s8_transition
@@ -109,28 +99,32 @@ class TestStageTransitionChecks:
         from app.services.stage_transition_checks import check_s8_to_s9_transition
 
         db = MagicMock()
-        project = MagicMock()
-        project.id = 1
+        project = MagicMock(id=1, stage="S8", contract_amount=100000)
+        db.query.return_value.filter.return_value.all.return_value = []
         db.query.return_value.filter.return_value.count.return_value = 0
         ok, target, missing = check_s8_to_s9_transition(db, project)
         assert ok is False
+        assert target is None
+        assert any("终验收" in item for item in missing)
 
     def test_s8_to_s9_payment_sufficient(self):
+        from app.models.acceptance import AcceptanceOrder
+        from app.models.project import ProjectPaymentPlan
         from app.services.stage_transition_checks import check_s8_to_s9_transition
 
         db = MagicMock()
-        project = MagicMock()
-        project.id = 1
-        project.contract_amount = 100000
-        db.query.return_value.filter.return_value.count.return_value = 1
-        plan = MagicMock()
-        plan.actual_amount = 90000
-        plan.planned_amount = 100000
-        plan.status = "PAID"
-        db.query.return_value.filter.return_value.all.return_value = [plan]
+        project = MagicMock(id=1, stage="S8", contract_amount=100000)
+        plan = MagicMock(actual_amount=90000, planned_amount=100000, status="PAID")
+        def query(model):
+            rows = {AcceptanceOrder: [MagicMock()], ProjectPaymentPlan: [plan]}
+            result = MagicMock()
+            result.filter.return_value.all.return_value = rows.get(model, [])
+            return result
+        db.query.side_effect = query
         ok, target, missing = check_s8_to_s9_transition(db, project)
         assert ok is True
         assert target == "S9"
+        assert missing == []
 
     @patch("app.api.v1.endpoints.projects.utils.check_gate")
     def test_execute_stage_transition_success(self, mock_gate):

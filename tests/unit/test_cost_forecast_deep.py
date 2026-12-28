@@ -57,7 +57,9 @@ class TestCostForecastServiceBusinessLogic:
             mock_db = MagicMock()
             service = CostForecastService(mock_db)
 
-            result = service.check_cost_alerts()
+            mock_db.query.return_value.filter.return_value.first.return_value=None
+            result = service.check_cost_alerts(300,auto_create=False)
+            assert result==[]
 
             assert result is not None
         except ImportError:

@@ -163,12 +163,14 @@ class TestBuildProjectBreakdown:
         from app.services.timesheet.timesheet_aggregation_helpers import build_project_breakdown
 
         ts1 = MagicMock()
+        ts1.rd_project_id=None
         ts1.project_id = 1
         ts1.project_code = "PJ001"
         ts1.project_name = "测试项目"
         ts1.hours = 8
 
         ts2 = MagicMock()
+        ts2.rd_project_id=None
         ts2.project_id = 1
         ts2.project_code = "PJ001"
         ts2.project_name = "测试项目"

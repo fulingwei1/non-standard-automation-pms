@@ -16,6 +16,12 @@ from app.models.standard_cost import StandardCost, StandardCostHistory
 from app.models.user import User
 
 
+@pytest.fixture
+def admin_headers(admin_auth_headers):
+    """使用统一鉴权夹具，避免标准成本用例在初始化时中断。"""
+    return admin_auth_headers
+
+
 class TestStandardCostCRUD:
     """标准成本CRUD测试"""
 

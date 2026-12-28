@@ -13,7 +13,6 @@ from app.api import deps
 from app.common.pagination import PaginationParams, get_pagination_query
 from app.common.query_filters import apply_keyword_filter, apply_pagination
 from app.core import security
-from app.models.project import Project
 from app.models.rd_project import RdProject
 from app.models.user import User
 from app.schemas.common import PaginatedResponse, ResponseModel
@@ -51,7 +50,7 @@ def get_rd_projects(
     """
     获取研发项目列表（支持分页、搜索、筛选）
     """
-    query = db.query(RdProject)
+    query = db.query(RdProject).filter(RdProject.tenant_id==current_user.tenant_id)
 
     # 关键词搜索
     query = apply_keyword_filter(query, RdProject, keyword, ["project_name", "project_no"])
@@ -109,6 +108,7 @@ def create_rd_project(
 
     # 创建研发项目
     project = RdProject(
+        tenant_id=current_user.tenant_id,
         project_no=project_no,
         project_name=project_in.project_name,
         category_id=project_in.category_id,
@@ -129,6 +129,14 @@ def create_rd_project(
         remark=project_in.remark,
     )
 
+    from app.services.payroll_cost.rules import digest
+    from app.services.payroll_cost.locking import has_table,claim
+    from app.models.payroll_cost import CostOrigin
+    db.add(project)
+    db.flush()
+    if current_user.tenant_id and has_table(db,CostOrigin):
+        origin,_=claim(db,current_user.tenant_id,"RD_APPLY:"+str(project.id),digest([project.id,current_user.id]),current_user.id)
+        origin.record_id=project.id
     save_obj(db, project)
 
     return ResponseModel(
@@ -147,6 +155,7 @@ def get_rd_project(
     获取研发项目详情
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"研发项目不存在")
 
     return ResponseModel(
         code=200, message="success", data=RdProjectResponse.model_validate(project)
@@ -165,6 +174,7 @@ def update_rd_project(
     更新研发项目
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"研发项目不存在")
 
     # 只有草稿状态才能更新
     if project.status != "DRAFT":
@@ -201,7 +211,15 @@ def approve_rd_project(
     研发项目审批
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"研发项目不存在")
 
+    from app.core.auth import check_permission
+    if not check_permission(current_user,"approval:approve",db) or project.project_manager_id==current_user.id:
+        raise HTTPException(403,"研发立项须由有审批资格的独立人员确认")
+    from app.models.payroll_cost import CostOrigin
+    from app.services.payroll_cost.locking import has_table
+    if has_table(db,CostOrigin) and db.query(CostOrigin.id).filter_by(tenant_id=current_user.tenant_id,origin="RD_APPLY:"+str(project.id),actor_id=current_user.id).first():
+        raise HTTPException(403,"不能审批本人提交的研发立项")
     if project.approval_status != "PENDING":
         raise HTTPException(status_code=400, detail="只有待审批状态的研发项目才能审批")
 
@@ -237,6 +255,7 @@ def close_rd_project(
     研发项目结项
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"研发项目不存在")
 
     if project.status in ["COMPLETED", "CANCELLED"]:
         raise HTTPException(status_code=400, detail="项目已结项或已取消")
@@ -266,9 +285,11 @@ def link_rd_project(
     关联非标项目
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"研发项目不存在")
 
     # 验证关联的非标项目是否存在
-    get_or_404(db, Project, link_request.linked_project_id, "关联的非标项目不存在")
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,link_request.linked_project_id)
 
     project.linked_project_id = link_request.linked_project_id
 

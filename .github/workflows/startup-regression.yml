@@ -12,6 +12,8 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    env:
+      DEBUG: "True"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,7 +22,7 @@ jobs:
       - name: Install minimal deps
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -r api/requirements.txt
       - name: Startup regression (strict mode)
         run: python scripts/startup_regression_check.py --strict true --enable-stub false
       - name: Startup regression (non-strict mode)

@@ -360,8 +360,8 @@ class PresaleSolutionCost(Base, TimestampMixin):
     item_name = Column(String(200), nullable=False, comment="项目名称")
     specification = Column(String(200), comment="规格型号")
     unit = Column(String(20), comment="单位")
-    quantity = Column(Numeric(10, 2), comment="数量")
-    unit_price = Column(Numeric(12, 2), comment="单价")
+    quantity = Column(Numeric(12, 4), comment="数量")
+    unit_price = Column(Numeric(14, 4), comment="单价")
     amount = Column(Numeric(12, 2), comment="金额")
 
     # 备注

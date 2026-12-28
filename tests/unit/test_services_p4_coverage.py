@@ -299,7 +299,13 @@ class TestStageAdvanceService:
     def test_validate_stage_advancement_forward(self):
         from app.services.stage_advance_service import validate_stage_advancement
 
-        validate_stage_advancement("S1", "S3")  # Should not raise
+        from fastapi import HTTPException
+
+        validate_stage_advancement("S1", "S2")
+        validate_stage_advancement("S2", "S3")
+        with pytest.raises(HTTPException, match="只能推进到下一阶段") as exc:
+            validate_stage_advancement("S1", "S3")
+        assert exc.value.status_code == 400
 
     def test_validate_stage_advancement_backward_raises(self):
         from fastapi import HTTPException

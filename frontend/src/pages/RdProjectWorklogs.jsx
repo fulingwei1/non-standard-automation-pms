@@ -363,7 +363,10 @@ export default function RdProjectWorklogs() {
                     }>
 
                     <option value="NORMAL">正常</option>
-                    <option value="OVERTIME">加班</option>
+                    <option value="OVERTIME">工作日加班</option>
+                    <option value="WEEKEND">休息日加班</option>
+                    <option value="HOLIDAY">节假日加班</option>
+                    <option value="COMP_TIME">转调休</option>
                     <option value="LEAVE">请假</option>
                   </select>
                 </div>

@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import TabbedCenterPage from "../components/layout/TabbedCenterPage";
+import { usePermission } from "../hooks/usePermission";
+import PayrollCost from "./PayrollCost";
 import CostAccounting from "./CostAccounting";
 import CostCollection from "./CostCollection";
 import QuoteActualCompare from "./QuoteActualCompare";
@@ -7,6 +9,10 @@ import CostVarianceAnalysis from "./CostVarianceAnalysis";
 import LaborCostDetail from "./LaborCostDetail";
 
 export default function FinanceCostCenter() {
+  const { hasPermission, hasAnyPermission } = usePermission();
+  const canClose =
+    hasPermission("hr:read_sensitive") &&
+    hasAnyPermission(["cost:manage", "finance:report:read"]);
   const tabs = useMemo(
     () => [
       {
@@ -33,6 +39,16 @@ export default function FinanceCostCenter() {
         permission: "cost:accounting:read",
         render: () => <CostVarianceAnalysis />,
       },
+      ...(canClose
+        ? [
+            {
+              value: "payroll",
+              label: "人工月结",
+              permission: "hr:read_sensitive",
+              render: () => <PayrollCost />,
+            },
+          ]
+        : []),
       {
         value: "labor",
         label: "人工成本",
@@ -40,14 +56,10 @@ export default function FinanceCostCenter() {
         render: () => <LaborCostDetail />,
       },
     ],
-    [],
+    [canClose],
   );
 
   return (
-    <TabbedCenterPage
-      tabs={tabs}
-      showHeader={false}
-      defaultTab="accounting"
-    />
+    <TabbedCenterPage tabs={tabs} showHeader={false} defaultTab="accounting" />
   );
 }

@@ -136,72 +136,25 @@ def _create_contract(client: TestClient, token: str) -> dict:
 
 
 def _ensure_contract_approval_template(db_session: Session, approver_id: int) -> None:
+    # 直接核对应用初始化产生的默认流程，不能再插入无租户的同序号首节点。
+    actor = db_session.get(User, approver_id)
     template = (
         db_session.query(ApprovalTemplate)
-        .filter(ApprovalTemplate.template_code == "SALES_CONTRACT_APPROVAL")
-        .first()
+        .filter_by(template_code="SALES_CONTRACT_APPROVAL", is_active=True, is_published=True)
+        .one()
     )
-    if not template:
-        template = ApprovalTemplate(
-            template_code="SALES_CONTRACT_APPROVAL",
-            template_name="销售合同审批",
-            category="BUSINESS",
-            entity_type="CONTRACT",
-            is_active=True,
-            is_published=True,
-            created_by=approver_id,
-        )
-        db_session.add(template)
-        db_session.flush()
-    else:
-        template.is_active = True
-        template.is_published = True
-
     flow = (
         db_session.query(ApprovalFlowDefinition)
-        .filter(
-            ApprovalFlowDefinition.template_id == template.id,
-            ApprovalFlowDefinition.is_default,
-            ApprovalFlowDefinition.is_active,
-        )
-        .first()
+        .filter_by(template_id=template.id, tenant_id=actor.tenant_id, is_default=True, is_active=True)
+        .one()
     )
-    if not flow:
-        flow = ApprovalFlowDefinition(
-            template_id=template.id,
-            flow_name="默认销售合同审批",
-            is_default=True,
-            is_active=True,
-            created_by=approver_id,
-        )
-        db_session.add(flow)
-        db_session.flush()
-
     node = (
         db_session.query(ApprovalNodeDefinition)
-        .filter(
-            ApprovalNodeDefinition.flow_id == flow.id,
-            ApprovalNodeDefinition.node_code == "CONTRACT_APPROVER",
-        )
-        .first()
+        .filter_by(flow_id=flow.id, node_order=1, is_active=True)
+        .one()
     )
-    if not node:
-        node = ApprovalNodeDefinition(
-            flow_id=flow.id,
-            node_code="CONTRACT_APPROVER",
-            node_name="合同审批",
-            node_order=1,
-            node_type="APPROVAL",
-            approver_type="FIXED_USER",
-            approver_config={"user_ids": [approver_id]},
-            is_active=True,
-        )
-        db_session.add(node)
-    else:
-        node.approver_config = {"user_ids": [approver_id]}
-        node.is_active = True
-
-    db_session.commit()
+    assert node.tenant_id == actor.tenant_id
+    assert node.approver_config.get("user_ids") == [actor.id]
 
 
 class TestSalesContractsAPI:

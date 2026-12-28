@@ -1,0 +1,223 @@
+.lm-box {
+  margin: 14px 0;
+  padding: 18px;
+  border: 1px solid #31516a;
+  border-radius: 12px;
+  color: #dce9f6;
+  background: #101d2b;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lm-box > * {
+  min-width: 0;
+}
+.lm-box .lm-head,
+.lm-box .lm-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lm-box .lm-head {
+  justify-content: space-between;
+}
+.lm-box .lm-actions {
+  align-items: flex-end;
+}
+.lm-box .lm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(184px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.lm-box .lm-field {
+  display: grid;
+  gap: 6px;
+  color: #bbcede;
+  font-size: 13px;
+  min-width: 0;
+  align-content: start;
+}
+.lm-box :is(input, textarea, select):not([type="checkbox"]) {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 7px;
+  padding: 9px 10px;
+  box-sizing: border-box;
+  background: #091422;
+  color: #f4f9ff;
+  border: 1px solid #41566d;
+  min-width: 0;
+  font: inherit;
+  min-height: 39px;
+}
+.lm-box input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #62d6ba;
+  flex: none;
+}
+.lm-box .lm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.lm-box .lm-check input {
+  margin-top: 3px;
+}
+.lm-box h3 {
+  font-size: 15px;
+  border-top: 1px solid #284059;
+  margin: 4px 0 0;
+  padding-top: 14px;
+  color: #75e2c4;
+  font-weight: 600;
+}
+.lm-box small,
+.lm-box p {
+  display: block;
+  color: #a8bfd3;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lm-box small.pl-warn,
+.lm-box .pl-warn {
+  color: #ffd391;
+}
+.lm-box .pl-accent {
+  color: #6ce2be;
+}
+.lm-box .lm-row {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #32485b;
+  background: #13273a;
+  border-radius: 9px;
+  min-width: 0;
+}
+.lm-box button {
+  line-height: 1.5;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid #3d6681;
+  color: #cce7fc;
+  background: #162f46;
+  border-radius: 7px;
+}
+.lm-box button:hover:not(:disabled) {
+  background: #234663;
+}
+.lm-box button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.lm-box button.pl-primary {
+  background: #64dfbe;
+  color: #12262c;
+  font-weight: bold;
+}
+.lm-box :is(select, input, button, summary, textarea):focus-visible {
+  outline: 2px solid #66e8cd;
+  outline-offset: 2px;
+}
+.lm-box summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: #b7d5ec;
+  font-size: 14px;
+}
+.lm-box details[open] > summary {
+  margin-bottom: 12px;
+}
+.lm-box details[open] > p {
+  margin-bottom: 8px;
+}
+.lm-box .lm-scroll {
+  overflow: auto;
+  max-height: 360px;
+  border: 1px solid #334a60;
+  border-radius: 8px;
+}
+.lm-box table {
+  font-size: 13px;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+}
+.lm-box td,
+.lm-box th {
+  padding: 10px 14px;
+  border-bottom: 1px solid #294156;
+}
+.lm-box th {
+  position: sticky;
+  top: 0;
+  background: #1d3348;
+  color: #abc7dd;
+}
+.lm-box :is(th, td):first-child {
+  text-align: left;
+}
+.lm-box .lm-head b {
+  font-size: 16px;
+}
+.lm-box .lm-head small {
+  margin-top: 3px;
+}
+.lm-box .lm-row > * {
+  min-width: 0;
+}
+.lm-box .lm-head > span {
+  font-size: 13px;
+  color: #7bd5c4;
+}
+.lm-box .lm-row .lm-head b {
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .lm-box {
+    padding: 13px;
+    max-width: 100%;
+    gap: 12px;
+  }
+  .lm-box .lm-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  }
+  .lm-box .lm-row {
+    padding: 11px;
+  }
+  .lm-box .lm-field {
+    width: 100%;
+  }
+  .lm-box input {
+    min-height: 40px;
+  }
+}
+
+.lm-box fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+.lm-box .pl-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
+}
+.lm-box .lm-row .lm-grid .lm-field input {
+  width: 100%;
+}
+.lm-box .lm-field select {
+  width: 100%;
+}

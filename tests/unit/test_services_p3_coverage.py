@@ -1097,31 +1097,17 @@ class TestTimesheetAggregationService:
 
         with (
             patch(
-                "app.services.timesheet.timesheet_aggregation_service.calculate_month_range",
+                "app.services.timesheet.timesheet_aggregation_helpers.calculate_month_range",
                 return_value=(date(2026, 1, 1), date(2026, 1, 31)),
             ),
-            patch("app.services.timesheet.timesheet_aggregation_service.query_timesheets", return_value=[]),
+            patch("app.services.timesheet.timesheet_aggregation_helpers.query_timesheets", return_value=[]),
             patch(
-                "app.services.timesheet.timesheet_aggregation_service.calculate_hours_summary",
-                return_value={"total_hours": 0},
-            ),
-            patch(
-                "app.services.timesheet.timesheet_aggregation_service.build_project_breakdown",
-                return_value={},
-            ),
-            patch(
-                "app.services.timesheet.timesheet_aggregation_service.build_daily_breakdown", return_value={}
-            ),
-            patch(
-                "app.services.timesheet.timesheet_aggregation_service.build_task_breakdown", return_value={}
-            ),
-            patch(
-                "app.services.timesheet.timesheet_aggregation_service.get_or_create_summary",
+                "app.services.timesheet.timesheet_aggregation_helpers.get_or_create_summary",
                 return_value=mock_summary,
             ),
         ):
             result = svc.aggregate_monthly_timesheet(year=2026, month=1)
-        assert result is not None
+        assert result["success"] and result["summary_id"]==1 and result["total_hours"]==0
 
 
 # ─────────────────────────────────────────────

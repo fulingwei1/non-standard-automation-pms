@@ -1,7 +1,7 @@
 // Date utility functions for timesheet
 export const getWeekDates = (offset = 0) => {
     const today = new Date();
-    const currentDay = today.getDay();
+    const currentDay = today.getDay() || 7;
     const monday = new Date(today);
     monday.setDate(today.getDate() - currentDay + 1 + offset * 7);
 

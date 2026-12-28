@@ -3,10 +3,13 @@
  * 覆盖：页面渲染、项目列表加载、错误态与新建项目按钮
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ProjectBoard from "../ProjectBoard/index";
 import { projectApi } from "../../services/api";
+
+// 全局替身每次渲染都会新建查询参数，导致项目请求在点击重试前再次发出。
+vi.unmock("react-router-dom");
 
 vi.mock("../../services/api", () => ({
   projectApi: {
@@ -21,41 +24,12 @@ vi.mock("../../services/api", () => ({
     list: vi.fn().mockResolvedValue({ data: { items: [] } }),
   },
   stageViewsApi: {
-    getPipeline: vi.fn().mockResolvedValue({ data: { items: [], available_templates: [] } }),
-    getTimeline: vi.fn().mockResolvedValue({ data: { items: [] } }),
-    getTree: vi.fn().mockResolvedValue({ data: { items: [] } }),
-  },
-}));
-
-vi.mock("framer-motion", () => ({
-  motion: new Proxy(
-    {},
-    {
-      get: (_, tag) => ({ children, ...props }) => {
-        const invalid = new Set([
-          "initial",
-          "animate",
-          "exit",
-          "variants",
-          "transition",
-          "whileHover",
-          "whileTap",
-          "whileInView",
-          "layout",
-          "layoutId",
-          "drag",
-          "dragConstraints",
-          "onDragEnd",
-        ]);
-        const filtered = Object.fromEntries(
-          Object.entries(props).filter(([k]) => !invalid.has(k)),
-        );
-        const Tag = typeof tag === "string" ? tag : "div";
-        return <Tag {...filtered}>{children}</Tag>;
-      },
+    pipeline: {
+      get: vi.fn().mockResolvedValue({ data: { items: [], available_templates: [] } }),
     },
-  ),
-  AnimatePresence: ({ children }) => children,
+    timeline: { get: vi.fn().mockResolvedValue({ data: { items: [] } }) },
+    tree: { get: vi.fn().mockResolvedValue({ data: { items: [] } }) },
+  },
 }));
 
 describe("ProjectBoard", () => {
@@ -120,8 +94,14 @@ describe("ProjectBoard", () => {
       expect(projectApi.list).toHaveBeenCalled();
     });
 
-    expect(
-      await screen.findByRole("button", { name: /重试/ }),
-    ).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /重试/ });
+    expect(retry).toBeInTheDocument();
+    expect(projectApi.list).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    await waitFor(() => {
+      expect(projectApi.list).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole("button", { name: /重试/ })).toBeNull();
+    });
+    expect(await screen.findByText("智能制造系统")).toBeInTheDocument();
   });
 });

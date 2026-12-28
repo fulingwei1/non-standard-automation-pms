@@ -24,67 +24,40 @@ import pytest
 # =========================================================
 
 
+def _labor_fixture(db,n):
+    from datetime import date
+    from app.models.tenant import Tenant
+    from app.models.project import Project
+    from app.models.user import User
+    from app.models.timesheet import Timesheet
+    from app.models.hourly_rate import HourlyRateConfig
+    from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
+    import uuid
+    suffix=uuid.uuid4().hex[:6]
+    tenant=Tenant(tenant_code="RATE"+suffix,tenant_name="费率测试公司")
+    db.add(tenant);db.flush()
+    p=Project(tenant_id=tenant.id,project_name="工时归集性能",project_code="L-"+suffix,stage="S3",status="ST01",actual_cost=0)
+    u=User(tenant_id=tenant.id,username="time"+suffix,password_hash="test",is_active=True)
+    db.add_all([p,u]);db.flush()
+    db.add(HourlyRateConfig(tenant_id=tenant.id,config_type="USER",user_id=u.id,hourly_rate=Decimal(100),effective_date=date(2026,1,1),is_active=True))
+    logs=[Timesheet(tenant_id=tenant.id,user_id=u.id,work_date=date(2026,2,i%20+1),hours=Decimal(".1"),project_id=p.id,status="APPROVED",overtime_type="NORMAL",work_content="装配记录"+str(i)) for i in range(n)]
+    db.add_all(logs);db.flush()
+    return TimesheetSyncService(db),p,logs
+
+
 class TestBatchTimesheetPerformance:
     """批量工时数据处理性能测试"""
 
-    def test_batch_sync_1000_records_under_2s(self):
-        """
-        批量同步1000条工时记录（同步到财务）应在2秒内完成。
-
-        策略：mock 掉 DB 查询，仅测试 service 层循环逻辑本身的吞吐。
-        """
-        from datetime import date
-
-        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
-
-        db = MagicMock()
-        service = TimesheetSyncService(db)
-
-        # 构造 1000 条已审批工时对象
-        N = 1000
-
-        def _make_ts(i):
-            ts = MagicMock()
-            ts.id = i
-            ts.user_id = i % 100 + 1
-            ts.project_id = i % 10 + 1
-            ts.project_code = f"PRJ{i % 10:03d}"
-            ts.project_name = f"Project {i % 10}"
-            ts.status = "APPROVED"
-            ts.work_date = date(2026, 2, 17)
-            ts.hours = Decimal("8.0")
-            ts.work_content = f"Task {i}"
-            ts.approver_id = 1
-            ts.approve_time = None
-            ts.user_name = f"User{i}"
-            return ts
-
-        timesheets = [_make_ts(i) for i in range(N)]
-
-        # 模拟 get_month_range_by_ym、DB 查询、HourlyRateService
-        with (
-            patch(
-                "app.services.timesheet.timesheet_sync_service.get_month_range_by_ym",
-                return_value=(date(2026, 2, 1), date(2026, 2, 28)),
-            ),
-            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
-        ):
-
-            mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
-
-            # 批量查询返回 1000 条
-            db.query.return_value.filter.return_value.all.return_value = timesheets
-            # 不存在现有记录（走 create 分支）
-            db.query.return_value.filter.return_value.first.return_value = None
-
-            start = time.time()
-            result = service.sync_to_finance(project_id=1, year=2026, month=2)
-            elapsed = time.time() - start
-
-        assert elapsed < 2.0, f"同步1000条耗时 {elapsed:.2f}s，超过2秒限制"
-        assert result.get("success") is True
-        assert result.get("created_count") == N
+    def test_batch_sync_1000_records_under_2s(self,db_session):
+        """以隔离 SQLite 执行真实查询和写入，保留原有两秒指标。"""
+        service,p,logs=_labor_fixture(db_session,1000)
+        start=time.perf_counter()
+        result=service.sync_to_finance(project_id=p.id,year=2026,month=2)
+        db_session.flush()
+        elapsed=time.perf_counter()-start
+        assert elapsed<2.0, f"同步1000条耗时 {elapsed:.2f}s"
+        assert result["success"] and result["created_count"]==len(logs)
+        assert p.actual_cost==Decimal("10000")
 
     def test_batch_add_all_performance(self):
         """
@@ -117,55 +90,21 @@ class TestBatchTimesheetPerformance:
         db.add_all.assert_called_once_with(records)
         assert elapsed < 0.5, f"add_all 调用本身耗时 {elapsed:.3f}s，异常"
 
-    def test_large_dataset_loop_no_excessive_db_queries(self):
-        """
-        处理200条记录时，DB 查询次数不应超过 N*2（每条最多2次：检查现有+创建）。
-        """
-        from datetime import date
-
-        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
-
-        db = MagicMock()
-        service = TimesheetSyncService(db)
-        N = 200
-
-        def _make_ts(i):
-            ts = MagicMock()
-            ts.id = i
-            ts.user_id = 1
-            ts.project_id = 1
-            ts.project_code = "PRJ001"
-            ts.project_name = "Project A"
-            ts.status = "APPROVED"
-            ts.work_date = date(2026, 2, 17)
-            ts.hours = Decimal("8.0")
-            ts.work_content = "Work"
-            ts.approver_id = 1
-            ts.approve_time = None
-            ts.user_name = "User1"
-            return ts
-
-        timesheets = [_make_ts(i) for i in range(N)]
-
-        with (
-            patch(
-                "app.services.timesheet.timesheet_sync_service.get_month_range_by_ym",
-                return_value=(date(2026, 2, 1), date(2026, 2, 28)),
-            ),
-            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
-        ):
-
-            mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
-            db.query.return_value.filter.return_value.all.return_value = timesheets
-            db.query.return_value.filter.return_value.first.return_value = None
-
-            result = service.sync_to_finance(project_id=1, year=2026, month=2)
-
-        # 验证：DB query 调用次数 <= N * 2 + 1（最后1次是初始批量查询）
-        assert (
-            db.query.call_count <= N * 2 + 1
-        ), f"DB 查询次数 {db.query.call_count} 超出预期 {N * 2 + 1}"
+    def test_large_dataset_loop_no_excessive_db_queries(self,db_session):
+        """200条报工应只按员工和日期查询费率，实际统计读取次数。"""
+        from sqlalchemy import event
+        svc,p,logs=_labor_fixture(db_session,200)
+        calls=[]
+        def record(conn,cursor,statement,*args):
+            if statement.lstrip().upper().startswith("SELECT"):calls.append(statement)
+        engine=db_session.get_bind()
+        event.listen(engine,"before_cursor_execute",record)
+        try:
+            result=svc.sync_to_finance(project_id=p.id,year=2026,month=2)
+        finally:
+            event.remove(engine,"before_cursor_execute",record)
+        assert result["created_count"]==len(logs)
+        assert 0<len(calls)<=len(logs)*2+1
 
 
 # =========================================================
@@ -540,44 +479,10 @@ class TestTimesheetLockProtection:
 
         assert result.get("success") is False
 
-    def test_approved_timesheet_can_be_synced(self):
-        """
-        已审批（APPROVED）的工时记录可以正常同步（有效的基准场景）。
-        """
-        from datetime import date
-
-        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
-
-        db = MagicMock()
-        service = TimesheetSyncService(db)
-
-        approved_record = MagicMock()
-        approved_record.status = "APPROVED"
-        approved_record.id = 3
-        approved_record.project_id = 1
-        approved_record.project_code = "PRJ001"
-        approved_record.project_name = "Project A"
-        approved_record.work_date = date(2026, 2, 17)
-        approved_record.hours = Decimal("8.0")
-        approved_record.user_id = 1
-        approved_record.user_name = "Alice"
-        approved_record.work_content = "Coding"
-        approved_record.approver_id = 2
-        approved_record.approve_time = None
-
-        # 第一次 query 返回 timesheet，第二次返回 None（无现有财务记录）
-        query_mock = MagicMock()
-        query_mock.filter.return_value.first.side_effect = [approved_record, None]
-        db.query.return_value = query_mock
-
-        with (
-            patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr,
-            patch("app.services.timesheet.timesheet_sync_service.save_obj"),
-        ):
-            mock_hr.get_user_hourly_rate.return_value = Decimal("150.0")
-            result = service.sync_to_finance(timesheet_id=3)
-
-        assert result.get("success") is True
+    def test_approved_timesheet_can_be_synced(self,db_session):
+        service,p,logs=_labor_fixture(db_session,1)
+        result=service.sync_to_finance(timesheet_id=logs[0].id)
+        assert result["success"] and result["created"] and p.actual_cost==10
 
     def test_timesheet_without_project_cannot_be_synced_to_finance(self):
         """
@@ -627,52 +532,15 @@ class TestTimesheetLockProtection:
         draft_ts = MagicMock(status="DRAFT", is_locked=False, sync_status="PENDING")
         assert check_timesheet_editable(draft_ts) is True
 
-    def test_concurrent_sync_idempotency(self):
-        """
-        并发场景：同一工时记录被并发同步2次，应保持幂等性（不创建重复财务记录）。
-
-        TimesheetSyncService._create_financial_cost_from_timesheet 在记录存在时走 update 分支。
-        """
-        from datetime import date
-
-        from app.services.timesheet.timesheet_sync_service import TimesheetSyncService
-
-        db = MagicMock()
-        service = TimesheetSyncService(db)
-
-        ts = MagicMock()
-        ts.id = 100
-        ts.project_id = 1
-        ts.project_code = "PRJ001"
-        ts.project_name = "Project A"
-        ts.work_date = date(2026, 2, 17)
-        ts.hours = Decimal("8.0")
-        ts.user_id = 1
-        ts.user_name = "Bob"
-        ts.work_content = "Review"
-        ts.approver_id = 2
-        ts.approve_time = None
-
-        # 模拟已存在的财务记录（并发第二次请求时）
-        existing_cost = MagicMock()
-        existing_cost.id = 999
-
-        with patch("app.services.timesheet.timesheet_sync_service.HourlyRateService") as mock_hr:
-            mock_hr.get_user_hourly_rate.return_value = Decimal("100.0")
-
-            # 第一次：记录不存在 → create
-            db.query.return_value.filter.return_value.first.return_value = None
-            with patch("app.services.timesheet.timesheet_sync_service.save_obj"):
-                result1 = service._create_financial_cost_from_timesheet(ts)
-
-            # 第二次（并发/重试）：记录已存在 → update（幂等）
-            db.query.return_value.filter.return_value.first.return_value = existing_cost
-            result2 = service._create_financial_cost_from_timesheet(ts)
-
-        assert result1.get("created") is True
-        assert result2.get("updated") is True
-        assert result1.get("success") is True
-        assert result2.get("success") is True
+    def test_concurrent_sync_idempotency(self,db_session):
+        from app.models.project import ProjectCost
+        from app.models.payroll_cost import CostOrigin
+        service,p,logs=_labor_fixture(db_session,1)
+        first=service._create_financial_cost_from_timesheet(logs[0])
+        second=service._create_financial_cost_from_timesheet(logs[0])
+        assert first["created"] and first["success"] and second["updated"] and second["success"]
+        assert p.actual_cost==10 and db_session.query(ProjectCost).filter_by(project_id=p.id).count()==1
+        assert db_session.query(CostOrigin).filter_by(origin=f"TIME:{logs[0].id}").count()==1
 
 
 # =========================================================

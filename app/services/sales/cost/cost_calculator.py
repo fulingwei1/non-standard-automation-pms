@@ -169,9 +169,7 @@ class CostCalculator:
         result = (
             self.db.query(func.avg(PresaleCostHistory.variance_rate))
             .filter(
-                PresaleCostHistory.project_features.contains(
-                    f'"project_type": "{project_type}"'
-                )
+                PresaleCostHistory.project_features["project_type"].as_string()==project_type
             )
             .scalar()
         )

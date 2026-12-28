@@ -18,6 +18,7 @@ from app.api.v1.endpoints.approval_submit_guard import reject_all_failed_submit
 from app.common.pagination import PaginationParams, get_pagination_query
 from app.core import security
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent, require_independent_tasks
 from app.schemas.common import ResponseModel
 from app.services.contract_approval import ContractApprovalService
 
@@ -145,6 +146,7 @@ def perform_approval_action(
 
     对单个合同进行审批通过或驳回。
     """
+    require_independent_tasks(db, [request.task_id])
     service = ContractApprovalService(db)
 
     try:
@@ -191,6 +193,7 @@ def perform_batch_approval(
 
     对多个合同进行批量审批通过或驳回。
     """
+    require_independent_tasks(db, request.task_ids)
     service = ContractApprovalService(db)
     results, errors = service.batch_approve_or_reject(
         task_ids=request.task_ids,
@@ -262,6 +265,7 @@ def withdraw_approval(
 
     撤回正在审批中的合同。
     """
+    require_independent(db, "CONTRACT", request.contract_id)
     service = ContractApprovalService(db)
 
     try:

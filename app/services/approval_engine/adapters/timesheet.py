@@ -58,6 +58,7 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
             "department_id": timesheet.department_id,
             "department_name": timesheet.department_name,
             "project_id": timesheet.project_id,
+            "rd_project_id":timesheet.rd_project_id,
             "project_code": timesheet.project_code,
             "project_name": timesheet.project_name,
             "task_name": timesheet.task_name,
@@ -65,7 +66,7 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
             "hours": float(timesheet.hours) if timesheet.hours else 0,
             "overtime_type": timesheet.overtime_type,
             "work_content": timesheet.work_content,
-            "is_overtime": timesheet.overtime_type != "NORMAL",
+            "is_overtime": timesheet.overtime_type in ("OVERTIME","WEEKDAY","WEEKEND","HOLIDAY"),
         }
 
     def on_submit(self, entity_id: int, instance: ApprovalInstance) -> None:
@@ -84,8 +85,13 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
 
         timesheet = self.get_entity(entity_id)
         if timesheet:
+            if not getattr(instance,"final_approver_id",None) or instance.final_approver_id==timesheet.user_id:
+                from fastapi import HTTPException
+                raise HTTPException(409,"工时缺少独立审批人")
             timesheet.status = "APPROVED"
             timesheet.approve_time = datetime.now()
+            if getattr(instance, "final_approver_id", None):
+                timesheet.approver_id = instance.final_approver_id
             self.db.flush()
 
     def on_rejected(self, entity_id: int, instance: ApprovalInstance) -> None:

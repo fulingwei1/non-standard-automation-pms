@@ -46,6 +46,15 @@ class ApprovalTimeoutMixin:
         for task in tasks:
             instance = task.instance
             before_status = instance.status
+            if getattr(instance, "entity_type", None) in ("PAYROLL_CLOSE","TIMESHEET"):
+                continue
+            if getattr(instance, "entity_type", None) in ("QUOTE", "CONTRACT"):
+                from app.modules.presale.services.lifecycle.guards import binding
+
+                if binding(self.db, instance.entity_type, instance.entity_id):
+                    # 受控报价和合同仍可提醒，不允许超时策略替代真人核对原单。
+                    if getattr(task.node, "timeout_action", None) != "REMIND":
+                        continue
             action, error = self.executor.handle_timeout(task)
             if error:
                 failed_count += 1

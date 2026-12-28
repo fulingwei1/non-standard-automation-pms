@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.models.sales.presale_ai_cost import PresaleAICostEstimation, PresaleCostHistory
 from app.schemas.sales.presale_ai_cost import (
@@ -59,7 +60,9 @@ class HistoricalAnalyzer:
         # 计算准确率（偏差<15%的比例）
         accurate_count = sum(1 for vr in variance_rates if abs(vr) < Decimal("15"))
         accuracy_rate = (
-            parse_decimal(accurate_count) / parse_decimal(len(variance_rates)) * Decimal("100")
+            parse_decimal(accurate_count)
+            / parse_decimal(len(variance_rates))
+            * Decimal("100")
             if variance_rates
             else Decimal("0")
         )
@@ -75,8 +78,7 @@ class HistoricalAnalyzer:
         )
 
     async def update_actual_cost(
-        self,
-        input_data: UpdateActualCostInput
+        self, input_data: UpdateActualCostInput
     ) -> Dict[str, Any]:
         """
         更新实际成本（用于学习）
@@ -106,13 +108,16 @@ class HistoricalAnalyzer:
 
         # 创建历史记录
         history = PresaleCostHistory(
+            tenant_id=getattr(estimation, "tenant_id", None),
             project_id=input_data.project_id,
             project_name=input_data.project_name,
             estimated_cost=estimation.total_cost,
             actual_cost=input_data.actual_cost,
             variance_rate=variance_rate,
             cost_breakdown=(
-                input_data.actual_breakdown.dict() if input_data.actual_breakdown else None
+                input_data.actual_breakdown.dict()
+                if input_data.actual_breakdown
+                else None
             ),
             variance_analysis={
                 "total_variance": float(variance),
@@ -128,8 +133,12 @@ class HistoricalAnalyzer:
             "history_id": history.id,
             "variance_rate": variance_rate,
             "variance_analysis": history.variance_analysis,
-            "learning_applied": True,
-            "message": "实际成本已记录,模型将从此数据学习",
+            "learning_applied": bool(
+                estimation.total_cost > 0
+                and (estimation.input_parameters or {}).get("project_type")
+            ),
+            "line_model_eligible": False,
+            "message": "已记录历史偏差供原有分类统计使用。进入线体模型前须另行核对项目原单并独立复核。",
         }
 
     def get_historical_variance(self, project_type: str) -> Optional[Decimal]:
@@ -144,8 +153,11 @@ class HistoricalAnalyzer:
         """
         # 查询该类型项目的历史记录的平均方差率
         result = (
-            self.db.query(PresaleCostHistory.variance_rate)
-            .filter(PresaleCostHistory.project_features.contains(project_type))
+            self.db.query(func.avg(PresaleCostHistory.variance_rate))
+            .filter(
+                PresaleCostHistory.project_features["project_type"].as_string()
+                == project_type
+            )
             .scalar()
         )
 

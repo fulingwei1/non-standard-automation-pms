@@ -16,6 +16,14 @@ from app.models.project import Project
 class CostAlertService:
     """成本预警服务"""
 
+    def __init__(self,db:Optional[Session]=None):
+        self.db=db
+
+    def check(self,project_id:int):
+        if self.db is None:raise ValueError("缺少预算查询会话")
+        from app.services.budget_alert_service import BudgetAlertService
+        return BudgetAlertService(self.db).get_budget_status(project_id)
+
     @staticmethod
     def check_budget_execution(
         db: Session,

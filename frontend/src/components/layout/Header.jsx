@@ -149,7 +149,7 @@ export function Header({ sidebarCollapsed = false, user, onLogout }) {
             "text-sm text-slate-400",
             "hover:bg-white/[0.05] hover:border-white/15",
             "transition-all duration-200",
-            "min-w-[280px]",
+            "hidden md:flex md:min-w-[280px]",
           )}
         >
           <Search className="h-4 w-4" />

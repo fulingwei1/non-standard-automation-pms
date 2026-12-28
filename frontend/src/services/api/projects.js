@@ -236,6 +236,11 @@ export const memberApi = {
 };
 
 export const costApi = {
+  report:(pid)=>api.get("/cost-ledger/projects/"+pid+"/report",{responseType:"blob"}),
+  ledger: (params) => api.get("/cost-ledger", {params}),
+  ledgerProjects: (params) => api.get("/cost-ledger/projects",{params}),
+  exportLedger: (params) => api.get("/cost-ledger/export",{params,responseType:"blob"}),
+  split: (pid,cid,data) => api.post(`/projects/${pid}/costs/${cid}/allocate`,data),
   // 项目成本管理 - 使用项目中心路由
   list: (projectId, params) =>
     api.get(`/projects/${projectId}/costs/`, { params }),

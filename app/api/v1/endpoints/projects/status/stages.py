@@ -174,8 +174,8 @@ def advance_project_stage(
         old_status,
         new_status,
         project.health,
-        log_reason,
-        current_user.id,
+        reason=log_reason,
+        changed_by=current_user.id,
     )
 
     create_installation_dispatch_orders(db, project, advance_request.target_stage, old_stage)

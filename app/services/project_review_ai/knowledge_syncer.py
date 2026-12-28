@@ -45,7 +45,8 @@ class ProjectKnowledgeSyncer:
         # 3. 创建或更新知识库记录
         existing_case = (
             self.db.query(PresaleKnowledgeCase)
-            .filter(PresaleKnowledgeCase.case_name == case_data["case_name"])
+            .filter(PresaleKnowledgeCase.case_name == case_data["case_name"],
+                    PresaleKnowledgeCase.is_public.is_(True))
             .first()
         )
 
@@ -298,6 +299,8 @@ class ProjectKnowledgeSyncer:
 
         if not case:
             raise ValueError(f"知识库案例 {case_id} 不存在")
+        if not case.is_public:
+            raise ValueError("不能用通用同步修改私有案例，请从原项目申请复核")
 
         # 分类整理经验
         success_lessons = [l for l in lessons if l.lesson_type == "SUCCESS"]
@@ -344,7 +347,8 @@ class ProjectKnowledgeSyncer:
         case_name = f"{review.project_code} - {review.project.name if review.project else ''}"
         case = (
             self.db.query(PresaleKnowledgeCase)
-            .filter(PresaleKnowledgeCase.case_name == case_name)
+            .filter(PresaleKnowledgeCase.case_name == case_name,
+                    PresaleKnowledgeCase.is_public.is_(True))
             .first()
         )
 

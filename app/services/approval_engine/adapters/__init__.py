@@ -77,6 +77,10 @@ def get_adapter(entity_type: str, db):
     Raises:
         ValueError: 如果entity_type不支持
     """
+    if entity_type == "PAYROLL_CLOSE":
+        from app.services.payroll_cost.approval import LaborAdapter
+
+        return LaborAdapter(db)
     adapter_class = ADAPTER_REGISTRY.get(entity_type)
     if not adapter_class:
         raise ValueError(f"不支持的业务类型: {entity_type}")

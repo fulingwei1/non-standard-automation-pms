@@ -14,6 +14,8 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.services.cost.controls import visible
+from app.api.v1.endpoints.cost_ledger import authorize
 from app.core import security
 from app.models.material import BomHeader
 from app.models.production.work_order import WorkOrder
@@ -32,7 +34,7 @@ from app.services.data_scope.data_scope_service import DataScopeService
 router = APIRouter()
 
 
-AUTO_SOURCE_TYPES = ("PURCHASE_ORDER", "BOM_COST", "WORK_ORDER", "LABOR_COST")
+AUTO_SOURCE_TYPES = ("PURCHASE_ORDER", "BOM_COST", "WORK_ORDER", "LABOR_COST", "PAYROLL", "PAYROLL_REV")
 
 # 按项目归集明细数据权限配置（PERM-17）
 # by-project 按项目逐行输出汇总数据，可直接对 Project 本身应用数据权限：
@@ -75,8 +77,11 @@ def run_cost_collection(
     4. 扫描已审批工时→归集为labor成本
     5. 已归集来源做更新，不重复插入
     """
+    from app.services.cost.controls import require_project
+    if project_id:
+        require_project(db,current_user,project_id)
     result = CostCollectionService.collect_project_costs(
-        db, project_id=project_id, created_by=current_user.id
+        db, project_id=project_id, created_by=current_user.id,project_scope=visible(db,current_user).with_entities(Project.id)
     )
     db.commit()
     return result
@@ -89,11 +94,13 @@ def get_collection_status(
     current_user: User = Depends(deps.get_current_active_user),
 ) -> Any:
     """查看各来源的归集状态。"""
+    authorize(db,current_user)
+    scope=visible(db,current_user).with_entities(Project.id)
     po_ids = [
         row[0]
         for row in db.query(PurchaseOrder.id)
         .filter(
-            PurchaseOrder.project_id.isnot(None),
+            PurchaseOrder.project_id.in_(scope),
             PurchaseOrder.status.in_(
                 CostCollectionService.PURCHASE_COLLECTIBLE_STATUSES
             ),
@@ -104,14 +111,14 @@ def get_collection_status(
     bom_ids = [
         row[0]
         for row in db.query(BomHeader.id)
-        .filter(BomHeader.project_id.isnot(None), BomHeader.status == "RELEASED")
+        .filter(BomHeader.project_id.in_(scope), BomHeader.status == "RELEASED")
         .all()
     ]
     work_order_ids = [
         row[0]
         for row in db.query(WorkOrder.id)
         .filter(
-            WorkOrder.project_id.isnot(None),
+            WorkOrder.project_id.in_(scope),
             WorkOrder.status.in_(CostCollectionService.WORK_ORDER_COLLECTIBLE_STATUSES),
         )
         .all()
@@ -121,7 +128,8 @@ def get_collection_status(
         (project_id, user_id)
         for project_id, user_id in db.query(Timesheet.project_id, Timesheet.user_id)
         .filter(
-            Timesheet.project_id.isnot(None),
+            Timesheet.project_id.in_(scope),
+            Timesheet.rd_project_id.is_(None),
             Timesheet.status.in_(CostCollectionService.TIMESHEET_COLLECTIBLE_STATUSES),
         )
         .distinct()
@@ -132,14 +140,14 @@ def get_collection_status(
         for project_id, user_id in db.query(
             ProjectCost.project_id, ProjectCost.source_id
         )
-        .filter(_source_type_expr() == "LABOR_COST")
+        .filter(_source_type_expr() == "LABOR_COST",ProjectCost.project_id.in_(scope),actual_project_cost_filter())
         .all()
     }
 
     recent_rows = (
         db.query(ProjectCost, Project.project_name)
         .join(Project, ProjectCost.project_id == Project.id)
-        .filter(_source_type_expr().in_(AUTO_SOURCE_TYPES))
+        .filter(_source_type_expr().in_(AUTO_SOURCE_TYPES),ProjectCost.project_id.in_(scope),actual_project_cost_filter())
         .order_by(ProjectCost.created_at.desc())
         .limit(10)
         .all()
@@ -148,7 +156,7 @@ def get_collection_status(
     recent = [
         {
             "source_type": cost.source_type,
-            "source_no": cost.source_no,
+            "source_no":None if cost.source_type=="LABOR_COST" else cost.source_no,
             "amount": float(cost.amount or 0),
             "cost_type": cost.cost_type,
             "project_name": project_name,
@@ -194,6 +202,7 @@ def get_collection_by_project(
     current_user: User = Depends(deps.get_current_active_user),
 ) -> Any:
     """按项目汇总已归集的成本和来源。"""
+    if getattr(current_user,"tenant_id",None):authorize(db,current_user)
     source_type = _source_type_expr()
     cost_basis = actual_cost_basis_expr()
     actual_total_cost = func.coalesce(
@@ -235,18 +244,18 @@ def get_collection_by_project(
             ).label("bom_cost"),
             func.coalesce(
                 func.sum(
-                    case((source_type == "WORK_ORDER", ProjectCost.amount), else_=0)
+                    case(((source_type == "WORK_ORDER") & actual_project_cost_filter(), ProjectCost.amount), else_=0)
                 ),
                 0,
             ).label("wo_cost"),
             func.coalesce(
                 func.sum(
-                    case((source_type == "LABOR_COST", ProjectCost.amount), else_=0)
+                    case((source_type.in_(["LABOR_COST","PAYROLL","PAYROLL_REV"]) & actual_project_cost_filter(), ProjectCost.amount), else_=0)
                 ),
                 0,
             ).label("timesheet_cost"),
             func.coalesce(
-                func.sum(case((manual_condition, ProjectCost.amount), else_=0)),
+                func.sum(case((manual_condition & actual_project_cost_filter(), ProjectCost.amount), else_=0)),
                 0,
             ).label("manual_cost"),
         )

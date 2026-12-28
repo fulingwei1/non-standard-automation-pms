@@ -27,13 +27,15 @@ def calculate_project_labor_cost(
     project_id: int,
     start_date: Optional[str] = Query(None, description="开始日期（YYYY-MM-DD，可选）"),
     end_date: Optional[str] = Query(None, description="结束日期（YYYY-MM-DD，可选）"),
-    recalculate: bool = Query(False, description="是否重新计算（删除现有记录重新计算）"),
-    current_user: User = Depends(security.require_permission("cost:read")),
+    recalculate: bool = Query(False, description="是否重算并核对有效来源"),
+    current_user: User = Depends(security.require_permission("cost:manage")),
 ) -> Any:
     """
     计算项目人工成本
     从已审批的工时记录自动计算项目人工成本
     """
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
     from app.services.cost.labor_cost_service import LaborCostService
 
     start = None
@@ -56,5 +58,5 @@ def calculate_project_labor_cost(
             db, project_id, start, end, recalculate
         )
         return ResponseModel(code=200, message=result.get("message", "计算完成"), data=result)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"计算失败：{str(e)}")
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e

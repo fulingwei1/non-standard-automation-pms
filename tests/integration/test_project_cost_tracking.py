@@ -39,9 +39,13 @@ class TestProjectCostTracking:
         assert response.status_code == 200
 
     def test_cost_tracking(self, client: TestClient, db: Session, auth_headers, test_employee):
-        cost_data = {"project_id": 1, "cost_category": "人工", "amount": 100000.00}
-        response = client.post("/api/v1/finance/cost-records", json=cost_data, headers=auth_headers)
-        assert response.status_code in [200, 201]
+        from tests.integration.test_cost_accounting_flow import _create_project
+        project_id=_create_project(client,auth_headers,test_employee,"项目成本记录",500000)
+        cost_data={"project_id":project_id,"cost_type":"EXPENSE","cost_category":"费用","amount":"100000.00","cost_date":str(date.today())}
+        url=f"/api/v1/projects/{project_id}/costs/"
+        response=client.post(url,json=cost_data,headers=auth_headers)
+        assert response.status_code==201
+        assert float(client.get(url+"summary",headers=auth_headers).json()["data"]["total_cost"])==100000.0
 
     def test_cost_variance_analysis(
         self, client: TestClient, db: Session, auth_headers, test_employee

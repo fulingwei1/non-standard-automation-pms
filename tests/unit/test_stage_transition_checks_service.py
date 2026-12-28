@@ -143,13 +143,13 @@ class TestCheckS8ToS9Transition:
         """测试终验收未通过"""
         from app.services.stage_transition_checks import check_s8_to_s9_transition
 
-        project = MagicMock()
+        project = MagicMock(contract_amount=100000, stage="S8")
         project.id = 99999
 
         can_advance, target, missing = check_s8_to_s9_transition(db_session, project)
 
         assert can_advance is False
-        assert "终验收未通过" in missing[0]
+        assert "终验收未完成" in missing[0]
 
     def test_no_payment_plan(self, db_session):
         """测试无收款计划"""
@@ -167,7 +167,7 @@ class TestCheckS8ToS9Transition:
         db_session.add(order)
         db_session.flush()
 
-        project = MagicMock()
+        project = MagicMock(contract_amount=100000, stage="S8")
         project.id = 1
 
         can_advance, target, missing = check_s8_to_s9_transition(db_session, project)

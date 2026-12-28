@@ -13,6 +13,7 @@ from app.api.deps import get_db
 from app.core import security
 from app.models.approval import ApprovalInstance, ApprovalTask
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.sales.contract_enhanced import (
     ContractApprovalUpdate,
     ContractAttachmentCreate,
@@ -142,6 +143,7 @@ def update_contract(
     current_user: User = Depends(security.require_permission("contract:update")),
 ):
     """更新合同"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         contract = ContractEnhancedService.update_contract(
             db, contract_id, contract_data, operator_id=current_user.id
@@ -160,6 +162,7 @@ def delete_contract(
     current_user: User = Depends(security.require_permission("contract:delete")),
 ):
     """删除合同"""
+    require_independent(db, "CONTRACT", contract_id)
     try:
         success = ContractEnhancedService.delete_contract(
             db, contract_id, operator_id=current_user.id
@@ -403,6 +406,7 @@ def mark_contract_as_signed(
     current_user: User = Depends(security.require_permission("contract:sign")),
 ):
     """标记为已签署"""
+    require_independent(db, "CONTRACT", contract_id)
     try:
         contract = ContractEnhancedService.mark_as_signed(db, contract_id)
         return contract
@@ -418,6 +422,7 @@ def mark_contract_as_executing(
     current_user: User = Depends(security.require_permission("contract:update")),
 ):
     """标记为执行中"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         contract = ContractEnhancedService.mark_as_executing(db, contract_id)
         return contract
@@ -433,6 +438,7 @@ def mark_contract_as_completed(
     current_user: User = Depends(security.require_permission("contract:update")),
 ):
     """标记为已完成"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         contract = ContractEnhancedService.mark_as_completed(db, contract_id)
         return contract
@@ -448,6 +454,7 @@ def void_contract(
     current_user: User = Depends(security.require_permission("contract:delete")),
 ):
     """作废合同"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         reason = change_data.comment if change_data else None
         contract = ContractEnhancedService.void_contract(db, contract_id, reason)

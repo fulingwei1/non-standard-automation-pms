@@ -165,6 +165,7 @@ def create_ticket(
 
     # 创建工单基本信息
     ticket = PresaleSupportTicket(
+        tenant_id=current_user.tenant_id,
         ticket_no=generate_ticket_no(db),
         title=ticket_in.title,
         ticket_type=ticket_in.ticket_type,

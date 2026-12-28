@@ -59,6 +59,18 @@ class ApprovalSubmitMixin:
         Returns:
             创建的审批实例
         """
+        if (entity_type == "PAYROLL_CLOSE" or str(template_code).startswith("LABOR_CLOSE_")) and (
+            entity_type != "PAYROLL_CLOSE"
+            or getattr(getattr(self, "labor_run", None), "id", None) != entity_id
+            or not entity_id
+        ):
+            raise ValueError("请在人工核算页发起月结或冲销")
+        if entity_type in {"QUOTE", "CONTRACT"}:
+            from app.modules.presale.services.lifecycle.guards import binding
+
+            bound = binding(self.db, entity_type, entity_id)
+            if bound and bound.id != getattr(getattr(self, "flow_record", None), "id", None):
+                raise ValueError("该单据由售前工单控制，请在原工单提交审批")
         # 1. 获取模板
         template = (
             self.db.query(ApprovalTemplate)
@@ -110,7 +122,20 @@ class ApprovalSubmitMixin:
             # 合并到form_data供条件路由使用
             context["form_data"] = {**form_data, "entity": entity_data}
 
-        # 5. 选择审批流程
+        # 5. 选择审批流程。模板头可以共享，办理节点不能跨租户。
+        if entity_type=="TIMESHEET" or template_code=="TIMESHEET_APPROVAL":
+            from app.models.timesheet import Timesheet
+            from app.services.payroll_cost.locking import ensure_open
+            entry=self.db.query(Timesheet).filter_by(id=entity_id,tenant_id=initiator.tenant_id,user_id=initiator.id).with_for_update().first()
+            if template_code!="TIMESHEET_APPROVAL" or template.entity_type!=entity_type or not initiator.tenant_id or not entry or template.tenant_id not in (None,initiator.tenant_id) or not template.is_published:
+                raise ValueError("仅可使用本公司有效流程提交本人工时")
+            ensure_open(self.db,initiator.tenant_id,entry.work_date)
+            if entry.status not in ("DRAFT","REJECTED") or self.db.query(ApprovalInstance.id).filter_by(entity_type="TIMESHEET",entity_id=entity_id,status="PENDING").first():
+                raise ValueError("工时已送审，请勿重复提交")
+        if template_code in ("SALES_QUOTE_APPROVAL","SALES_CONTRACT_APPROVAL","TIMESHEET_APPROVAL","LABOR_CLOSE_"+str(initiator.tenant_id)):
+            self.router.sales_tenant_id = initiator.tenant_id
+        else:
+            self.router.sales_tenant_id = None
         flow = self.router.select_flow(template.id, context)
         if not flow:
             raise ValueError(f"未找到适用的审批流程: {template_code}")
@@ -147,6 +172,7 @@ class ApprovalSubmitMixin:
             summary=summary,
             submitted_at=datetime.now(),
         )
+        if entity_type=="TIMESHEET":instance.tenant_id=initiator.tenant_id
         self.db.add(instance)
         self.db.flush()
 
@@ -169,6 +195,7 @@ class ApprovalSubmitMixin:
             instance.current_node_id = first_node.id
             self._create_node_tasks(instance, first_node, context)
 
+        if entity_type=="TIMESHEET" and not first_node:raise ValueError("当前公司没有可办理的工时审批节点")
         # 11. 处理抄送
         if cc_user_ids:
             self.executor.create_cc_records(
@@ -192,6 +219,8 @@ class ApprovalSubmitMixin:
         title: Optional[str] = None,
     ) -> ApprovalInstance:
         """保存审批草稿"""
+        if entity_type=="PAYROLL_CLOSE" or str(template_code).startswith("LABOR_CLOSE_"):
+            raise ValueError("薪酬版本仅允许在人工月结保存")
         template = (
             self.db.query(ApprovalTemplate)
             .filter(

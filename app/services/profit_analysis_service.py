@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.budget import ProjectBudget, ProjectBudgetItem
 from app.models.project.core import Project
 from app.models.project.financial import FinancialProjectCost, ProjectCost
@@ -150,7 +151,7 @@ class ProfitAnalysisService:
             self.db.query(
                 FinancialProjectCost.project_id, func.sum(FinancialProjectCost.amount)
             )
-            .filter(FinancialProjectCost.project_id.in_(pid_set))
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id.in_(pid_set))
             .group_by(FinancialProjectCost.project_id)
             .all()
         )
@@ -641,7 +642,7 @@ class ProfitAnalysisService:
         # financial_project_costs 表
         r2 = (
             self.db.query(func.sum(FinancialProjectCost.amount))
-            .filter(FinancialProjectCost.project_id == project_id)
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
             .scalar()
         )
         return float(r1 or 0) + float(r2 or 0)
@@ -664,7 +665,7 @@ class ProfitAnalysisService:
                 FinancialProjectCost.cost_type,
                 func.sum(FinancialProjectCost.amount).label("total"),
             )
-            .filter(FinancialProjectCost.project_id == project_id)
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
             .group_by(FinancialProjectCost.cost_type)
             .all()
         )

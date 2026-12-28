@@ -31,9 +31,12 @@ class TestProjectDataFlowService:
     def service(self, mock_db_session):
         """创建项目数据流通服务实例"""
         from app.services.project_data_flow_service import ProjectDataFlowService
+
         return ProjectDataFlowService(mock_db_session)
 
-    def test_create_work_orders_from_wbs_project_not_found(self, service, mock_db_session):
+    def test_create_work_orders_from_wbs_project_not_found(
+        self, service, mock_db_session
+    ):
         """测试项目不存在时返回错误"""
         mock_query = MagicMock()
         mock_query.filter.return_value.first.return_value = None
@@ -99,218 +102,174 @@ class TestProjectDataFlowService:
         assert work_order.plan_end_date == date(2026, 6, 12)
         assert "source_task_id" not in work_order.__dict__
 
-    def test_transfer_to_after_sales_success(self, service, mock_db_session):
-        """测试项目验收后成功转入售后服务"""
-        from app.models.after_sales import AfterSalesMaintenance
-        from app.models.project import Project
-
-        project = SimpleNamespace(
-            id=1,
-            customer_id=100,
-            warranty_start_date=date(2026, 8, 1),
-            actual_end_date=None,
-            planned_end_date=None,
+    @pytest.fixture
+    def flow(self):
+        """用独立内存表核验查询条件、单据关联和重复执行。"""
+        from sqlalchemy import create_engine
+        from app.models.base import Base
+        from app.models.acceptance import AcceptanceOrder
+        from app.models.after_sales import AfterSalesMaintenance, AfterSalesWarranty
+        from app.models.inventory_tracking import MaterialStock
+        from app.models.material import BomHeader, BomItem
+        from app.models.project import Machine, Project
+        from app.models.purchase import (
+            PurchaseOrder,
+            PurchaseOrderItem,
+            PurchaseRequest,
+            PurchaseRequestItem,
         )
+        from app.services.project_data_flow_service import ProjectDataFlowService
 
-        def query(model):
-            query_mock = MagicMock()
-            if model is Project:
-                query_mock.filter.return_value.first.return_value = project
-            elif model is AfterSalesMaintenance:
-                query_mock.filter.return_value.all.return_value = []
-            else:
-                raise AssertionError(f"unexpected model queried: {model}")
-            return query_mock
+        engine = create_engine("sqlite://")
+        tables = [
+            model.__table__
+            for model in (
+                Project,
+                Machine,
+                AcceptanceOrder,
+                AfterSalesMaintenance,
+                AfterSalesWarranty,
+                MaterialStock,
+                BomHeader,
+                BomItem,
+                PurchaseOrder,
+                PurchaseOrderItem,
+                PurchaseRequest,
+                PurchaseRequestItem,
+            )
+        ]
+        Base.metadata.create_all(engine, tables=tables)
+        with Session(engine) as db:
+            db.add(
+                Project(
+                    id=42,
+                    project_code="PJ42",
+                    project_name="移交测试",
+                    customer_id=100,
+                    stage="S9",
+                    status="ST30",
+                    warranty_start_date=date(2026, 8, 1),
+                    actual_end_date=date(2026, 7, 20),
+                )
+            )
+            db.add(
+                AcceptanceOrder(
+                    project_id=42,
+                    order_no="F-42",
+                    acceptance_type="FINAL",
+                    status="COMPLETED",
+                    overall_result="PASSED",
+                )
+            )
+            db.commit()
+            yield ProjectDataFlowService(db)
+        engine.dispose()
 
-        mock_db_session.query.side_effect = query
-
-        # 执行测试
-        result = service.transfer_to_after_sales(project_id=1)
-
-        # 验证结果
-        assert result["project_id"] == 1
+    def test_transfer_to_after_sales_success(self, flow):
+        result = flow.transfer_to_after_sales(42)
+        assert result["project_id"] == 42
+        assert result["warranty_created"] is True
         assert result["maintenance_created"] == 4
-        assert len(result["maintenance_records"]) == 4
-        assert "1 个月保养" in result["maintenance_records"]
-        assert "3 个月保养" in result["maintenance_records"]
-        assert "6 个月保养" in result["maintenance_records"]
-        assert "12 个月保养" in result["maintenance_records"]
-        # 验证添加了4条保养记录
-        assert mock_db_session.add.call_count == 4
+        assert result["maintenance_records"] == [f"{n} 个月保养" for n in (1, 3, 6, 12)]
 
-    def test_transfer_to_after_sales_project_not_found(self, service, mock_db_session):
-        """测试项目不存在时返回错误"""
-        mock_query = MagicMock()
-        mock_query.filter.return_value.first.return_value = None
-        mock_db_session.query.return_value = mock_query
-
-        # 执行测试
-        result = service.transfer_to_after_sales(project_id=999)
-
-        # 验证结果
-        assert "error" in result
-        assert result["error"] == "项目不存在"
+    def test_transfer_to_after_sales_project_not_found(self, flow):
+        assert flow.transfer_to_after_sales(999) == {"error": "项目不存在"}
 
     def test_transfer_to_after_sales_schedules_regular_maintenance_from_warranty_start(
-        self, service, mock_db_session
+        self, flow
     ):
-        """转售后时按质保开始日期生成定期保养计划日期"""
         from app.models.after_sales import AfterSalesMaintenance
-        from app.models.project import Project
 
-        project = SimpleNamespace(
-            id=42,
-            customer_id=100,
-            warranty_start_date=date(2026, 8, 1),
-            actual_end_date=date(2026, 7, 20),
-            planned_end_date=date(2026, 7, 25),
-        )
-        added = []
-
-        def query(model):
-            query_mock = MagicMock()
-            if model is Project:
-                query_mock.filter.return_value.first.return_value = project
-            elif model is AfterSalesMaintenance:
-                query_mock.filter.return_value.all.return_value = []
-            else:
-                raise AssertionError(f"unexpected model queried: {model}")
-            return query_mock
-
-        mock_db_session.query.side_effect = query
-        mock_db_session.add.side_effect = added.append
-
-        result = service.transfer_to_after_sales(project_id=42)
-
-        assert result["project_id"] == 42
-        assert result["maintenance_created"] == 4
+        result = flow.transfer_to_after_sales(42)
         assert result["skipped_existing"] == 0
-        assert [item.scheduled_date for item in added] == [
+        rows = (
+            flow.db.query(AfterSalesMaintenance)
+            .order_by(AfterSalesMaintenance.scheduled_date)
+            .all()
+        )
+        assert [item.scheduled_date for item in rows] == [
             date(2026, 9, 1),
             date(2026, 11, 1),
             date(2027, 2, 1),
             date(2027, 8, 1),
         ]
-        assert all(item.project_id == 42 for item in added)
-        assert all(item.customer_id == 100 for item in added)
-        assert all(item.maintenance_type == "REGULAR" for item in added)
+        assert all(item.project_id == 42 and item.customer_id == 100 for item in rows)
+        assert all(item.maintenance_type == "REGULAR" for item in rows)
 
-    def test_transfer_to_after_sales_does_not_duplicate_regular_maintenance(
-        self, service, mock_db_session
-    ):
-        """已有定期保养计划时不重复创建"""
+    def test_transfer_to_after_sales_does_not_duplicate_regular_maintenance(self, flow):
         from app.models.after_sales import AfterSalesMaintenance
-        from app.models.project import Project
 
-        project = SimpleNamespace(
-            id=42,
-            customer_id=100,
-            warranty_start_date=date(2026, 8, 1),
-            actual_end_date=None,
-            planned_end_date=None,
+        first = flow.transfer_to_after_sales(42)
+        result = flow.transfer_to_after_sales(42)
+        assert result["warranty_id"] == first["warranty_id"]
+        assert result["maintenance_created"] == 0
+        assert result["maintenance_records"] == []
+        assert result["skipped_existing"] == 4
+        assert flow.db.query(AfterSalesMaintenance).count() == 4
+
+    def test_create_purchase_requests_from_bom_no_bom(self, flow):
+        assert (
+            "无已发布的有效 BOM" in flow.create_purchase_requests_from_bom(42)["error"]
         )
-        existing = [
-            SimpleNamespace(maintenance_content="交付后 1 个月定期保养"),
-            SimpleNamespace(maintenance_content="交付后 3 个月定期保养"),
-            SimpleNamespace(maintenance_content="交付后 6 个月定期保养"),
-            SimpleNamespace(maintenance_content="交付后 12 个月定期保养（质保期内）"),
-        ]
 
-        def query(model):
-            query_mock = MagicMock()
-            if model is Project:
-                query_mock.filter.return_value.first.return_value = project
-            elif model is AfterSalesMaintenance:
-                query_mock.filter.return_value.all.return_value = existing
-            else:
-                raise AssertionError(f"unexpected model queried: {model}")
-            return query_mock
-
-        mock_db_session.query.side_effect = query
-
-        result = service.transfer_to_after_sales(project_id=42)
-
-        assert result == {
-            "project_id": 42,
-            "maintenance_created": 0,
-            "maintenance_records": [],
-            "skipped_existing": 4,
-        }
-        mock_db_session.add.assert_not_called()
-        mock_db_session.commit.assert_not_called()
-
-    def test_create_purchase_requests_from_bom_no_bom(self, service, mock_db_session):
-        """测试项目无BOM时返回错误"""
-        mock_query = MagicMock()
-        mock_query.filter.return_value.all.return_value = []
-        mock_db_session.query.return_value = mock_query
-
-        # 执行测试
-        result = service.create_purchase_requests_from_bom(project_id=1)
-
-        # 验证结果
-        assert "error" in result
-        assert result["error"] == "项目无 BOM 数据"
-
-    def test_create_purchase_requests_from_bom_writes_required_item_fields(
-        self, service, mock_db_session
-    ):
-        """从 BOM 生成采购申请时写入真实采购明细必填字段"""
+    @pytest.fixture
+    def stocked_bom(self, flow):
         from app.models.inventory_tracking import MaterialStock
         from app.models.material import BomHeader, BomItem
+
+        flow.db.add(
+            BomHeader(
+                id=501,
+                project_id=42,
+                bom_no="BOM-501",
+                bom_name="测试",
+                status="RELEASED",
+                is_latest=True,
+            )
+        )
+        flow.db.add(
+            BomItem(
+                id=9001,
+                bom_id=501,
+                item_no=1,
+                material_id=1001,
+                material_code="M-001",
+                material_name="伺服电机",
+                specification="750W",
+                unit="台",
+                quantity=5,
+                unit_price=1200,
+                required_date=date(2026, 6, 20),
+            )
+        )
+        flow.db.add(
+            MaterialStock(
+                tenant_id=1,
+                material_id=1001,
+                material_code="M-001",
+                material_name="伺服电机",
+                location="测试库",
+                quantity=2,
+                available_quantity=2,
+            )
+        )
+        flow.db.commit()
+        return flow
+
+    def test_create_purchase_requests_from_bom_writes_required_item_fields(
+        self, stocked_bom
+    ):
         from app.models.purchase import PurchaseRequest, PurchaseRequestItem
 
-        bom = SimpleNamespace(id=501)
-        bom_item = SimpleNamespace(
-            id=9001,
-            material_id=1001,
-            material_code="M-001",
-            material_name="伺服电机",
-            specification="750W",
-            unit="台",
-            quantity=Decimal("5"),
-            unit_price=Decimal("1200"),
-            required_date=date(2026, 6, 20),
-        )
-        added = []
-
-        def query(model):
-            query_mock = MagicMock()
-            if model is BomHeader:
-                query_mock.filter.return_value.all.return_value = [bom]
-            elif model is PurchaseRequest:
-                query_mock.filter.return_value.first.return_value = None
-            elif model is BomItem:
-                query_mock.filter.return_value.all.return_value = [bom_item]
-            elif model is MaterialStock or "coalesce" in str(model):
-                query_mock.filter.return_value.scalar.return_value = Decimal("2")
-            else:
-                raise AssertionError(f"unexpected model queried: {model}")
-            return query_mock
-
-        def flush():
-            for item in added:
-                if isinstance(item, PurchaseRequest):
-                    item.id = 700
-
-        mock_db_session.query.side_effect = query
-        mock_db_session.add.side_effect = added.append
-        mock_db_session.flush.side_effect = flush
-
-        result = service.create_purchase_requests_from_bom(project_id=42)
-
-        assert result["project_id"] == 42
-        assert result["request_id"] == 700
-        assert result["total_materials"] == 1
-        assert result["items_with_net_demand"] == 1
-
-        request = next(item for item in added if isinstance(item, PurchaseRequest))
-        assert request.project_id == 42
+        flow = stocked_bom
+        result = flow.create_purchase_requests_from_bom(42)
+        request = flow.db.query(PurchaseRequest).one()
+        request_item = flow.db.query(PurchaseRequestItem).one()
+        assert result["project_id"] == request.project_id == 42
+        assert result["request_id"] == request.id == request_item.request_id
+        assert result["total_materials"] == result["items_with_net_demand"] == 1
         assert request.source_type == "BOM"
         assert request.source_id == 501
-
-        request_item = next(item for item in added if isinstance(item, PurchaseRequestItem))
-        assert request_item.request_id == 700
         assert request_item.bom_item_id == 9001
         assert request_item.material_id == 1001
         assert request_item.material_code == "M-001"
@@ -319,50 +278,26 @@ class TestProjectDataFlowService:
         assert request_item.unit == "台"
         assert request_item.quantity == Decimal("3")
         assert request_item.unit_price == Decimal("1200")
-        assert request_item.amount == Decimal("3600")
+        assert request_item.amount == request.total_amount == Decimal("3600")
         assert request_item.required_date == date(2026, 6, 20)
 
     def test_create_purchase_requests_from_bom_returns_existing_request(
-        self, service, mock_db_session
+        self, stocked_bom
     ):
-        """同一项目同一 BOM 已生成采购申请时不重复创建"""
-        from app.models.material import BomHeader
         from app.models.purchase import PurchaseRequest
 
-        bom = SimpleNamespace(id=501)
-        existing_request = SimpleNamespace(
-            id=700,
-            request_no="PR-20260701-61",
-            project_id=61,
-            source_type="BOM",
-            source_id=501,
-        )
-
-        def query(model):
-            query_mock = MagicMock()
-            if model is BomHeader:
-                query_mock.filter.return_value.all.return_value = [bom]
-            elif model is PurchaseRequest:
-                query_mock.filter.return_value.first.return_value = existing_request
-            else:
-                raise AssertionError(f"unexpected model queried: {model}")
-            return query_mock
-
-        mock_db_session.query.side_effect = query
-
-        result = service.create_purchase_requests_from_bom(project_id=61)
-
+        flow = stocked_bom
+        first = flow.create_purchase_requests_from_bom(42)
+        result = flow.create_purchase_requests_from_bom(42)
         assert result == {
-            "project_id": 61,
-            "request_no": "PR-20260701-61",
-            "request_id": 700,
+            "project_id": 42,
+            "request_no": first["request_no"],
+            "request_id": first["request_id"],
             "total_materials": 0,
             "items_with_net_demand": 0,
             "skipped_existing": True,
         }
-        mock_db_session.add.assert_not_called()
-        mock_db_session.flush.assert_not_called()
-        mock_db_session.commit.assert_not_called()
+        assert flow.db.query(PurchaseRequest).count() == 1
 
     def test_create_delivery_schedule_project_not_found(self, service, mock_db_session):
         """测试项目不存在时返回错误"""
@@ -371,7 +306,9 @@ class TestProjectDataFlowService:
         mock_db_session.query.return_value = mock_query
 
         # 执行测试
-        result = service.create_delivery_schedule_from_project(project_id=999, initiator_id=100)
+        result = service.create_delivery_schedule_from_project(
+            project_id=999, initiator_id=100
+        )
 
         # 验证结果
         assert "error" in result
@@ -382,7 +319,10 @@ class TestProjectDataFlowService:
     ):
         """从当前项目里程碑模型生成交付排产计划和任务"""
         from app.models.project import Project, ProjectMilestone
-        from app.models.project_delivery import ProjectDeliverySchedule, ProjectDeliveryTask
+        from app.models.project_delivery import (
+            ProjectDeliverySchedule,
+            ProjectDeliveryTask,
+        )
 
         project = SimpleNamespace(id=42, project_name="包装线项目")
         milestone = SimpleNamespace(
@@ -399,7 +339,9 @@ class TestProjectDataFlowService:
             elif model is ProjectDeliverySchedule:
                 query_mock.filter.return_value.first.return_value = None
             elif model is ProjectMilestone:
-                query_mock.filter.return_value.order_by.return_value.all.return_value = [milestone]
+                query_mock.filter.return_value.order_by.return_value.all.return_value = [
+                    milestone
+                ]
             else:
                 raise AssertionError(f"unexpected model queried: {model}")
             return query_mock
@@ -413,13 +355,17 @@ class TestProjectDataFlowService:
         mock_db_session.add.side_effect = added.append
         mock_db_session.flush.side_effect = flush
 
-        result = service.create_delivery_schedule_from_project(project_id=42, initiator_id=100)
+        result = service.create_delivery_schedule_from_project(
+            project_id=42, initiator_id=100
+        )
 
         assert result["project_id"] == 42
         assert result["schedule_id"] == 800
         assert result["tasks_created"] == 1
 
-        schedule = next(item for item in added if isinstance(item, ProjectDeliverySchedule))
+        schedule = next(
+            item for item in added if isinstance(item, ProjectDeliverySchedule)
+        )
         assert schedule.schedule_name == "包装线项目 - 交付排产计划"
         assert schedule.project_id == 42
         assert schedule.initiator_id == 100
@@ -460,7 +406,9 @@ class TestProjectDataFlowService:
 
         mock_db_session.query.side_effect = query
 
-        result = service.create_delivery_schedule_from_project(project_id=42, initiator_id=100)
+        result = service.create_delivery_schedule_from_project(
+            project_id=42, initiator_id=100
+        )
 
         assert result == {
             "project_id": 42,

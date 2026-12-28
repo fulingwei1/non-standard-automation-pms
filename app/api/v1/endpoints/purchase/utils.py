@@ -11,6 +11,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.common.query_filters import apply_like_filter
+from app.services.purchase_request_from_bom_service import generate_request_no as generate_request_no
 from app.models.purchase import (
     GoodsReceipt,
     PurchaseOrder,
@@ -51,29 +52,6 @@ def generate_order_no(db: Session, prefix: str = "PO") -> str:
     else:
         seq = 1
     return f"{prefix}-{today}-{seq:03d}"
-
-
-def generate_request_no(db: Session) -> str:
-    """生成采购申请编号"""
-    today = datetime.now().strftime("%Y%m%d")
-    like_pattern = f"PR-{today}-%"
-    max_no_query = db.query(PurchaseRequest.request_no)
-    max_no_query = apply_like_filter(
-        max_no_query,
-        PurchaseRequest,
-        like_pattern,
-        "request_no",
-        use_ilike=False,
-    )
-    max_no = max_no_query.order_by(desc(PurchaseRequest.request_no)).first()
-    if max_no and max_no[0]:
-        try:
-            seq = int(max_no[0].split("-")[-1]) + 1
-        except Exception:
-            seq = 1
-    else:
-        seq = 1
-    return f"PR-{today}-{seq:03d}"
 
 
 def generate_receipt_no(db: Session) -> str:

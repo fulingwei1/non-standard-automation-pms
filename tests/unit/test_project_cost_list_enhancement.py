@@ -17,11 +17,11 @@ from app.models.user import User
 from app.schemas.project import ProjectCostSummary
 
 
-class TestProjectCostListEnhancement:
+class _ProjectCostFixtures:
     """项目列表成本显示增强测试"""
 
     @pytest.fixture
-    def test_projects(self, db: Session) -> list:
+    def test_projects(self, db: Session, engineer_user: User) -> list:
         """创建测试项目数据"""
         projects = []
 
@@ -77,6 +77,10 @@ class TestProjectCostListEnhancement:
         )
         db.add(p4)
 
+        # 工程师只能看到自身租户中负责或参与的项目。
+        for project in (p1, p2, p3, p4):
+            project.pm_id = engineer_user.id
+            project.tenant_id = engineer_user.tenant_id
         db.commit()
 
         # 刷新以获取ID
@@ -136,10 +140,13 @@ class TestProjectCostListEnhancement:
         ]
 
         for cost in costs_p1 + costs_p2:
+            cost.tenant_id = p1.tenant_id
             db.add(cost)
 
         db.commit()
 
+
+class TestProjectCostListEnhancement(_ProjectCostFixtures):
     def test_project_list_without_cost(self, client: TestClient, auth_headers: dict):
         """测试项目列表（不包含成本）"""
         response = client.get(
@@ -222,6 +229,7 @@ class TestProjectCostListEnhancement:
 
         items = data["items"]
 
+        assert [item["id"] for item in items] == [test_projects[1].id]
         # 所有返回的项目都应该是超支项目
         for item in items:
             if item.get("cost_summary"):
@@ -376,6 +384,7 @@ class TestProjectCostListEnhancement:
         client: TestClient,
         auth_headers: dict,
         db: Session,
+        engineer_user: User,
     ):
         """测试性能（100个项目 < 1秒）"""
         import time
@@ -386,6 +395,8 @@ class TestProjectCostListEnhancement:
             p = Project(
                 project_code=f"PERF-{i:03d}",
                 project_name=f"性能测试项目{i}",
+                pm_id=engineer_user.id,
+                tenant_id=engineer_user.tenant_id,
                 budget_amount=Decimal(str(100000 + i * 1000)),
                 actual_cost=Decimal(str(80000 + i * 800)),
                 stage="S3",
@@ -431,6 +442,7 @@ class TestProjectCostListEnhancement:
 
         items = data["items"]
 
+        assert {item["id"] for item in items} == {test_projects[0].id, test_projects[2].id}
         # 验证阶段筛选
         for item in items:
             assert item["stage"] == "S3"
@@ -446,7 +458,7 @@ class TestProjectCostListEnhancement:
                 assert costs == sorted(costs, reverse=True)
 
 
-class TestProjectCostAggregationService:
+class TestProjectCostAggregationService(_ProjectCostFixtures):
     """项目成本聚合服务测试"""
 
     def test_get_projects_cost_summary(

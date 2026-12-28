@@ -154,6 +154,10 @@ def _build_error_response(
         "message": user_friendly_message,
     }
 
+    # 工资上传即使在调试环境也不能将校验入参、文件或异常堆栈写入日志。
+    if request and request.url.path.startswith("/api/v1/payroll-cost/"):
+        return response
+
     # 生产环境不返回详细错误信息
     if not settings.DEBUG:
         logger.warning(
@@ -226,6 +230,15 @@ async def validation_exception_handler(
     if error_details:
         user_friendly_message += f"：{error_details[0]['field']} {error_details[0]['message']}"
 
+    # 售前表单只输出字段名、行号和约束。正式环境也能说明问题，不回显输入值。
+    if request.url.path.startswith(("/api/v1/presale/project-library/", "/api/v1/presale/flows/")):
+        from app.modules.presale.services.validation import message as validation_message
+
+        for item, raw in zip(error_details, errors):
+            item["message"] = validation_message(raw)
+        if error_details:
+            user_friendly_message = "，".join(e["message"] for e in error_details[:3])
+
     content = _build_error_response(
         status_code=status_code,
         error_code="VALIDATION_ERROR",
@@ -242,6 +255,9 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
     """
     通用异常处理器（捕获所有未处理的异常）
     """
+    if request.url.path.startswith("/api/v1/payroll-cost/"):
+        logger.error("人工核算操作失败，异常类型 %s",type(exc).__name__)
+        return JSONResponse(status_code=500,content={"code":"PAYROLL_ERROR","message":"人工核算失败，请刷新核对账期和版本"},headers={"Cache-Control":"no-store"})
     logger.error(
         f"Unhandled exception: {exc.__class__.__name__}",
         exc_info=True,

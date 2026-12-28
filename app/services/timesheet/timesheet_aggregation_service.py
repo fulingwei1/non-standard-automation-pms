@@ -13,7 +13,6 @@ from app.common.date_range import get_month_range_by_ym
 from app.models.project import Project
 from app.models.rd_project import RdProject
 from app.models.timesheet import Timesheet
-from app.services.hourly_rate_service import HourlyRateService
 
 
 class TimesheetAggregationService:
@@ -105,6 +104,9 @@ class TimesheetAggregationService:
             "overtime_hours": hours_summary["overtime_hours"],
             "weekend_hours": hours_summary["weekend_hours"],
             "holiday_hours": hours_summary["holiday_hours"],
+            "comp_time_hours":hours_summary["comp_time_hours"],
+            "leave_hours":hours_summary["leave_hours"],
+            "unclassified_hours":hours_summary["unclassified_hours"],
             "entries_count": len(timesheets),
             "projects_count": len(project_breakdown),
             "project_breakdown": project_breakdown,
@@ -168,6 +170,11 @@ class TimesheetAggregationService:
             elif ts.overtime_type == "HOLIDAY":
                 user_data[user_key]["holiday_hours"] += float(ts.hours or 0)
 
+            elif ts.overtime_type in ("COMP_TIME","LEAVE"):
+                title=ts.overtime_type.lower()+"_hours"
+                user_data[user_key][title]=round(user_data[user_key].get(title,0)+float(ts.hours or 0),2)
+            else:
+                user_data[user_key]["unclassified_hours"]=round(user_data[user_key].get("unclassified_hours",0)+float(ts.hours or 0),2)
             user_data[user_key]["daily_records"].append(
                 {
                     "date": str(ts.work_date),
@@ -202,7 +209,7 @@ class TimesheetAggregationService:
             Timesheet.status == "APPROVED",
             Timesheet.work_date >= start_date,
             Timesheet.work_date <= end_date,
-            Timesheet.project_id.isnot(None),  # 只统计非标项目
+            Timesheet.project_id.isnot(None), Timesheet.rd_project_id.is_(None),  # 研发关联号不属于交付人工
         )
 
         if project_id:
@@ -227,8 +234,9 @@ class TimesheetAggregationService:
                 }
 
             # 获取用户时薪
-            hourly_rate = HourlyRateService.get_user_hourly_rate(self.db, ts.user_id, ts.work_date)
-            cost = float(ts.hours or 0) * float(hourly_rate)
+            from app.services.payroll_cost.accrual import estimate
+            value,hourly_rate,fallback=estimate(self.db,ts)
+            cost=float(value)
 
             project_data[project_key]["total_hours"] += float(ts.hours or 0)
             project_data[project_key]["total_cost"] += cost
@@ -240,6 +248,9 @@ class TimesheetAggregationService:
                     "date": str(ts.work_date),
                     "hours": float(ts.hours or 0),
                     "hourly_rate": hourly_rate,
+                    "is_estimate": True,
+                    "is_fallback":fallback,
+                    "overtime_type":ts.overtime_type,
                     "cost": cost,
                     "work_content": ts.work_content,
                 }
@@ -288,7 +299,7 @@ class TimesheetAggregationService:
                 rd_project = self.db.query(RdProject).filter(RdProject.id == project_key).first()
                 rd_project_data[project_key] = {
                     "rd_project_id": ts.rd_project_id,
-                    "rd_project_code": rd_project.project_code if rd_project else None,
+                    "rd_project_code": rd_project.project_no if rd_project else None,
                     "rd_project_name": rd_project.project_name if rd_project else None,
                     "total_hours": 0,
                     "total_cost": 0,
@@ -296,8 +307,9 @@ class TimesheetAggregationService:
                 }
 
             # 获取用户时薪
-            hourly_rate = HourlyRateService.get_user_hourly_rate(self.db, ts.user_id, ts.work_date)
-            cost = float(ts.hours or 0) * float(hourly_rate)
+            from app.services.payroll_cost.accrual import estimate
+            value,hourly_rate,fallback=estimate(self.db,ts)
+            cost=float(value)
 
             rd_project_data[project_key]["total_hours"] += float(ts.hours or 0)
             rd_project_data[project_key]["total_cost"] += cost
@@ -309,6 +321,9 @@ class TimesheetAggregationService:
                     "date": str(ts.work_date),
                     "hours": float(ts.hours or 0),
                     "hourly_rate": hourly_rate,
+                    "is_estimate": True,
+                    "is_fallback":fallback,
+                    "overtime_type":ts.overtime_type,
                     "cost": cost,
                     "work_content": ts.work_content,
                 }
@@ -334,7 +349,7 @@ class TimesheetAggregationService:
             项目报表数据
         """
         query = self.db.query(Timesheet).filter(
-            Timesheet.status == "APPROVED", Timesheet.project_id == project_id
+            Timesheet.status == "APPROVED", Timesheet.project_id == project_id,Timesheet.rd_project_id.is_(None)
         )
 
         if start_date:

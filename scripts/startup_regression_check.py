@@ -16,7 +16,12 @@ from __future__ import annotations
 import argparse
 import importlib
 import os
+import sys
 import traceback
+from pathlib import Path
+
+# 允许以 `python scripts/startup_regression_check.py` 方式直接运行（不依赖 PYTHONPATH）
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def parse_bool(v: str) -> bool:

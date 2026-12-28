@@ -11,6 +11,7 @@ gate_s8_s9 阶段门检查
 包含所有阶段门校验逻辑（S1→S2 到 S8→S9）
 """
 
+from decimal import Decimal, ROUND_DOWN
 from typing import List, Tuple
 
 from sqlalchemy.orm import Session
@@ -75,18 +76,18 @@ def check_gate_s8_to_s9(db: Session, project: Project) -> Tuple[bool, List[str]]
 
     if payment_plans:
         total_paid = sum(
-            float(plan.actual_amount or 0) for plan in payment_plans if plan.status == "PAID"
+            Decimal(str(plan.actual_amount or 0)) for plan in payment_plans if plan.status == "PAID"
         )
-        total_planned = sum(float(plan.planned_amount or 0) for plan in payment_plans)
-        contract_amount = float(project.contract_amount or 0)
+        total_planned = sum(Decimal(str(plan.planned_amount or 0)) for plan in payment_plans)
+        contract_amount = Decimal(str(project.contract_amount or 0))
 
         base_amount = max(contract_amount, total_planned) if total_planned > 0 else contract_amount
 
         if base_amount > 0:
-            payment_rate = (total_paid / base_amount) * 100
-            if payment_rate < 80:
+            if total_paid * 100 < base_amount * 80:
+                payment_rate = (total_paid * 100 / base_amount).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
                 missing.append(
-                    f"回款率 {payment_rate:.1f}%，需≥80%（已回款：{total_paid:.2f}，合同金额：{base_amount:.2f}）"
+                    f"回款率 {payment_rate:.2f}%，需≥80%（已回款：{total_paid:.2f}，合同金额：{base_amount:.2f}）"
                 )
     else:
         if project.contract_amount and project.contract_amount > 0:

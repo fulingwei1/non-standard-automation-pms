@@ -5,17 +5,47 @@
 
 from collections import defaultdict
 from decimal import Decimal
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import func
+from sqlalchemy import func, desc
+from app.common.query_filters import apply_like_filter
 from sqlalchemy.orm import Session
 
 from app.models.material import BomHeader, BomItem, Material
-from app.models.purchase import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
+from app.models.purchase import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseRequest,
+    PurchaseRequestItem,
+)
 from app.models.vendor import Vendor
 
 INACTIVE_REQUEST_STATUSES = {"CANCELLED", "REJECTED"}
 INACTIVE_ORDER_STATUSES = {"CANCELLED", "REJECTED"}
+
+
+def generate_request_no(db: Session) -> str:
+    """生成采购申请编号"""
+    today = datetime.now().strftime("%Y%m%d")
+    like_pattern = f"PR-{today}-%"
+    max_no_query = db.query(PurchaseRequest.request_no)
+    max_no_query = apply_like_filter(
+        max_no_query,
+        PurchaseRequest,
+        like_pattern,
+        "request_no",
+        use_ilike=False,
+    )
+    max_no = max_no_query.order_by(desc(PurchaseRequest.request_no)).first()
+    if max_no and max_no[0]:
+        try:
+            seq = int(max_no[0].split("-")[-1]) + 1
+        except Exception:
+            seq = 1
+    else:
+        seq = 1
+    return f"PR-{today}-{seq:03d}"
 
 
 def get_purchase_items_from_bom(bom: BomHeader) -> List[BomItem]:
@@ -67,7 +97,9 @@ def group_items_by_supplier(
     return supplier_items
 
 
-def load_existing_request_qty_by_bom_item(db: Session, bom_id: int) -> Dict[int, Decimal]:
+def load_existing_request_qty_by_bom_item(
+    db: Session, bom_id: int
+) -> Dict[int, Decimal]:
     """统计当前BOM已存在的有效采购需求数量。"""
     rows = (
         db.query(
@@ -87,7 +119,9 @@ def load_existing_request_qty_by_bom_item(db: Session, bom_id: int) -> Dict[int,
     return {bom_item_id: Decimal(str(total or 0)) for bom_item_id, total in rows}
 
 
-def load_existing_direct_order_qty_by_bom_item(db: Session, bom_id: int) -> Dict[int, Decimal]:
+def load_existing_direct_order_qty_by_bom_item(
+    db: Session, bom_id: int
+) -> Dict[int, Decimal]:
     """统计当前BOM已存在的直采订单数量（不挂采购需求）。"""
     rows = (
         db.query(
@@ -132,7 +166,9 @@ def build_request_items(
             existing_direct_order_qty_by_bom_item.get(item.id, Decimal(0))
         )
         fallback_purchased_qty = item.purchased_qty or Decimal(0)
-        remaining_qty = (item.quantity or Decimal(0)) - max(covered_qty, fallback_purchased_qty)
+        remaining_qty = (item.quantity or Decimal(0)) - max(
+            covered_qty, fallback_purchased_qty
+        )
         if remaining_qty <= 0:
             continue
 
@@ -177,7 +213,9 @@ def format_request_items(request_items: List[Dict[str, Any]]) -> List[Dict[str, 
             "quantity": float(it["quantity"]),
             "unit_price": float(it["unit_price"]),
             "amount": float(it["amount"]),
-            "required_date": it["required_date"].isoformat() if it["required_date"] else None,
+            "required_date": it["required_date"].isoformat()
+            if it["required_date"]
+            else None,
             "is_key_item": it["is_key_item"],
         }
         for it in request_items
@@ -250,23 +288,92 @@ def _resolve_supplier_name(db: Session, supplier_id: int) -> str:
     return supplier.supplier_name if supplier else "未指定供应商"
 
 
+def _material_key(item: BomItem):
+    # 未绑定物料主档的行不能因 material_id 同为 NULL 被合并。
+    return (
+        item.material_id or item.material_code,
+        item.specification or "",
+        item.unit or "件",
+    )
+
+
+def _covered_quantities(db: Session, bom_id: int):
+    """已转订单的申请只计一次；历史已购数与未下单申请可以同时存在。"""
+    direct = load_existing_direct_order_qty_by_bom_item(db, bom_id)
+    requested = (
+        db.query(
+            PurchaseRequestItem.bom_item_id,
+            func.sum(PurchaseRequestItem.quantity),
+            func.sum(PurchaseRequestItem.ordered_qty),
+        )
+        .join(PurchaseRequest, PurchaseRequest.id == PurchaseRequestItem.request_id)
+        .join(BomItem, BomItem.id == PurchaseRequestItem.bom_item_id)
+        .filter(
+            BomItem.bom_id == bom_id,
+            PurchaseRequest.source_type == "BOM",
+            ~PurchaseRequest.status.in_(INACTIVE_REQUEST_STATUSES),
+        )
+        .group_by(PurchaseRequestItem.bom_item_id)
+    )
+    totals = {key: (qty or 0, ordered or 0) for key, qty, ordered in requested}
+
+    def covered(item):
+        qty, ordered = totals.get(item.id, (0, 0))
+        purchased = max(item.purchased_qty or 0, direct.get(item.id, 0) + ordered)
+        return purchased + max(0, qty - ordered)
+
+    return covered
+
+
+def remaining_purchase_items(db: Session, bom: BomHeader):
+    """同编号同机台的旧版本只抵扣已覆盖数量，不再增加需求。"""
+    items = sorted(get_purchase_items_from_bom(bom), key=lambda item: item.id)
+    current_covered = _covered_quantities(db, bom.id)
+    previous = (
+        db.query(BomHeader)
+        .filter(
+            BomHeader.project_id == bom.project_id,
+            BomHeader.machine_id == bom.machine_id,
+            BomHeader.bom_no == bom.bom_no,
+            BomHeader.id != bom.id,
+            BomHeader.status == "RELEASED",
+            BomHeader.is_latest.is_(False),
+        )
+        .all()
+    )
+    credit = defaultdict(Decimal)
+    for old in previous:
+        old_covered = _covered_quantities(db, old.id)
+        for line in get_purchase_items_from_bom(old):
+            credit[_material_key(line)] += old_covered(line)
+
+    for item in items:
+        current = current_covered(item)
+        remaining = max(Decimal(0), item.quantity - current)
+        key = _material_key(item)
+        used = min(remaining, credit[key])
+        credit[key] -= used
+        if remaining > used:
+            yield item, remaining - used
+
+
 def preview_purchase_requests_from_bom(
     db: Session,
     bom: BomHeader,
     supplier_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """生成采购需求预览，并自动扣除已存在需求/直采订单，避免重复。"""
-    purchase_items = get_purchase_items_from_bom(bom)
-    existing_request_qty = load_existing_request_qty_by_bom_item(db, bom.id)
-    existing_direct_order_qty = load_existing_direct_order_qty_by_bom_item(db, bom.id)
-    supplier_groups = group_items_by_supplier(db, purchase_items, supplier_id)
+    remaining = list(remaining_purchase_items(db, bom))
+    covered = {item.id: item.quantity - quantity for item, quantity in remaining}
+    supplier_groups = group_items_by_supplier(
+        db, [item for item, _ in remaining], supplier_id
+    )
 
     previews: List[Dict[str, Any]] = []
     for grouped_supplier_id, items in supplier_groups.items():
         request_items, total_amount = build_request_items(
             items,
-            existing_requested_qty_by_bom_item=existing_request_qty,
-            existing_direct_order_qty_by_bom_item=existing_direct_order_qty,
+            existing_requested_qty_by_bom_item=covered,
         )
         if not request_items:
             continue
@@ -302,7 +409,9 @@ def create_purchase_requests_from_bom(
     supplier_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """按预览结果创建采购需求。"""
-    preview = preview_purchase_requests_from_bom(db=db, bom=bom, supplier_id=supplier_id)
+    preview = preview_purchase_requests_from_bom(
+        db=db, bom=bom, supplier_id=supplier_id
+    )
     created_requests = []
 
     for request_preview in preview["purchase_requests"]:

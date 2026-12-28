@@ -188,7 +188,12 @@ def validate_g3_quote_to_contract(
             errors.append("成本拆解不完整，总成本不能为0")
 
     # 检查毛利率
+    # 成本核价的成本和毛利均为未税口径，不能将销项税计为毛利。
     total_price = float(version.total_price or 0)
+    if str(getattr(version,"quote_code","") or "").startswith("COST-"):
+        total_price = float(version.amount_without_tax or 0)
+        if total_price<=0:
+            errors.append("成本报价缺少未税销售额")
     total_cost = float(version.cost_total or 0)
     if total_price > 0:
         gross_margin = (total_price - total_cost) / total_price * 100

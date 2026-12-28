@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.acceptance import AcceptanceOrder
 from app.models.material import BomHeader
-from app.models.project import Project, ProjectPaymentPlan
+from app.models.project import Project
 from app.models.sales import Contract
 from app.services.sales.contract.status_service import normalize_contract_status
 
@@ -80,7 +80,7 @@ def check_s5_to_s6_transition(
     Returns:
         Tuple[bool, Optional[str], List[str]]: (是否可推进, 目标阶段, 缺失项列表)
     """
-    from app.api.v1.endpoints.projects import check_gate_s5_to_s6
+    from app.api.v1.endpoints.projects.gate_checks import check_gate_s5_to_s6
 
     gate_passed, gate_missing = check_gate_s5_to_s6(db, project)
 
@@ -125,46 +125,9 @@ def check_s8_to_s9_transition(
     Returns:
         Tuple[bool, Optional[str], List[str]]: (是否可推进, 目标阶段, 缺失项列表)
     """
-    project_id = project.id
-
-    # 检查终验收
-    final_orders = (
-        db.query(AcceptanceOrder)
-        .filter(
-            AcceptanceOrder.project_id == project_id,
-            AcceptanceOrder.acceptance_type.in_(["FINAL", "SAT"]),
-            AcceptanceOrder.status == "COMPLETED",
-            AcceptanceOrder.overall_result == "PASSED",
-        )
-        .count()
-    )
-
-    if final_orders == 0:
-        return False, None, ["终验收未通过（请完成终验收流程）"]
-
-    # 检查回款达标
-    payment_plans = (
-        db.query(ProjectPaymentPlan).filter(ProjectPaymentPlan.project_id == project_id).all()
-    )
-
-    if not payment_plans:
-        return False, None, ["收款计划未设置"]
-
-    total_paid = sum(
-        float(plan.actual_amount or 0) for plan in payment_plans if plan.status == "PAID"
-    )
-    total_planned = sum(float(plan.planned_amount or 0) for plan in payment_plans)
-    contract_amount = float(project.contract_amount or 0)
-    base_amount = max(contract_amount, total_planned) if total_planned > 0 else contract_amount
-
-    if base_amount == 0:
-        return False, None, ["合同金额未设置"]
-
-    payment_rate = (total_paid / base_amount) * 100
-    if payment_rate >= 80:
-        return True, "S9", []
-    else:
-        return False, None, [f"回款率 {payment_rate:.1f}%，需≥80%"]
+    # 提示和实际推进均以同一套终验、回款及机台交付条件为准。
+    passed, missing = _resolve_check_gate()(db, project, "S9")
+    return passed, "S9" if passed else None, missing
 
 
 def get_stage_status_mapping() -> Dict[str, str]:

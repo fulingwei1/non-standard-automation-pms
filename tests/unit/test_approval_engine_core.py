@@ -41,9 +41,9 @@ class TestGenerateInstanceNo:
         mock_db = MagicMock()
         service = ApprovalEngineCore(mock_db)
 
-        # 当前实现通过 max(instance_no) 判断是否已有当天实例
+        # 通过加锁读取当日全部编号，同时兼容工资和工时使用的非数字后缀。
         mock_query = MagicMock()
-        mock_query.filter.return_value.with_for_update.return_value.scalar.return_value = None
+        mock_query.filter.return_value.with_for_update.return_value.all.return_value = []
         mock_db.query.return_value = mock_query
 
         now = datetime.now()
@@ -62,12 +62,25 @@ class TestGenerateInstanceNo:
         prefix = f"AP{now.strftime('%y%m%d')}"
 
         mock_query = MagicMock()
-        mock_query.filter.return_value.with_for_update.return_value.scalar.return_value = f"{prefix}0005"
+        mock_query.filter.return_value.with_for_update.return_value.all.return_value = [
+            (f"{prefix}0005",),
+            (f"{prefix}-a90b5feba6184514854fff8c1c41eb2a",),
+            (f"{prefix}0003",),
+        ]
         mock_db.query.return_value = mock_query
 
         result = service._generate_instance_no(prefix)
 
         assert result == f"{prefix}0006"
+
+    @pytest.mark.parametrize("template", ["TIMESHEET_APPROVAL", "LABOR_CLOSE_12"])
+    def test_cost_approvals_do_not_share_tenant_scoped_sequence(self, template):
+        db = MagicMock()
+        service = ApprovalEngineCore(db)
+        numbers = {service._generate_instance_no(template) for _ in range(30)}
+        assert len(numbers) == 30
+        assert all(n.startswith("AP") and len(n) == 41 for n in numbers)
+        db.query.assert_not_called()
 
 
 @pytest.mark.unit

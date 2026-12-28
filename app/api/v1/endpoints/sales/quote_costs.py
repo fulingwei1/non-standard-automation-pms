@@ -102,7 +102,7 @@ def _quote_cost_item_audit_value(item: QuoteItem) -> dict:
         "item_name": item.item_name,
         "qty": _audit_scalar(item.qty),
         "unit_price": _audit_scalar(item.unit_price),
-        "cost": _audit_scalar(item.cost),
+        "cost": (format(item.cost,".2f") if isinstance(item.cost,Decimal) and item.cost==item.cost.quantize(Decimal(".01")) else _audit_scalar(item.cost)),
         "cost_category": item.cost_category,
         "cost_source": item.cost_source,
         "specification": item.specification,
@@ -159,7 +159,7 @@ def _item_quantity(item: QuoteItem) -> Decimal:
 
 
 def _item_line_cost(item: QuoteItem, unit_cost: Decimal) -> Decimal:
-    return _item_quantity(item) * unit_cost
+    return (_item_quantity(item) * unit_cost).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
 
 
 def _line_component_cost(item: QuoteItem, tech_meta: dict, key: str) -> Decimal:
@@ -295,7 +295,8 @@ def get_cost_analysis(
         t = item.item_type or "其他"
         if t not in cost_by_type:
             cost_by_type[t] = Decimal("0")
-        cost_by_type[t] += item.cost or Decimal("0")
+        _,meta=_split_remark_meta(item.remark)
+        cost_by_type[t]+=_item_line_cost(item,_item_cost_from_meta(item,meta))
 
     cost_structure = [
         {
@@ -442,7 +443,8 @@ def get_cost_breakdown(
     if not vid:
         raise HTTPException(status_code=400, detail="请指定报价版本")
 
-    get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    version = get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
 
     items = db.query(QuoteItem).filter(
         QuoteItem.quote_version_id == vid
@@ -469,7 +471,7 @@ def get_cost_breakdown(
         clean_remark, tech_meta = _split_remark_meta(item.remark)
         item_cost = _item_cost_from_meta(item, tech_meta)
         line_cost = _item_line_cost(item, item_cost)
-        item_price = (item.qty or Decimal('0')) * (item.unit_price or Decimal('0'))
+        item_price = _item_line_cost(item,item.unit_price or Decimal("0"))
 
         material_cost = _line_component_cost(item, tech_meta, "material_cost")
         labor_cost = _line_component_cost(item, tech_meta, "labor_cost")
@@ -553,6 +555,9 @@ def update_cost_item(
         if quote:
             _check_quote_scope(quote, current_user, db)
 
+    if not version or not quote:raise HTTPException(404,"未找到明细所属报价")
+    from app.modules.presale.services.lifecycle.guards import require_independent
+    require_independent(db,"QUOTE",quote.id)
     old_value = _quote_cost_item_audit_value(item)
     # 可更新字段
     updatable = ["cost", "cost_category", "cost_source", "unit_price", "qty", "remark"]
@@ -598,9 +603,12 @@ def recalculate_cost(
     """
     quote = get_or_404(db, Quote, quote_id, detail="报价不存在")
     _check_quote_scope(quote, current_user, db)
+    from app.modules.presale.services.lifecycle.guards import require_independent
+    require_independent(db,"QUOTE",quote.id)
 
     vid = version_id or quote.current_version_id
     version = get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
 
     old_version_value = quote_version_audit_value(version)
     items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == vid).all()
@@ -615,7 +623,7 @@ def recalculate_cost(
 
         total_cost += _item_line_cost(item, item_cost)
         if item.qty and item.unit_price:
-            total_price += item.qty * item.unit_price
+            total_price += _item_line_cost(item,item.unit_price)
 
     # 更新版本汇总
     version.cost_total = total_cost.quantize(Decimal("0.01"))
@@ -681,6 +689,7 @@ def get_quote_cost_match_suggestions(
 
     vid = version_id or quote.current_version_id
     version = get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
     items = (
         db.query(QuoteItem)
         .filter(QuoteItem.quote_version_id == vid)
@@ -774,9 +783,12 @@ def apply_quote_cost_match_suggestions(
     """应用已确认的成本匹配建议到报价明细。"""
     quote = get_or_404(db, Quote, quote_id, detail="报价不存在")
     _check_quote_scope(quote, current_user, db)
+    from app.modules.presale.services.lifecycle.guards import require_independent
+    require_independent(db,"QUOTE",quote.id)
 
     vid = version_id or apply_data.version_id or quote.current_version_id
     version = get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
     old_version_value = quote_version_audit_value(version) or {}
     items = (
         db.query(QuoteItem)
@@ -810,9 +822,8 @@ def apply_quote_cost_match_suggestions(
     total_cost = Decimal("0")
     total_price = Decimal("0")
     for item in items:
-        qty = _to_decimal(item.qty) or Decimal("1")
-        total_cost += _to_decimal(item.cost) * qty
-        total_price += _to_decimal(item.unit_price) * qty
+        total_cost += _item_line_cost(item,_to_decimal(item.cost))
+        total_price += _item_line_cost(item,_to_decimal(item.unit_price))
 
     version.cost_total = total_cost.quantize(Decimal("0.01"))
     version.total_price = total_price.quantize(Decimal("0.01"))
@@ -883,7 +894,8 @@ def get_cost_calculations(
     if not vid:
         raise HTTPException(status_code=400, detail="请指定报价版本")
 
-    get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    version = get_or_404(db, QuoteVersion, vid, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
 
     items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == vid).all()
 
@@ -893,10 +905,11 @@ def get_cost_calculations(
     item_details = []
 
     for item in items:
-        item_cost = item.cost or Decimal("0")
+        _,meta=_split_remark_meta(item.remark)
+        item_cost = _item_line_cost(item,_item_cost_from_meta(item,meta))
         item_qty = item.qty or Decimal("0")
         item_unit_price = item.unit_price or Decimal("0")
-        item_amount = item_qty * item_unit_price
+        item_amount = _item_line_cost(item,item_unit_price)
 
         total_cost += item_cost
         total_price += item_amount
@@ -1085,6 +1098,8 @@ def batch_update_prices(
     """
     quote = get_or_404(db, Quote, quote_id, detail="报价不存在")
     _check_quote_scope(quote, current_user, db)
+    from app.modules.presale.services.lifecycle.guards import require_independent
+    require_independent(db,"QUOTE",quote.id)
 
     version_id = update_data.version_id or quote.current_version_id
     if not version_id:
@@ -1095,6 +1110,7 @@ def batch_update_prices(
 
     items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == version_id).all()
     version = get_or_404(db, QuoteVersion, version_id, detail="版本不存在")
+    if version.quote_id!=quote.id:raise HTTPException(404,"报价版本与单据不一致")
     old_value = {
         "version_id": version.id,
         "quote_id": version.quote_id,

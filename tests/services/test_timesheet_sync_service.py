@@ -26,6 +26,7 @@ def _make_timesheet(**kw):
         id=1,
         user_id=1,
         project_id=1,
+        rd_project_id=None,
         hours=8.0,
         status="APPROVED",
     )

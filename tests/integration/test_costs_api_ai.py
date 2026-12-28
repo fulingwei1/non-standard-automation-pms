@@ -119,6 +119,10 @@ class TestCostsLaborAPI:
     def setup(self, client, admin_token, test_project, db_session):
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
+        from app.models.user import User
+        test_project.tenant_id=db_session.query(User).filter_by(username="admin").one().tenant_id
+        db_session.add(test_project)
+        db_session.commit()
         self.db = db_session
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("人工成本 API 测试")
@@ -201,6 +205,10 @@ class TestCostsAlertAPI:
     def setup(self, client, admin_token, test_project, db_session):
         """测试前置设置"""
         self.helper = APITestHelper(client, admin_token)
+        from app.models.user import User
+        test_project.tenant_id=db_session.query(User).filter_by(username="admin").one().tenant_id
+        db_session.add(test_project)
+        db_session.commit()
         self.db = db_session
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("成本预警 API 测试")

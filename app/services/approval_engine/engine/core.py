@@ -40,6 +40,10 @@ class ApprovalEngineCore:
         """生成审批单号（兼容同日前缀的旧随机编号）。"""
         now = datetime.now()
         prefix = f"AP{now.strftime('%y%m%d')}"
+        # 审批编号在全库唯一。不同租户看到的流水并不相同，避免依赖跨公司查询或猜测下个序号。
+        if template_code=="TIMESHEET_APPROVAL" or str(template_code).startswith("LABOR_CLOSE_"):
+            from uuid import uuid4
+            return prefix + "-" + uuid4().hex
 
         query = self.db.query(ApprovalInstance.instance_no)
         query = apply_like_filter(
@@ -109,6 +113,8 @@ class ApprovalEngineCore:
         # 解析审批人
         approver_ids = self.router.resolve_approvers(node, context)
 
+        if instance.entity_type=="TIMESHEET" and (not approver_ids or node.tenant_id!=instance.tenant_id or node.flow_id!=instance.flow_id):
+            raise ValueError("工时审批节点无本公司办理人，不能跳过审批")
         if not approver_ids:
             # 如果没有审批人，跳过此节点
             self._advance_to_next_node(instance, None)
@@ -133,6 +139,11 @@ class ApprovalEngineCore:
             else:
                 processed_approver_ids.append(approver_id)
 
+        if instance.entity_type=="TIMESHEET":
+            from app.models.user import User
+            local={uid for uid, in self.db.query(User.id).filter(User.tenant_id==instance.tenant_id,User.is_active.is_(True),User.id.in_(processed_approver_ids))}
+            if local!=set(processed_approver_ids) or not local:raise ValueError("工时审批人失效或公司归属不符")
+            processed_approver_ids=[u for u in processed_approver_ids if u!=instance.initiator_id] or processed_approver_ids
         # 创建任务
         tasks = self.executor.create_tasks_for_node(
             instance=instance,
@@ -142,6 +153,7 @@ class ApprovalEngineCore:
 
         # 通知审批人
         for task in tasks:
+            if instance.entity_type=="TIMESHEET":task.tenant_id=instance.tenant_id
             if task.status == "PENDING":
                 self.notify.notify_pending(task)
 
@@ -336,7 +348,23 @@ class ApprovalEngineCore:
             raise ValueError(f"任务状态不正确: {task.status}")
 
         self._ensure_instance_not_terminal(task.instance)
+        from app.modules.presale.services.lifecycle.guards import ensure_approval_channel
 
+        ensure_approval_channel(self, task.instance)
+        if task.instance.entity_type=="TIMESHEET":
+            from app.models.timesheet import Timesheet
+            from app.models.user import User
+            from app.services.payroll_cost.locking import ensure_open
+            tid=task.instance.tenant_id
+            ts=self.db.query(Timesheet).filter_by(tenant_id=tid,id=task.instance.entity_id).with_for_update().first()
+            if (not tid or not ts or ts.user_id==user_id or ts.user_id!=task.instance.initiator_id or
+                    not self.db.query(User.id).filter_by(id=user_id,tenant_id=tid,is_active=True).first() or
+                    task.tenant_id!=tid or not task.node or task.node.tenant_id!=tid or not task.node.is_active or
+                    task.node_id!=task.instance.current_node_id or task.node.flow_id!=task.instance.flow_id or
+                    not task.instance.flow or task.instance.flow.tenant_id!=tid or not task.instance.flow.is_active
+                    or ts.status!="SUBMITTED"):
+                raise ValueError("需由本公司当前节点的独立审批人办理工时")
+            ensure_open(self.db,tid,ts.work_date)
         return task
 
     def _get_affected_user_ids(self, instance: ApprovalInstance) -> List[int]:

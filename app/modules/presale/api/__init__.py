@@ -10,6 +10,8 @@ from .bids import router as bids_router
 from .dashboard import router as dashboard_router
 from .expenses import router as expenses_router
 from .forecast import router as forecast_router
+from .lifecycle import router as lifecycle_router
+from .project_library import router as project_library_router
 from .proposals import router as proposals_router
 from .solution_compare import router as solution_compare_router
 from .statistics import router as statistics_router
@@ -42,3 +44,8 @@ router.include_router(forecast_router)
 router.include_router(workbench_router, prefix="/workbench", tags=["presale-workbench"])
 
 __all__ = ["router"]
+
+
+router.include_router(project_library_router)
+
+router.include_router(lifecycle_router)

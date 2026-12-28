@@ -20,6 +20,7 @@ from app.models.user import User
 from app.schemas.common import ResponseModel
 from app.schemas.timesheet import (
     TimesheetBatchCreate,
+    WeekSave,
     TimesheetCreate,
     TimesheetListResponse,
     TimesheetResponse,
@@ -95,7 +96,9 @@ def create_timesheet(
     return service.create_timesheet(timesheet_in, current_user)
 
 
-@router.post("/batch", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/batch", response_model=ResponseModel, status_code=status.HTTP_201_CREATED
+)
 def batch_create_timesheets(
     *,
     db: Session = Depends(deps.get_db),
@@ -115,7 +118,82 @@ def batch_create_timesheets(
     )
 
 
-@router.get("/{timesheet_id}", response_model=TimesheetResponse, status_code=status.HTTP_200_OK)
+@router.post("/save-week", response_model=ResponseModel)
+def save_week(
+    changes: WeekSave,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("timesheet:create")),
+):
+    """整批校验，避免一周修改只有一部分落地。"""
+    from app.services.timesheet_records import new_record
+    from app.core.auth import check_permission
+    from app.models.timesheet import Timesheet
+
+    if not current_user.tenant_id:
+        raise HTTPException(403, "需要本公司账号")
+    ids = [v.id for v in changes.items if v.id]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(422, "工时编号重复")
+    try:
+        db.query(User.id).filter(User.id == current_user.id).with_for_update().first()
+        found = {
+            t.id: t
+            for t in db.query(Timesheet)
+            .filter(
+                Timesheet.id.in_(ids),
+                Timesheet.tenant_id == current_user.tenant_id,
+                Timesheet.user_id == current_user.id,
+            )
+            .with_for_update()
+        }
+        if set(found) != set(ids):
+            raise HTTPException(404, "未找到本人工时单")
+        # 先做减少，再做增加，避免同日项目间调整临时超限。
+        for item in sorted(
+            changes.items,
+            key=lambda v: v.work_hours - (found[v.id].hours if v.id else 0),
+        ):
+            if not item.id:
+                if not item.work_hours:
+                    raise HTTPException(422, "工时不能为空")
+                db.add(new_record(db, current_user, item))
+            else:
+                row = found[item.id]
+                code = "timesheet:update" if item.work_hours else "timesheet:delete"
+                if not check_permission(current_user, code, db):
+                    raise HTTPException(403, "缺少修改或删除工时权限")
+                if (
+                    row.status not in ("DRAFT", "REJECTED")
+                    or row.work_date != item.work_date
+                    or row.overtime_type != item.work_type
+                    or row.rd_project_id != item.rd_project_id
+                    or (not row.rd_project_id and row.project_id != item.project_id)
+                ):
+                    raise HTTPException(409, "原始工时已变化，请刷新本周记录")
+                if item.work_hours:
+                    from app.services.payroll_cost.links import check_edit
+
+                    check_edit(db, row, item.work_date, item.work_hours)
+                    row.hours = item.work_hours
+                else:
+                    db.delete(row)
+            db.flush()
+        from app.services.timesheet_records import validate_day
+
+        for day in {item.work_date for item in changes.items}:
+            validate_day(db, current_user, day, 0)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return ResponseModel(
+        code=200, message="已保存整周修改", data={"changed": len(changes.items)}
+    )
+
+
+@router.get(
+    "/{timesheet_id}", response_model=TimesheetResponse, status_code=status.HTTP_200_OK
+)
 def get_timesheet_detail(
     timesheet_id: int,
     db: Session = Depends(deps.get_db),
@@ -131,7 +209,9 @@ def get_timesheet_detail(
         raise _timesheet_http_error(exc) from exc
 
 
-@router.put("/{timesheet_id}", response_model=TimesheetResponse, status_code=status.HTTP_200_OK)
+@router.put(
+    "/{timesheet_id}", response_model=TimesheetResponse, status_code=status.HTTP_200_OK
+)
 def update_timesheet(
     *,
     db: Session = Depends(deps.get_db),
@@ -149,7 +229,9 @@ def update_timesheet(
         raise _timesheet_http_error(exc) from exc
 
 
-@router.delete("/{timesheet_id}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
+@router.delete(
+    "/{timesheet_id}", response_model=ResponseModel, status_code=status.HTTP_200_OK
+)
 def delete_timesheet(
     *,
     db: Session = Depends(deps.get_db),

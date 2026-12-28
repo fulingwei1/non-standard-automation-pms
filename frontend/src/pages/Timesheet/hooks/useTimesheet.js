@@ -1,356 +1,258 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { timesheetApi, projectApi } from "../../../services/api";
 import { getWeekDates, formatFullDate } from "../utils/dateUtils";
-
 import { confirmAction } from "@/lib/confirmAction";
+import {
+  weeklyEntries,
+  payload,
+  rowTotal,
+  timeError,
+  indirect,
+} from "../hours";
+
 export function useTimesheet() {
-    const [weekOffset, setWeekOffset] = useState(0);
-    const [entries, setEntries] = useState([]);
-    const [showAddDialog, setShowAddDialog] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const [projects, setProjects] = useState([]);
-    const [weekData, setWeekData] = useState(null);
-
-    const weekDates = getWeekDates(weekOffset);
-    const isCurrentWeek = weekOffset === 0;
-    const weekStart = formatFullDate(weekDates[0]);
-
-    // Load week timesheet data
-    const loadWeekTimesheet = useCallback(async () => {
-        setLoading(true);
-        try {
-            const response = await timesheetApi.getWeek({ week_start: weekStart });
-            const data = response.data?.data || response.data;
-            const timesheets = data.timesheets || [];
-
-            // Group by project and task
-            const grouped = {};
-            timesheets.forEach((ts) => {
-                const key = `${ts.project_id || "none"}_${ts.task_id || "none"}`;
-
-                if (!grouped[key]) {
-                    grouped[key] = {
-                        id: `entry_${ts.id}`,
-                        project_id: ts.project_id,
-                        project_code: ts.project_id ? `PJ${String(ts.project_id).padStart(9, "0")}` : "",
-                        project_name: ts.project_name || "未分配项目",
-                        task_id: ts.task_id,
-                        task_name: ts.task_name,
-                        hours: {},
-                        status: ts.status || "DRAFT",
-                        timesheet_ids: [],
-                        timesheet_map: {},
-                    };
-                }
-
-                const dateStr = typeof ts.work_date === "string" ? ts.work_date.split("T")[0] : ts.work_date;
-                grouped[key].hours[dateStr] = parseFloat(ts.work_hours || 0);
-                grouped[key].timesheet_map[dateStr] = ts.id;
-
-                if (!grouped[key].timesheet_ids.includes(ts.id)) {
-                    grouped[key].timesheet_ids.push(ts.id);
-                }
-
-                // Status priority: APPROVED > PENDING > DRAFT > REJECTED
-                const statusPriority = { APPROVED: 3, PENDING: 2, SUBMITTED: 2, DRAFT: 1, REJECTED: 0 };
-                const currentPriority = statusPriority[grouped[key].status] || 0;
-                const newPriority = statusPriority[ts.status] || 0;
-                if (newPriority > currentPriority) {
-                    grouped[key].status = ts.status;
-                }
-            });
-
-            setEntries(Object.values(grouped));
-            setWeekData(data);
-        } catch (error) {
-            console.error("加载周工时数据失败:", error);
-            setEntries([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [weekStart]);
-
-    // Load projects
-    const loadProjects = useCallback(async () => {
-        try {
-            const response = await projectApi.myProjects({ page_size: 100, is_active: true });
-            const items = response.data?.items || response.data?.data?.items || [];
-            setProjects(items);
-        } catch (error) {
-            console.error("加载项目列表失败:", error);
-            setProjects([]);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProjects();
-    }, [loadProjects]);
-
-    useEffect(() => {
-        loadWeekTimesheet();
-    }, [loadWeekTimesheet]);
-
-    // Calculate totals
-    const dailyTotals = weekDates.reduce((acc, date) => {
-        const dateStr = formatFullDate(date);
-        acc[dateStr] = entries.reduce((sum, entry) => {
-            const hours = entry.hours?.[dateStr] || 0;
-            return sum + (typeof hours === "number" ? hours : parseFloat(hours) || 0);
-        }, 0);
-        return acc;
-    }, {});
-
-    const weeklyTotal = Object.values(dailyTotals).reduce((a, b) => a + b, 0);
-
-    // Handle add entry
-    const handleAddEntry = async (newEntry) => {
-        if (!newEntry.project_id) return;
-
-        setSaving(true);
-        try {
-            const timesheetsToCreate = [];
-
-            weekDates.forEach((date) => {
-                const dateStr = formatFullDate(date);
-                const hours = newEntry.hours?.[dateStr];
-                if (hours && parseFloat(hours) > 0) {
-                    timesheetsToCreate.push({
-                        project_id: newEntry.project_id,
-                        task_id: newEntry.task_id || null,
-                        work_date: dateStr,
-                        work_hours: parseFloat(hours),
-                        work_type: "NORMAL",
-                        description: newEntry.task_name || "",
-                    });
-                }
-            });
-
-            if (timesheetsToCreate.length > 0) {
-                const response = await timesheetApi.batchCreate({ timesheets: timesheetsToCreate });
-
-                if (response.data?.code === 200 || response.data?.success !== false || response.status === 201) {
-                    await loadWeekTimesheet();
-                    setShowAddDialog(false);
-                } else {
-                    throw new Error(response.data?.message || response.data?.detail || "创建失败");
-                }
-            }
-        } catch (error) {
-            console.error("创建工时记录失败:", error);
-            alert("创建工时记录失败，请稍后重试");
-        } finally {
-            setSaving(false);
-        }
+  const [weekOffset, setWeekOffset] = useState(0),
+    [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(false),
+    [saving, setSaving] = useState(false),
+    [projects, setProjects] = useState([]);
+  const [showAddDialog, setShowAddDialog] = useState(false),
+    [problem, setProblem] = useState(""),
+    [message, setMessage] = useState("");
+  const version = useRef(0),
+    busy = useRef(false),
+    changes = useRef(new Map());
+  const weekDates = getWeekDates(weekOffset),
+    weekStart = formatFullDate(weekDates[0]);
+  const loadWeek = useCallback(async () => {
+    const seq = ++version.current;
+    setLoading(true);
+    try {
+      const r = await timesheetApi.getWeek({ week_start: weekStart });
+      if (seq !== version.current) return;
+      const lines = (r.data?.data || r.data)?.timesheets;
+      if (!Array.isArray(lines)) throw Error();
+      setEntries(weeklyEntries(lines));
+      changes.current.clear();
+    } catch (e) {
+      if (seq === version.current) {
+        setProblem(timeError(e));
+        setEntries([]);
+      }
+    } finally {
+      if (seq === version.current) setLoading(false);
+    }
+  }, [weekStart]);
+  useEffect(() => {
+    setProblem("");
+    setMessage("");
+    loadWeek();
+    return () => {
+      version.current++;
     };
-
-    // Handle hours change
-    const handleHoursChange = async (entryId, dateStr, value) => {
-        const entry = entries.find((e) => e.id === entryId);
-        if (!entry) return;
-
-        const hours = parseFloat(value) || 0;
-
-        // Optimistic update
-        setEntries(
-            entries.map((e) =>
-                e.id === entryId ? { ...e, hours: { ...e.hours, [dateStr]: hours } } : e
-            )
+  }, [loadWeek]);
+  useEffect(() => {
+    projectApi
+      .myProjects({ page_size: 100, is_active: true })
+      .then((r) => setProjects(r.data?.items || r.data?.data?.items || []))
+      .catch(() => setProblem("无法加载交付项目，请核对项目权限。"));
+  }, []);
+  const dailyTotals = Object.fromEntries(
+    weekDates.map((d) => {
+      const key = formatFullDate(d);
+      return [key, rowTotal(entries.map((e) => e.hours[key]))];
+    }),
+  );
+  const weeklyTotal = rowTotal(Object.values(dailyTotals));
+  const perform = async (fn) => {
+    if (busy.current || loading) return false;
+    busy.current = true;
+    setSaving(true);
+    setProblem("");
+    setMessage("");
+    try {
+      await fn();
+      await loadWeek();
+      return true;
+    } catch (e) {
+      setProblem(e.userMessage || timeError(e));
+      return false;
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+  const checkClean = () => {
+    if (changes.current.size) {
+      setProblem("本周有未保存的修改，请先保存草稿。");
+      return false;
+    }
+    return true;
+  };
+  const handleAddEntry = (entry) =>
+    perform(async () => {
+      const items = Object.entries(entry.hours)
+        .filter(([, h]) => Number(h) > 0)
+        .map(([d, h]) => payload(entry, d, Number(h)));
+      if (!items.length) throw { userMessage: "请至少填写一天工时。" };
+      await timesheetApi.batchCreate({ timesheets: items });
+      setMessage("已保存 " + items.length + " 条草稿");
+      setShowAddDialog(false);
+    });
+  const handleHoursChange = (id, day, value) => {
+    const entry = entries.find((e) => e.id === id);
+    if (!entry || busy.current) return;
+    const k = id + "-" + day;
+    changes.current.set(k, { entry, day, value });
+    setEntries((old) =>
+      old.map((e) =>
+        e.id === id ? { ...e, hours: { ...e.hours, [day]: value } } : e,
+      ),
+    );
+    setMessage("修改尚未保存，请点击保存草稿。");
+  };
+  const handleSaveDraft = () =>
+    perform(async () => {
+      if (!changes.current.size) {
+        setMessage("没有待保存的修改");
+        return;
+      }
+      const edits = [];
+      for (const { entry, day, value } of changes.current.values()) {
+        const n = Number(value);
+        if (
+          !Number.isFinite(n) ||
+          n < 0 ||
+          n > 24 ||
+          !/^\d*(?:\.\d{0,2})?$/.test(value)
+        )
+          throw { userMessage: "每天工时应在 0 到 24 之间，最多两位小数。" };
+        const id = entry.timesheet_map[day];
+        if (id || n) edits.push({ id: id || null, ...payload(entry, day, n) });
+      }
+      if (
+        edits.some((t) => t.id && !t.work_hours) &&
+        !(await confirmAction("清空已有工时将删除相应草稿，是否确认？"))
+      )
+        throw { userMessage: "未保存修改" };
+      if (edits.length) await timesheetApi.saveWeek({ items: edits });
+      changes.current.clear();
+      setMessage("本周草稿已保存");
+    });
+  const handleDeleteEntry = async (id) => {
+    if (!checkClean()) return;
+    const e = entries.find((row) => row.id === id);
+    if (
+      !e ||
+      !(await confirmAction(
+        "确认删除该行的 " + e.timesheet_ids.length + " 条草稿？",
+      ))
+    )
+      return;
+    await perform(async () => {
+      await timesheetApi.saveWeek({
+        items: Object.entries(e.timesheet_map).map(([day, ts]) => ({
+          id: ts,
+          ...payload(e, day, 0),
+        })),
+      });
+      setMessage("已删除该行草稿");
+    });
+  };
+  const handleSubmit = async () => {
+    if (!checkClean()) return;
+    const ids = entries
+      .filter((e) => ["DRAFT", "REJECTED"].includes(e.status))
+      .flatMap((e) => e.timesheet_ids);
+    if (
+      !ids.length ||
+      !(await confirmAction("确认提交 " + ids.length + " 条工时审批？"))
+    )
+      return;
+    await perform(async () => {
+      const res = await timesheetApi.submit({ timesheet_ids: ids });
+      const data = res.data?.data;
+      if (data?.failed_count)
+        setProblem(
+          "部分提交失败，请检查 " +
+            data.failed_count +
+            " 条记录。" +
+            (data.failed_items?.[0]?.error || ""),
         );
-
-        // Debounce save
-        if (handleHoursChange.timeout) {
-            clearTimeout(handleHoursChange.timeout);
-        }
-
-        handleHoursChange.timeout = setTimeout(async () => {
-            try {
-                const existingTimesheetId = entry.timesheet_map?.[dateStr];
-                let existingTimesheet = null;
-
-                if (weekData?.timesheets) {
-                    existingTimesheet = weekData.timesheets.find((ts) => {
-                        const tsDate = typeof ts.work_date === "string" ? ts.work_date.split("T")[0] : ts.work_date;
-                        return (
-                            ts.id === existingTimesheetId ||
-                            (ts.project_id === entry.project_id && ts.task_id === entry.task_id && tsDate === dateStr)
-                        );
-                    });
-                }
-
-                if (hours > 0) {
-                    if (existingTimesheet) {
-                        await timesheetApi.update(existingTimesheet.id, { work_hours: hours });
-                    } else {
-                        await timesheetApi.create({
-                            project_id: entry.project_id,
-                            task_id: entry.task_id || null,
-                            work_date: dateStr,
-                            work_hours: hours,
-                            work_type: "NORMAL",
-                            description: entry.task_name || "",
-                        });
-                    }
-                } else if (existingTimesheet) {
-                    await timesheetApi.delete(existingTimesheet.id);
-                }
-
-                await loadWeekTimesheet();
-            } catch (error) {
-                console.error("更新工时记录失败:", error);
-                await loadWeekTimesheet();
-                alert("更新工时记录失败，请稍后重试");
-            }
-        }, 500);
-    };
-
-    // Handle delete entry
-    const handleDeleteEntry = async (entryId) => {
-        const entry = entries.find((e) => e.id === entryId);
-        if (!entry || !await confirmAction("确定要删除这条工时记录吗？")) return;
-
-        try {
-            if (entry.timesheet_ids && entry.timesheet_ids.length > 0) {
-                for (const tsId of entry.timesheet_ids) {
-                    await timesheetApi.delete(tsId);
-                }
-            }
-            await loadWeekTimesheet();
-        } catch (error) {
-            console.error("删除工时记录失败:", error);
-            alert("删除工时记录失败，请稍后重试");
-        }
-    };
-
-    // Handle submit
-    const handleSubmit = async () => {
-        const timesheetIds = [];
-        entries.forEach((entry) => {
-            if (entry.status === "DRAFT" && entry.timesheet_ids) {
-                timesheetIds.push(...entry.timesheet_ids);
-            }
-        });
-
-        if (timesheetIds.length === 0) {
-            alert("没有可提交的记录（只有草稿状态的记录可以提交）");
-            return;
-        }
-
-        if (!await confirmAction(`确定要提交 ${timesheetIds.length} 条工时记录进行审批吗？`)) {
-            return;
-        }
-
-        setSaving(true);
-        try {
-            const response = await timesheetApi.submit({ timesheet_ids: timesheetIds });
-
-            if (response.data?.code === 200 || response.data?.message) {
-                alert(response.data.message || `成功提交 ${timesheetIds.length} 条工时记录`);
-                await loadWeekTimesheet();
-            } else {
-                throw new Error(response.data?.message || "提交失败");
-            }
-        } catch (error) {
-            console.error("提交工时记录失败:", error);
-            alert(error.response?.data?.detail || error.message || "提交工时记录失败，请稍后重试");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // Handle save draft
-    const handleSaveDraft = () => {
-        alert("工时记录已自动保存为草稿");
-    };
-
-    // Handle copy last week
-    const handleCopyLastWeek = async () => {
-        if (weekOffset === 0) {
-            alert("当前是本周，无法复制上周数据");
-            return;
-        }
-
-        if (!await confirmAction("确定要复制上周的工时记录到本周吗？")) {
-            return;
-        }
-
-        setSaving(true);
-        try {
-            const lastWeekStart = getWeekDates(weekOffset - 1)[0];
-            const lastWeekStartStr = formatFullDate(lastWeekStart);
-
-            const lastWeekResponse = await timesheetApi.getWeek({ week_start: lastWeekStartStr });
-            const lastWeekData = lastWeekResponse.data?.data || lastWeekResponse.data;
-            const lastWeekTimesheets = lastWeekData.timesheets || [];
-
-            if (lastWeekTimesheets.length === 0) {
-                alert("上周没有工时记录可复制");
-                return;
-            }
-
-            const timesheetsToCreate = [];
-            const currentWeekStart = weekDates[0];
-
-            lastWeekTimesheets.forEach((ts) => {
-                const lastWeekDate = new Date(ts.work_date);
-                const dayOfWeek = lastWeekDate.getDay() === 0 ? 7 : lastWeekDate.getDay();
-                const currentWeekDate = new Date(currentWeekStart);
-                currentWeekDate.setDate(currentWeekStart.getDate() + dayOfWeek - 1);
-
-                const dateStr = formatFullDate(currentWeekDate);
-                const existing = entries.find(
-                    (e) => e.project_id === ts.project_id && e.task_id === ts.task_id && e.hours?.[dateStr]
-                );
-
-                if (!existing && parseFloat(ts.work_hours || 0) > 0) {
-                    timesheetsToCreate.push({
-                        project_id: ts.project_id,
-                        rd_project_id: ts.rd_project_id,
-                        task_id: ts.task_id,
-                        work_date: dateStr,
-                        work_hours: parseFloat(ts.work_hours || 0),
-                        work_type: ts.work_type || "NORMAL",
-                        description: ts.description || "",
-                    });
-                }
-            });
-
-            if (timesheetsToCreate.length > 0) {
-                await timesheetApi.batchCreate({ timesheets: timesheetsToCreate });
-                alert(`成功复制 ${timesheetsToCreate.length} 条工时记录`);
-                await loadWeekTimesheet();
-            } else {
-                alert("本周已有对应日期的工时记录，无需复制");
-            }
-        } catch (error) {
-            console.error("复制上周工时记录失败:", error);
-            alert("复制上周工时记录失败，请稍后重试");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    return {
-        // State
-        weekOffset,
-        setWeekOffset,
-        entries,
-        showAddDialog,
-        setShowAddDialog,
-        loading,
-        saving,
-        projects,
-        weekDates,
-        isCurrentWeek,
-        weeklyTotal,
-        dailyTotals,
-
-        // Handlers
-        handleAddEntry,
-        handleHoursChange,
-        handleDeleteEntry,
-        handleSubmit,
-        handleSaveDraft,
-        handleCopyLastWeek,
-    };
+      else setMessage("工时已提交，请等待审批。");
+    });
+  };
+  const handleCopyLastWeek = async () => {
+    if (
+      !checkClean() ||
+      !(await confirmAction(
+        "复制上周有明确归属的工时为本周草稿？请重新确认加班和工作内容。",
+      ))
+    )
+      return;
+    await perform(async () => {
+      const resp = await timesheetApi.getWeek({
+        week_start: formatFullDate(getWeekDates(weekOffset - 1)[0]),
+      });
+      const prev = (resp.data?.data || resp.data)?.timesheets || [];
+      const items = [];
+      for (const ts of prev) {
+        if (!ts.project_id && !ts.rd_project_id && !indirect[ts.task_name])
+          continue;
+        const d = new Date(ts.work_date.slice(0, 10) + "T12:00:00");
+        d.setDate(d.getDate() + 7);
+        const day = formatFullDate(d);
+        const other = indirect[ts.task_name] ? ts.task_name : null;
+        if (
+          entries.some(
+            (e) =>
+              e.hours[day] &&
+              e.project_id === ts.project_id &&
+              e.rd_project_id === ts.rd_project_id &&
+              e.task_id === ts.task_id &&
+              e.work_type === ts.work_type &&
+              e.other_category === other,
+          )
+        )
+          continue;
+        items.push(
+          payload(
+            { ...ts, other_category: other, task_name: ts.description },
+            day,
+            Number(ts.work_hours),
+          ),
+        );
+      }
+      if (items.length) await timesheetApi.batchCreate({ timesheets: items });
+      setMessage(
+        "已复制 " + items.length + " 条。已有同类记录的日期请手动核对。",
+      );
+    });
+  };
+  return {
+    entries,
+    weekOffset,
+    setWeekOffset: (v) => {
+      if (!busy.current && checkClean()) setWeekOffset(v);
+    },
+    weekDates,
+    isCurrentWeek: weekOffset === 0,
+    loading,
+    saving,
+    projects,
+    weeklyTotal,
+    dailyTotals,
+    problem,
+    message,
+    showAddDialog,
+    setShowAddDialog: (v) => {
+      if (!v || checkClean()) setShowAddDialog(v);
+    },
+    handleAddEntry,
+    handleDeleteEntry,
+    handleHoursChange,
+    handleSaveDraft,
+    handleSubmit,
+    handleCopyLastWeek,
+  };
 }

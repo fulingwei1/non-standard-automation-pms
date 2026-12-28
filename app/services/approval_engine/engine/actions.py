@@ -97,6 +97,9 @@ class ApprovalActionsMixin:
         if instance.initiator_id != initiator_id:
             raise ValueError("只有发起人可以撤回审批")
 
+        from app.modules.presale.services.lifecycle.guards import ensure_approval_channel
+        ensure_approval_channel(self, instance)
+
         if instance.status not in ("PENDING", "DRAFT"):
             raise ValueError(f"当前状态不允许撤回: {instance.status}")
 
@@ -159,6 +162,9 @@ class ApprovalActionsMixin:
 
         if not instance:
             raise ValueError(f"审批实例不存在: {instance_id}")
+
+        from app.modules.presale.services.lifecycle.guards import ensure_approval_channel
+        ensure_approval_channel(self, instance)
 
         if instance.status not in ("PENDING",):
             raise ValueError(f"当前状态不允许终止: {instance.status}")

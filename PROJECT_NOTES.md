@@ -1,5 +1,26 @@
 # PROJECT_NOTES
 
+## 2026-12-21 售前到交付，评审修复与复验
+
+- 09:44 评审提出的 1 项高危、7 项中等问题已在隔离环境修复并复验。下方早期记录中的专项数据属于修复前快照。上线和岗位核对见 [售前到交付](docs/operations/presale-lifecycle.md)。
+- 启动和新建公司时按租户初始化销售流程、节点和路由。已有配置保留，管理人员、角色及节点均核对公司。旧报价、合同、通用单项与批量审批入口不能改写绑定工单，撤回由原发起人在工单内办理。缺有效独立审批人仍会阻止提交。
+- 菜单、受限页面和动作按钮按权限及模块展示。交接包与复盘读写分别判断，私有案例限原项目范围，AI 报价草稿不能自审。开单和首次提取前提示方案权限。首次成功提取的账号承担后续方案责任，正式环境需核对实际业务人员授权。
+- 核价、正式报价和交接保持四位小数用量。旧库需核对对应的 20261222_presale_quantity 迁移。MySQL、PostgreSQL 用隔离的最小关联表重复验证，SQLite 重复检查不改列。核价草稿保存点冲突、外层整体回滚、并发同版本提交和重复创建均有实测。
+- 后端专项 135 项、前端专项 59 项通过。前端全量关闭失败重试，2,698 项通过、146 项跳过。修复项目看板测试中的路由替身重复加载问题，补测实际点击重试，未改动看板业务代码。构建、改动范围 ESLint、全仓 Ruff 通过。
+- 后端十组 19,651 通过、678 失败、228 报错、1,459 跳过、100 预期失败、3 意外通过。相较上一轮 19,634 通过，逐组核对用例名、类型及次数，失败与报错无增减。集成组为 943 通过、12 失败。全仓后端仍未通过。单独为测试进程指定兼容的 Expat 库后，5 项旧导入导出测试通过。不改默认环境，也不从全量中扣除。
+- Chrome、本机模型和实际售前接口使用七个模拟岗位验证。主工单第 17 版关闭，另测未关联商机和未授权核价的销售询盘。104 次请求成功，三个导出文件均读回 1.2345 米、材料成本在核价与交接中为 1,481.40 元。一次与全量回归并行时第二张询盘超时，错开运行后复验通过。未完成正式环境性能和业务验收。
+- 本轮没有修改原库、真实账号权限、发布服务或发起对外通知。历史项目和本地账号只在内存副本中检查。
+
+## 2026-12-21 售前到交付，询盘识别、工程审核、签约交接和知识回填
+
+- 完成现有系统内的售前流程，前端入口为 `/presales/lifecycle`，后端入口为 `/api/v1/presale/flows`。操作、权限、限制与迁移说明见 [售前到交付](docs/operations/presale-lifecycle.md)。
+- 原件存放在工单范围内，支持本机视觉识别、OCR、可引用原文、冲突追问和补充资料。需求需人工确认。无成熟模块时生成待选型草稿，缺价不能自动出价。
+- 方案保留 BOM 来源、工时依据、工程评审和风险处置。报价与合同复用现有统一审批引擎，角色待办按可见范围提供摘要。仅登记线下已签事实。交接产生未发布的 BOM 草稿，不自动采购。终验、实际成本及已审批工时复核后更新私有案例。
+- 更正共享默认标准成本的判断。TEN-03 允许有据的共享采购历史作为候选。历史销售报价排除，规格和单位不匹配时不自动定价。
+- 在隔离库完成后端专项 117 项、前端专项 34 项，均通过。五个非超管业务账号运行本机模型、Chrome、FastAPI 及 17 次业务操作，回测报价、三级合同审批、交接、复盘和下载，检查六处 390 像素窄屏表单。样例均为虚构数据。
+- 全量前端 2,673 通过、146 跳过。后端按 10 组汇总，19,634 通过、678 失败、228 报错、1,459 跳过、100 预期失败、3 意外通过。与上一轮分组基准按名称及次数比对，无新增失败或报错。保留历史测试问题，不视为全系统验收通过。
+- SQLite 内存副本以及 MySQL、PostgreSQL 的最小关联表环境完成重复迁移验证。只在原工程落代码，未执行正式迁移、部署、代签、真实通知或权限修改。
+
 ## 2026-12-06 CI lint 红灯收口：全仓 ruff 归零并让 CI 真正执行 lint
 
 - 全仓 `ruff check .` 从 73 个错误清零（34 个 F401、38 个 F841、1 个 F811），涉及 37 个文件；`ruff check app/` 同步归零。
@@ -5846,3 +5867,20 @@
   - **全局聚合端点用「先取基线、再比对增量」**：`reports/win-loss`、`opportunities/funnel`、`statistics/funnel` 不按项目过滤，全量跑时其他文件也会造商机，断言绝对值必然 flaky，所以只断言增量与内部一致性（如 `total_count == won + lost`、`win_rate == round(won/total*100, 2)`）。
 - 验证：目标文件 11 条 = 6 passed + 5 xfailed，无 XPASS；全量 `tests/integration` `16 failed / 889 passed / 11 skipped / 45 xfailed` → `14 failed / 891 passed / 11 skipped / 50 xfailed`，前后失败集合对比**新增 0 条、消除正好这 2 条**（passed +2、xfailed +5）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
 - 遗留：`tests/integration` 仍剩 14 条 failed。
+
+## 2026-12-16 维护：后端既有失败收敛（第三十四批，项目状态日志测试对齐真实列名与 API 行为）
+
+- 背景：`tests/integration` 剩 14 条 failed，本批取 `test_project_full_lifecycle.py` 的 2 条（`test_status_change_creates_log`、`test_full_lifecycle_log_sequence`）。只改测试，没动生产。
+- 根因（单一）：**测试按 `from_status` / `to_status` 构造 `ProjectStatusLog`，而模型没有这两列**，直接抛 `TypeError: 'from_status' is an invalid keyword argument for ProjectStatusLog`。`app/models/project/lifecycle.py:173` 的真实列是 `old_stage/new_stage`、`old_status/new_status`、`old_health/new_health`、`change_type`、`change_reason`、`change_note`、`changed_by`、`changed_at`；其中 **`changed_at` 是 `nullable=False` 且没有默认值**，必须显式传（探针实测漏传会 `IntegrityError: NOT NULL constraint failed: project_status_logs.changed_at`），`change_type` 可空。
+- 覆盖缺口：**本文件的 `db` 夹具是独立的 SQLite 内存库**（`sqlite:///:memory:` + `StaticPool`，与 conftest 的 `db_session`/应用库不互通），而 ORM 层**没有任何状态变更监听**——`ProjectStatusLog` 只由 API 层（`app/api/v1/endpoints/projects/status/status_crud.py`、`stage_advance_service`）写入。所以原用例「手动 add 日志 + 断言有 1 条」是自证式断言，既测不到「状态变更自动写日志」，也无法用 API 验证。
+- 探针实测的真实契约（临时文件，跑完已删）：
+  - `POST /api/v1/projects` → 200，新建项目初始 `stage=S1` / `status=ST01` / `health=H1`；
+  - `PUT /api/v1/projects/{project_id}/status`（**body** `{new_status, reason}`）→ 状态不变时 200「状态未变化」（**不写日志**）；正常推进 200「状态更新成功」`data={project_id, old_status, new_status}`；
+  - **状态只能逐级推进**：`_validate_project_sequential_transition` 只允许 `ST01..ST30` 里的下一级，跳步 → 400「不允许的状态转换: ST02 → ST05。只能转换到下一状态: ST03」；
+  - `GET /api/v1/projects/{project_id}/status-history` → 200 分页 `{items, total, page, page_size, pages}`，**按 `changed_at` 倒序**，支持 `change_type` 过滤；每条含 `id/project_id/old_stage/new_stage/old_status/new_status/old_health/new_health/change_type/change_reason/changed_by/changed_at/created_at`。
+- 改法：`TestProjectStatusLog` 从 2 条变 5 条。
+  - 2 条失败用例改用真实列名并显式传 `changed_at`，补 `change_type` / `old_stage` / `new_stage` / `old_health` / `new_health` 与序列断言（`[old_status]` / `[new_status]` 全序列比对）；
+  - 新增 2 条 API 层真断言：`test_status_update_api_creates_log`（`PUT /status` 后 `status-history` 恰好 1 条、`old_status=ST01` / `new_status=ST02` / `change_type=STATUS_CHANGE` / `change_reason` 一致）、`test_status_history_sequence_via_api`（连续 4 次逐级推进 → `total=4` 且按 id 排序后 old/new 序列与 reason 序列正确，跳步 400）；
+  - 新增 1 条 `xfail(strict=False)` `test_orm_status_change_auto_creates_log`：ORM 层没有状态变更监听，直接改 `project.status` 不会自动生成日志。
+- 验证：目标文件 13 条 = 12 passed + 1 xfailed，无 XPASS；全量 `tests/integration` `14 failed / 891 passed / 11 skipped / 50 xfailed` → `12 failed / 895 passed / 11 skipped / 51 xfailed`，前后失败集合对比**新增 0 条、消除正好这 2 条**（passed +4 = 修好 2 条 + 新增 2 条 API 用例，xfailed +1）；`ruff check` 通过；隐藏 `.env.local` 模拟 CI 与本地失败集合 **IDENTICAL**（shasum `ce3544bf…` 校验已还原）。
+- 遗留：`tests/integration` 仍剩 12 条 failed。

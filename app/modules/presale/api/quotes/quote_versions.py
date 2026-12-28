@@ -16,6 +16,7 @@ from app.core import security
 from app.models.sales import Quote, QuoteItem, QuoteVersion
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.api.v1.endpoints.sales.utils.quote_item_validation import (
     validate_quote_item_quantity_price,
@@ -198,6 +199,7 @@ def create_quote_version(
     """
     quote = _check_quote_scope(db, quote_id, current_user)
     old_quote_value = quote_audit_value(quote)
+    require_independent(db, "QUOTE", quote.id)
 
     # 生成版本号
     existing_count = db.query(QuoteVersion).filter(QuoteVersion.quote_id == quote_id).count()

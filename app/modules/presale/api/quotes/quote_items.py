@@ -18,6 +18,7 @@ from app.core import security
 from app.models.sales import Quote, QuoteItem, QuoteVersion
 from app.models.sales.operation_log import SalesEntityType, SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.services.sales.operation_log_service import SalesOperationLogService
 from app.api.v1.endpoints.sales.utils.quote_item_validation import (
@@ -74,6 +75,7 @@ def _normalize_status(value) -> str:
 
 
 def _ensure_version_editable(db: Session, version: QuoteVersion) -> None:
+    require_independent(db, "QUOTE", version.quote_id)
     quote = db.query(Quote).filter(Quote.id == version.quote_id).first()
     quote_status = _normalize_status(quote.status if quote else None)
     version_status = _normalize_status(getattr(version, "status", None))

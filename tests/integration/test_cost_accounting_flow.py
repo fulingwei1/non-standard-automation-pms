@@ -2,25 +2,7 @@
 """
 财务管理集成测试 - 成本核算流程
 
-历史版本打的是 `/api/v1/finance/cost-*` 系列端点，这些端点在生产路由表里
-并不存在（`/api/v1/finance` 下只有 GET /cash-flow、/cost-analysis、/monthly-trend、
-/project-profitability 四条只读路由），因此：
-
-- 3 条用例因 `assert status_code in [200, 201]` 撞 404 而真实失败；
-- 另 4 条用例因为断言容忍 404（`in [200, 201, 404]`）而长期假绿。
-
-本文件改为对齐真实实现：
-
-- 预算编制      -> POST/GET /api/v1/budgets/（含预算明细）、PUT/GET /projects/{id}/costs/budget
-- 实际成本记录  -> POST/GET /projects/{id}/costs/entries、GET /costs/actual、/costs/breakdown
-- 成本归集      -> POST /api/v1/cost-collection/collect、GET /api/v1/cost-collection/by-project
-- 成本差异分析  -> GET /projects/{id}/costs/variance、GET /api/v1/cost-variance/{project_id}
-- 预算执行预警  -> GET /projects/{id}/costs/budget-status
-- 成本核算报表  -> GET /projects/{id}/costs/summary、/costs/breakdown、/costs/analysis/charts
-
-生产中确实缺失或当前必然失败的能力（共享成本池、成本分摊服务、差异/成本报表生成、
-预警规则配置、预警触发、报表导出、成本控制措施）单独拆成用例并标 xfail(strict=False)，
-保留契约意图，不删除。
+覆盖项目预算与实际、差异报告、共享池、按原单拆分、内部预警、导出和效果核对。
 """
 
 import uuid
@@ -330,18 +312,15 @@ class TestCostAccountingFlow:
         assert response.json()["data"]["total"] == 3
 
     # ------------------------------------------------------------------
-    # 以下能力生产中缺失或当前必然失败，保留契约意图并标 xfail(strict=False)
+    # 费用池与预算控制的写入和读回
     # ------------------------------------------------------------------
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason="/api/v1/finance/shared-costs 未实现：无项目归属的共享成本池在生产路由表中不存在",
-    )
     def test_shared_cost_pool(self, client: TestClient, auth_headers):
-        """测试：共享成本登记（待实现）"""
+        """测试：共享成本登记"""
         response = client.post(
             "/api/v1/finance/shared-costs",
             json={
+                "source_no":"POOL-"+uuid.uuid4().hex,
                 "cost_date": str(date.today()),
                 "cost_category": "管理费用",
                 "cost_type": "办公费",
@@ -351,19 +330,14 @@ class TestCostAccountingFlow:
             },
             headers=auth_headers,
         )
-        assert response.status_code in [200, 201]
+        assert response.status_code==200,response.text
+        items=client.get("/api/v1/finance/cost-documents?kind=SHARED",headers=auth_headers).json()["items"]
+        assert items[0]["id"]==response.json()["id"] and items[0]["data"]["description"]=="办公场地租金"
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason=(
-            "POST /projects/{id}/costs/{cost_id}/allocate 必然失败："
-            "app/services/cost/cost_allocation_service.py 里没有 CostAllocationService"
-        ),
-    )
     def test_cost_allocation_to_projects(
         self, client: TestClient, auth_headers, test_employee
     ):
-        """测试：成本分摊到多个项目（服务缺失）"""
+        """测试：成本分摊到多个项目并对平原单"""
         source_project_id = _create_project(
             client, auth_headers, test_employee, "分摊源项目", 5000000.00
         )
@@ -387,15 +361,13 @@ class TestCostAccountingFlow:
         )
         assert response.status_code == 200
         assert response.json()["data"]["allocated_count"] == 2
+        for pid,amount in [(source_project_id,180000),(target_project_id,120000)]:
+            assert client.get(f"/api/v1/projects/{pid}/costs/summary",headers=auth_headers).json()["data"]["total_cost"]==amount
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason="/api/v1/finance/variance-reports 未实现：差异分析报告生成端点不存在",
-    )
     def test_cost_variance_report_generation(
         self, client: TestClient, auth_headers, test_employee
     ):
-        """测试：生成成本差异分析报告（待实现）"""
+        """测试：生成成本差异分析报告"""
         project_id = _create_project(client, auth_headers, test_employee, "差异报告项目", 7000000.00)
         response = client.post(
             "/api/v1/finance/variance-reports",
@@ -410,17 +382,19 @@ class TestCostAccountingFlow:
             },
             headers=auth_headers,
         )
-        assert response.status_code in [200, 201]
+        assert response.status_code==200,response.text
+        assert response.json()["data"]["variance"] is None
+        assert response.json()["data"]["period_total"]=="0.00"
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason="/api/v1/finance/cost-alert-rules 未实现：预警规则配置端点不存在",
-    )
     def test_cost_alert_rule_configuration(
-        self, client: TestClient, auth_headers, test_employee
+        self, client: TestClient, auth_headers, test_employee, db_session
     ):
-        """测试：成本预警规则配置（待实现）"""
+        """测试：成本预警规则配置"""
         project_id = _create_project(client, auth_headers, test_employee, "预警规则项目", 6000000.00)
+        from app.models.project import Project
+        test_employee.tenant_id=db_session.get(Project,project_id).tenant_id
+        db_session.add(test_employee)
+        db_session.commit()
         response = client.post(
             "/api/v1/finance/cost-alert-rules",
             json={
@@ -435,19 +409,19 @@ class TestCostAccountingFlow:
             },
             headers=auth_headers,
         )
-        assert response.status_code in [200, 201]
+        assert response.status_code==200,response.text
+        project=db_session.get(Project,project_id)
+        project.budget_amount=1000
+        db_session.commit()
+        _add_cost_entry(client,auth_headers,project_id,"人工成本",901,"核对预警")
+        alerts=client.get(f"/api/v1/finance/cost-alert-rules/{project_id}/check",headers=auth_headers)
+        assert alerts.status_code==200 and alerts.json()[1]["triggered"] is True
+        assert alerts.json()[0]["triggered"] is None
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason=(
-            "POST /projects/{id}/costs/check-budget-alert 必然 500："
-            "BudgetAlertService 用了 PostgreSQL 专有的 to_char，SQLite 下报 no such function"
-        ),
-    )
     def test_cost_overrun_alert_trigger(
         self, client: TestClient, auth_headers, test_employee
     ):
-        """测试：触发成本超支预警并落预警记录（当前 500）"""
+        """测试：触发成本超支预警并落预警记录"""
         project_id = _create_project(client, auth_headers, test_employee, "预警触发项目", 6000000.00)
         response = client.put(
             f"/api/v1/projects/{project_id}/costs/budget",
@@ -463,30 +437,28 @@ class TestCostAccountingFlow:
         assert response.status_code == 200
         assert response.json()["data"]["alert_level"] in ["YELLOW", "ORANGE", "RED"]
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason="GET /projects/{id}/costs/export 是占位实现，export_url 恒为 null",
-    )
     def test_cost_report_export(self, client: TestClient, auth_headers, test_employee):
-        """测试：成本报表导出（占位实现）"""
+        """测试：成本报表导出并读回明细"""
         project_id = _create_project(client, auth_headers, test_employee, "报表导出项目", 9000000.00)
         _add_cost_entry(client, auth_headers, project_id, "人工成本", 200000.00, "工资")
 
         response = client.get(f"/api/v1/projects/{project_id}/costs/export", headers=auth_headers)
         assert response.status_code == 200
-        assert response.json()["data"]["export_url"]
+        export_url=response.json()["data"]["export_url"]
+        assert export_url
+        download=client.get(export_url,headers=auth_headers)
+        assert download.status_code == 200
+        lines = download.content.decode("utf-8-sig").splitlines()
+        assert len(lines) == 3 and "200000.00" in lines[1] and lines[2].endswith(",200000.00")
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason=(
-            "/api/v1/finance/cost-control-measures 与 /measure-effectiveness 未实现："
-            "成本控制措施及其执行效果跟踪在生产路由表中不存在"
-        ),
-    )
-    def test_cost_control_measures(self, client: TestClient, auth_headers, test_employee):
-        """测试：成本控制措施及执行效果跟踪（待实现）"""
+    def test_cost_control_measures(self, client: TestClient, auth_headers, test_employee, db_session):
+        """测试：成本控制措施及执行效果跟踪"""
         project_id = _create_project(client, auth_headers, test_employee, "产线改造项目", 9000000.00)
 
+        from app.models.project import Project
+        test_employee.tenant_id=db_session.get(Project,project_id).tenant_id
+        db_session.add(test_employee)
+        db_session.commit()
         response = client.post(
             "/api/v1/finance/cost-control-measures",
             json={
@@ -500,13 +472,14 @@ class TestCostAccountingFlow:
             },
             headers=auth_headers,
         )
-        assert response.status_code in [200, 201]
-
+        assert response.status_code==200,response.text
+        mid=response.json()["id"]
         response = client.post(
             "/api/v1/finance/measure-effectiveness",
             json={
                 "project_id": project_id,
-                "evaluation_date": str(date.today() + timedelta(days=30)),
+                "evaluation_date": str(date.today()),
+                "measure_id":mid,
                 "actual_savings": 380000.00,
                 "effectiveness_rate": 0.76,
                 "evaluation_comments": "成本控制措施执行良好，实际节省38万元",
@@ -514,4 +487,6 @@ class TestCostAccountingFlow:
             },
             headers=auth_headers,
         )
-        assert response.status_code in [200, 201]
+        assert response.status_code==200,response.text
+        assert response.json()["data"]["measure_id"]==mid
+        assert response.json()["data"]["effectiveness_rate"]=="0.7600"

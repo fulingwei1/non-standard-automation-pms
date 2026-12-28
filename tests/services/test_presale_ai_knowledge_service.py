@@ -134,7 +134,7 @@ class TestGetAllTags:
         db = _make_db()
         case1 = MagicMock(tags=["汽车", "ICT", "ADAS"])
         case2 = MagicMock(tags=["ICT", "测试"])
-        db.query.return_value.all.return_value = [case1, case2]
+        db.query.return_value.filter.return_value.all.return_value = [case1, case2]
 
         svc = PresaleAIKnowledgeService(db)
         result = svc.get_all_tags()
@@ -142,12 +142,13 @@ class TestGetAllTags:
         assert "tag_counts" in result
         assert "ICT" in result["tags"]
         assert result["tag_counts"]["ICT"] == 2
+        db.query.return_value.filter.assert_called_once()
 
     def test_get_all_tags_empty(self):
         from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
 
         db = _make_db()
-        db.query.return_value.all.return_value = []
+        db.query.return_value.filter.return_value.all.return_value = []
 
         svc = PresaleAIKnowledgeService(db)
         result = svc.get_all_tags()

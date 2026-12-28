@@ -14,7 +14,9 @@ from app.models.project import Customer
 from app.models.sales.leads import Opportunity
 from app.models.sales.quotes import Quote, QuoteItem, QuoteVersion
 from app.models.user import User
-from app.services.presale.presale_ai_quotation_service import AIQuotationGeneratorService
+from app.services.presale.presale_ai_quotation_service import (
+    AIQuotationGeneratorService,
+)
 
 
 def _suffix() -> str:
@@ -35,6 +37,7 @@ def test_promote_ai_quotation_creates_formal_quote_version_and_items(db_session)
     suffix = _suffix()
     user = User(
         username=f"ai_quote_bridge_{suffix}",
+        tenant_id=1,
         password_hash="x",
         real_name="AI报价确认人",
         is_active=True,
@@ -72,42 +75,44 @@ def test_promote_ai_quotation_creates_formal_quote_version_and_items(db_session)
     db_session.add(ticket)
     db_session.flush()
 
-    quotation = PresaleAIQuotation(
-        presale_ticket_id=ticket.id,
-        customer_id=customer.id,
-        quotation_number=f"AIQ-{suffix}",
-        quotation_type=QuotationType.STANDARD,
-        items=[
-            {
-                "name": "FCT功能测试主机",
-                "description": "含PLC控制、测试仪表集成和安全防护",
-                "quantity": 2,
-                "unit": "套",
-                "unit_price": 100000,
-                "total_price": 200000,
-                "category": "自动化集成",
-            }
-        ],
-        subtotal=Decimal("200000"),
-        tax=Decimal("26000"),
-        discount=Decimal("10000"),
-        total=Decimal("216000"),
-        payment_terms="30/40/30",
-        validity_days=45,
-        status=QuotationStatus.DRAFT,
-        version=1,
-        created_by=user.id,
-    )
-    db_session.add(quotation)
+    from app.modules.presale.services.costed_quote import SaveRequest, save_draft
+
+    ticket.tenant_id = opportunity.tenant_id = customer.tenant_id = user.tenant_id
     db_session.commit()
+    request = SaveRequest(
+        ticket_id=ticket.id,
+        request_id=uuid4(),
+        confirmed=True,
+        margin_pct=20,
+        tax_pct=13,
+        items=[
+            dict(
+                name="FCT功能测试主机",
+                quantity=2,
+                unit="套",
+                source="estimate",
+                reason="测试评审工时及物料估算",
+                unit_cost=80000,
+                category="自动化集成",
+            )
+        ],
+    )
+    saved = save_draft(db_session, user, request)
+    quotation = db_session.get(PresaleAIQuotation, saved["id"])
 
     quote = AIQuotationGeneratorService(db_session).promote_to_sales_quote(
         quotation_id=quotation.id,
         user_id=user.id,
     )
 
-    version = db_session.query(QuoteVersion).filter(QuoteVersion.quote_id == quote.id).one()
-    items = db_session.query(QuoteItem).filter(QuoteItem.quote_version_id == version.id).all()
+    version = (
+        db_session.query(QuoteVersion).filter(QuoteVersion.quote_id == quote.id).one()
+    )
+    items = (
+        db_session.query(QuoteItem)
+        .filter(QuoteItem.quote_version_id == version.id)
+        .all()
+    )
     db_session.refresh(quotation)
 
     assert isinstance(quote, Quote)
@@ -115,10 +120,14 @@ def test_promote_ai_quotation_creates_formal_quote_version_and_items(db_session)
     assert quote.customer_id == customer.id
     assert quote.current_version_id == version.id
     assert version.presale_ticket_id == ticket.id
-    assert version.total_price == Decimal("216000.00")
-    assert version.amount_without_tax == Decimal("190000.00")
+    assert version.total_price == Decimal("226000.00")
+    assert version.amount_without_tax == Decimal("200000.00")
     assert version.tax_amount == Decimal("26000.00")
     assert version.tax_rate == Decimal("13.00")
+    assert version.cost_total == Decimal("160000.00")
+    assert version.gross_margin == Decimal("20.00")
+    assert items[0].cost == Decimal("80000.00")
+    assert items[0].cost_source == "MANUAL"
     assert len(items) == 1
     assert items[0].item_name == "FCT功能测试主机"
     assert items[0].qty == Decimal("2.00")
@@ -134,7 +143,9 @@ def test_promote_ai_quotation_rejects_without_opportunity(db_session):
     db_session.add(user)
     db_session.flush()
 
-    customer = Customer(customer_code=f"CUST-NOOPP-{suffix}", customer_name="无商机客户")
+    customer = Customer(
+        customer_code=f"CUST-NOOPP-{suffix}", customer_name="无商机客户"
+    )
     db_session.add(customer)
     db_session.flush()
 
@@ -157,7 +168,9 @@ def test_promote_ai_quotation_rejects_without_opportunity(db_session):
     db_session.commit()
 
     try:
-        AIQuotationGeneratorService(db_session).promote_to_sales_quote(quotation.id, user.id)
+        AIQuotationGeneratorService(db_session).promote_to_sales_quote(
+            quotation.id, user.id
+        )
     except ValueError as exc:
         assert "商机" in str(exc)
     else:

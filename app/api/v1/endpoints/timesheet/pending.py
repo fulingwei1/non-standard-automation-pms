@@ -64,8 +64,32 @@ def get_pending_approval_timesheets(
     # 项目经理只能看到本项目的工时，部门经理只能看到本部门的工时
     from app.core.permissions.timesheet import apply_timesheet_access_filter
 
-    query = db.query(Timesheet).filter(Timesheet.status == "PENDING")
-    query = apply_timesheet_access_filter(query, db, current_user)
+    from app.models.approval import ApprovalInstance, ApprovalTask
+    from sqlalchemy import or_, and_
+
+    owned = (
+        db.query(ApprovalInstance.entity_id)
+        .join(ApprovalTask, ApprovalTask.instance_id == ApprovalInstance.id)
+        .filter(
+            ApprovalTask.assignee_id == current_user.id,
+            ApprovalTask.status == "PENDING",
+            ApprovalInstance.status == "PENDING",
+            ApprovalInstance.entity_type == "TIMESHEET",
+            ApprovalInstance.tenant_id == current_user.tenant_id,
+            ApprovalTask.tenant_id == current_user.tenant_id,
+        )
+    )
+    legacy = apply_timesheet_access_filter(
+        db.query(Timesheet.id).filter(Timesheet.status == "PENDING"), db, current_user
+    )
+    query = db.query(Timesheet).filter(
+        Timesheet.tenant_id == current_user.tenant_id,
+        Timesheet.user_id != current_user.id,
+        or_(
+            Timesheet.id.in_(legacy),
+            and_(Timesheet.status == "SUBMITTED", Timesheet.id.in_(owned)),
+        ),
+    )
 
     if user_id:
         query = query.filter(Timesheet.user_id == user_id)
@@ -91,9 +115,13 @@ def get_pending_approval_timesheets(
                 user_name=user.real_name or user.username if user else None,
                 project_id=ts.project_id,
                 rd_project_id=ts.rd_project_id,
-                project_name=project.project_name if project else None,
+                project_name=ts.project_name
+                if ts.rd_project_id
+                else project.project_name
+                if project
+                else None,
                 task_id=ts.task_id,
-                task_name=None,
+                task_name=ts.task_name,
                 work_date=ts.work_date,
                 work_hours=ts.hours or Decimal("0"),
                 work_type=ts.overtime_type or "NORMAL",

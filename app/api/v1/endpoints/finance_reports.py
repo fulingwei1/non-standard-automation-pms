@@ -12,6 +12,14 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.services.cost.cost_basis import additional_financial_filter
+from app.services.cost.project_margin import (
+    contract_bases,
+    cost_check,
+    margin as calculate_margin,
+    ZERO,
+)
+from app.core import security
 from app.models.budget import ProjectBudget, ProjectBudgetItem
 from app.models.project import FinancialProjectCost, Project, ProjectCost
 from app.models.project.financial import ProjectPaymentPlan
@@ -60,10 +68,6 @@ def _status_from_margin(margin: float) -> str:
     if margin >= 20:
         return "warning"
     return "critical"
-
-
-def _is_actual_project_cost(cost: ProjectCost) -> bool:
-    return (getattr(cost, "cost_basis", None) or "ACTUAL").upper() == "ACTUAL"
 
 
 def _amount_parts(
@@ -147,32 +151,23 @@ def _round_parts(parts: dict[str, float]) -> dict[str, float]:
     }
 
 
-def _project_cost_parts(project: Project) -> dict[str, float]:
-    totals = {"net": 0.0, "tax": 0.0, "gross": 0.0}
-    model_total = _money(project.actual_cost)
-    if model_total > 0:
-        _add_parts(totals, _amount_parts(fallback_amount=model_total))
-    else:
-        for cost in project.costs.all():
-            if _is_actual_project_cost(cost):
-                _add_parts(totals, _cost_parts(cost))
-    for cost in project.financial_costs.all():
-        _add_parts(totals, _cost_parts(cost))
-    return totals
-
-
-def _project_revenue_parts(project: Project, db: Session) -> dict[str, float]:
-    if _money(project.contract_amount) > 0:
-        return _amount_parts(fallback_amount=project.contract_amount)
-
-    totals = {"net": 0.0, "tax": 0.0, "gross": 0.0}
-    for contract in db.query(Contract).filter(Contract.project_id == project.id).all():
-        _add_parts(totals, _contract_parts(contract))
-    return totals
+def _project_cost_parts(project: Project) -> dict[str, Decimal | int]:
+    """保留旧财务对账字段，另列已入项目账的成本及未对齐财务原单。"""
+    tid = project.tenant_id
+    details = project.costs.filter(
+        ProjectCost.tenant_id == tid, actual_project_cost_filter()
+    ).all()
+    legacy = project.financial_costs.filter(
+        FinancialProjectCost.tenant_id == tid, additional_financial_filter()
+    ).all()
+    posted = sum((t.amount for t in details), ZERO)
+    tax = sum((row.tax_amount or ZERO for row in [*details, *legacy]), ZERO)
+    net = posted + sum((t.amount for t in legacy), ZERO)
+    return dict(net=net, tax=tax, gross=net + tax, posted=posted, pending=len(legacy))
 
 
 def _project_cost_total(project: Project) -> float:
-    return _project_cost_parts(project)["net"]
+    return float(_project_cost_parts(project)["net"])
 
 
 def _budget_by_cost_category(db: Session) -> dict[str, float]:
@@ -206,7 +201,9 @@ def get_monthly_trend(
             _add_parts(revenue_by_month[month], contract_parts)
             _add_parts(
                 cash_by_month[month],
-                _paid_parts(contract_parts, contract.received_amount, default_to_full=False),
+                _paid_parts(
+                    contract_parts, contract.received_amount, default_to_full=False
+                ),
             )
 
     for invoice in db.query(Invoice).all():
@@ -214,14 +211,19 @@ def get_monthly_trend(
             invoice.paid_date or invoice.issue_date or invoice.created_at
         )
         if month and month.startswith(str(year)):
-            _add_parts(cash_by_month[month], _paid_parts(_invoice_parts(invoice), invoice.paid_amount))
+            _add_parts(
+                cash_by_month[month],
+                _paid_parts(_invoice_parts(invoice), invoice.paid_amount),
+            )
 
     for cost in db.query(ProjectCost).filter(actual_project_cost_filter()).all():
         month = _month_key(cost.cost_date or cost.created_at)
         if month and month.startswith(str(year)):
             _add_parts(cost_by_month[month], _cost_parts(cost))
 
-    for cost in db.query(FinancialProjectCost).all():
+    for cost in (
+        db.query(FinancialProjectCost).filter(additional_financial_filter()).all()
+    ):
         month = cost.cost_month or _month_key(cost.cost_date or cost.created_at)
         if month and month.startswith(str(year)):
             _add_parts(cost_by_month[month], _cost_parts(cost))
@@ -274,7 +276,9 @@ def get_cost_analysis(
         category = cost.cost_category or cost.cost_type or "业务成本"
         _add_parts(totals[category], _cost_parts(cost))
 
-    for cost in db.query(FinancialProjectCost).all():
+    for cost in (
+        db.query(FinancialProjectCost).filter(additional_financial_filter()).all()
+    ):
         category = cost.cost_category or cost.cost_type or "财务成本"
         _add_parts(totals[category], _cost_parts(cost))
 
@@ -282,7 +286,9 @@ def get_cost_analysis(
     categories = sorted(set(totals) | set(budgets))
     rows = []
     for category in categories:
-        parts = _round_parts(totals.get(category, {"net": 0.0, "tax": 0.0, "gross": 0.0}))
+        parts = _round_parts(
+            totals.get(category, {"net": 0.0, "tax": 0.0, "gross": 0.0})
+        )
         amount = parts["net"]
         budget = budgets.get(category, 0)
         if amount <= 0 and budget <= 0:
@@ -302,59 +308,72 @@ def get_cost_analysis(
     return rows
 
 
-@router.get("/project-profitability")
+@router.get(
+    "/project-profitability",
+    dependencies=[
+        Depends(security.require_permission("finance:report:read")),
+        Depends(deps.require_module("cost-finance")),
+    ],
+)
 def get_project_profitability(
     limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
-    query = db.query(Project).filter(Project.is_active)
-    # 应用数据权限过滤（PERM-17）：按项目逐行输出，OWN/PROJECT/DEPT 范围的用户
-    # 只能看到自己创建/管理或可访问项目的盈利数据。
+    if not getattr(current_user, "id", None) or not getattr(
+        current_user, "is_active", False
+    ):
+        return []
+    tid = getattr(current_user, "tenant_id", None)
+    query = db.query(Project).filter(Project.is_active, Project.tenant_id == tid)
+    # PERM-17 仅在当前公司的原项目授权范围内对账。
     query = DataScopeService.filter_by_scope(
         db, query, Project, current_user, PROJECT_PROFIT_DATA_SCOPE_CONFIG
     )
     projects = (
         query.order_by(Project.updated_at.desc(), Project.id.desc()).limit(limit).all()
     )
-
+    bases = contract_bases(db, projects)
     rows = []
     for project in projects:
-        revenue_parts = _round_parts(_project_revenue_parts(project, db))
-        cost_parts = _round_parts(_project_cost_parts(project))
-        if revenue_parts["gross"] <= 0 and cost_parts["gross"] <= 0:
+        basis = bases[project.id]
+        cost = _project_cost_parts(project)
+        if basis.gross <= 0 and cost["gross"] <= 0:
             continue
-        profit_without_tax = round(revenue_parts["net"] - cost_parts["net"], 2)
-        profit_with_tax = round(revenue_parts["gross"] - cost_parts["gross"], 2)
-        margin = (
-            round(profit_without_tax / revenue_parts["net"] * 100, 2)
-            if revenue_parts["net"]
-            else 0
+        problem = basis.reason or cost_check(
+            project, cost["posted"], {project.id} if cost["pending"] else set()
         )
+        margin = None if problem else calculate_margin(basis.net, cost["posted"])
+        # 兼容财务对账所需的含税、未税差额。未对齐财务原单不并入项目毛利。
+        measured = basis.net is not None and cost["net"] > 0
         rows.append(
             {
+                "projectId": project.id,
                 "project": project.short_name
                 or project.project_name
                 or project.project_code,
-                "revenue": revenue_parts["gross"],
-                "revenueWithoutTax": revenue_parts["net"],
-                "revenueTaxAmount": revenue_parts["tax"],
-                "revenueWithTax": revenue_parts["gross"],
-                "cost": cost_parts["net"],
-                "costTaxAmount": cost_parts["tax"],
-                "costWithTax": cost_parts["gross"],
-                "profit": profit_without_tax,
-                "profitWithoutTax": profit_without_tax,
-                "profitWithTax": profit_with_tax,
+                "revenue": basis.gross,
+                "revenueWithoutTax": basis.net,
+                "revenueTaxAmount": basis.gross - basis.net
+                if basis.net is not None
+                else None,
+                "revenueWithTax": basis.gross,
+                "cost": cost["net"],
+                "costTaxAmount": cost["tax"],
+                "costWithTax": cost["gross"],
+                "postedCost": cost["posted"],
+                "unmatchedCount": cost["pending"],
+                "profit": None if problem else basis.net - cost["posted"],
+                "profitWithoutTax": basis.net - cost["net"] if measured else None,
+                "profitWithTax": basis.gross - cost["gross"] if measured else None,
                 "margin": margin,
-                "status": _status_from_margin(margin),
+                "marginNote": problem,
+                "status": _status_from_margin(margin)
+                if margin is not None
+                else "pending",
             }
         )
-
-    if rows:
-        return rows[:limit]
-
-    return []
+    return rows
 
 
 @router.get("/cash-flow")
@@ -372,7 +391,9 @@ def get_cash_flow(
         if month and month.startswith(str(year)):
             _add_parts(
                 inflow_by_month[month],
-                _amount_parts(fallback_amount=plan.actual_amount or plan.planned_amount),
+                _amount_parts(
+                    fallback_amount=plan.actual_amount or plan.planned_amount
+                ),
             )
 
     for invoice in db.query(Invoice).all():
@@ -390,7 +411,9 @@ def get_cash_flow(
         if month and month.startswith(str(year)):
             _add_parts(outflow_by_month[month], _cost_parts(cost))
 
-    for cost in db.query(FinancialProjectCost).all():
+    for cost in (
+        db.query(FinancialProjectCost).filter(additional_financial_filter()).all()
+    ):
         month = cost.cost_month or _month_key(cost.cost_date or cost.created_at)
         if month and month.startswith(str(year)):
             _add_parts(outflow_by_month[month], _cost_parts(cost))

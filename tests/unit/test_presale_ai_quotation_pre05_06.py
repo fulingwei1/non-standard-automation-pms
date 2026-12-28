@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""PRE-05/PRE-06: three-tier quotations need ordered prices and domain fallbacks."""
+"""PRE-05/PRE-06: three-tier quotations need ordered suggestions without fabricated fallback prices."""
 
 from decimal import Decimal
 
@@ -12,7 +12,9 @@ from app.models.presale_ai_quotation import (
     QuotationVersion,
 )
 from app.schemas.presale_ai_quotation import QuotationItem, ThreeTierQuotationRequest
-from app.services.presale.presale_ai_quotation_service import AIQuotationGeneratorService
+from app.services.presale.presale_ai_quotation_service import (
+    AIQuotationGeneratorService,
+)
 
 
 def _make_session():
@@ -66,24 +68,20 @@ def test_three_tier_generation_enforces_basic_standard_premium_order(monkeypatch
     assert premium.subtotal >= standard.subtotal * Decimal("1.22")
 
 
-def test_static_fallback_items_are_non_standard_automation_domain(monkeypatch):
+def test_no_preset_prices_when_model_fails(monkeypatch):
+    import pytest
+
     db = _make_session()
     service = AIQuotationGeneratorService(db)
-    monkeypatch.setattr(service, "_generate_items_with_ai", lambda *args, **kwargs: None)
-
-    basic_items = service._generate_basic_items("FCT测试工站，含夹治具、视觉检测和数据追溯")
-    standard_items = service._generate_standard_items("FCT测试工站，标准自动化检测", basic_items)
-    premium_items = service._generate_premium_items("FCT测试工站，高节拍自动化产线", standard_items)
-
-    combined_text = " ".join(
-        str(value)
-        for item in [*basic_items, *standard_items, *premium_items]
-        for value in [item.name, item.description, item.category]
-        if value
+    monkeypatch.setattr(
+        service, "_generate_items_with_ai", lambda *args, **kwargs: None
     )
-
-    for forbidden in ["ERP", "进销存", "财务管理", "人力资源", "移动端APP"]:
-        assert forbidden not in combined_text
-
-    for expected in ["检测", "夹治具", "自动化", "视觉", "追溯"]:
-        assert expected in combined_text
+    request = ThreeTierQuotationRequest(
+        presale_ticket_id=1501, base_requirements="测试工站"
+    )
+    with pytest.raises(ValueError, match="核价"):
+        service.generate_three_tier_quotations(request, user_id=7)
+    assert db.query(PresaleAIQuotation).count() == 0
+    for action in (service._generate_standard_items, service._generate_premium_items):
+        with pytest.raises(ValueError, match="核价"):
+            action("测试工站", [_item("采购模块", "10000")])

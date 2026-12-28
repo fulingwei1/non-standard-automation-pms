@@ -57,14 +57,14 @@ const RecordsTable = ({ loading, filteredRecords, onViewDetail, onStart, onExecu
             <p>暂无验收记录</p>
           </div>
         ) : (
-          <Table>
+          <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-24">验收编号</TableHead>
                 <TableHead>项目名称</TableHead>
                 <TableHead className="w-20">类型</TableHead>
                 <TableHead>标题</TableHead>
-                <TableHead className="w-24">状态</TableHead>
+                <TableHead className="w-32">状态</TableHead>
                 <TableHead className="w-28">计划日期</TableHead>
                 <TableHead>客户代表</TableHead>
                 <TableHead>我方代表</TableHead>

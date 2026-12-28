@@ -43,7 +43,9 @@ router = APIRouter(prefix="/weekly", tags=["timesheets"])
 # ==================== 周工时表 ====================
 
 
-@router.get("/week", response_model=WeekTimesheetResponse, status_code=status.HTTP_200_OK)
+@router.get(
+    "/week", response_model=WeekTimesheetResponse, status_code=status.HTTP_200_OK
+)
 def get_week_timesheet(
     *,
     db: Session = Depends(deps.get_db),
@@ -54,6 +56,7 @@ def get_week_timesheet(
     """
     获取周工时表（按周展示）
     """
+    from app.models.rd_project import RdProject
     from app.core.permissions.timesheet import (
         get_user_manageable_dimensions,
     )
@@ -67,7 +70,10 @@ def get_week_timesheet(
         if not dims["is_admin"] and target_user_id not in dims["subordinate_user_ids"]:
             # 检查是否属于我管理的部门
             target_user = db.query(User).filter(User.id == target_user_id).first()
-            if not target_user or target_user.department_id not in dims["department_ids"]:
+            if (
+                not target_user
+                or target_user.department_id not in dims["department_ids"]
+            ):
                 raise HTTPException(status_code=403, detail="无权查看其他用户的工时")
 
     # 计算周开始日期
@@ -82,6 +88,7 @@ def get_week_timesheet(
         db.query(Timesheet)
         .filter(
             Timesheet.user_id == target_user_id,
+            Timesheet.tenant_id == current_user.tenant_id,
             Timesheet.work_date >= week_start,
             Timesheet.work_date <= week_end,
         )
@@ -103,7 +110,16 @@ def get_week_timesheet(
     by_project = {}
     for ts in timesheets:
         project_name = "未分配项目"
-        if ts.project_id:
+        if ts.rd_project_id:
+            project = (
+                db.query(RdProject)
+                .filter_by(id=ts.rd_project_id, tenant_id=current_user.tenant_id)
+                .first()
+            )
+            project_name = (
+                "研发 · " + project.project_name if project else "待核研发项目"
+            )
+        elif ts.project_id:
             project = db.query(Project).filter(Project.id == ts.project_id).first()
             project_name = project.project_name if project else "未知项目"
 
@@ -112,26 +128,43 @@ def get_week_timesheet(
         by_project[project_name] += ts.hours or Decimal("0")
 
     # 构建响应
+    from app.services.payroll_cost.links import fields, for_rows
+
+    links = for_rows(db, timesheets, current_user.tenant_id)
     items = []
     user = db.query(User).filter(User.id == target_user_id).first()
     for ts in timesheets:
         project = None
-        if ts.project_id:
+        if ts.rd_project_id:
+            project = (
+                db.query(RdProject)
+                .filter_by(id=ts.rd_project_id, tenant_id=current_user.tenant_id)
+                .first()
+            )
+            project_name = (
+                "研发 · " + project.project_name if project else "待核研发项目"
+            )
+        elif ts.project_id:
             project = db.query(Project).filter(Project.id == ts.project_id).first()
 
         items.append(
             TimesheetResponse(
                 id=ts.id,
+                **fields(links.get(ts.id)),
                 user_id=ts.user_id,
                 user_name=user.real_name or user.username if user else None,
                 project_id=ts.project_id,
                 rd_project_id=ts.rd_project_id,
-                project_name=project.project_name if project else None,
+                project_name=(
+                    project_name
+                    if ts.rd_project_id
+                    else (project.project_name if project else ts.project_name)
+                ),
                 task_id=ts.task_id,
-                task_name=None,
+                task_name=ts.task_name,
                 work_date=ts.work_date,
                 work_hours=ts.hours or Decimal("0"),
-                work_type=ts.overtime_type or "NORMAL",
+                work_type=ts.overtime_type or "UNCLASSIFIED",
                 description=ts.work_content,
                 status=ts.status or "DRAFT",
                 approved_by=ts.approver_id,
@@ -151,7 +184,9 @@ def get_week_timesheet(
     )
 
 
-@router.post("/week/submit", response_model=ResponseModel, status_code=status.HTTP_200_OK)
+@router.post(
+    "/week/submit", response_model=ResponseModel, status_code=status.HTTP_200_OK
+)
 def submit_week_timesheet(
     *,
     db: Session = Depends(deps.get_db),
@@ -181,11 +216,10 @@ def submit_week_timesheet(
     if not timesheets:
         return ResponseModel(code=200, message="没有需要提交的工时记录")
 
-    # 更新状态为待审批
-    for ts in timesheets:
-        ts.status = "PENDING"
-        ts.submitted_at = datetime.now()
+    from .workflow import submit_timesheets_for_approval, TimesheetSubmitRequest
 
-    db.commit()
-
-    return ResponseModel(code=200, message=f"已提交 {len(timesheets)} 条工时记录")
+    return submit_timesheets_for_approval(
+        db=db,
+        current_user=current_user,
+        request=TimesheetSubmitRequest(timesheet_ids=[t.id for t in timesheets]),
+    )
