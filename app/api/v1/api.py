@@ -1167,6 +1167,8 @@ def create_api_router() -> APIRouter:
 
     from app.api.v1.endpoints.payroll_cost import router as payroll_cost_router
     api_router.include_router(payroll_cost_router)
+    from app.api.v1.endpoints.enterprise_budget import router as enterprise_budget_router
+    api_router.include_router(enterprise_budget_router)
     from app.api.v1.endpoints.cost_ledger import router as cost_ledger_router
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
