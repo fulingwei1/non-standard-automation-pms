@@ -88,123 +88,88 @@ class ProjectDataFlowService:
     
     def create_purchase_requests_from_bom(self, project_id: int, group_by: str = "supplier") -> Dict[str, Any]:
         """从项目 BOM 自动生成采购申请"""
-        from app.models.material import BomHeader, BomItem
+        from app.models.material import BomHeader
         from app.models.purchase import PurchaseRequest, PurchaseRequestItem
         from app.models.inventory_tracking import MaterialStock
         
-        # 查询项目 BOM
-        bom_headers = self.db.query(BomHeader).filter(BomHeader.project_id == project_id).all()
-        
-        if not bom_headers:
-            return {"error": "项目无 BOM 数据"}
-
-        bom_header_ids = [bom.id for bom in bom_headers]
-        existing_request = self.db.query(PurchaseRequest).filter(
-            PurchaseRequest.project_id == project_id,
-            PurchaseRequest.source_type == "BOM",
-            PurchaseRequest.source_id.in_(bom_header_ids),
-        ).first()
-        if existing_request:
-            return {
-                "project_id": project_id,
-                "request_no": existing_request.request_no,
-                "request_id": existing_request.id,
-                "total_materials": 0,
-                "items_with_net_demand": 0,
-                "skipped_existing": True,
-            }
-        
-        # 合并所有 BOM 的物料需求
-        material_needs = {}
-        
-        for bom in bom_headers:
-            items = self.db.query(BomItem).filter(
-                BomItem.bom_id == bom.id,
-                BomItem.source_type == "PURCHASE",
-            ).all()
-            
-            for item in items:
-                mid = item.material_id
-                if mid not in material_needs:
-                    material_needs[mid] = {
-                        "material_id": mid,
-                        "bom_item_id": item.id,
-                        "material_code": item.material_code,
-                        "material_name": item.material_name,
-                        "specification": item.specification,
-                        "unit": item.unit or "件",
-                        "unit_price": Decimal(str(item.unit_price or 0)),
-                        "required_date": item.required_date,
-                        "total_qty": Decimal("0"),
-                        "bom_items": [],
-                    }
-                material_needs[mid]["total_qty"] += Decimal(str(item.quantity or 0))
-                material_needs[mid]["bom_items"].append(item.id)
-                if item.required_date and (
-                    material_needs[mid]["required_date"] is None
-                    or item.required_date < material_needs[mid]["required_date"]
-                ):
-                    material_needs[mid]["required_date"] = item.required_date
-        
-        # 扣减库存
-        for mid, need in material_needs.items():
-            stock = (
-                self.db.query(func.coalesce(func.sum(MaterialStock.available_quantity), 0))
-                .filter(MaterialStock.material_id == mid)
-                .scalar()
-            )
-            need["stock_qty"] = Decimal(str(stock or 0))
-            need["net_qty"] = max(Decimal("0"), need["total_qty"] - need["stock_qty"])
-        
-        # 生成采购申请
-        request_no = f"PR-{datetime.now().strftime('%Y%m%d')}-{project_id}"
-        
-        pr = PurchaseRequest(
-            request_no=request_no,
-            project_id=project_id,
-            source_type="BOM",
-            source_id=bom_headers[0].id,
-            request_reason=f"项目 BOM 自动生成",
-            status="DRAFT",
+        from app.services.purchase_request_from_bom_service import (
+            INACTIVE_REQUEST_STATUSES, generate_request_no, remaining_purchase_items,
         )
-        self.db.add(pr)
-        self.db.flush()
-        
+
+        headers = (
+            self.db.query(BomHeader)
+            .filter(BomHeader.project_id == project_id, BomHeader.status == "RELEASED",
+                    BomHeader.is_latest.is_(True))
+            .order_by(BomHeader.id).with_for_update().all()
+        )
+        if not headers:
+            return {"error": "项目无已发布的有效 BOM"}
+        if len({(b.bom_no, b.machine_id) for b in headers}) != len(headers):
+            return {"error": "同一 BOM 存在多个有效版本，请先核对版本"}
+
+        # 每份 BOM 保留独立来源和行号；同一库存不能重复抵扣多台机的需求。
+        stock = {}
+        requests = []
+        material_keys = set()
         items_created = 0
-        total_amount = Decimal("0")
-        for mid, need in material_needs.items():
-            if need["net_qty"] > 0:
-                amount = need["net_qty"] * need["unit_price"]
-                pri = PurchaseRequestItem(
-                    request_id=pr.id,
-                    bom_item_id=need["bom_item_id"],
-                    material_id=mid,
-                    material_code=need["material_code"],
-                    material_name=need["material_name"],
-                    specification=need["specification"],
-                    unit=need["unit"],
-                    quantity=need["net_qty"],
-                    unit_price=need["unit_price"],
-                    amount=amount,
-                    required_date=need["required_date"],
-                )
-                self.db.add(pri)
-                items_created += 1
-                total_amount += amount
-        pr.total_amount = total_amount
-        
+        for bom in headers:
+            lines = []
+            for item, remaining in remaining_purchase_items(self.db, bom):
+                mid = item.material_id
+                material_keys.add(mid or item.material_code)
+                if mid is not None:
+                    if mid not in stock:
+                        available = (
+                            self.db.query(func.sum(MaterialStock.available_quantity))
+                            .filter(MaterialStock.material_id == mid).scalar()
+                        )
+                        stock[mid] = max(Decimal(0), Decimal(str(available or 0)))
+                    used = min(stock[mid], remaining)
+                    remaining -= used
+                    stock[mid] -= used
+                if remaining <= 0:
+                    continue
+                price = item.unit_price or Decimal(0)
+                lines.append(PurchaseRequestItem(
+                    bom_item_id=item.id, material_id=mid, material_code=item.material_code,
+                    material_name=item.material_name, specification=item.specification,
+                    unit=item.unit or "件", quantity=remaining, unit_price=price,
+                    amount=remaining * price, required_date=item.required_date,
+                ))
+            if not lines:
+                continue
+            pr = PurchaseRequest(
+                request_no=generate_request_no(self.db), project_id=project_id, machine_id=bom.machine_id,
+                source_type="BOM", source_id=bom.id, request_reason="项目 BOM 自动生成",
+                status="DRAFT",total_amount=sum(line.amount for line in lines),
+            )
+            self.db.add(pr)
+            self.db.flush()
+            for line in lines:
+                line.request_id = pr.id
+            self.db.add_all(lines)
+            requests.append(pr)
+            items_created += len(lines)
+
+        if not requests:
+            existing = self.db.query(PurchaseRequest).filter(
+                PurchaseRequest.project_id == project_id, PurchaseRequest.source_type == "BOM",
+                PurchaseRequest.source_id.in_([bom.id for bom in headers]),
+                ~PurchaseRequest.status.in_(INACTIVE_REQUEST_STATUSES),
+            ).first()
+            return {
+                "project_id": project_id, "request_no": existing.request_no if existing else None,
+                "request_id": existing.id if existing else None, "total_materials": 0,
+                "items_with_net_demand": 0, "skipped_existing": bool(existing),
+            }
+
         self.db.commit()
-        
-        logger.info(f"项目 {project_id}: 从 BOM 生成采购申请 {request_no}，{items_created} 项物料")
-        
         return {
-            "project_id": project_id,
-            "request_no": request_no,
-            "request_id": pr.id,
-            "total_materials": len(material_needs),
-            "items_with_net_demand": items_created,
+            "project_id": project_id, "request_no": requests[0].request_no,
+            "request_id": requests[0].id, "request_ids": [r.id for r in requests],
+            "total_materials": len(material_keys), "items_with_net_demand": items_created,
         }
-    
+
     # ==================== 项目→交付 ====================
     
     def create_delivery_schedule_from_project(self, project_id: int, initiator_id: int) -> Dict[str, Any]:
@@ -282,7 +247,7 @@ class ProjectDataFlowService:
     
     # ==================== 交付→售后 ====================
     
-    def transfer_to_after_sales(self, project_id: int) -> Dict[str, Any]:
+    def transfer_to_after_sales(self, project_id: int, *, commit: bool = True) -> Dict[str, Any]:
         """项目验收后转入售后服务"""
         from app.models.project import Machine, Project
         from app.models.after_sales import AfterSalesMaintenance, AfterSalesWarranty
@@ -291,6 +256,22 @@ class ProjectDataFlowService:
         if not project:
             return {"error": "项目不存在"}
         
+        from app.models.acceptance import AcceptanceOrder
+
+        final = (
+            self.db.query(AcceptanceOrder)
+            .filter(
+                AcceptanceOrder.project_id == project_id,
+                AcceptanceOrder.acceptance_type == "FINAL",
+                AcceptanceOrder.status == "COMPLETED",
+                AcceptanceOrder.overall_result == "PASSED",
+            )
+            .order_by(AcceptanceOrder.actual_end_date.desc(), AcceptanceOrder.id.desc())
+            .first()
+        )
+        if not final:
+            return {"error": "终验收尚未通过，不能移交售后"}
+
         existing_regular = self.db.query(AfterSalesMaintenance).filter(
             AfterSalesMaintenance.project_id == project_id,
             AfterSalesMaintenance.maintenance_type == "REGULAR",
@@ -299,10 +280,11 @@ class ProjectDataFlowService:
 
         handover_start = (
             project.warranty_start_date
+            or (final.actual_end_date.date() if final.actual_end_date else None)
             or project.actual_end_date
-            or project.planned_end_date
-            or date.today()
         )
+        if not handover_start:
+            return {"error": "缺少质保起算日期或实际终验日期"}
         warranty_months = project.warranty_period_months or 12
         warranty_end = project.warranty_end_date or _add_months(handover_start, warranty_months)
 
@@ -313,6 +295,7 @@ class ProjectDataFlowService:
         warranty_created = False
         if existing_warranty:
             warranty = existing_warranty
+            handover_start = warranty.warranty_start or handover_start
         else:
             warranty_no_base = f"WAR-{project_id}-{handover_start.strftime('%Y%m%d')}"
             warranty_no_count = self.db.query(AfterSalesWarranty).filter(
@@ -398,7 +381,10 @@ class ProjectDataFlowService:
             maintenance_records.append(label)
 
         if maintenance_records or warranty_created or project_backfilled or machines_backfilled:
-            self.db.commit()
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
         
         logger.info(
             "项目 %s: 已转入售后，质保%s，创建 %s 个保养计划，回填 %s 台机台",

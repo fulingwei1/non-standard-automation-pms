@@ -854,8 +854,10 @@ class TestTimesheet:
     def test_batch_create(self):
         from app.schemas.timesheet import TimesheetBatchCreate
 
-        b = TimesheetBatchCreate(timesheets=[])
-        assert b.timesheets == []
+        with pytest.raises(ValidationError):
+            TimesheetBatchCreate(timesheets=[])
+        b=TimesheetBatchCreate(timesheets=[{"work_date":"2026-05-02","work_hours":1,"other_category":"ADMIN"}])
+        assert len(b.timesheets)==1 and b.timesheets[0].work_hours==1
 
     def test_response(self):
         from app.schemas.timesheet import TimesheetResponse

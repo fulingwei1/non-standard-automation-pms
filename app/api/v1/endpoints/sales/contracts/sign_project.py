@@ -20,6 +20,7 @@ from app.models.project import Customer, Project
 from app.models.sales import Contract, ContractDeliverable, Opportunity, QuoteVersion
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.schemas.sales import ContractProjectCreateRequest, ContractSignRequest
 from app.services.sales.contract_operation_audit import (
@@ -64,6 +65,7 @@ def sign_contract(
     # 数据权限：校验当前用户是否有权操作该合同
     if not check_sales_data_permission(contract, current_user, db, "sales_owner_id"):
         raise HTTPException(status_code=403, detail="无权签订该合同")
+    require_independent(db, "CONTRACT", contract.id)
 
     # F2: 签署前置——合同须已审批通过（approval_status/status 任一为 approved）
     _appr = str(getattr(contract, "approval_status", "") or "").lower()
@@ -173,6 +175,7 @@ def create_contract_project(
     # 数据权限：校验当前用户是否有权操作该合同
     if not check_sales_data_permission(contract, current_user, db, "sales_owner_id"):
         raise HTTPException(status_code=403, detail="无权为该合同创建项目")
+    require_independent(db, "CONTRACT", contract.id)
 
     # P0-3: 验证合同状态必须为已签订
     if normalize_contract_status(contract.status) != "SIGNED":

@@ -160,20 +160,13 @@ def sync_project_to_erp(
 
     sync_result = _sync_to_erp_system(project, erp_order_no)
 
-    if sync_result["success"]:
-        project.erp_synced = True
-        project.erp_sync_time = datetime.now()
-        project.erp_sync_status = "SYNCED"
-    else:
-        project.erp_sync_status = "FAILED"
-        project.erp_error_message = sync_result.get("error", "同步失败")
-        db.commit()
-        raise HTTPException(status_code=500, detail=f"ERP同步失败: {sync_result.get('error')}")
-
-    if erp_order_no:
-        project.erp_order_no = erp_order_no
-    elif not project.erp_order_no:
-        project.erp_order_no = f"ERP-{project.project_code}"
+    receipt=sync_result.get("erp_order_no")
+    if not sync_result.get("success") or not receipt or not sync_result.get("verified"):
+        raise HTTPException(503,sync_result.get("error") or "未获得有效的 ERP 回执")
+    project.erp_synced=True
+    project.erp_sync_time=datetime.now()
+    project.erp_sync_status="SYNCED"
+    project.erp_order_no=receipt
 
     db.commit()
     db.refresh(project)
@@ -244,6 +237,12 @@ def update_project_erp_status(
 
     project = get_or_404(db, Project, project_id, detail="项目不存在")
 
+    if erp_synced or erp_sync_status=="SYNCED" or (project.erp_synced and erp_order_no is not None and erp_order_no!=project.erp_order_no):
+        raise HTTPException(400,"同步成功须由 ERP 核验回执更新，手工登记仅保留参考单号")
+    if erp_synced is False or erp_sync_status in ("PENDING","FAILED"):
+        project.erp_synced=False
+        project.erp_sync_time=None
+        project.erp_sync_status=erp_sync_status or "PENDING"
     if erp_synced is not None:
         project.erp_synced = erp_synced
         if erp_synced and not project.erp_sync_time:

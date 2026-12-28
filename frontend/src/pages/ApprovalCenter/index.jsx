@@ -144,10 +144,15 @@ const ApprovalCenter = () => {
         title="审批中心"
         description="统一审批管理平台"
         actions={
-          <Button variant="outline" onClick={refresh} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} />
-            刷新
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a className="text-sm text-teal-300 hover:underline" href="/presales/lifecycle?list=inbox">
+              售前报价与合同待办
+            </a>
+            <Button variant="outline" onClick={refresh} disabled={loading}>
+              <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} />
+              刷新
+            </Button>
+          </div>
         }
       />
 

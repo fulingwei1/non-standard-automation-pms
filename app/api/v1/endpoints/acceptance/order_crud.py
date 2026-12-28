@@ -10,12 +10,12 @@ from decimal import Decimal
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import desc
+from sqlalchemy import case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.common.pagination import PaginationParams, get_pagination_query
-from app.common.query_filters import apply_keyword_filter, apply_pagination
+from app.common.query_filters import apply_keyword_filter, apply_pagination, build_keyword_conditions
 from app.core import security
 from app.models.acceptance import (
     AcceptanceIssue,
@@ -33,10 +33,11 @@ from app.models.user import User
 from app.schemas.acceptance import (
     AcceptanceOrderCreate,
     AcceptanceOrderListResponse,
+    AcceptanceOrderPage,
     AcceptanceOrderResponse,
     AcceptanceOrderUpdate,
 )
-from app.schemas.common import PaginatedResponse, ResponseModel
+from app.schemas.common import ResponseModel
 from app.services.data_scope.config import DataScopeConfig
 from app.services.data_scope.data_scope_service import DataScopeService
 from app.utils.db_helpers import get_or_404
@@ -53,7 +54,7 @@ ACCEPTANCE_DATA_SCOPE_CONFIG = DataScopeConfig(
 )
 
 
-@router.get("/acceptance-orders", response_model=PaginatedResponse, status_code=status.HTTP_200_OK)
+@router.get("/acceptance-orders", response_model=AcceptanceOrderPage, status_code=status.HTTP_200_OK)
 def read_acceptance_orders(
     db: Session = Depends(deps.get_db),
     pagination: PaginationParams = Depends(get_pagination_query),
@@ -61,6 +62,8 @@ def read_acceptance_orders(
     project_id: Optional[int] = Query(None, description="项目ID筛选"),
     machine_id: Optional[int] = Query(None, description="机台ID筛选"),
     acceptance_type: Optional[str] = Query(None, description="验收类型筛选"),
+    overall_result: Optional[str] = Query(None, description="按验收结论筛选"),
+    signed: Optional[bool] = Query(None, description="是否签收"),
     order_status: Optional[str] = Query(None, alias="status", description="状态筛选"),
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
@@ -74,7 +77,12 @@ def read_acceptance_orders(
         db, query, AcceptanceOrder, current_user, ACCEPTANCE_DATA_SCOPE_CONFIG
     )
 
-    query = apply_keyword_filter(query, AcceptanceOrder, keyword, ["order_no"])
+    if keyword:
+        matching_projects = apply_keyword_filter(db.query(Project.id), Project, keyword, ["project_name"])
+        query = query.filter(or_(
+            *build_keyword_conditions(AcceptanceOrder, keyword, ["order_no", "customer_signer"]),
+            AcceptanceOrder.project_id.in_(matching_projects),
+        ))
 
     if project_id:
         query = query.filter(AcceptanceOrder.project_id == project_id)
@@ -88,9 +96,28 @@ def read_acceptance_orders(
     if order_status:
         query = query.filter(AcceptanceOrder.status == order_status)
 
-    total = query.count()
+    if overall_result:
+        query = query.filter(AcceptanceOrder.overall_result == overall_result.upper())
+    is_signed = or_(AcceptanceOrder.is_officially_completed.is_(True),
+                    func.coalesce(AcceptanceOrder.customer_signed_file_path, "") != "")
+    if signed is not None:
+        query = query.filter(is_signed if signed else ~is_signed)
+
+    completed = AcceptanceOrder.status == "COMPLETED"
+    def count_where(condition):
+        return func.count(case((condition, 1)))
+
+    stats = dict(query.with_entities(
+        func.count(AcceptanceOrder.id).label("total"),
+        count_where(completed & (AcceptanceOrder.overall_result == "PASSED")).label("passed"),
+        count_where(completed & (AcceptanceOrder.overall_result == "FAILED")).label("failed"),
+        count_where(completed & (AcceptanceOrder.overall_result == "CONDITIONAL")).label("conditional"),
+        count_where(AcceptanceOrder.status.in_(["PENDING", "IN_PROGRESS", "DRAFT"])).label("pending"),
+        count_where(is_signed).label("signed"),
+    ).order_by(None).one()._mapping)
     orders = apply_pagination(
-        query.order_by(desc(AcceptanceOrder.created_at)), pagination.offset, pagination.limit
+        query.order_by(desc(AcceptanceOrder.created_at), desc(AcceptanceOrder.id)),
+        pagination.offset, pagination.limit
     ).all()
 
     items = []
@@ -122,12 +149,13 @@ def read_acceptance_orders(
                 overall_result=order.overall_result,
                 pass_rate=order.pass_rate or Decimal("0"),
                 open_issues=open_issues,
-                is_officially_completed=order.is_officially_completed or False,
+                customer_representative=order.customer_signer,
+                is_officially_completed=bool(order.is_officially_completed or order.customer_signed_file_path),
                 created_at=order.created_at,
             )
         )
 
-    return pagination.to_response(items, total)
+    return {**pagination.to_response(items, stats["total"]), "stats": stats}
 
 
 @router.get(

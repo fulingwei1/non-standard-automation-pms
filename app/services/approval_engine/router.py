@@ -22,6 +22,8 @@ class ApprovalRouterService:
 
     def __init__(self, db: Session):
         self.db = db
+        # 仅由审批服务根据登录人或工单原单设置，不能由表单指定。
+        self.sales_tenant_id: Optional[int] = None
 
     def select_flow(
         self,
@@ -42,8 +44,15 @@ class ApprovalRouterService:
             匹配的审批流程定义，如无匹配则返回默认流程
         """
         # 获取该模板的所有路由规则，按优先级排序
+        rules = self.db.query(ApprovalRoutingRule)
+        if self.sales_tenant_id is not None:
+            rules = rules.join(ApprovalFlowDefinition, ApprovalFlowDefinition.id == ApprovalRoutingRule.flow_id).filter(
+                ApprovalFlowDefinition.tenant_id == self.sales_tenant_id,
+                ApprovalFlowDefinition.template_id == template_id,
+                (ApprovalRoutingRule.tenant_id == self.sales_tenant_id) | ApprovalRoutingRule.tenant_id.is_(None),
+            )
         rules = (
-            self.db.query(ApprovalRoutingRule)
+            rules
             .filter(
                 ApprovalRoutingRule.template_id == template_id,
                 ApprovalRoutingRule.is_active,
@@ -68,6 +77,7 @@ class ApprovalRouterService:
                 ApprovalFlowDefinition.template_id == template_id,
                 ApprovalFlowDefinition.is_default,
                 ApprovalFlowDefinition.is_active,
+                ApprovalFlowDefinition.tenant_id == self.sales_tenant_id if self.sales_tenant_id is not None else True,
             )
             .first()
         )
@@ -290,6 +300,7 @@ class ApprovalRouterService:
                     ProjectMember.role_code.in_(role_codes),
                     ProjectMember.is_active.is_(True),
                     User.is_active.is_(True),
+                    User.tenant_id == self.sales_tenant_id if self.sales_tenant_id is not None else True,
                 )
                 .order_by(ProjectMember.is_lead.desc(), ProjectMember.id.asc())
                 .all()
@@ -305,10 +316,25 @@ class ApprovalRouterService:
             .filter(
                 Role.role_code.in_(role_codes),
                 User.is_active,
+                User.tenant_id == self.sales_tenant_id if self.sales_tenant_id is not None else True,
+                (Role.tenant_id == self.sales_tenant_id) | Role.tenant_id.is_(None) if self.sales_tenant_id is not None else True,
+                (UserRole.tenant_id == self.sales_tenant_id) | UserRole.tenant_id.is_(None) if self.sales_tenant_id is not None else True,
+                Role.is_active.is_(True) if self.sales_tenant_id is not None else True,
             )
             .all()
         )
 
+        if (not users and self.sales_tenant_id is not None
+                and config.get("tenant_admin_if_empty") is True):
+            # 首次启动可能尚无管理员账号。仅在系统默认节点用本公司已授权的管理员，
+            # 不跨公司查找，也不修改任何用户或角色权限。
+            users = (
+                self.db.query(User.id)
+                .filter(User.tenant_id == self.sales_tenant_id, User.is_active.is_(True),
+                        User.is_tenant_admin.is_(True))
+                .order_by(User.id)
+                .all()
+            )
         return [u.id for u in users]
 
     def _extract_project_id(self, context: Dict[str, Any]) -> Optional[int]:

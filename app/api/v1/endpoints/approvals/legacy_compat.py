@@ -316,7 +316,10 @@ def batch_approve_tasks(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("approval:approve")),
 ):
+    from app.modules.presale.services.lifecycle.guards import require_independent_tasks
+
     task_ids = payload.get("task_ids") or []
+    require_independent_tasks(db,task_ids)
     tasks = db.query(ApprovalTask).filter(ApprovalTask.id.in_(task_ids)).all() if task_ids else []
     for task in tasks:
         task.status = "COMPLETED"

@@ -1,7 +1,5 @@
 import { api } from "./client.js";
 
-const ACCEPTANCE_PREFIX = "/acceptance";
-
 const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
 
 const wrapResponseData = (response, data) => ({
@@ -37,14 +35,12 @@ const normalizeResultKey = (value) => {
 
 const normalizeOrderStatus = (order = {}) => {
   const status = String(order.status || "").toUpperCase();
-  if (order.is_officially_completed || order.customer_signed_file_path) {
-    return "signed";
-  }
   if (status === "COMPLETED") {
-    if (String(order.overall_result || "").toUpperCase() === "FAILED") {
-      return "failed";
-    }
-    return "passed";
+    const result = normalizeResultKey(order.overall_result);
+    if (result === "conditional") return "conditional";
+    if (result === "fail") return "failed";
+    if (order.is_officially_completed || order.customer_signed_file_path) return "signed";
+    return result === "pass" ? "passed" : "completed";
   }
   return (
     {
@@ -163,6 +159,7 @@ const mapOrderStatusParam = (value) => {
       draft: "DRAFT",
       pending: "PENDING",
       in_progress: "IN_PROGRESS",
+      conditional: "COMPLETED",
       passed: "COMPLETED",
       failed: "COMPLETED",
       signed: "COMPLETED",
@@ -232,7 +229,7 @@ const mapTemplateItemPayload = (item = {}) => ({
 export const acceptanceApi = {
   orders: {
     list: (params = {}) =>
-      api.get(`${ACCEPTANCE_PREFIX}/acceptance-orders`, {
+      api.get(`/acceptance-orders`, {
         params: {
           ...params,
           keyword: params.keyword || params.search || undefined,
@@ -245,24 +242,29 @@ export const acceptanceApi = {
             params.project_id && params.project_id !== "all"
               ? params.project_id
               : undefined,
+          overall_result: params.overall_result ||
+            ({ passed: "PASSED", failed: "FAILED", conditional: "CONDITIONAL" })[
+              String(params.status || "").toLowerCase()
+            ],
+          signed: params.status === "signed" ? true : params.signed,
           status:
             params.status && params.status !== "all"
               ? mapOrderStatusParam(params.status)
               : undefined,
         },
       }),
-    get: (id) => api.get(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}`),
-    create: (data) => api.post(`${ACCEPTANCE_PREFIX}/acceptance-orders`, data),
-    update: (id, data) => api.put(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}`, data),
-    start: (id, data = {}) => api.put(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}/start`, data),
+    get: (id) => api.get(`/acceptance-orders/${id}`),
+    create: (data) => api.post(`/acceptance-orders`, data),
+    update: (id, data) => api.put(`/acceptance-orders/${id}`, data),
+    start: (id, data = {}) => api.put(`/acceptance-orders/${id}/start`, data),
     complete: (id, data = {}) =>
-      api.put(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}/complete`, {
+      api.put(`/acceptance-orders/${id}/complete`, {
         ...data,
         overall_result: normalizeOverallResult(data.overall_result),
       }),
-    getItems: (id) => api.get(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}/items`),
-    updateItem: (itemId, data) => api.put(`${ACCEPTANCE_PREFIX}/acceptance-items/${itemId}`, data),
-    submit: (id) => api.post(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}/submit`),
+    getItems: (id) => api.get(`/acceptance-orders/${id}/items`),
+    updateItem: (itemId, data) => api.put(`/acceptance-items/${itemId}`, data),
+    submit: (id) => api.post(`/acceptance-orders/${id}/submit`),
   },
 
   issues: {
@@ -271,20 +273,20 @@ export const acceptanceApi = {
         typeof orderIdOrParams === "object"
           ? orderIdOrParams
           : { order_id: orderIdOrParams };
-      return api.get(`${ACCEPTANCE_PREFIX}/acceptance-orders/${params.order_id}/issues`, {
+      return api.get(`/acceptance-orders/${params.order_id}/issues`, {
         params: params.status ? { status: params.status } : undefined,
       });
     },
     create: (orderId, data) =>
       api.post(
-        `${ACCEPTANCE_PREFIX}/acceptance-orders/${orderId}/issues`,
+        `/acceptance-orders/${orderId}/issues`,
         mapIssueCreatePayload(orderId, data),
       ),
   },
 
   templates: {
     list: (params = {}) =>
-      api.get(`${ACCEPTANCE_PREFIX}/acceptance-templates`, {
+      api.get(`/acceptance-templates`, {
         params: {
           ...params,
           keyword: params.keyword || params.search || undefined,
@@ -295,22 +297,22 @@ export const acceptanceApi = {
               : undefined),
         },
       }),
-    get: (id) => api.get(`${ACCEPTANCE_PREFIX}/acceptance-templates/${id}`),
+    get: (id) => api.get(`/acceptance-templates/${id}`),
     create: (data) =>
-      api.post(`${ACCEPTANCE_PREFIX}/acceptance-templates`, mapTemplateFormToPayload(data)),
-    update: (id, data) => api.put(`${ACCEPTANCE_PREFIX}/acceptance-templates/${id}`, data),
-    getItems: (id) => api.get(`${ACCEPTANCE_PREFIX}/acceptance-templates/${id}/items`),
+      api.post(`/acceptance-templates`, mapTemplateFormToPayload(data)),
+    update: (id, data) => api.put(`/acceptance-templates/${id}`, data),
+    getItems: (id) => api.get(`/acceptance-templates/${id}/items`),
     addItems: async (id, payload = {}) => {
       let categoryId = payload.category_id;
       if (!categoryId) {
-        const detail = unwrap(await api.get(`${ACCEPTANCE_PREFIX}/acceptance-templates/${id}`));
+        const detail = unwrap(await api.get(`/acceptance-templates/${id}`));
         categoryId = detail?.categories?.[0]?.id;
       }
       if (!categoryId) {
         throw new Error("模板缺少可用分类，无法新增检查项");
       }
       return api.post(
-        `${ACCEPTANCE_PREFIX}/acceptance-templates/${id}/items`,
+        `/acceptance-templates/${id}/items`,
         (payload.items || []).map(mapTemplateItemPayload),
         {
           params: { category_id: categoryId },
@@ -361,7 +363,7 @@ export const acceptanceApi = {
     }),
   addChecklist: (id, data) => acceptanceApi.templates.addItems(id, data),
   signOff: (id, data) =>
-    api.post(`${ACCEPTANCE_PREFIX}/acceptance-orders/${id}/upload-signed-document`, data, {
+    api.post(`/acceptance-orders/${id}/upload-signed-document`, data, {
       headers: data instanceof FormData ? { "Content-Type": "multipart/form-data" } : undefined,
     }),
 };

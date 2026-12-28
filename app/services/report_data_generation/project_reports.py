@@ -9,6 +9,7 @@ from typing import Any, Dict
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.project import FinancialProjectCost, Machine, Project, ProjectCost, ProjectMilestone
 from app.models.timesheet import Timesheet
 from app.services.cost.cost_basis import actual_project_cost_filter
@@ -278,7 +279,7 @@ class ProjectReportMixin:
         financial_cost_total = (
             db.query(func.coalesce(func.sum(FinancialProjectCost.amount), 0))
             .filter(
-                FinancialProjectCost.project_id == project_id,
+                additional_financial_filter(),FinancialProjectCost.project_id == project_id,
                 FinancialProjectCost.cost_date >= start_date,
                 FinancialProjectCost.cost_date <= end_date,
             )

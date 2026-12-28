@@ -153,9 +153,16 @@ def _handle_three_tier_quotation(session, params: Dict[str, Any], user_id: Optio
     from app.schemas.presale_ai_quotation import ThreeTierQuotationRequest
     from app.services.presale.presale_ai_quotation_service import AIQuotationGeneratorService
 
+    from app.models.user import User
+    from app.modules.presale.services.project_library import require_ticket
+
     request = ThreeTierQuotationRequest(**params)
-    service = AIQuotationGeneratorService(session)
-    basic, standard, premium = service.generate_three_tier_quotations(request, user_id or 1)
+    actor = session.get(User, user_id) if user_id else None
+    if not actor or not actor.is_active:
+        raise ValueError("报价任务缺少有效的发起人")
+    require_ticket(session, actor, request.presale_ticket_id)
+    service = AIQuotationGeneratorService(session, tenant_id=actor.tenant_id)
+    basic, standard, premium = service.generate_three_tier_quotations(request, actor.id)
 
     def _brief(q):
         return {

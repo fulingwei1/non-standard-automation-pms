@@ -140,7 +140,7 @@ api.interceptors.request.use(
       token
         ? token.startsWith("demo_token_")
           ? "演示账号token"
-          : `真实token (${token.substring(0, 20)}...)`
+          : "已登录"
         : "未找到token",
     );
 
@@ -193,7 +193,7 @@ api.interceptors.response.use(
       const contentType = error?.response?.headers?.["content-type"]
       const data = error?.response?.data
 
-      if (status) {
+      if (status && !url.includes("/payroll-cost")) {
         console.error(`[API错误] ${method} ${url} -> ${status}`, contentType || "")
         if (typeof data === "string" && data.trim()) {
           console.error("[API错误] 响应内容(截断):", data.slice(0, 400))

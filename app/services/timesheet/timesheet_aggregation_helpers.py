@@ -50,7 +50,7 @@ def query_timesheets(
     if department_id:
         query = query.filter(Timesheet.department_id == department_id)
     if project_id:
-        query = query.filter(Timesheet.project_id == project_id)
+        query = query.filter(Timesheet.project_id == project_id,Timesheet.rd_project_id.is_(None))
 
     return query.all()
 
@@ -62,21 +62,12 @@ def calculate_hours_summary(timesheets: List[Timesheet]) -> Dict[str, float]:
     Returns:
         Dict: 工时汇总数据
     """
-    total_hours = sum(float(ts.hours or 0) for ts in timesheets)
-    normal_hours = sum(float(ts.hours or 0) for ts in timesheets if ts.overtime_type == "NORMAL")
-    overtime_hours = sum(
-        float(ts.hours or 0) for ts in timesheets if ts.overtime_type == "OVERTIME"
-    )
-    weekend_hours = sum(float(ts.hours or 0) for ts in timesheets if ts.overtime_type == "WEEKEND")
-    holiday_hours = sum(float(ts.hours or 0) for ts in timesheets if ts.overtime_type == "HOLIDAY")
-
-    return {
-        "total_hours": total_hours,
-        "normal_hours": normal_hours,
-        "overtime_hours": overtime_hours,
-        "weekend_hours": weekend_hours,
-        "holiday_hours": holiday_hours,
-    }
+    from app.services.payroll_cost.rules import TYPES
+    totals={key:Decimal(0) for key in (*TYPES,"UNCLASSIFIED")}
+    for t in timesheets:
+        key=t.overtime_type if t.overtime_type in TYPES else "UNCLASSIFIED"
+        totals[key]+=Decimal(str(t.hours or 0))
+    return {"total_hours":float(sum(totals.values())),**{key.lower()+"_hours":float(value) for key,value in totals.items()}}
 
 
 def build_project_breakdown(timesheets: List[Timesheet]) -> Dict[str, Dict[str, Any]]:
@@ -89,7 +80,11 @@ def build_project_breakdown(timesheets: List[Timesheet]) -> Dict[str, Dict[str, 
     project_breakdown = {}
 
     for ts in timesheets:
-        if ts.project_id:
+        if getattr(ts,"rd_project_id",None):
+            key=f"RD_{ts.rd_project_id}"
+            part=project_breakdown.setdefault(key,dict(rd_project_id=ts.rd_project_id,project_id=None,hours=0))
+            part["hours"]=round(part["hours"]+float(ts.hours or 0),2)
+        elif ts.project_id:
             project_key = f"{ts.project_code or ''}_{ts.project_id}"
             if project_key not in project_breakdown:
                 project_breakdown[project_key] = {
@@ -124,8 +119,11 @@ def build_daily_breakdown(timesheets: List[Timesheet]) -> Dict[str, Dict[str, An
         daily_breakdown[day_key]["hours"] += float(ts.hours or 0)
         if ts.overtime_type == "NORMAL":
             daily_breakdown[day_key]["normal_hours"] += float(ts.hours or 0)
-        else:
+        elif ts.overtime_type in ("OVERTIME","WEEKEND","HOLIDAY"):
             daily_breakdown[day_key]["overtime_hours"] += float(ts.hours or 0)
+        else:
+            extra={"LEAVE":"leave_hours","COMP_TIME":"comp_time_hours"}.get(ts.overtime_type,"unclassified_hours")
+            daily_breakdown[day_key][extra]=round(daily_breakdown[day_key].get(extra,0)+float(ts.hours or 0),2)
 
     return daily_breakdown
 
@@ -173,7 +171,10 @@ def get_or_create_summary(
     Returns:
         TimesheetSummary: 汇总记录对象
     """
+    from app.core.middleware.tenant_middleware import get_current_tenant_id
+    scope=get_current_tenant_id()
     summary = db.query(TimesheetSummary).filter(
+        TimesheetSummary.tenant_id==scope,
         TimesheetSummary.summary_type == summary_type,
         TimesheetSummary.year == year,
         TimesheetSummary.month == month,
@@ -190,6 +191,7 @@ def get_or_create_summary(
 
     if not summary:
         summary = TimesheetSummary(
+            tenant_id=scope,
             summary_type=summary_type,
             user_id=user_id,
             project_id=project_id,

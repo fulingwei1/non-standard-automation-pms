@@ -23,14 +23,7 @@
 - `POST /timesheet/records` 返回 **201** 裸对象，`status=DRAFT`、
   `is_billable` 恒为 true、`work_hours` 是字符串（如 `"8.00"`）。
 
-两处生产缺陷（本文件只记录、不触发）：
-
-1. `POST /timesheet/records` 传不存在的 `project_id` 会抛 500
-   `IntegrityError: FOREIGN KEY constraint failed`（应返 4xx）。测试不能触发它：
-   TestClient 默认把服务端异常直接抛出，用例会 ERROR 而不是 FAIL。
-2. `GET /timesheet/pending/pending-approval` 过滤 `Timesheet.status == "PENDING"`
-   （`pending.py:67`），而提交审批后写入的是 `SUBMITTED`（枚举里也没有 PENDING），
-   因此该端点永远返回空列表。
+工时提交使用统一审批任务，待办过滤掉本人填报的工时。不同账号办理在人工月结集成测试覆盖。
 """
 
 from datetime import date, timedelta
@@ -145,7 +138,7 @@ class TestTimesheetRecordsAPI:
     def test_get_records_list_pagination(self, client, admin_token, test_project):
         """测试分页：page_size 生效、pages 计算、翻页不重不漏"""
         created = [
-            _create_record(client, admin_token, test_project.id, description=f"分页{i}")
+            _create_record(client, admin_token, test_project.id, description=f"分页{i}", work_hours=1)
             for i in range(12)
         ]
 
@@ -340,10 +333,7 @@ class TestTimesheetPendingAPI:
 
     def test_get_pending_approval(self, client, admin_token, test_project):
         """
-        测试待审核列表：分页结构 + 提交后依然为空。
-
-        生产按 `Timesheet.status == "PENDING"` 过滤（pending.py:67），而提交审批
-        写入的是 `SUBMITTED`，因此该端点永远返回空列表（口径漂移，见模块 docstring）。
+        待审核列表只列独立审批人可办理的单据，本人提交不进入本人可审批清单。
         """
         record = _create_record(client, admin_token, test_project.id)
         response = client.post(

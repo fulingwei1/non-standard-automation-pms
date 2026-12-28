@@ -50,12 +50,36 @@ def _map_timesheet_fields(item_data: dict, project_id: int, current_user) -> dic
         item_data["overtime_type"] = item_data.pop("work_type")
     if "description" in item_data:
         item_data["work_content"] = item_data.pop("description")
+    if item_data.get("rd_project_id") or item_data.get("other_category"):
+        raise HTTPException(422, "交付工时不可同时记入研发或其他费用")
+    if item_data.get("work_type")=="LEAVE":raise HTTPException(422,"假期请通过其他费用登记")
+    for k in ("other_category","work_order_id","machine_id","start_at","end_at","reference"):item_data.pop(k,None)
+    item_data["tenant_id"]=current_user.tenant_id
     # 移除 model 不存在的字段
     item_data.pop("is_billable", None)
     # 设置 user_id
     if "user_id" not in item_data or item_data["user_id"] is None:
         item_data["user_id"] = current_user.id
     return item_data
+
+
+def _editable(item,project_id,user):
+    if item.user_id!=user.id or item.status not in ("DRAFT","REJECTED"):
+        raise HTTPException(409,"仅允许操作自己的草稿或退回工时")
+    return True
+
+
+def _modify(item,payload,project_id,user):
+    from sqlalchemy.orm import object_session
+    from app.services.timesheet_records import validate_day
+    _editable(item,project_id,user)
+    from app.services.payroll_cost.links import check_edit
+    if (payload.work_type=="LEAVE" or item.rd_project_id or item.tenant_id!=user.tenant_id or
+            any(k in payload.model_fields_set and getattr(payload,k) is None for k in ("work_hours","work_type","work_date"))):
+        raise HTTPException(422,"请检查交付工时日期、工时类型与归属")
+    validate_day(object_session(item),user,payload.work_date or item.work_date,payload.work_hours or item.hours,item.id)
+    check_edit(object_session(item),item,payload.work_date or item.work_date,payload.work_hours or item.hours)
+    return payload
 
 
 # 使用项目中心CRUD路由基类创建路由
@@ -74,6 +98,8 @@ base_router = create_project_crud_router(
         "status": filter_by_status,  # 支持 ?status=APPROVED 筛选
     },
     before_create=_map_timesheet_fields,
+    before_update=_modify,
+    before_delete=_editable,
 )
 
 # 创建新的router
@@ -98,7 +124,9 @@ def enrich_timesheet_response(ts: Timesheet, db: Session, project: Project) -> T
         task = db.query(Task).filter(Task.id == ts.task_id).first()
         task_name = task.task_name if task else None
 
+    from app.services.payroll_cost.links import fields,for_rows
     return TimesheetResponse(
+        **fields(for_rows(db,[ts],ts.tenant_id).get(ts.id)),
         id=ts.id,
         user_id=ts.user_id,
         user_name=user.real_name or user.username if user else None,
@@ -137,7 +165,7 @@ def list_project_timesheets(
     # 验证项目存在
     project = get_or_404(db, Project, project_id, detail="项目不存在")
 
-    query = db.query(Timesheet).filter(Timesheet.project_id == project_id)
+    query = db.query(Timesheet).filter(Timesheet.project_id == project_id,Timesheet.rd_project_id.is_(None),Timesheet.tenant_id==current_user.tenant_id)
 
     if start_date:
         query = query.filter(Timesheet.work_date >= start_date)
@@ -182,7 +210,7 @@ def get_project_timesheet(
     timesheet = (
         db.query(Timesheet)
         .filter(
-            Timesheet.id == timesheet_id,
+            Timesheet.id == timesheet_id,Timesheet.rd_project_id.is_(None),Timesheet.tenant_id==current_user.tenant_id,
             Timesheet.project_id == project_id,
         )
         .first()

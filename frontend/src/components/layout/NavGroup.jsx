@@ -68,6 +68,9 @@ const NavGroup = memo(function NavGroup({
 
               // 支持单权限或任一权限命中，便于合并同域菜单入口。
               const hasPermission = (() => {
+                if (item.permissionAll?.some(code => !checkPermission?.(code))) {
+                  return false;
+                }
                 if (!item.permission && !item.permissionAny) {
                   return true;
                 }
@@ -77,7 +80,12 @@ const NavGroup = memo(function NavGroup({
                 }
 
                 if (Array.isArray(item.permissionAny) && item.permissionAny.length > 0) {
-                  return item.permissionAny.some((permissionCode) => checkPermission(permissionCode));
+                  // 单项许可按“或”处理，组合许可内部必须全部满足。
+                  return item.permissionAny.some((code) =>
+                    Array.isArray(code)
+                      ? code.length > 0 && code.every((part) => checkPermission(part))
+                      : checkPermission(code)
+                  );
                 }
 
                 if (item.permission) {

@@ -43,7 +43,9 @@ class TimesheetSubmitRequest(BaseModel):
 class TimesheetApprovalActionRequest(BaseModel):
     """工时审批操作请求"""
 
-    action: Literal["APPROVE", "REJECT"] = Field(..., description="操作类型: APPROVE/REJECT")
+    action: Literal["APPROVE", "REJECT"] = Field(
+        ..., description="操作类型: APPROVE/REJECT"
+    )
     comment: Optional[str] = Field(None, description="审批意见")
 
 
@@ -51,7 +53,9 @@ class TimesheetBatchApprovalRequest(BaseModel):
     """批量审批请求"""
 
     task_ids: List[int] = Field(..., description="要审批的任务ID列表")
-    action: Literal["APPROVE", "REJECT"] = Field(..., description="操作类型: APPROVE/REJECT")
+    action: Literal["APPROVE", "REJECT"] = Field(
+        ..., description="操作类型: APPROVE/REJECT"
+    )
     comment: Optional[str] = Field(None, description="审批意见")
 
 
@@ -124,7 +128,10 @@ def submit_timesheets_for_approval(
         # 验证状态
         if timesheet.status not in ("DRAFT", "REJECTED"):
             failed_items.append(
-                {"id": timesheet_id, "error": f"当前状态({timesheet.status})不允许提交审批"}
+                {
+                    "id": timesheet_id,
+                    "error": f"当前状态({timesheet.status})不允许提交审批",
+                }
             )
             continue
 
@@ -142,13 +149,24 @@ def submit_timesheets_for_approval(
                 initiator_id=current_user.id,
             )
             success_count += 1
-        except ValueError as e:
-            failed_items.append({"id": timesheet_id, "error": str(e)})
-        except Exception as e:
-            failed_items.append({"id": timesheet_id, "error": f"提交失败: {str(e)}"})
+        except (ValueError, HTTPException) as e:
+            db.rollback()
+            failed_items.append(
+                {
+                    "id": timesheet_id,
+                    "error": e.detail if isinstance(e, HTTPException) else str(e),
+                }
+            )
+        except Exception:
+            db.rollback()
+            failed_items.append(
+                {"id": timesheet_id, "error": "流程未能保存，请检查工时审批配置"}
+            )
 
     if success_count == 0 and failed_items:
-        raise HTTPException(status_code=400, detail=f"提交失败: {failed_items[0]['error']}")
+        raise HTTPException(
+            status_code=400, detail=f"提交失败: {failed_items[0]['error']}"
+        )
 
     return ResponseModel(
         code=200,
@@ -179,6 +197,7 @@ def get_pending_approval_tasks(
         user_id=current_user.id,
         page=pagination.page,
         page_size=pagination.page_size,
+        entity_type="TIMESHEET",
     )
     tasks = result.get("items", []) if isinstance(result, dict) else result
 
@@ -188,7 +207,9 @@ def get_pending_approval_tasks(
         instance = task.instance
         if instance and instance.entity_type == "TIMESHEET":
             # 获取工时详情
-            timesheet = db.query(Timesheet).filter(Timesheet.id == instance.entity_id).first()
+            timesheet = (
+                db.query(Timesheet).filter(Timesheet.id == instance.entity_id).first()
+            )
 
             timesheet_tasks.append(
                 {
@@ -205,7 +226,9 @@ def get_pending_approval_tasks(
                             "user_name": timesheet.user_name,
                             "project_name": timesheet.project_name,
                             "work_date": (
-                                timesheet.work_date.isoformat() if timesheet.work_date else None
+                                timesheet.work_date.isoformat()
+                                if timesheet.work_date
+                                else None
                             ),
                             "hours": float(timesheet.hours) if timesheet.hours else 0,
                             "overtime_type": timesheet.overtime_type,
@@ -221,7 +244,7 @@ def get_pending_approval_tasks(
         code=200,
         message="success",
         data={
-            "total": len(timesheet_tasks),
+            "total": result["total"],
             "page": pagination.page,
             "page_size": pagination.page_size,
             "items": timesheet_tasks,
@@ -249,7 +272,9 @@ def process_approval_action(
 
     # 验证任务状态
     if task.status != "PENDING":
-        raise HTTPException(status_code=400, detail=f"任务状态({task.status})不允许操作")
+        raise HTTPException(
+            status_code=400, detail=f"任务状态({task.status})不允许操作"
+        )
 
     # 验证是否为工时审批
     instance = task.instance
@@ -272,7 +297,7 @@ def process_approval_action(
             message = "审批通过"
 
         elif request.action == "REJECT":
-            if not request.comment:
+            if not (request.comment or "").strip():
                 raise HTTPException(status_code=400, detail="驳回时必须填写意见")
 
             engine.reject(
@@ -283,7 +308,9 @@ def process_approval_action(
             message = "审批已驳回"
 
         else:
-            raise HTTPException(status_code=400, detail=f"不支持的操作类型: {request.action}")
+            raise HTTPException(
+                status_code=400, detail=f"不支持的操作类型: {request.action}"
+            )
 
         return ResponseModel(code=200, message=message, data={"task_id": task_id})
 
@@ -309,7 +336,7 @@ def batch_process_approval(
     if request.action not in ("APPROVE", "REJECT"):
         raise HTTPException(status_code=400, detail="操作类型必须是 APPROVE 或 REJECT")
 
-    if request.action == "REJECT" and not request.comment:
+    if request.action == "REJECT" and not (request.comment or "").strip():
         raise HTTPException(status_code=400, detail="驳回时必须填写意见")
 
     engine = ApprovalEngineService(db)
@@ -324,7 +351,9 @@ def batch_process_approval(
             continue
 
         if task.status != "PENDING":
-            failed_items.append({"task_id": task_id, "error": f"任务状态({task.status})不允许操作"})
+            failed_items.append(
+                {"task_id": task_id, "error": f"任务状态({task.status})不允许操作"}
+            )
             continue
 
         if task.assignee_id != current_user.id:
@@ -351,7 +380,15 @@ def batch_process_approval(
                 )
             success_count += 1
         except Exception as e:
-            failed_items.append({"task_id": task_id, "error": str(e)})
+            db.rollback()
+            failed_items.append(
+                {
+                    "task_id": task_id,
+                    "error": str(e)
+                    if isinstance(e, ValueError)
+                    else "审批未完成，请复核原始工时",
+                }
+            )
 
     action_name = "通过" if request.action == "APPROVE" else "驳回"
     return ResponseModel(
@@ -404,7 +441,9 @@ def get_timesheet_approval_status(
         )
 
     # 判断是否可以撤回
-    can_withdraw = instance.status == "PENDING" and instance.initiator_id == current_user.id
+    can_withdraw = (
+        instance.status == "PENDING" and instance.initiator_id == current_user.id
+    )
 
     # 获取当前节点名称
     current_node_name = None
@@ -486,7 +525,9 @@ def withdraw_timesheet_approval(
             comment=comment,
         )
 
-        return ResponseModel(code=200, message="审批已撤回", data={"timesheet_id": timesheet_id})
+        return ResponseModel(
+            code=200, message="审批已撤回", data={"timesheet_id": timesheet_id}
+        )
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -34,7 +34,13 @@ def _user(db: Session, username: str) -> User:
 
 
 def test_quote_seed_routes_500k_quote_to_gm_flow(db_session: Session):
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(tenant_code="APPR19", tenant_name="报价路由测试公司")
+    db_session.add(tenant)
+    db_session.flush()
     admin = _user(db_session, "admin")
+    admin.tenant_id = tenant.id
     db_session.commit()
 
     init_approval_workflow_seeds(db_session)
@@ -89,7 +95,9 @@ def test_quote_adapter_uses_unified_quote_template_and_quote_id(monkeypatch):
     assert call["form_data"]["gross_margin"] == 18.0
 
 
-def test_advancing_condition_branch_uses_adapter_entity_data(db_session: Session, monkeypatch):
+def test_advancing_condition_branch_uses_adapter_entity_data(
+    db_session: Session, monkeypatch
+):
     approver = _user(db_session, "appr19_approver")
     template = ApprovalTemplate(
         template_code="APPR19_CONDITION",
@@ -154,7 +162,9 @@ def test_advancing_condition_branch_uses_adapter_entity_data(db_session: Session
             {
                 "conditions": {
                     "operator": "AND",
-                    "items": [{"field": "entity.total_price", "op": ">=", "value": 500000}],
+                    "items": [
+                        {"field": "entity.total_price", "op": ">=", "value": 500000}
+                    ],
                 },
                 "target_node_id": high.id,
             }

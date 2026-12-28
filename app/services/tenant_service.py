@@ -206,33 +206,49 @@ class TenantService:
             "admin_created": False,
         }
 
-        # 1. 复制角色模板
+        # 模板的键是 template_code。公司内按模板 ID 去重，避免全表唯一角色编码冲突。
+        tenant_admin_role = (
+            self.db.query(Role).filter(Role.tenant_id == tenant_id, Role.role_code == "TENANT_ADMIN").first()
+        )
         if init_data.copy_role_templates:
-            templates = self.db.query(RoleTemplate).filter(RoleTemplate.is_active).all()
+            templates = (
+                self.db.query(RoleTemplate)
+                .filter(
+                    RoleTemplate.is_active.is_(True),
+                    (RoleTemplate.tenant_id == tenant_id) | RoleTemplate.tenant_id.is_(None),
+                )
+                .order_by(RoleTemplate.id)
+                .all()
+            )
             for template in templates:
-                # 检查角色是否已存在
-                existing_role = (
+                code = template.template_code
+                role = (
                     self.db.query(Role)
-                    .filter(Role.tenant_id == tenant_id, Role.role_code == template.role_code)
+                    .filter(
+                        Role.tenant_id == tenant_id,
+                        (Role.source_template_id == template.id) | (Role.role_code == code),
+                    )
                     .first()
                 )
-
-                if not existing_role:
+                if not role:
+                    if self.db.query(Role.id).filter(Role.role_code == code).first():
+                        code = f"T{tenant_id}_{code}"
                     role = Role(
                         tenant_id=tenant_id,
                         source_template_id=template.id,
-                        role_code=template.role_code,
-                        role_name=template.role_name,
+                        role_code=code,
+                        role_name=template.template_name,
                         description=template.description,
                         data_scope=template.data_scope,
-                        nav_groups=template.nav_groups,
-                        ui_config=template.ui_config,
-                        sort_order=template.sort_order,
+                        role_type=template.role_type,
+                        scope_type=template.scope_type,
+                        level=template.level,
                         is_active=True,
                     )
                     self.db.add(role)
                     result["roles_created"] += 1
-
+                if template.template_code == "TENANT_ADMIN" and role.is_active:
+                    tenant_admin_role = role
             self.db.flush()
 
         # 2. 创建租户管理员
@@ -243,13 +259,15 @@ class TenantService:
         if existing_user:
             raise ValueError(f"用户名 {init_data.admin_username} 已存在")
 
-        # 创建员工记录（简化处理）
         from app.models.organization import Employee
+        from app.utils.number_generator import generate_employee_code
 
         employee = Employee(
+            tenant_id=tenant_id,
+            employee_code=generate_employee_code(self.db),
             name=init_data.admin_real_name or init_data.admin_username,
-            email=init_data.admin_email,
-            status="ACTIVE",
+            is_active=True,
+            employment_status="active",
         )
         self.db.add(employee)
         self.db.flush()
@@ -258,6 +276,7 @@ class TenantService:
         admin_user = User(
             tenant_id=tenant_id,
             employee_id=employee.id,
+            employee_no=employee.employee_code,
             username=init_data.admin_username,
             password_hash=get_password_hash(init_data.admin_password),
             email=init_data.admin_email,
@@ -268,20 +287,17 @@ class TenantService:
         self.db.add(admin_user)
         self.db.flush()
 
-        # 分配 TENANT_ADMIN 角色
-        tenant_admin_role = (
-            self.db.query(Role)
-            .filter(Role.tenant_id == tenant_id, Role.role_code == "TENANT_ADMIN")
-            .first()
-        )
-
-        if tenant_admin_role:
-            user_role = UserRole(user_id=admin_user.id, role_id=tenant_admin_role.id)
+        if tenant_admin_role and tenant_admin_role.is_active:
+            user_role = UserRole(tenant_id=tenant_id, user_id=admin_user.id, role_id=tenant_admin_role.id)
             self.db.add(user_role)
 
         result["admin_created"] = True
         result["admin_user_id"] = admin_user.id
 
+        # 新安装时应用启动可能早于首次创建租户，此时才具备明确的公司和管理员。
+        from app.utils.init_approval_data import init_sales_approval_seeds,init_timesheet_approval_seeds
+        init_sales_approval_seeds(self.db, tenant_id=tenant_id)
+        init_timesheet_approval_seeds(self.db,tenant_id=tenant_id)
         self.db.commit()
 
         logger.info(f"初始化租户成功: {tenant.tenant_code}, 创建角色: {result['roles_created']}")

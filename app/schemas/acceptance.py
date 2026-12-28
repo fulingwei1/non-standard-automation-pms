@@ -9,7 +9,7 @@ from typing import Any, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from .common import BaseSchema, TimestampSchema
+from .common import BaseSchema, PaginatedResponse, TimestampSchema
 
 # ==================== 验收模板 ====================
 
@@ -147,7 +147,13 @@ class AcceptanceOrderListResponse(BaseSchema):
     overall_result: Optional[str] = None
     pass_rate: Decimal = 0
     open_issues: int = 0
+    customer_representative: Optional[str] = None
     is_officially_completed: bool = False
+
+
+class AcceptanceOrderPage(PaginatedResponse[AcceptanceOrderListResponse]):
+    """与列表共用权限和筛选条件的全量统计。"""
+    stats: dict[str, int]
 
 
 # ==================== 检查项结果 ====================

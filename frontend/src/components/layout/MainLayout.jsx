@@ -10,7 +10,15 @@ import CommandBar from "../ai/CommandBar";
  * 主布局组件
  */
 export function MainLayout({ children, onLogout }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.matchMedia?.("(max-width: 767px)")?.matches ?? false,
+  );
+  useEffect(() => {
+    const screen = window.matchMedia?.("(max-width: 767px)");
+    const adjustSidebar = (event) => setSidebarCollapsed(event.matches);
+    screen?.addEventListener?.("change", adjustSidebar);
+    return () => screen?.removeEventListener?.("change", adjustSidebar);
+  }, []);
   const { toasts, removeToast } = useToast();
   // Get user from localStorage
   const [user, setUser] = useState(() => {
@@ -78,7 +86,7 @@ export function MainLayout({ children, onLogout }) {
           sidebarCollapsed ? "pl-[72px]" : "pl-60",
         )}
       >
-        <div className="p-6">
+        <div className="p-2 md:p-6">
           <AnimatedPage>{children}</AnimatedPage>
         </div>
       </main>

@@ -15,9 +15,12 @@ from app.models.approval import (
     ApprovalTemplate,
 )
 from app.models.user import User
+from app.models.tenant import Tenant, TenantStatus
 
 
-def _node(node_code: str, node_name: str, node_order: int, approval_mode: str = "SINGLE") -> dict:
+def _node(
+    node_code: str, node_name: str, node_order: int, approval_mode: str = "SINGLE"
+) -> dict:
     return {
         "node_code": node_code,
         "node_name": node_name,
@@ -61,7 +64,11 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                     "operator": "OR",
                     "items": [
                         {"field": "form_data.gross_margin", "op": "<", "value": 0.1},
-                        {"field": "form_data.entity.gross_margin", "op": "<", "value": 0.1},
+                        {
+                            "field": "form_data.entity.gross_margin",
+                            "op": "<",
+                            "value": 0.1,
+                        },
                     ],
                 },
             },
@@ -73,7 +80,11 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                     "operator": "OR",
                     "items": [
                         {"field": "form_data.total_price", "op": ">=", "value": 500000},
-                        {"field": "form_data.entity.total_price", "op": ">=", "value": 500000},
+                        {
+                            "field": "form_data.entity.total_price",
+                            "op": ">=",
+                            "value": 500000,
+                        },
                     ],
                 },
             },
@@ -140,8 +151,16 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                 "conditions": {
                     "operator": "OR",
                     "items": [
-                        {"field": "form_data.cost_impact", "op": ">=", "value": 1000000},
-                        {"field": "form_data.schedule_impact_days", "op": ">=", "value": 30},
+                        {
+                            "field": "form_data.cost_impact",
+                            "op": ">=",
+                            "value": 1000000,
+                        },
+                        {
+                            "field": "form_data.schedule_impact_days",
+                            "op": ">=",
+                            "value": 30,
+                        },
                     ],
                 },
             }
@@ -284,7 +303,9 @@ def _approver_fields(admin_id: int | None) -> tuple[str, dict[str, Any]]:
     return "ROLE", {"role_codes": ["ADMIN"]}
 
 
-def _upsert_template(db: Session, seed: dict[str, Any], admin_id: int | None) -> ApprovalTemplate:
+def _upsert_template(
+    db: Session, seed: dict[str, Any], admin_id: int | None
+) -> ApprovalTemplate:
     template = (
         db.query(ApprovalTemplate)
         .filter(ApprovalTemplate.template_code == seed["template_code"])
@@ -314,17 +335,25 @@ def _upsert_flow(
     template: ApprovalTemplate,
     flow_seed: dict[str, Any],
     admin_id: int | None,
+    tenant_id: int | None = None,
 ) -> ApprovalFlowDefinition:
     flow = (
         db.query(ApprovalFlowDefinition)
         .filter(
             ApprovalFlowDefinition.template_id == template.id,
             ApprovalFlowDefinition.flow_name == flow_seed["flow_name"],
+            ApprovalFlowDefinition.tenant_id == tenant_id
+            if tenant_id is not None
+            else True,
         )
         .first()
     )
     if not flow:
-        flow = ApprovalFlowDefinition(template_id=template.id, flow_name=flow_seed["flow_name"])
+        flow = ApprovalFlowDefinition(
+            template_id=template.id,
+            flow_name=flow_seed["flow_name"],
+            tenant_id=tenant_id,
+        )
         db.add(flow)
 
     flow.description = flow_seed.get("description")
@@ -351,10 +380,22 @@ def _upsert_node(
         .first()
     )
     if not node:
-        node = ApprovalNodeDefinition(flow_id=flow.id, node_code=node_seed["node_code"])
+        node = ApprovalNodeDefinition(
+            flow_id=flow.id, node_code=node_seed["node_code"], tenant_id=flow.tenant_id
+        )
         db.add(node)
 
     approver_type, approver_config = _approver_fields(admin_id)
+    if (
+        flow.tenant_id is not None
+        and not admin_id
+        and node_seed["node_code"].startswith(("QUOTE_", "CONTRACT_", "TIMESHEET_"))
+    ):
+        # 若创建公司时管理员尚未落库，只从该公司的管理角色查找实际办理人。
+        approver_config = {
+            "role_codes": ["TENANT_ADMIN", "ADMIN"],
+            "tenant_admin_if_empty": True,
+        }
     node.node_name = node_seed["node_name"]
     node.node_order = node_seed["node_order"]
     node.node_type = node_seed.get("node_type", "APPROVAL")
@@ -374,19 +415,27 @@ def _upsert_routing_rule(
     rule_seed: dict[str, Any],
     admin_id: int | None,
 ) -> ApprovalRoutingRule:
+    target = flow_by_name[rule_seed["flow_name"]]
     rule = (
         db.query(ApprovalRoutingRule)
         .filter(
             ApprovalRoutingRule.template_id == template.id,
             ApprovalRoutingRule.rule_name == rule_seed["rule_name"],
+            ApprovalRoutingRule.tenant_id == target.tenant_id
+            if target.tenant_id is not None
+            else True,
         )
         .first()
     )
     if not rule:
-        rule = ApprovalRoutingRule(template_id=template.id, rule_name=rule_seed["rule_name"])
+        rule = ApprovalRoutingRule(
+            template_id=template.id,
+            rule_name=rule_seed["rule_name"],
+            tenant_id=target.tenant_id,
+        )
         db.add(rule)
 
-    rule.flow_id = flow_by_name[rule_seed["flow_name"]].id
+    rule.flow_id = target.id
     rule.rule_order = rule_seed["rule_order"]
     rule.description = rule_seed.get("description")
     rule.conditions = rule_seed["conditions"]
@@ -396,31 +445,114 @@ def _upsert_routing_rule(
     return rule
 
 
-def init_approval_workflow_seeds(db: Session) -> dict[str, int]:
-    """Create or repair default approval workflow seeds.
+SALES_TEMPLATE_CODES = frozenset({"SALES_QUOTE_APPROVAL", "SALES_CONTRACT_APPROVAL"})
 
-    The seed is intentionally idempotent: it updates known seed rows in place and
-    creates only missing templates, flows, nodes, and routing rules.
-    """
-    admin_id = _admin_user_id(db)
-    created_or_updated = {"templates": 0, "flows": 0, "nodes": 0, "routing_rules": 0}
 
+def _install_children(db, template, seed, admin_id, counts, tenant_id=None):
+    flows = {}
+    for spec in seed["flows"]:
+        flow = _upsert_flow(db, template, spec, admin_id, tenant_id)
+        flows[flow.flow_name] = flow
+        counts["flows"] += 1
+        for node in spec["nodes"]:
+            _upsert_node(db, flow, node, admin_id)
+            counts["nodes"] += 1
+    for rule in seed.get("routing_rules", []):
+        _upsert_routing_rule(db, template, flows, rule, admin_id)
+        counts["routing_rules"] += 1
+
+
+def _local_admin(db, tenant_id):
+    # 沿用默认审批人的选择方式，但不能将其他租户或平台管理员设为本公司审批人。
+    row = (
+        db.query(User.id)
+        .filter(
+            User.tenant_id == tenant_id,
+            User.is_active.is_(True),
+            (User.username == "admin") | User.is_tenant_admin.is_(True),
+        )
+        .order_by((User.username == "admin").desc(), User.id)
+        .first()
+    )
+    return row[0] if row else None
+
+
+def init_sales_approval_seeds(
+    db: Session, *, tenant_id: int | None = None
+) -> dict[str, int]:
+    """按公司初始化销售审批，保留原有自定义流程。"""
+    return _scoped_seeds(db,SALES_TEMPLATE_CODES,tenant_id)
+
+
+def init_timesheet_approval_seeds(db:Session,*,tenant_id:int|None=None)->dict[str,int]:
+    return _scoped_seeds(db,{"TIMESHEET_APPROVAL"},tenant_id)
+
+
+def _scoped_seeds(db,codes,tenant_id):
+    """模板编码全局唯一。审批流程、节点和路由按公司独立创建，不覆盖已有配置。"""
+    from app.core.middleware.tenant_middleware import get_current_tenant_id
+
+    current = get_current_tenant_id()
+    if current is not None and tenant_id is not None and tenant_id != current:
+        raise ValueError("不能跨公司初始化审批")
+    scope = tenant_id if tenant_id is not None else current
+    # TEN-03 的旧 SQLite 数据使用 active，新库使用 ACTIVE。仅兼容这两种启用值。
+    active = TenantStatus.ACTIVE.value
+    tenants = db.query(Tenant.id).filter(Tenant.status.in_((active, active.lower())))
+    if scope is not None:
+        tenants = tenants.filter(Tenant.id == scope)
+    ids = [row[0] for row in tenants.order_by(Tenant.id)]
+    counts = {"templates": 0, "flows": 0, "nodes": 0, "routing_rules": 0}
     for seed in APPROVAL_WORKFLOW_SEEDS:
+        if seed["template_code"] not in codes:
+            continue
+        template = (
+            db.query(ApprovalTemplate)
+            .filter(ApprovalTemplate.template_code == seed["template_code"])
+            .with_for_update()
+            .first()
+        )
+        if template is None:
+            # 启动时不依赖 HTTP 租户上下文。无公司时只准备可共享的模板头。
+            template = _upsert_template(db, seed, None)
+            counts["templates"] += 1
+        elif (
+            not template.is_active
+            or not template.is_published
+            or template.entity_type != seed["entity_type"]
+            or template.template_name != seed["template_name"]
+            or template.version != 1
+        ):
+            # 已停用、未发布、升级过或用户自建的模板由管理员维护。
+            continue
+        for tid in ids:
+            if template.tenant_id not in (None, tid):
+                continue
+            existing = (
+                db.query(ApprovalFlowDefinition.id)
+                .filter(
+                    ApprovalFlowDefinition.template_id == template.id,
+                    ApprovalFlowDefinition.tenant_id == tid,
+                )
+                .first()
+            )
+            if existing:
+                continue
+            # 已有公司配置一律保留，包括原先停用的节点及自定义审批人。
+            # 历史无归属的节点不能参与审批，也不能根据名称修改其所属公司。
+            _install_children(db, template, seed, _local_admin(db, tid), counts, tid)
+    return counts
+
+
+def init_approval_workflow_seeds(db: Session) -> dict[str, int]:
+    """初始化系统审批。销售、工时模板按租户补齐，其他模板保持原有初始化方式。"""
+    counts = init_sales_approval_seeds(db)
+    for k,v in init_timesheet_approval_seeds(db).items():counts[k]+=v
+    admin_id = _admin_user_id(db)
+    for seed in APPROVAL_WORKFLOW_SEEDS:
+        if seed["template_code"] in SALES_TEMPLATE_CODES|{"TIMESHEET_APPROVAL"}:
+            continue
         template = _upsert_template(db, seed, admin_id)
-        created_or_updated["templates"] += 1
-
-        flow_by_name: dict[str, ApprovalFlowDefinition] = {}
-        for flow_seed in seed["flows"]:
-            flow = _upsert_flow(db, template, flow_seed, admin_id)
-            flow_by_name[flow.flow_name] = flow
-            created_or_updated["flows"] += 1
-
-            for node_seed in flow_seed["nodes"]:
-                _upsert_node(db, flow, node_seed, admin_id)
-                created_or_updated["nodes"] += 1
-
-        for rule_seed in seed.get("routing_rules", []):
-            _upsert_routing_rule(db, template, flow_by_name, rule_seed, admin_id)
-            created_or_updated["routing_rules"] += 1
-
-    return created_or_updated
+        counts["templates"] += 1
+        _install_children(db, template, seed, admin_id, counts)
+    return counts

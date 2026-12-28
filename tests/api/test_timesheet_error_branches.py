@@ -25,11 +25,13 @@ class TestTimesheetListErrorBranches:
         """无效Token"""
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            headers={"Authorization": "Bearer invalid_token"}
+            headers={"Authorization": "Bearer invalid_token"},
         )
         assert response.status_code == 401
 
-    def test_list_timesheets_invalid_date_format(self, client: TestClient, admin_token: str):
+    def test_list_timesheets_invalid_date_format(
+        self, client: TestClient, admin_token: str
+    ):
         """无效日期格式"""
         if not admin_token:
             pytest.skip("Admin token not available")
@@ -37,22 +39,21 @@ class TestTimesheetListErrorBranches:
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records",
             params={"start_date": "invalid-date"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 422]
 
-    def test_list_timesheets_end_before_start(self, client: TestClient, admin_token: str):
+    def test_list_timesheets_end_before_start(
+        self, client: TestClient, admin_token: str
+    ):
         """结束日期早于开始日期"""
         if not admin_token:
             pytest.skip("Admin token not available")
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            params={
-                "start_date": "2025-12-31",
-                "end_date": "2025-01-01"
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            params={"start_date": "2025-12-31", "end_date": "2025-01-01"},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         # 可能返回空结果或验证错误
         assert response.status_code in [200, 400, 422]
@@ -65,11 +66,13 @@ class TestTimesheetListErrorBranches:
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records",
             params={"page": -1},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 422]
 
-    def test_list_timesheets_excessive_page_size(self, client: TestClient, admin_token: str):
+    def test_list_timesheets_excessive_page_size(
+        self, client: TestClient, admin_token: str
+    ):
         """超大分页"""
         if not admin_token:
             pytest.skip("Admin token not available")
@@ -77,7 +80,7 @@ class TestTimesheetListErrorBranches:
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records",
             params={"page_size": 10000},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [200, 400, 422]
 
@@ -89,11 +92,13 @@ class TestCreateTimesheetErrorBranches:
         """无Token创建"""
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={"work_date": date.today().isoformat(), "hours": 8.0}
+            json={"work_date": date.today().isoformat(), "hours": 8.0},
         )
         assert response.status_code == 401
 
-    def test_create_timesheet_missing_required_field(self, client: TestClient, admin_token: str):
+    def test_create_timesheet_missing_required_field(
+        self, client: TestClient, admin_token: str
+    ):
         """缺少必填字段"""
         if not admin_token:
             pytest.skip("Admin token not available")
@@ -101,37 +106,35 @@ class TestCreateTimesheetErrorBranches:
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
             json={},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
-    def test_create_timesheet_missing_project_id(self, client: TestClient, admin_token: str):
+    def test_create_timesheet_missing_project_id(
+        self, client: TestClient, admin_token: str
+    ):
         """缺少项目ID"""
         if not admin_token:
             pytest.skip("Admin token not available")
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={
-                "work_date": date.today().isoformat(),
-                "hours": 8.0
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            json={"work_date": date.today().isoformat(), "hours": 8.0},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
-    def test_create_timesheet_missing_work_date(self, client: TestClient, admin_token: str):
+    def test_create_timesheet_missing_work_date(
+        self, client: TestClient, admin_token: str
+    ):
         """缺少工作日期"""
         if not admin_token:
             pytest.skip("Admin token not available")
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={
-                "project_id": 1,
-                "hours": 8.0
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            json={"project_id": 1, "hours": 8.0},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
@@ -142,15 +145,14 @@ class TestCreateTimesheetErrorBranches:
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={
-                "project_id": 1,
-                "work_date": date.today().isoformat()
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            json={"project_id": 1, "work_date": date.today().isoformat()},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
-    def test_create_timesheet_invalid_project_id(self, client: TestClient, admin_token: str):
+    def test_create_timesheet_invalid_project_id(
+        self, client: TestClient, admin_token: str
+    ):
         """项目不存在"""
         if not admin_token:
             pytest.skip("Admin token not available")
@@ -160,19 +162,22 @@ class TestCreateTimesheetErrorBranches:
             json={
                 "project_id": 999999,
                 "work_date": date.today().isoformat(),
-                "hours": 8.0
+                "hours": 8.0,
             },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 404, 422]
 
-    @pytest.mark.parametrize("invalid_hours", [
-        -1,  # 负数
-        0,  # 零
-        25,  # 超过24小时
-        100,  # 明显超出
-        0.001,  # 过小
-    ])
+    @pytest.mark.parametrize(
+        "invalid_hours",
+        [
+            -1,  # 负数
+            0,  # 零
+            25,  # 超过24小时
+            100,  # 明显超出
+            0.001,  # 过小
+        ],
+    )
     def test_create_timesheet_invalid_hours(
         self, client: TestClient, admin_token: str, invalid_hours: float
     ):
@@ -185,9 +190,9 @@ class TestCreateTimesheetErrorBranches:
             json={
                 "project_id": 1,
                 "work_date": date.today().isoformat(),
-                "hours": invalid_hours
+                "hours": invalid_hours,
             },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 422]
 
@@ -199,40 +204,42 @@ class TestCreateTimesheetErrorBranches:
         future_date = (date.today() + timedelta(days=30)).isoformat()
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={
-                "project_id": 1,
-                "work_date": future_date,
-                "hours": 8.0
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            json={"project_id": 1, "work_date": future_date, "hours": 8.0},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         # 可能允许或禁止
         assert response.status_code in [200, 201, 400, 422]
 
-    def test_create_timesheet_duplicate(self, client: TestClient, admin_token: str, db_session: Session):
-        """重复的工时记录"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
-        # 先查找现有工时记录
-        from app.models.timesheet import Timesheet
-        existing = db_session.query(Timesheet).first()
-        if not existing:
-            pytest.skip("No existing timesheet for duplicate test")
-
-        response = client.post(
-            f"{settings.API_V1_PREFIX}/timesheet/records",
-            json={
-                "project_id": existing.project_id,
-                "work_date": existing.work_date.isoformat(),
-                "hours": 8.0
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+    def test_create_timesheet_duplicate(self, client, admin_auth_headers):
+        """同一时段的报工不能在两个去向各算一次。"""
+        url = f"{settings.API_V1_PREFIX}/timesheet/records"
+        record = dict(
+            other_category="ADMIN",
+            work_date="2061-05-12",
+            work_hours=2,
+            work_type="NORMAL",
+            description="内控培训",
+            start_at="08:15",
+            end_at="10:15",
         )
-        # 可能允许或禁止重复
-        assert response.status_code in [200, 201, 400, 409]
+        first = client.post(url, json=record, headers=admin_auth_headers)
+        assert first.status_code == 201, first.text
+        again = client.post(
+            url,
+            json=dict(record, other_category="INDIRECT"),
+            headers=admin_auth_headers,
+        )
+        assert again.status_code == 409 and "重叠" in again.json()["message"]
+        assert (
+            client.get(
+                url + "/" + str(first.json()["id"]), headers=admin_auth_headers
+            ).json()["work_hours"]
+            == "2.00"
+        )
 
-    def test_create_timesheet_invalid_work_type(self, client: TestClient, admin_token: str):
+    def test_create_timesheet_invalid_work_type(
+        self, client: TestClient, admin_token: str
+    ):
         """无效工作类型"""
         if not admin_token:
             pytest.skip("Admin token not available")
@@ -243,9 +250,9 @@ class TestCreateTimesheetErrorBranches:
                 "project_id": 1,
                 "work_date": date.today().isoformat(),
                 "hours": 8.0,
-                "work_type": "INVALID_TYPE"
+                "work_type": "INVALID_TYPE",
             },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
@@ -265,18 +272,20 @@ class TestGetTimesheetErrorBranches:
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 404
 
-    def test_get_timesheet_invalid_id_format(self, client: TestClient, admin_token: str):
+    def test_get_timesheet_invalid_id_format(
+        self, client: TestClient, admin_token: str
+    ):
         """无效ID格式"""
         if not admin_token:
             pytest.skip("Admin token not available")
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/records/invalid",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 422
 
@@ -287,8 +296,7 @@ class TestUpdateTimesheetErrorBranches:
     def test_update_timesheet_no_token(self, client: TestClient):
         """无Token更新"""
         response = client.put(
-            f"{settings.API_V1_PREFIX}/timesheet/records/1",
-            json={"hours": 6.0}
+            f"{settings.API_V1_PREFIX}/timesheet/records/1", json={"work_hours": 6.0}
         )
         assert response.status_code == 401
 
@@ -299,48 +307,55 @@ class TestUpdateTimesheetErrorBranches:
 
         response = client.put(
             f"{settings.API_V1_PREFIX}/timesheet/records/999999",
-            json={"hours": 6.0},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            json={"work_hours": 6.0},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 404
 
-    def test_update_timesheet_invalid_hours(self, client: TestClient, admin_token: str, db_session: Session):
-        """更新为无效工时"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
-        from app.models.timesheet import Timesheet
-        record = db_session.query(Timesheet).first()
-        if not record:
-            pytest.skip("No timesheet available for test")
-
-        response = client.put(
-            f"{settings.API_V1_PREFIX}/timesheet/records/{record.id}",
-            json={"hours": -5.0},
-            headers={"Authorization": f"Bearer {admin_token}"}
+    def test_update_timesheet_invalid_hours(self, client, admin_auth_headers):
+        url = f"{settings.API_V1_PREFIX}/timesheet/records"
+        record = dict(
+            other_category="SALES",
+            work_date="2061-05-13",
+            work_hours=2,
+            description="售前技术沟通",
         )
-        assert response.status_code in [400, 422]
-
-    def test_update_timesheet_already_approved(self, client: TestClient, admin_token: str, db_session: Session):
-        """更新已审批的工时"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
-        from app.models.timesheet import Timesheet
-        approved = db_session.query(Timesheet).filter(
-            Timesheet.status == "APPROVED"
-        ).first()
-
-        if not approved:
-            pytest.skip("No approved timesheet for test")
-
-        response = client.put(
-            f"{settings.API_V1_PREFIX}/timesheet/records/{approved.id}",
-            json={"hours": 6.0},
-            headers={"Authorization": f"Bearer {admin_token}"}
+        first = client.post(url, json=record, headers=admin_auth_headers)
+        assert first.status_code == 201
+        path = url + "/" + str(first.json()["id"])
+        for data in ({"work_hours": -5}, {"hours": -5}, {"work_hours": "1.112"}):
+            assert (
+                client.put(path, json=data, headers=admin_auth_headers).status_code
+                == 422
+            )
+        assert (
+            client.get(path, headers=admin_auth_headers).json()["work_hours"] == "2.00"
         )
-        # 可能禁止修改已审批的记录
-        assert response.status_code in [200, 400, 403]
+
+    def test_update_timesheet_already_approved(
+        self, client, admin_auth_headers, db_session
+    ):
+        url, row = TestTimesheetApprovalErrorBranches._approval(
+            client, db_session, admin_auth_headers
+        )
+        assert (
+            client.post(
+                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+            ).status_code
+            == 200
+        )
+        db_session.refresh(row)
+        assert row.status == "APPROVED"
+        old_id = row.id
+        original = row.hours
+        response = client.put(
+            f"{settings.API_V1_PREFIX}/timesheet/records/{old_id}",
+            headers=admin_auth_headers,
+            json={"work_hours": 6},
+        )
+        assert response.status_code in (400, 403, 409)
+        db_session.refresh(row)
+        assert row.hours == original and row.status == "APPROVED"
 
 
 class TestDeleteTimesheetErrorBranches:
@@ -358,29 +373,33 @@ class TestDeleteTimesheetErrorBranches:
 
         response = client.delete(
             f"{settings.API_V1_PREFIX}/timesheet/records/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 404
 
-    def test_delete_timesheet_already_approved(self, client: TestClient, admin_token: str, db_session: Session):
-        """删除已审批的工时"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
-        from app.models.timesheet import Timesheet
-        approved = db_session.query(Timesheet).filter(
-            Timesheet.status == "APPROVED"
-        ).first()
-
-        if not approved:
-            pytest.skip("No approved timesheet for test")
-
-        response = client.delete(
-            f"{settings.API_V1_PREFIX}/timesheet/records/{approved.id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+    def test_delete_timesheet_already_approved(
+        self, client, admin_auth_headers, db_session
+    ):
+        url, row = TestTimesheetApprovalErrorBranches._approval(
+            client, db_session, admin_auth_headers
         )
-        # 可能禁止删除已审批的记录
-        assert response.status_code in [200, 400, 403]
+        assert (
+            client.post(
+                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+            ).status_code
+            == 200
+        )
+        db_session.refresh(row)
+        assert row.status == "APPROVED"
+        old_id = row.id
+        original = row.hours
+        response = client.delete(
+            f"{settings.API_V1_PREFIX}/timesheet/records/{old_id}",
+            headers=admin_auth_headers,
+        )
+        assert response.status_code in (400, 403, 409)
+        db_session.refresh(row)
+        assert row.hours == original and row.status == "APPROVED"
 
 
 class TestTimesheetApprovalErrorBranches:
@@ -391,7 +410,9 @@ class TestTimesheetApprovalErrorBranches:
         response = client.post(f"{settings.API_V1_PREFIX}/timesheet/1/approve")
         assert response.status_code == 401
 
-    def test_approve_timesheet_no_permission(self, client: TestClient, admin_token: str):
+    def test_approve_timesheet_no_permission(
+        self, client: TestClient, admin_token: str
+    ):
         """无审批权限"""
         # 这需要一个没有审批权限的用户token
         # 这里用admin token测试,可能会通过
@@ -400,7 +421,7 @@ class TestTimesheetApprovalErrorBranches:
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/1/approve",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         # 如果admin有权限会通过,否则403
         assert response.status_code in [200, 403, 404]
@@ -412,50 +433,99 @@ class TestTimesheetApprovalErrorBranches:
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/999999/approve",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 404
 
-    def test_approve_timesheet_already_approved(self, client: TestClient, admin_token: str, db_session: Session):
-        """重复审批"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
+    @staticmethod
+    def _approval(client, db, headers):
+        from app.models.user import User
         from app.models.timesheet import Timesheet
-        approved = db_session.query(Timesheet).filter(
-            Timesheet.status == "APPROVED"
-        ).first()
+        from app.models.approval import ApprovalTask, ApprovalInstance
+        from tests.integration.test_presale_lifecycle import _employee
+        from app.utils.init_approval_data import init_timesheet_approval_seeds
+        from uuid import uuid4
 
-        if not approved:
-            pytest.skip("No approved timesheet for test")
-
-        response = client.post(
-            f"{settings.API_V1_PREFIX}/timesheet/{approved.id}/approve",
-            headers={"Authorization": f"Bearer {admin_token}"}
+        admin = db.query(User).filter_by(username="admin").one()
+        init_timesheet_approval_seeds(db, tenant_id=admin.tenant_id)
+        sample = dict(
+            archive=dict(user=admin, suffix=uuid4().hex[:9]), people={}, headers={}
         )
-        # 可能返回错误或允许重复审批
-        assert response.status_code in [200, 400, 409]
-
-    def test_reject_timesheet_no_reason(self, client: TestClient, admin_token: str, db_session: Session):
-        """拒绝工时但未提供原因"""
-        if not admin_token:
-            pytest.skip("Admin token not available")
-
-        from app.models.timesheet import Timesheet
-        pending = db_session.query(Timesheet).filter(
-            Timesheet.status == "PENDING"
-        ).first()
-
-        if not pending:
-            pytest.skip("No pending timesheet for test")
-
-        response = client.post(
-            f"{settings.API_V1_PREFIX}/timesheet/{pending.id}/reject",
-            json={},  # 没有提供拒绝原因
-            headers={"Authorization": f"Bearer {admin_token}"}
+        _employee(
+            db, client, sample, "submit_time", ["timesheet:read", "timesheet:create"]
         )
-        # 可能要求必须提供原因
-        assert response.status_code in [200, 400, 422]
+        h = sample["headers"]["submit_time"]
+        first = client.post(
+            f"{settings.API_V1_PREFIX}/timesheet/records",
+            headers=h,
+            json=dict(
+                other_category="INDIRECT",
+                description="工序检查",
+                work_date="2061-05-15",
+                work_hours=2,
+            ),
+        )
+        assert first.status_code == 201
+        tid = first.json()["id"]
+        submit = client.post(
+            f"{settings.API_V1_PREFIX}/timesheet/workflow/submit",
+            headers=h,
+            json=dict(timesheet_ids=[tid]),
+        )
+        assert submit.status_code == 200, submit.text
+        db.expire_all()
+        row = (
+            db.query(ApprovalTask)
+            .join(ApprovalInstance, ApprovalTask.instance_id == ApprovalInstance.id)
+            .filter(
+                ApprovalInstance.entity_type == "TIMESHEET",
+                ApprovalInstance.entity_id == tid,
+                ApprovalTask.status == "PENDING",
+            )
+            .one()
+        )
+        assert row.assignee_id == admin.id
+        return (
+            f"{settings.API_V1_PREFIX}/timesheet/workflow/tasks/{row.id}/action",
+            db.get(Timesheet, tid),
+        )
+
+    def test_approve_timesheet_already_approved(
+        self, client, admin_auth_headers, db_session
+    ):
+        url, entry = self._approval(client, db_session, admin_auth_headers)
+        assert (
+            client.post(
+                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+            ).status_code
+            == 200
+        )
+        db_session.refresh(entry)
+        assert entry.status == "APPROVED"
+        when = entry.approve_time
+        duplicate = client.post(
+            url, headers=admin_auth_headers, json=dict(action="APPROVE")
+        )
+        assert duplicate.status_code == 400
+        db_session.refresh(entry)
+        assert when and entry.approve_time == when
+
+    def test_reject_timesheet_no_reason(self, client, admin_auth_headers, db_session):
+        url, entry = self._approval(client, db_session, admin_auth_headers)
+        response = client.post(
+            url, headers=admin_auth_headers, json=dict(action="REJECT")
+        )
+        assert response.status_code == 400
+        db_session.refresh(entry)
+        assert entry.status == "SUBMITTED"
+        response = client.post(
+            url,
+            headers=admin_auth_headers,
+            json=dict(action="REJECT", comment="请补工单号"),
+        )
+        assert response.status_code == 200
+        db_session.refresh(entry)
+        assert entry.status == "REJECTED"
 
 
 class TestTimesheetStatisticsErrorBranches:
@@ -473,11 +543,8 @@ class TestTimesheetStatisticsErrorBranches:
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/statistics",
-            params={
-                "start_date": "invalid",
-                "end_date": "2025-12-31"
-            },
-            headers={"Authorization": f"Bearer {admin_token}"}
+            params={"start_date": "invalid", "end_date": "2025-12-31"},
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 422]
 
@@ -489,6 +556,6 @@ class TestTimesheetStatisticsErrorBranches:
         response = client.get(
             f"{settings.API_V1_PREFIX}/timesheet/weekly/week",
             params={"week_start": "invalid"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code in [400, 422]

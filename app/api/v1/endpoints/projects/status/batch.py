@@ -73,10 +73,15 @@ def batch_update_project_status(
         )
         db.add(status_log)
 
+    def validate_status(project: Project):
+        if batch_request.new_status == "ST30" and project.stage != "S9":
+            raise ValueError("请通过阶段推进完成质保结项")
+        return project.status != batch_request.new_status
+
     result = executor.batch_status_update(
         entity_ids=batch_request.project_ids,
         new_status=batch_request.new_status,
-        validator_func=lambda project: project.status != batch_request.new_status,
+        validator_func=validate_status,
         error_message="状态未变更",
         log_func=log_operation,
     )
@@ -108,7 +113,18 @@ def batch_update_project_stage(
 
     def update_stage(project: Project):
         """更新阶段的操作函数"""
-        project.stage = batch_request.new_stage
+        from app.services.stage_advance_service import (
+            get_stage_status_mapping, perform_gate_check, validate_stage_advancement,
+        )
+
+        target = batch_request.new_stage
+        validate_stage_advancement(project.stage or "S1", target)
+        passed, missing, _ = perform_gate_check(db, project, target, False, current_user.is_superuser)
+        if not passed:
+            raise ValueError("；".join(missing))
+        project._old_stage, project._old_status = project.stage, project.status
+        project.stage = target
+        project.status = get_stage_status_mapping()[target]
 
     def log_operation(project: Project, op_type: str):
         """记录操作日志"""
@@ -117,7 +133,7 @@ def batch_update_project_stage(
             project_id=project.id,
             old_stage=old_stage,
             new_stage=batch_request.new_stage,
-            old_status=project.status,
+            old_status=project._old_status,
             new_status=project.status,
             old_health=project.health,
             new_health=project.health,

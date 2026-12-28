@@ -57,6 +57,7 @@ def create_project_crud_router(
     before_delete: Optional[Callable] = None,
     after_delete: Optional[Callable] = None,
     read_with_project_access: bool = False,
+    before_commit: Optional[Callable] = None,
 ) -> APIRouter:
     """
     创建项目中心CRUD路由
@@ -127,6 +128,14 @@ def create_project_crud_router(
 
         # 构建基础查询
         query = db.query(model).filter(project_id_attr == project_id)
+        if permission_prefix=="cost":
+            from app.services.cost.controls import select_costs
+            from app.api.v1.endpoints.cost_ledger import authorize
+            from app.models.project import Project as CostProject
+            if not db.query(CostProject.id).filter_by(id=project_id,tenant_id=current_user.tenant_id,pm_id=current_user.id).first():
+                authorize(db,current_user)
+            query=query.filter(model.tenant_id==current_user.tenant_id)
+            query=select_costs(query,request.query_params.get("range","all"),request.query_params.get("basis","all"))
 
         # 应用自定义筛选（从request.query_params获取）
         if custom_filters:
@@ -161,6 +170,9 @@ def create_project_crud_router(
 
         # 转换为响应Schema
         response_items = [response_schema.model_validate(item) for item in items]
+        if permission_prefix=="cost":
+            from app.services.cost.controls import safe_cost_fields
+            response_items=[row.model_copy(update=safe_cost_fields(item)) for row,item in zip(response_items,items)]
 
         return PaginatedResponse(
             items=response_items,
@@ -194,13 +206,26 @@ def create_project_crud_router(
         item_data = item_in.model_dump(exclude_unset=True)
         item_data[project_id_field] = project_id  # 确保使用路径中的项目ID
 
+        if permission_prefix=="cost":
+            from app.services.cost.controls import check_mutation
+            check_mutation(db,current_user,project_id,item_data)
+            item_data["tenant_id"]=current_user.tenant_id
+        if model.__tablename__=="timesheet":
+            from app.services.timesheet_records import validate_day
+            if project.tenant_id!=current_user.tenant_id:raise HTTPException(404,"项目不存在")
+            validate_day(db,current_user,item_data.get("work_date"),item_data.get("work_hours"))
         # 创建前钩子
         if before_create:
             item_data = before_create(item_data, project_id, current_user)
 
         # 创建对象
         db_item = model(**item_data)
+        if model.__tablename__=="timesheet":
+            from app.services.payroll_cost.links import attach
+            attach(db,db_item,item_in)
         db.add(db_item)
+        if before_commit:
+            before_commit(db, project_id)
         db.commit()
         db.refresh(db_item)
 
@@ -232,6 +257,14 @@ def create_project_crud_router(
                 status_code=status.HTTP_404_NOT_FOUND, detail=f"{model.__name__} not found"
             )
 
+        if permission_prefix=="cost":
+            from app.api.v1.endpoints.cost_ledger import authorize
+            from app.services.cost.controls import safe_cost_fields
+            from app.models.project import Project as CostProject
+            if not db.query(CostProject.id).filter_by(id=project_id,tenant_id=current_user.tenant_id,pm_id=current_user.id).first():
+                authorize(db,current_user)
+            if item.tenant_id!=current_user.tenant_id:raise HTTPException(404,"成本记录不存在")
+            return response_schema.model_validate(item).model_copy(update=safe_cost_fields(item))
         return response_schema.model_validate(item)
 
     @router.put("/{item_id}", response_model=response_schema)
@@ -265,11 +298,16 @@ def create_project_crud_router(
         if project_id_field in update_data:
             del update_data[project_id_field]  # 不允许修改项目ID
 
+        if permission_prefix=="cost":
+            from app.services.cost.controls import check_mutation
+            check_mutation(db,current_user,project_id,update_data,item)
         # 应用更新
         for field, value in update_data.items():
             if hasattr(item, field):
                 setattr(item, field, value)
 
+        if before_commit:
+            before_commit(db, project_id)
         db.commit()
         db.refresh(item)
 
@@ -302,12 +340,17 @@ def create_project_crud_router(
             )
 
         # 删除前钩子
+        if permission_prefix=="cost":
+            from app.services.cost.controls import check_mutation
+            check_mutation(db,current_user,project_id,{},item)
         if before_delete:
             if not before_delete(item, project_id, current_user):
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="删除被取消")
 
         # 删除对象
         db.delete(item)
+        if before_commit:
+            before_commit(db, project_id)
         db.commit()
 
         # 删除后钩子

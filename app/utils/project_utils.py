@@ -12,7 +12,7 @@ def generate_project_code(db: Session) -> str:
     """
     from app.utils.number_generator import generate_sequential_no
 
-    return generate_sequential_no(
+    candidate = generate_sequential_no(
         db=db,
         model_class=Project,
         no_field="project_code",
@@ -21,6 +21,19 @@ def generate_project_code(db: Session) -> str:
         separator="",  # 无分隔符
         seq_length=3,
     )
+
+    # project_code 是全表唯一；老数据中同日还可能存在字母后缀和人工长号。
+    # 只取本日前缀下符合三位十进制序号的已用编号，避免排序到异常编号时回到 001。
+    from sqlalchemy import select
+    column = Project.__table__.c.project_code
+    prefix = candidate[:8]
+    taken = db.execute(select(column).where(column.startswith(prefix))).scalars()
+    used = [int(c[8:]) for c in taken if len(c) == 11 and c[8:].isascii() and c[8:].isdigit()]
+    if not used:
+        return candidate if len(candidate)==11 and candidate[8:].isdigit() else prefix+"001"
+    if max(used) >= 999:
+        raise ValueError("当日项目编号已用尽，请核对项目编码规则")
+    return f"{prefix}{max(used)+1:03d}"
 
 
 def init_project_stages(db: Session, project_id: int):

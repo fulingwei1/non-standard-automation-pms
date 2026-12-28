@@ -349,6 +349,10 @@ def update_project(
 
     service = ProjectCrudService(db)
     update_data = project_in.model_dump(exclude_unset=True)
+    if update_data.get("stage", project.stage) != project.stage:
+        raise HTTPException(status_code=400, detail="请通过阶段推进更新项目阶段")
+    if update_data.get("status") == "ST30" and project.stage != "S9":
+        raise HTTPException(status_code=400, detail="请通过阶段推进完成质保结项")
     updated_project = service.update_project(project, update_data)
 
     # 使缓存失效

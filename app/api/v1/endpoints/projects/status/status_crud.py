@@ -95,6 +95,22 @@ def _update_project_field(
             label=label,
         )
 
+    if field == "stage" and new_value != project.stage:
+        # 两个单项目入口共用阶段门、状态映射、日志和下游动作。
+        from app.schemas.project import StageAdvanceRequest
+        from .stages import advance_project_stage
+
+        result = advance_project_stage(
+            db=db, project_id=project_id, current_user=current_user,
+            advance_request=StageAdvanceRequest(target_stage=new_value, reason=reason),
+        )
+        if result.code != 200:
+            raise HTTPException(status_code=400, detail="；".join(result.data["missing_items"]))
+        return result
+
+    if field == "status" and new_value == "ST30" and project.stage != "S9":
+        raise HTTPException(status_code=400, detail="请通过阶段推进完成质保结项")
+
     # 使用 StatusUpdateService 进行验证和更新
     def history_cb(entity, old_status, new_status, operator, reason=None):
         _create_project_status_log(

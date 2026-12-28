@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.sales.contract_enhanced import (
     ContractResponse,
     ContractStats,
@@ -28,6 +29,7 @@ def mark_contract_as_signed(
     current_user: User = Depends(get_current_user),
 ):
     """标记为已签署"""
+    require_independent(db, "CONTRACT", contract_id)
     try:
         contract = ContractEnhancedService.mark_as_signed(db, contract_id)
         return contract
@@ -43,6 +45,7 @@ def mark_contract_as_executing(
     current_user: User = Depends(get_current_user),
 ):
     """标记为执行中"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         contract = ContractEnhancedService.mark_as_executing(db, contract_id)
         return contract
@@ -58,6 +61,7 @@ def mark_contract_as_completed(
     current_user: User = Depends(get_current_user),
 ):
     """标记为已完成"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         contract = ContractEnhancedService.mark_as_completed(db, contract_id)
         return contract
@@ -73,6 +77,7 @@ def void_contract(
     current_user: User = Depends(get_current_user),
 ):
     """作废合同"""
+    require_independent(db, "CONTRACT", contract_id, only_before_handover=True)
     try:
         reason = change_data.comment if change_data else None
         contract = ContractEnhancedService.void_contract(db, contract_id, reason)

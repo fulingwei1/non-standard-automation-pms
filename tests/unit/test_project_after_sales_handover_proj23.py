@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from app.models.acceptance import AcceptanceOrder
 from app.models.after_sales import AfterSalesMaintenance, AfterSalesWarranty
 from app.models.project import Customer, Machine, Project
 from app.services.project_data_flow_service import ProjectDataFlowService, _add_months
@@ -46,6 +47,10 @@ def _seed_project_for_handover(
         machine_code=_unique("M-PROJ23"),
         machine_name="PROJ-23 售后移交机台",
     )
+    db.add(AcceptanceOrder(
+        order_no=_unique("FINAL"), project_id=project.id, acceptance_type="FINAL",
+        status="COMPLETED", overall_result="PASSED",
+    ))
     db.add(machine)
     db.commit()
     return customer, project, machine

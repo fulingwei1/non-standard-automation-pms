@@ -310,8 +310,10 @@ class CostStatisticsService(ProjectStatisticsServiceBase):
         end_date: Optional[date] = None,
     ) -> Dict[str, Any]:
         """获取成本汇总"""
+        from app.services.cost.cost_basis import actual_project_cost_filter
+
         project = self.get_project(project_id)
-        query = self.build_base_query(project_id)
+        query = self.build_base_query(project_id).filter(actual_project_cost_filter())
         query = self.apply_date_filter(query, start_date, end_date, "created_at")
 
         # 按类型汇总
@@ -354,7 +356,7 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
     ) -> Dict[str, Any]:
         """获取工时汇总"""
         project = self.get_project(project_id)
-        query = self.build_base_query(project_id)
+        query = self.build_base_query(project_id).filter(self.get_model().rd_project_id.is_(None))
         query = query.filter(self.get_model().status == "APPROVED")
         query = self.apply_date_filter(query, start_date, end_date, "work_date")
 
@@ -362,7 +364,7 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
 
         # 统计汇总
         total_hours = Decimal("0")
-        by_user: Dict[str, Dict[str, Any]] = {}
+        by_user: Dict[int, Dict[str, Any]] = {}
         by_date: Dict[str, Decimal] = {}
         by_work_type: Dict[str, Decimal] = {}
         participants = set()
@@ -377,15 +379,15 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
 
             user = self.db.query(User).filter(User.id == ts.user_id).first()
             user_name = user.real_name or user.username if user else f"用户{ts.user_id}"
-            if user_name not in by_user:
-                by_user[user_name] = {
+            if ts.user_id not in by_user:
+                by_user[ts.user_id] = {
                     "user_id": ts.user_id,
                     "user_name": user_name,
                     "total_hours": Decimal("0"),
-                    "days": 0,
+                    "days": set(),
                 }
-            by_user[user_name]["total_hours"] += hours
-            by_user[user_name]["days"] += 1
+            by_user[ts.user_id]["total_hours"] += hours
+            by_user[ts.user_id]["days"].add(ts.work_date)
 
             # 按日期统计
             date_str = ts.work_date.isoformat()
@@ -394,7 +396,7 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
             by_date[date_str] += hours
 
             # 按工作类型统计
-            work_type = ts.overtime_type or "NORMAL"
+            work_type = ts.overtime_type or "UNCLASSIFIED"
             if work_type not in by_work_type:
                 by_work_type[work_type] = Decimal("0")
             by_work_type[work_type] += hours
@@ -404,7 +406,7 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
             "project_name": project.project_name,
             "total_hours": float(total_hours),
             "total_participants": len(participants),
-            "by_user": [{**v, "total_hours": float(v["total_hours"])} for v in by_user.values()],
+            "by_user": [{**v,"days":len(v["days"]), "total_hours": float(v["total_hours"])} for v in by_user.values()],
             "by_date": {k: float(v) for k, v in by_date.items()},
             "by_work_type": {k: float(v) for k, v in by_work_type.items()},
             "start_date": start_date.isoformat() if start_date else None,
@@ -419,7 +421,7 @@ class TimesheetStatisticsService(ProjectStatisticsServiceBase):
     ) -> Dict[str, Any]:
         """获取工时统计"""
         project = self.get_project(project_id)
-        query = self.build_base_query(project_id)
+        query = self.build_base_query(project_id).filter(self.get_model().rd_project_id.is_(None))
         query = self.apply_date_filter(query, start_date, end_date, "work_date")
 
         all_timesheets = query.all()

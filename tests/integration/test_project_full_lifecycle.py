@@ -18,7 +18,7 @@ K1组集成测试 - 项目全生命周期流程
 """
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -388,10 +388,22 @@ class TestProjectAcceptanceAndClosure:
 
 
 class TestProjectStatusLog:
-    """TC-LC-5x: 状态变更日志测试"""
+    """TC-LC-5x: 状态变更日志测试
+
+    `ProjectStatusLog`（app/models/project/lifecycle.py）的真实列是
+    `old_stage/new_stage`、`old_status/new_status`、`old_health/new_health`、
+    `change_type`、`change_reason`、`change_note`、`changed_by`、`changed_at`，
+    **没有 `from_status` / `to_status`**；`changed_at` 是 `nullable=False` 且无默认值，
+    必须显式传。历史版本按 `from_status` / `to_status` 构造，直接抛
+    `TypeError: 'from_status' is an invalid keyword argument for ProjectStatusLog`。
+
+    注意：本文件的 `db` 夹具是**独立的 SQLite 内存库**，与应用库不互通，
+    所以下面用 `db` 的用例只验证模型层；真正「状态变更自动写日志」的行为在
+    API 层（app/api/v1/endpoints/projects/status/status_crud.py），用 `client` 验证。
+    """
 
     def test_status_change_creates_log(self, db):
-        """TC-LC-51: 项目状态发生变更时，应记录状态变更日志。"""
+        """TC-LC-51: 状态变更日志能按真实列正确落库，并与项目状态一起提交。"""
         user = _make_user(db, "pm9")
         customer = _make_customer(db, "CUST-009", "客户I")
         project = _make_project(db, customer.id, user.id, "PJ-LC-009", "状态日志测试")
@@ -400,10 +412,16 @@ class TestProjectStatusLog:
 
         log1 = ProjectStatusLog(
             project_id=project.id,
-            from_status="ST01",
-            to_status="ST02",
-            changed_by=user.id,
+            old_stage="S1",
+            new_stage="S2",
+            old_status="ST01",
+            new_status="ST02",
+            old_health="H1",
+            new_health="H1",
+            change_type="STATUS_CHANGE",
             change_reason="项目立项通过",
+            changed_by=user.id,
+            changed_at=datetime.now(),
         )
         db.add(log1)
 
@@ -413,8 +431,14 @@ class TestProjectStatusLog:
 
         saved_logs = db.query(ProjectStatusLog).filter_by(project_id=project.id).all()
         assert len(saved_logs) == 1
-        assert saved_logs[0].from_status == "ST01"
-        assert saved_logs[0].to_status == "ST02"
+        assert saved_logs[0].old_status == "ST01"
+        assert saved_logs[0].new_status == "ST02"
+        assert saved_logs[0].old_stage == "S1"
+        assert saved_logs[0].new_stage == "S2"
+        assert saved_logs[0].change_type == "STATUS_CHANGE"
+        assert saved_logs[0].change_reason == "项目立项通过"
+        assert saved_logs[0].changed_by == user.id
+        assert saved_logs[0].changed_at is not None
 
     def test_full_lifecycle_log_sequence(self, db):
         """TC-LC-52: 项目完整生命周期中，状态变更日志按顺序记录。"""
@@ -435,10 +459,12 @@ class TestProjectStatusLog:
         for from_s, to_s, reason in transitions:
             log = ProjectStatusLog(
                 project_id=project.id,
-                from_status=from_s,
-                to_status=to_s,
-                changed_by=user.id,
+                old_status=from_s,
+                new_status=to_s,
+                change_type="STATUS_CHANGE",
                 change_reason=reason,
+                changed_by=user.id,
+                changed_at=datetime.now(),
             )
             db.add(log)
 
@@ -452,6 +478,131 @@ class TestProjectStatusLog:
         )
 
         assert len(logs) == 5
-        assert logs[0].from_status == "ST01"
-        assert logs[-1].to_status == "ST20"
+        assert logs[0].old_status == "ST01"
+        assert logs[-1].new_status == "ST20"
         assert logs[-1].change_reason == "项目结项"
+        assert [item.old_status for item in logs] == [t[0] for t in transitions]
+        assert [item.new_status for item in logs] == [t[1] for t in transitions]
+
+    @pytest.mark.xfail(
+        strict=False,
+        reason=(
+            "ORM 层没有状态变更监听：ProjectStatusLog 只由 API 层"
+            "（projects/status/status_crud.py、stage_advance_service）写入，"
+            "直接改 project.status 不会自动生成日志"
+        ),
+    )
+    def test_orm_status_change_auto_creates_log(self, db):
+        """TC-LC-53: 直接改 ORM 状态应自动写日志（未实现，仅 API 层有该行为）。"""
+        user = _make_user(db, "pm11")
+        customer = _make_customer(db, "CUST-011", "客户K")
+        project = _make_project(db, customer.id, user.id, "PJ-LC-011", "自动日志测试")
+
+        from app.models.project import ProjectStatusLog
+
+        project.status = "ST02"
+        db.commit()
+
+        logs = db.query(ProjectStatusLog).filter_by(project_id=project.id).all()
+        assert len(logs) == 1
+        assert logs[0].new_status == "ST02"
+
+    def test_status_update_api_creates_log(self, client, admin_auth_headers, test_employee):
+        """TC-LC-54: 通过 PUT /projects/{id}/status 改状态会自动写一条状态变更日志。"""
+        from datetime import date as _date
+
+        response = client.post(
+            "/api/v1/projects",
+            json={
+                "project_name": "状态日志 API 项目",
+                "project_code": f"PRJ-LOG-{uuid.uuid4().hex[:8]}",
+                "customer_id": 1,
+                "start_date": str(_date.today()),
+                "contract_amount": 1000000.00,
+                "project_manager_id": test_employee.id,
+            },
+            headers=admin_auth_headers,
+        )
+        assert response.status_code == 200
+        project_id = response.json()["id"]
+        # 新建项目初始为 S1 / ST01
+        assert response.json()["status"] == "ST01"
+
+        response = client.put(
+            f"/api/v1/projects/{project_id}/status",
+            json={"new_status": "ST02", "reason": "立项审批通过"},
+            headers=admin_auth_headers,
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["message"] == "状态更新成功"
+        assert body["data"]["old_status"] == "ST01"
+        assert body["data"]["new_status"] == "ST02"
+
+        response = client.get(
+            f"/api/v1/projects/{project_id}/status-history", headers=admin_auth_headers
+        )
+        assert response.status_code == 200
+        history = response.json()
+        assert history["total"] == 1
+        log = history["items"][0]
+        assert log["project_id"] == project_id
+        assert log["old_status"] == "ST01"
+        assert log["new_status"] == "ST02"
+        assert log["change_type"] == "STATUS_CHANGE"
+        assert log["change_reason"] == "立项审批通过"
+        assert log["changed_at"]
+
+    def test_status_history_sequence_via_api(self, client, admin_auth_headers, test_employee):
+        """TC-LC-55: 连续状态变更按顺序落日志，且不允许跳步。"""
+        from datetime import date as _date
+
+        response = client.post(
+            "/api/v1/projects",
+            json={
+                "project_name": "状态日志序列项目",
+                "project_code": f"PRJ-SEQ-{uuid.uuid4().hex[:8]}",
+                "customer_id": 1,
+                "start_date": str(_date.today()),
+                "contract_amount": 2000000.00,
+                "project_manager_id": test_employee.id,
+            },
+            headers=admin_auth_headers,
+        )
+        assert response.status_code == 200
+        project_id = response.json()["id"]
+
+        # 状态只能逐级推进：ST01 -> ST02 -> ST03 -> ST04 -> ST05
+        for new_status in ("ST02", "ST03", "ST04", "ST05"):
+            response = client.put(
+                f"/api/v1/projects/{project_id}/status",
+                json={"new_status": new_status, "reason": f"推进到 {new_status}"},
+                headers=admin_auth_headers,
+            )
+            assert response.status_code == 200
+
+        # 跳步被拒
+        response = client.put(
+            f"/api/v1/projects/{project_id}/status",
+            json={"new_status": "ST09", "reason": "跳步"},
+            headers=admin_auth_headers,
+        )
+        assert response.status_code == 400
+        assert "不允许的状态转换" in response.json()["message"]
+
+        response = client.get(
+            f"/api/v1/projects/{project_id}/status-history?change_type=STATUS_CHANGE",
+            headers=admin_auth_headers,
+        )
+        assert response.status_code == 200
+        history = response.json()
+        assert history["total"] == 4
+        items = sorted(history["items"], key=lambda item: item["id"])
+        assert [item["old_status"] for item in items] == ["ST01", "ST02", "ST03", "ST04"]
+        assert [item["new_status"] for item in items] == ["ST02", "ST03", "ST04", "ST05"]
+        assert [item["change_reason"] for item in items] == [
+            "推进到 ST02",
+            "推进到 ST03",
+            "推进到 ST04",
+            "推进到 ST05",
+        ]

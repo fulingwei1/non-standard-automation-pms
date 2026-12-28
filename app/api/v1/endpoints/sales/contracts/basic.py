@@ -21,6 +21,7 @@ from app.models.project import Customer
 from app.models.sales import Contract, ContractDeliverable, Opportunity, Quote, QuoteItem, QuoteVersion
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import PaginatedResponse
 from app.schemas.sales import (
     ContractCreate,
@@ -302,6 +303,9 @@ def create_contract(
         db, contract_payload, contract_data
     )
 
+    if quote:
+        require_independent(db, "QUOTE", quote.id)
+
     # G3验证
     if quote and version and not skip_g3_validation:
         is_valid, errors, warning = validate_g3_quote_to_contract(quote, version, items, db)
@@ -398,6 +402,7 @@ def delete_contract(
 
     if not security.check_sales_data_permission(contract, current_user, db, "sales_owner_id"):
         raise HTTPException(status_code=403, detail="无权删除该合同")
+    require_independent(db, "CONTRACT", contract.id)
 
     old_value = contract_audit_value(contract)
     db.delete(contract)
@@ -431,6 +436,7 @@ def archive_contract(
         contract.sales_owner_id,
     ):
         raise HTTPException(status_code=403, detail="您没有权限归档此合同")
+    require_independent(db, "CONTRACT", contract.id, only_before_handover=True)
 
     old_value = contract_audit_value(contract)
     apply_contract_status(contract, "COMPLETED")
@@ -479,6 +485,14 @@ def create_contract_from_quote(
     自动从报价中提取客户、商机、金额等信息创建合同。
     执行 G3 阶段门验证（可跳过）。
     """
+    require_independent(db, "QUOTE", request.quote_id)
+    return build_contract_from_quote(db, request, current_user, skip_g3_validation)
+
+
+def build_contract_from_quote(
+    db: Session, request: ContractFromQuoteRequest, current_user: User, skip_g3_validation: bool = False
+) -> ContractResponse:
+    """从已核定的报价构造合同，与售前流程共用 G3 检查及交付物生成。"""
     # 查找报价
     quote = db.query(Quote).filter(Quote.id == request.quote_id).first()
     if not quote:
@@ -519,6 +533,8 @@ def create_contract_from_quote(
         if not version:
             raise HTTPException(status_code=404, detail="报价无任何版本")
 
+    if version.quote_id != quote.id:
+        raise HTTPException(status_code=400, detail="报价版本与报价单不一致")
     # G3 验证
     items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == version.id).all()
     if not skip_g3_validation:
@@ -661,6 +677,7 @@ def update_contract(
         contract.sales_owner_id,
     ):
         raise HTTPException(status_code=403, detail="您没有权限编辑此合同")
+    require_independent(db, "CONTRACT", contract.id, only_before_handover=True)
 
     old_value = contract_audit_value(contract)
     update_payload = contract_in.model_dump(exclude_unset=True)

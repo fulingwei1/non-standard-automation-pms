@@ -257,9 +257,9 @@ class TestCostStatisticsService:
         project.project_name = "Test Project"
         project.budget_amount = Decimal("100000")
 
-        self.db.query.return_value.filter.return_value.first.return_value = project
         # build_base_query returns a chainable mock
         q = MagicMock()
+        q.first.return_value = project
         q.filter.return_value = q
         q.with_entities.return_value.group_by.return_value.all.return_value = [("人力", 30000)]
         q.with_entities.return_value.scalar.return_value = Decimal("50000")
@@ -267,7 +267,8 @@ class TestCostStatisticsService:
 
         result = self.service.get_summary(1)
         assert "project_id" in result
-        assert "total_cost" in result
+        assert result["total_cost"] == 50000
+        assert result["budget_used_pct"] == 50
 
     def test_get_summary_no_budget(self):
         """无预算时 budget_used_pct 为 None"""
@@ -275,8 +276,8 @@ class TestCostStatisticsService:
         project.project_name = "No Budget"
         project.budget_amount = None
 
-        self.db.query.return_value.filter.return_value.first.return_value = project
         q = MagicMock()
+        q.first.return_value = project
         q.filter.return_value = q
         q.with_entities.return_value.group_by.return_value.all.return_value = []
         q.with_entities.return_value.scalar.return_value = Decimal("0")

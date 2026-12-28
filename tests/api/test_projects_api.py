@@ -504,9 +504,13 @@ class TestProjectsAPI:
 
     def test_post_projects_project_id_sync_to_erp(self, api_client, db_session):
         """测试 POST /api/v1/projects/{project_id}/sync-to-erp - 同步到ERP"""
-        project = ProjectWithCustomerFactory()
-        response = api_client.post(f"/api/v1/projects/{project.id}/sync-to-erp")
-        assert response.status_code in [200, 201, 400, 404]
+        project=ProjectWithCustomerFactory(erp_synced=False,erp_sync_status="PENDING")
+        response=api_client.post(f"/api/v1/projects/{project.id}/sync-to-erp")
+        assert response.status_code==503,response.text
+        from app.models.project import Project
+        project=db_session.get(Project,project.id)
+        assert not project.erp_synced and project.erp_sync_status=="PENDING"
+        assert not project.erp_order_no
 
     def test_get_projects_project_id_erp_status(self, api_client, db_session):
         """测试 GET /api/v1/projects/{project_id}/erp-status - ERP状态"""

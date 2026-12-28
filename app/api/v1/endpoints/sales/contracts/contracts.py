@@ -9,6 +9,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import Session
+from app.modules.presale.services.lifecycle.guards import require_independent
 
 from app.api import deps
 from app.core import security
@@ -61,6 +62,7 @@ def create_project_from_contract(
     if not contract:
         raise HTTPException(status_code=404, detail=f"合同不存在: {contract_id}")
 
+    require_independent(db, "CONTRACT", contract.id)
     # 2. 验证合同状态（只有已签署/执行中的合同才能创建项目）
     if normalize_contract_status(contract.status) not in ALLOWED_CONTRACT_STATUSES:
         raise HTTPException(
