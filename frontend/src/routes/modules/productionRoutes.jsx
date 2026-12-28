@@ -30,6 +30,9 @@ const ExceptionCenter = lazyLoad(() => import("../../pages/ExceptionCenter"));
 const ProductionExecutionCenter = lazyLoad(() => import("../../pages/ProductionExecutionCenter"));
 const AssemblyCenter = lazyLoad(() => import("../../pages/AssemblyCenter"));
 const FieldResourceCenter = lazyLoad(() => import("../../pages/FieldResourceCenter"));
+const WorkshopMaterialCostBridge = lazyLoad(
+  () => import("../../pages/WorkshopMaterialCostBridge"),
+);
 
 export function ProductionRoutes() {
   return (
@@ -94,6 +97,10 @@ export function ProductionRoutes() {
         element={<ScheduleOptimization />}
       />
       <Route path="/production/capacity-analysis" element={<CapacityAnalysis />} />
+      <Route
+        path="/production/workshop-material-cost"
+        element={<WorkshopMaterialCostBridge />}
+      />
     </>
   );
 }

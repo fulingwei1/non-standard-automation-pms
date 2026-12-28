@@ -697,6 +697,17 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 # 现场调试：历史库中已有 field_* 表，注册模型后隔离测试库也能 create_all
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
+from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
+    WmcBomQuota,
+    WmcIssue,
+    WmcIssueLine,
+    WmcReturn,
+    WmcReturnLine,
+    WmcOverIssue,
+    WmcCostPosting,
+    WmcCostTrace,
+    WmcAuditEvent,
+)
 
 __all__.extend(
     [
@@ -706,6 +717,15 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "WmcBomQuota",
+        "WmcIssue",
+        "WmcIssueLine",
+        "WmcReturn",
+        "WmcReturnLine",
+        "WmcOverIssue",
+        "WmcCostPosting",
+        "WmcCostTrace",
+        "WmcAuditEvent",
     ]
 )
 

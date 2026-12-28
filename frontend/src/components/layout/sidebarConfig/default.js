@@ -234,6 +234,13 @@ export const defaultNavGroups = [
       },
       { name: "领料管理", path: "/material-requisitions", icon: "Package", permission: "material:requisition:read", permissionLabel: "领料管理" },
       {
+        name: "车间材料成本",
+        path: "/production/workshop-material-cost",
+        icon: "Package",
+        permission: "workshop_material:read",
+        permissionLabel: "车间材料成本"
+      },
+      {
         name: "现场资源",
         path: "/production/resource-center",
         icon: "Building2",
