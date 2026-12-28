@@ -26,6 +26,10 @@ WORKDIR /app
 # 安装运行时依赖
 RUN apt-get update && apt-get install -y \
     curl \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-chi-sim \
+    tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
 # 从 builder 阶段复制已安装的包

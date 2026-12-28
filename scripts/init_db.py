@@ -99,6 +99,7 @@ def seed_default_accounts() -> None:
     from app.core import security
     from app.models.base import get_db_session
     from app.models.organization import Employee
+    from app.models.tenant import Tenant
     from app.models.user import Role, User, UserRole
 
     accounts = [
@@ -149,12 +150,20 @@ def seed_default_accounts() -> None:
     ]
 
     with get_db_session() as db:
+        # 独立初始化脚本只生成本地演示数据。平台超管保持无租户，业务账号有明确归属。
+        demo = db.query(Tenant).filter(Tenant.tenant_code == "LOCAL_DEMO").first()
+        if not demo:
+            demo = Tenant(tenant_code="LOCAL_DEMO", tenant_name="本地演示公司")
+            db.add(demo)
+            db.flush()
         for item in accounts:
+            company_id = None if item["is_superuser"] else demo.id
             employee = (
                 db.query(Employee).filter(Employee.employee_code == item["employee_code"]).first()
             )
             if not employee:
                 employee = Employee(
+                    tenant_id=company_id,
                     employee_code=item["employee_code"],
                     name=item["name"],
                     department=item["department"],
@@ -186,6 +195,7 @@ def seed_default_accounts() -> None:
             password_hash = security.get_password_hash(item["password"])
             if not user:
                 user = User(
+                    tenant_id=company_id,
                     username=item["username"],
                     employee_id=employee.id,
                     password_hash=password_hash,
@@ -217,7 +227,7 @@ def seed_default_accounts() -> None:
                 .first()
             )
             if not user_role:
-                db.add(UserRole(user_id=user.id, role_id=role.id))
+                db.add(UserRole(tenant_id=user.tenant_id, user_id=user.id, role_id=role.id))
 
 
 def seed_default_approval_workflows() -> None:
