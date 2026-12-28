@@ -53,8 +53,8 @@ function StatsCards({ stats }) {
     },
     {
       title: "合格率",
-      value: (stats.passRate || 98) + "%",
-      subtitle: "环比 " + (stats.passRateTrend || "+0.5%"),
+      value: `${Number(stats.passRate ?? 0)}%`,
+      subtitle: stats.passRateTrend ? `环比 ${stats.passRateTrend}` : "环比 --",
       icon: TrendingUp,
       color: "text-emerald-400",
       bgColor: "bg-emerald-400/10",

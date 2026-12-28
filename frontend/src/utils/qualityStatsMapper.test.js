@@ -34,6 +34,15 @@ describe("qualityStatsMapper", () => {
     expect(cards.openIssues).toBe(4);
   });
 
+  it("keeps a zero pass_rate instead of treating it as missing", () => {
+    const cards = mapQualityWorkstationStats({
+      pass_rate: 0,
+      total_inspections: 0,
+      active_alerts_count: 0,
+    });
+    expect(cards.passRate).toBe(0);
+  });
+
   it("maps inspection and alert list items", () => {
     expect(mapInspectionTask({ inspection_no: "QI-1" }).inspectionNo).toBe("QI-1");
     const issue = mapQualityAlertIssue({
