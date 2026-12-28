@@ -142,7 +142,7 @@ export default function ProjectTimelineView() {
     if (type === "project") {
       navigate(`/projects/${item.id}`);
     } else if (type === "stage") {
-      navigate(`/projects/${project.id}/stages/${item.id}`);
+      navigate(`/projects/${project.id}`);
     } else if (type === "milestone") {
       // 打开里程碑详情
     }

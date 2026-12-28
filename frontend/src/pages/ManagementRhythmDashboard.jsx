@@ -310,7 +310,7 @@ export default function ManagementRhythmDashboard() {
               </div>
             </Link>
             <Link
-              to="/rhythm-config"
+              to="/meeting-map"
               className="flex items-center gap-3 p-4 border rounded-lg hover:bg-gray-50 transition-colors"
             >
               <Settings className="w-5 h-5 text-gray-600" />

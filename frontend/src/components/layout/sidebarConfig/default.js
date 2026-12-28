@@ -146,7 +146,7 @@ export const defaultNavGroups = [
     label: "交付智能体",
     items: [
       { name: "OTD 风险看板", path: "/otd/dashboard", icon: "ShieldCheck", permission: "project:project:read", permissionLabel: "OTD 风险看板" },
-      { name: "项目风险详情", path: "/otd/scan", icon: "AlertTriangle", permission: "project:project:read", permissionLabel: "项目风险详情" },
+      { name: "项目风险详情", path: "/otd/dashboard", icon: "AlertTriangle", permission: "project:project:read", permissionLabel: "项目风险详情" },
       { name: "毛利率看板", path: "/otd/margin-dashboard", icon: "DollarSign", permission: "project:project:read", permissionLabel: "毛利率看板" },
       { name: "7 核心指标", path: "/otd/metrics", icon: "BarChart3", permission: "project:project:read", permissionLabel: "OTD 核心指标" },
       { name: "对比分析", path: "/otd/compare", icon: "GitCompare", permission: "project:project:read", permissionLabel: "对比分析" },

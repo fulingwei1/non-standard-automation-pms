@@ -109,12 +109,12 @@ const Customer360 = () => {
 
   const handleCreateQuote = () => {
     if (!resolvedCustomerId) {return;}
-    navigate(`/quotes/create?customerId=${resolvedCustomerId}`);
+    navigate(`/sales/quotes/create?customerId=${resolvedCustomerId}`);
   };
 
   const handleCreateOrder = () => {
     if (!resolvedCustomerId) {return;}
-    navigate(`/orders/create?customerId=${resolvedCustomerId}`);
+    navigate(`/sales/opportunities?customerId=${resolvedCustomerId}`);
   };
 
   if (!resolvedCustomerId) {
