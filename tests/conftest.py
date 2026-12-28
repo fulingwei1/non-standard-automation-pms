@@ -469,16 +469,23 @@ def _init_test_database() -> None:
     finally:
         db.close()
 
+    # 快照播种后的库，后续用例用 SQLite backup 恢复，避免反复 bcrypt/ORM 播种
+    from tests.helpers.db_isolation import save_baseline_snapshot
+
+    save_baseline_snapshot(engine)
+
 
 @pytest.fixture(scope="function", autouse=True)
 def isolate_test_database(request):
     """每个用例前清理共享库已提交数据与进程内全局状态。
 
     TestClient / factory_boy / 认证中间件都会在独立 Session 上 commit，
-    因此不能只靠 db_session.rollback()；改为 truncate + 按需重播种。
+    因此不能只靠 db_session.rollback()。需要种子的用例从 baseline 快照恢复；
+    需要空库的 unit 用例只做 truncate。
     """
     from tests.helpers.db_isolation import (
         reset_test_globals,
+        restore_baseline_snapshot,
         test_needs_baseline_seed,
         test_needs_db_isolation,
         truncate_all_tables,
@@ -491,17 +498,13 @@ def isolate_test_database(request):
         reset_test_globals()
         return
 
-    from app.models.base import get_engine, get_session
+    from app.models.base import get_engine
 
     engine = get_engine()
-    truncate_all_tables(engine)
-
     if test_needs_baseline_seed(request):
-        db = get_session()
-        try:
-            _seed_baseline(db)
-        finally:
-            db.close()
+        restore_baseline_snapshot(engine)
+    else:
+        truncate_all_tables(engine)
 
     yield
     reset_test_globals()

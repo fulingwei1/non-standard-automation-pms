@@ -5,14 +5,17 @@
 ``:memory:`` SQLite。``db_session`` 仅回滚未提交变更无法挡住
 TestClient / factory_boy / 中间件各自 ``commit()`` 造成的跨用例污染。
 
-本模块提供：
+策略：
 - 进程内全局状态重置（权限缓存、租户上下文、编号预约等）
-- 全表 truncate + ``sqlite_sequence`` 重置（保持重播种后主键稳定）
-- 是否需要 baseline 重播种的判定（unit 空库 vs API 种子库）
+- API/集成：用 SQLite backup 从 session 级 baseline 快照恢复（避免每用例 bcrypt 重播种）
+- unit 空库：全表 truncate
 """
 
 from __future__ import annotations
 
+import os
+import sqlite3
+import tempfile
 from typing import Any, Iterable, Optional, Set
 
 from sqlalchemy import text
@@ -63,12 +66,19 @@ _DB_RELATED_FIXTURES: Set[str] = {
     "test_sales_user",
     "test_finance_user",
     "test_pm_user",
+    "mock_machine",
 }
+
+# session 级 baseline 快照路径（每 worker 一份）
+_BASELINE_SNAPSHOT_PATH: Optional[str] = None
+
+
+def get_baseline_snapshot_path() -> Optional[str]:
+    return _BASELINE_SNAPSHOT_PATH
 
 
 def reset_test_globals() -> None:
     """清理会跨用例泄漏的进程内全局状态。"""
-    # 权限 / 通用内存缓存（invalidate_all 的 perm:t* 模式匹配不到 perm:tsystem:）
     try:
         from app.services.cache_service import CacheService
 
@@ -83,7 +93,6 @@ def reset_test_globals() -> None:
     except Exception:
         pass
 
-    # 业务编号进程内预约
     try:
         from app.utils.business_code_generator import reset_business_code_reservations
 
@@ -91,7 +100,6 @@ def reset_test_globals() -> None:
     except Exception:
         pass
 
-    # 租户 / 审计 ContextVar（两套并存）
     try:
         from app.core.middleware.tenant_middleware import (
             set_current_tenant_id,
@@ -111,7 +119,6 @@ def reset_test_globals() -> None:
     except Exception:
         pass
 
-    # JWT 内存黑名单
     try:
         from app.core import auth as auth_mod
 
@@ -120,7 +127,6 @@ def reset_test_globals() -> None:
     except Exception:
         pass
 
-    # conftest token 缓存（若被启用）
     try:
         from tests import conftest as root_conftest
 
@@ -131,12 +137,60 @@ def reset_test_globals() -> None:
         pass
 
 
-def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = None) -> None:
-    """删除共享测试库中的全部行，并重置自增序列。
+def _dbapi_connection(engine: Engine):
+    """取得底层 DBAPI connection（兼容 SQLAlchemy 1.4/2.x）。"""
+    sa_conn = engine.raw_connection()
+    dbapi = getattr(sa_conn, "driver_connection", None) or getattr(sa_conn, "connection", sa_conn)
+    return sa_conn, dbapi
 
-    使用 ``PRAGMA foreign_keys=OFF`` 避免删表顺序问题；结束后恢复为 ON，
-    避免污染 StaticPool 上后续连接的外键行为。
-    """
+
+def save_baseline_snapshot(engine: Engine) -> str:
+    """把当前引擎内容备份为 baseline 文件，供后续用例快速恢复。"""
+    global _BASELINE_SNAPSHOT_PATH
+
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    fd, path = tempfile.mkstemp(prefix=f"pytest-baseline-{worker}-", suffix=".db")
+    os.close(fd)
+
+    sa_conn, dbapi = _dbapi_connection(engine)
+    try:
+        dest = sqlite3.connect(path)
+        try:
+            dbapi.backup(dest)
+            dest.commit()
+        finally:
+            dest.close()
+    finally:
+        sa_conn.close()
+
+    if _BASELINE_SNAPSHOT_PATH and os.path.exists(_BASELINE_SNAPSHOT_PATH):
+        try:
+            os.unlink(_BASELINE_SNAPSHOT_PATH)
+        except OSError:
+            pass
+    _BASELINE_SNAPSHOT_PATH = path
+    return path
+
+
+def restore_baseline_snapshot(engine: Engine, snapshot_path: Optional[str] = None) -> None:
+    """用 baseline 快照覆盖当前共享库（比 truncate+ORM 重播种快一个数量级）。"""
+    path = snapshot_path or _BASELINE_SNAPSHOT_PATH
+    if not path or not os.path.exists(path):
+        raise FileNotFoundError("baseline snapshot missing; call save_baseline_snapshot first")
+
+    sa_conn, dbapi = _dbapi_connection(engine)
+    try:
+        src = sqlite3.connect(path)
+        try:
+            src.backup(dbapi)
+        finally:
+            src.close()
+    finally:
+        sa_conn.close()
+
+
+def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = None) -> None:
+    """删除共享测试库中的全部行，并重置自增序列（用于需要空库的 unit 用例）。"""
     from app.models.base import Base
 
     names = list(table_names) if table_names is not None else list(Base.metadata.tables.keys())
@@ -150,26 +204,24 @@ def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = N
         try:
             conn.execute(text("DELETE FROM sqlite_sequence"))
         except Exception:
-            # 非 SQLite 或尚无 sqlite_sequence
             pass
         conn.execute(text("PRAGMA foreign_keys=ON"))
 
 
 def test_needs_db_isolation(request: Any) -> bool:
-    """判断当前用例是否需要表级隔离（truncate）。"""
+    """判断当前用例是否需要表级隔离。"""
     names = set(getattr(request, "fixturenames", []) or [])
     if names & _DB_RELATED_FIXTURES:
         return True
 
     path = str(getattr(request, "fspath", "") or "").replace("\\", "/")
-    # unit 且未声明 DB fixture：多为 MagicMock，只清全局状态即可
     if "/tests/unit/" in path:
         return False
     return True
 
 
 def test_needs_baseline_seed(request: Any) -> bool:
-    """API/集成等需要 admin/CUST-TEST 等种子；纯 unit DB 用例保持空库。"""
+    """API/集成等需要 baseline 种子；纯 unit DB 用例保持空库。"""
     path = str(getattr(request, "fspath", "") or "").replace("\\", "/")
     if "/tests/unit/" in path:
         names = set(getattr(request, "fixturenames", []) or [])
