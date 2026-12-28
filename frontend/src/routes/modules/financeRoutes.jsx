@@ -14,6 +14,9 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const InventoryAgingImpairment = lazyLoad(
+  () => import("../../pages/InventoryAgingImpairment")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
@@ -29,6 +32,14 @@ export function FinanceRoutes() {
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/inventory-aging-impairment"
+        element={protect(
+          <InventoryAgingImpairment />,
+          "inventory:view",
+          "存货库龄与跌价准备"
+        )}
+      />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
       <Route path="/settlement" element={protect(<ProjectSettlement />, "settlement:read", "项目结算")} />

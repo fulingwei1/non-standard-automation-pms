@@ -1171,6 +1171,10 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
+    from app.api.v1.endpoints.inventory_aging_impairment import (
+        router as inventory_aging_impairment_router,
+    )
+    api_router.include_router(inventory_aging_impairment_router)
 
     # ==================== 资源辅助模块 ====================
     try:
