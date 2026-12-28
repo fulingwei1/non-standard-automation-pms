@@ -1,0 +1,6 @@
+# -*- coding: utf-8 -*-
+"""跨模块流转常量。"""
+
+STAGE_RANK = {f"S{i}": i for i in range(1, 10)}
+INACTIVE_PURCHASE_STATUSES = {"CANCELLED", "REJECTED", "CLOSED"}
+OPEN_ACCEPTANCE_STATUSES = {"DRAFT", "IN_PROGRESS", "PENDING", "TESTING", "SUBMITTED"}

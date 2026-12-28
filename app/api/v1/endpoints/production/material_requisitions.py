@@ -180,6 +180,11 @@ def create_material_requisition(
     work_order = None
     if work_order_id:
         work_order = get_or_404(db, WorkOrder, work_order_id, detail="工单不存在")
+        if project_id and work_order.project_id and int(project_id) != int(work_order.project_id):
+            raise HTTPException(
+                status_code=400,
+                detail="领料单项目与工单项目不一致，禁止跨项目领料",
+            )
         project_id = project_id or work_order.project_id
     if project_id:
         get_or_404(db, Project, project_id, detail="项目不存在")
