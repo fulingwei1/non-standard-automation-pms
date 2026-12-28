@@ -241,6 +241,178 @@ def _ensure_login_user(
     return user
 
 
+def _seed_baseline(db: Session) -> None:
+    """写入 API/集成测试依赖的最小稳定种子（可在 truncate 后重复调用）。"""
+    from app.models.acceptance import (
+        AcceptanceOrder,
+        AcceptanceOrderItem,
+        AcceptanceTemplate,
+        TemplateCategory,
+        TemplateCheckItem,
+    )
+    from app.models.project import Customer, Machine, Project
+    from app.models.project.resource_plan import ProjectStageResourcePlan
+    from app.models.vendor import Vendor
+
+    admin = _ensure_login_user(
+        db,
+        username="admin",
+        password="admin123",
+        real_name="系统管理员",
+        department="系统",
+        employee_role="ADMIN",
+        is_superuser=True,
+    )
+
+    customer = Customer(
+        customer_code="CUST-TEST",
+        customer_name="测试客户",
+        contact_person="联系人",
+        contact_phone="13800000000",
+        status="ACTIVE",
+    )
+    db.add(customer)
+    db.flush()
+
+    supplier = Vendor(
+        supplier_code="SUP-TEST",
+        supplier_name="测试供应商",
+        vendor_type="MATERIAL",
+        contact_person="供应商联系人",
+        contact_phone="13900000000",
+        status="ACTIVE",
+        created_by=admin.id,
+    )
+    db.add(supplier)
+    db.flush()
+
+    project = Project(
+        project_code="PJ-TEST",
+        project_name="测试项目",
+        customer_id=customer.id,
+        customer_name=customer.customer_name,
+        stage="S1",
+        status="ST01",
+        health="H1",
+        created_by=admin.id,
+    )
+    db.add(project)
+    db.flush()
+
+    db.add_all(
+        [
+            ProjectStageResourcePlan(
+                project_id=project.id,
+                stage_code="S1",
+                role_code="PM",
+                role_name="项目经理",
+                headcount=1,
+                allocation_pct=Decimal("100"),
+                planned_start=date.today(),
+                planned_end=date.today(),
+                assignment_status="PENDING",
+                created_by=admin.id,
+                remark="测试种子：未分配资源计划",
+            ),
+            ProjectStageResourcePlan(
+                project_id=project.id,
+                stage_code="S2",
+                role_code="SE",
+                role_name="软件工程师",
+                headcount=1,
+                allocation_pct=Decimal("100"),
+                assigned_employee_id=admin.id,
+                assignment_status="ASSIGNED",
+                planned_start=date.today(),
+                planned_end=date.today(),
+                created_by=admin.id,
+                remark="测试种子：已分配资源计划",
+            ),
+        ]
+    )
+    db.flush()
+
+    machine = Machine(
+        project_id=project.id,
+        machine_code="M-TEST",
+        machine_name="测试设备",
+        machine_type="TEST",
+        status="DESIGN",
+    )
+    db.add(machine)
+    db.flush()
+
+    template = AcceptanceTemplate(
+        template_code="AT-TEST",
+        template_name="测试验收模板",
+        acceptance_type="FAT",
+        equipment_type="TEST",
+        version="1.0",
+        is_system=True,
+        is_active=True,
+        created_by=admin.id,
+    )
+    db.add(template)
+    db.flush()
+
+    category = TemplateCategory(
+        template_id=template.id,
+        category_code="CAT-TEST",
+        category_name="测试分类",
+        weight=0,
+        sort_order=0,
+        is_required=True,
+        description="测试分类",
+    )
+    db.add(category)
+    db.flush()
+
+    check_item = TemplateCheckItem(
+        category_id=category.id,
+        item_code="ITEM-TEST",
+        item_name="测试检查项",
+        sort_order=0,
+        is_required=True,
+        is_key_item=False,
+    )
+    db.add(check_item)
+    db.flush()
+
+    order = AcceptanceOrder(
+        order_no="AO-TEST",
+        project_id=project.id,
+        machine_id=machine.id,
+        acceptance_type="FAT",
+        template_id=template.id,
+        planned_date=date.today(),
+        location="测试地点",
+        status="DRAFT",
+        total_items=1,
+        passed_items=0,
+        failed_items=0,
+        na_items=0,
+        created_by=admin.id,
+    )
+    db.add(order)
+    db.flush()
+
+    order_item = AcceptanceOrderItem(
+        order_id=order.id,
+        category_id=category.id,
+        template_item_id=check_item.id,
+        category_code=category.category_code,
+        category_name=category.category_name,
+        item_code=check_item.item_code,
+        item_name=check_item.item_name,
+        is_required=True,
+        is_key_item=False,
+        sort_order=0,
+        result_status="PENDING",
+    )
+    db.add(order_item)
+    db.commit()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _init_test_database() -> None:
     """
@@ -249,33 +421,17 @@ def _init_test_database() -> None:
     - Ensures all models are imported so metadata is complete.
     - Creates tables based on SQLAlchemy models.
     - Seeds minimal baseline records to prevent "empty DB" skips in API tests.
-    """
-    from datetime import date
 
+    Per-test isolation is handled by ``isolate_test_database`` (truncate + reseed),
+    not by this session-scoped fixture alone.
+    """
     _load_lazy_globals()
     import app.models  # noqa: F401  # register all models into Base.metadata
 
     # For file-based SQLite databases, remove the legacy file to avoid stale schemas.
     from app.core.config import settings as _settings
-    from app.models.acceptance import (
-        AcceptanceOrder,
-        AcceptanceOrderItem,
-        AcceptanceTemplate,
-        TemplateCategory,
-        TemplateCheckItem,
-    )
     from app.models.base import get_engine as _get_engine
     from app.models.base import get_session, init_db
-    from app.models.organization import Employee
-    from app.models.project import Customer, Machine, Project, ProjectMember
-    from app.models.project.resource_plan import ProjectStageResourcePlan
-    from app.models.task_center import TaskUnified
-    try:
-        from app.models.task_center import TaskApprovalWorkflow
-    except ImportError:
-        TaskApprovalWorkflow = None
-    from app.models.user import ApiPermission, Role, RoleApiPermission, User, UserRole
-    from app.models.vendor import Vendor
 
     def _resolve_sqlite_path() -> Optional[Path]:
         db_url = os.getenv("DATABASE_URL") or _settings.DATABASE_URL
@@ -309,169 +465,46 @@ def _init_test_database() -> None:
 
     db = get_session()
     try:
-        admin = _ensure_login_user(
-            db,
-            username="admin",
-            password="admin123",
-            real_name="系统管理员",
-            department="系统",
-            employee_role="ADMIN",
-            is_superuser=True,
-        )
-
-        # Minimal project + machine + acceptance template + order for acceptance API tests.
-        customer = Customer(
-            customer_code="CUST-TEST",
-            customer_name="测试客户",
-            contact_person="联系人",
-            contact_phone="13800000000",
-            status="ACTIVE",
-        )
-        db.add(customer)
-        db.flush()
-
-        from app.models.vendor import Vendor
-
-        supplier = Vendor(
-            supplier_code="SUP-TEST",
-            supplier_name="测试供应商",
-            vendor_type="MATERIAL",
-            contact_person="供应商联系人",
-            contact_phone="13900000000",
-            status="ACTIVE",
-            created_by=admin.id,
-        )
-        db.add(supplier)
-        db.flush()
-
-        project = Project(
-            project_code="PJ-TEST",
-            project_name="测试项目",
-            customer_id=customer.id,
-            customer_name=customer.customer_name,
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=admin.id,
-        )
-        db.add(project)
-        db.flush()
-
-        db.add_all(
-            [
-                ProjectStageResourcePlan(
-                    project_id=project.id,
-                    stage_code="S1",
-                    role_code="PM",
-                    role_name="项目经理",
-                    headcount=1,
-                    allocation_pct=Decimal("100"),
-                    planned_start=date.today(),
-                    planned_end=date.today(),
-                    assignment_status="PENDING",
-                    created_by=admin.id,
-                    remark="测试种子：未分配资源计划",
-                ),
-                ProjectStageResourcePlan(
-                    project_id=project.id,
-                    stage_code="S2",
-                    role_code="SE",
-                    role_name="软件工程师",
-                    headcount=1,
-                    allocation_pct=Decimal("100"),
-                    assigned_employee_id=admin.id,
-                    assignment_status="ASSIGNED",
-                    planned_start=date.today(),
-                    planned_end=date.today(),
-                    created_by=admin.id,
-                    remark="测试种子：已分配资源计划",
-                ),
-            ]
-        )
-        db.flush()
-
-        machine = Machine(
-            project_id=project.id,
-            machine_code="M-TEST",
-            machine_name="测试设备",
-            machine_type="TEST",
-            status="DESIGN",
-        )
-        db.add(machine)
-        db.flush()
-
-        template = AcceptanceTemplate(
-            template_code="AT-TEST",
-            template_name="测试验收模板",
-            acceptance_type="FAT",
-            equipment_type="TEST",
-            version="1.0",
-            is_system=True,
-            is_active=True,
-            created_by=admin.id,
-        )
-        db.add(template)
-        db.flush()
-
-        category = TemplateCategory(
-            template_id=template.id,
-            category_code="CAT-TEST",
-            category_name="测试分类",
-            weight=0,
-            sort_order=0,
-            is_required=True,
-            description="测试分类",
-        )
-        db.add(category)
-        db.flush()
-
-        check_item = TemplateCheckItem(
-            category_id=category.id,
-            item_code="ITEM-TEST",
-            item_name="测试检查项",
-            sort_order=0,
-            is_required=True,
-            is_key_item=False,
-        )
-        db.add(check_item)
-        db.flush()
-
-        order = AcceptanceOrder(
-            order_no="AO-TEST",
-            project_id=project.id,
-            machine_id=machine.id,
-            acceptance_type="FAT",
-            template_id=template.id,
-            planned_date=date.today(),
-            location="测试地点",
-            status="DRAFT",
-            total_items=1,
-            passed_items=0,
-            failed_items=0,
-            na_items=0,
-            created_by=admin.id,
-        )
-        db.add(order)
-        db.flush()
-
-        order_item = AcceptanceOrderItem(
-            order_id=order.id,
-            category_id=category.id,
-            template_item_id=check_item.id,
-            category_code=category.category_code,
-            category_name=category.category_name,
-            item_code=check_item.item_code,
-            item_name=check_item.item_name,
-            is_required=True,
-            is_key_item=False,
-            sort_order=0,
-            result_status="PENDING",
-        )
-        db.add(order_item)
-
-        db.commit()
+        _seed_baseline(db)
     finally:
         db.close()
+
+
+@pytest.fixture(scope="function", autouse=True)
+def isolate_test_database(request):
+    """每个用例前清理共享库已提交数据与进程内全局状态。
+
+    TestClient / factory_boy / 认证中间件都会在独立 Session 上 commit，
+    因此不能只靠 db_session.rollback()；改为 truncate + 按需重播种。
+    """
+    from tests.helpers.db_isolation import (
+        reset_test_globals,
+        test_needs_baseline_seed,
+        test_needs_db_isolation,
+        truncate_all_tables,
+    )
+
+    reset_test_globals()
+
+    if not test_needs_db_isolation(request):
+        yield
+        reset_test_globals()
+        return
+
+    from app.models.base import get_engine, get_session
+
+    engine = get_engine()
+    truncate_all_tables(engine)
+
+    if test_needs_baseline_seed(request):
+        db = get_session()
+        try:
+            _seed_baseline(db)
+        finally:
+            db.close()
+
+    yield
+    reset_test_globals()
 
 
 @pytest.fixture(scope="module")
@@ -665,57 +698,35 @@ def finance_user_token(client: TestClient) -> str:
 
 
 @pytest.fixture(scope="function")
-def db_session() -> Generator[Session, None, None]:
+def db_session(isolate_test_database) -> Generator[Session, None, None]:
     """
-    提供与应用相同的数据库会话，供测试直接操作数据库数据
+    提供与应用相同的数据库会话，供测试直接操作数据库数据。
 
-    每个测试结束后自动回滚，确保测试隔离：
-    - 测试开始时禁用外键约束，避免测试数据清理时的约束问题
-    - 测试结束时回滚未提交的更改
-    - 测试结束后恢复外键约束
-    - 避免测试间相互影响
-
-    注意：不使用 begin_nested() (savepoint) 因为 SQLite :memory: 在
-    多会话场景下不支持跨会话的 savepoint。测试隔离通过 session 级别的
-    init_db(drop_all=True) 保证。
+    跨用例隔离由 ``isolate_test_database``（truncate + 重播种）负责。
+    本 fixture 只负责提供干净会话，并在结束时回滚未提交变更、关闭连接。
+    不再在 StaticPool 共享连接上关闭 foreign_keys（会泄漏到后续用例）。
     """
-    from app.models.base import SessionLocal as _SL
+    from app.models.base import get_session_factory
 
-    session: Session = _SL()
-
-    # 禁用外键约束，参考 unit tests 模式
-    # 防止测试数据删除时因外键约束失败
-    session.execute(text("PRAGMA foreign_keys=OFF"))
-    session.commit()
-
+    session: Session = get_session_factory()()
     try:
         yield session
     finally:
-        # 回滚所有未提交的更改
-        session.rollback()
-        # 确保外键约束保持禁用状态，避免 teardown 时的约束冲突
         try:
-            session.execute(text("PRAGMA foreign_keys=OFF"))
-            session.commit()
+            session.rollback()
         except Exception:
             pass
-        finally:
-            session.close()
+        session.close()
 
 
 @pytest.fixture(scope="function", autouse=True)
 def cleanup_permission_cache():
-    """每个测试前后清理权限缓存，防止 ID 重复导致的测试污染"""
-    try:
-        from app.services.permission_cache_service import get_permission_cache_service as _gpcs
+    """每个测试前后清理权限缓存（含 memory backend 的 tsystem 键）。"""
+    from tests.helpers.db_isolation import reset_test_globals
 
-        cache_service = _gpcs()
-        cache_service.invalidate_all()
-        yield
-        cache_service.invalidate_all()
-    except Exception:
-        # Unit tests don't need permission cache cleanup
-        yield
+    reset_test_globals()
+    yield
+    reset_test_globals()
 
 
 _token_cache: Dict[str, str] = {}
