@@ -248,6 +248,25 @@ API_PERMISSIONS = [
         "module": "APPROVAL",
         "action": "EDIT",
     },
+    # 发出商品审计（IPO 监盘/函证）
+    {
+        "perm_code": "shipped_goods_audit:read",
+        "perm_name": "查看发出商品审计",
+        "module": "SHIPPED_GOODS_AUDIT",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "shipped_goods_audit:write",
+        "perm_name": "编辑发出商品审计",
+        "module": "SHIPPED_GOODS_AUDIT",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "shipped_goods_audit:approve",
+        "perm_name": "审批盘点差异",
+        "module": "SHIPPED_GOODS_AUDIT",
+        "action": "APPROVE",
+    },
 ]
 
 # 定义角色权限映射（角色代码 -> 权限代码列表）

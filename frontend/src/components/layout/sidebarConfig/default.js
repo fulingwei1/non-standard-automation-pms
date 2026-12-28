@@ -241,7 +241,14 @@ export const defaultNavGroups = [
         permissionLabel: "现场资源"
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
-      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" }
+      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
+      {
+        name: "发出商品审计",
+        path: "/shipped-goods-audit",
+        icon: "ClipboardCheck",
+        permission: "shipped_goods_audit:read",
+        permissionLabel: "发出商品审计"
+      }
     ]
   },
   // 10. 客服验收

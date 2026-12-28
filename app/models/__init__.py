@@ -698,6 +698,17 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
+from app.models.shipped_goods_audit import (  # noqa: E402,F401
+    ShippedGoodsLedger,
+    ConfirmationCampaign,
+    ConfirmationLetter,
+    SgaStockCountTask,
+    SgaStockCountLine,
+    SgaStockCountVariance,
+    SgaStockCountApprovalLog,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
