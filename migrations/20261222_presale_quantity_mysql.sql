@@ -25,7 +25,9 @@ SELECT IF(numeric_scale >= 4, 'DO 0', CONCAT(
 WHERE table_schema = DATABASE() AND table_name = 'quote_items'
   AND column_name = 'qty' AND data_type = 'decimal' AND extra = '';
 
+SET @presale_qty_sql = IFNULL(@presale_qty_sql, 'SELECT 1');
 PREPARE presale_quantity_stmt FROM @presale_qty_sql;
+SET @quote_qty_sql = IFNULL(@quote_qty_sql, 'SELECT 1');
 PREPARE quote_quantity_stmt FROM @quote_qty_sql;
 EXECUTE presale_quantity_stmt;
 EXECUTE quote_quantity_stmt;

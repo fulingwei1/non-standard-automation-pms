@@ -37,7 +37,7 @@ router = APIRouter(prefix="/presale/ai", tags=["AI报价单生成"])
 
 
 def _own_draft(db, current_user, quotation_id, *, read_only=False):
-    draft = AIQuotationGeneratorService(db).get_quotation_response(quotation_id)
+    draft = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id).get_quotation_response(quotation_id)
 
     def field(key):
         return draft.get(key) if isinstance(draft, dict) else getattr(draft, key)
@@ -86,7 +86,7 @@ async def generate_quotation(
     - **payment_terms**: 付款条款（可选，不提供则AI生成）
     """
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quotation = service.generate_quotation(request, current_user.id)
         return quotation
     except Exception as e:
@@ -118,7 +118,7 @@ async def generate_three_tier_quotations(
     返回三档方案及智能推荐
     """
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         basic, standard, premium = service.generate_three_tier_quotations(
             request, current_user.id
         )
@@ -202,7 +202,7 @@ async def update_quotation(
     _own_draft(db, current_user, quotation_id)
 
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quotation = service.update_quotation(quotation_id, request, current_user.id)
         return quotation
     except ValueError as e:
@@ -236,7 +236,7 @@ async def promote_quotation_to_sales_quote(
     """
     require_modules(db,current_user,"sales","project","cost-finance")
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quote = service.promote_to_sales_quote(
             quotation_id=quotation_id,
             user_id=current_user.id,
@@ -281,7 +281,7 @@ async def export_quotation_pdf(
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     try:
-        quotation_service = AIQuotationGeneratorService(db)
+        quotation_service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quotation = quotation_service.get_quotation(quotation_id)
 
         if not quotation:
@@ -340,7 +340,7 @@ async def send_quotation_email(
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     try:
-        quotation_service = AIQuotationGeneratorService(db)
+        quotation_service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quotation = quotation_service.get_quotation(quotation_id)
 
         if not quotation:
@@ -398,7 +398,7 @@ async def get_quotation_history(
     if not allowed(db, current_user, "cost:read"):
         raise HTTPException(403, "无成本查看权限")
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         quotations = [
             q
             for q in service.get_quotation_history(ticket_id)
@@ -458,14 +458,14 @@ async def approve_quotation(
     - **comments**: 审批意见（可选）
     """
     require_modules(db,current_user,"sales","project","cost-finance")
-    draft = AIQuotationGeneratorService(db).get_quotation(quotation_id)
+    draft = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id).get_quotation(quotation_id)
     if not draft or draft.tenant_id != current_user.tenant_id:
         raise HTTPException(404, "报价不存在")
     require_ticket(db, current_user, draft.presale_ticket_id)
     if draft.created_by == current_user.id:
         raise HTTPException(403, "草稿编制人不能审核自己的报价")
     try:
-        service = AIQuotationGeneratorService(db)
+        service = AIQuotationGeneratorService(db, tenant_id=current_user.tenant_id)
         approval = service.approve_quotation(
             quotation_id=quotation_id,
             approver_id=current_user.id,

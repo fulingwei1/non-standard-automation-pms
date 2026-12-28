@@ -46,6 +46,53 @@ def rd_total(db, project_id):
     )
 
 
+def _replaced_groups(snapshot):
+    """按类型分组快照中的被替换行，并保留冲销时要恢复的原状态。"""
+    groups = {k: {} for k in ("P", "R", "W")}
+    for item in snapshot.get("replaced") or []:
+        kind, row_id, *_rest = item
+        prior = item[4] if len(item) > 4 else None
+        if kind in groups:
+            groups[kind][row_id] = prior
+    return groups
+
+
+def _restore_replaced(db, tid, start, end, snapshot, touched, research):
+    """冲销时把月结阶段置为 REPLACED 的暂估行恢复为原状态。"""
+    groups = _replaced_groups(snapshot)
+    for cost in db.query(ProjectCost).filter(
+        ProjectCost.tenant_id == tid,
+        ProjectCost.id.in_(groups["P"] or {-1}),
+        ProjectCost.cost_date.between(start, end),
+        ProjectCost.source_type == "LABOR_COST",
+        ProjectCost.source_no.startswith("TS#"),
+        ProjectCost.cost_basis == "REPLACED",
+    ):
+        prior = groups["P"].get(cost.id) or "ACTUAL"
+        cost.cost_basis = prior if prior in ("ACTUAL", "PLAN") else "ACTUAL"
+        touched.add(cost.project_id)
+    for cost in db.query(ProjectCost).filter(
+        ProjectCost.tenant_id == tid,
+        ProjectCost.id.in_(groups["W"] or {-1}),
+        ProjectCost.source_type == "WORK_ORDER",
+        ProjectCost.cost_date.between(start, end),
+        ProjectCost.cost_basis == "REPLACED",
+    ):
+        prior = groups["W"].get(cost.id) or "ACTUAL"
+        cost.cost_basis = prior if prior else "ACTUAL"
+        touched.add(cost.project_id)
+    for row in db.query(RdCost).filter(
+        RdCost.tenant_id == tid,
+        RdCost.id.in_(groups["R"] or {-1}),
+        RdCost.cost_date.between(start, end),
+        RdCost.source_type == "TIMESHEET",
+        RdCost.status == "REPLACED",
+    ):
+        prior = groups["R"].get(row.id) or "APPROVED"
+        row.status = prior if prior in ("APPROVED", "DRAFT") else "APPROVED"
+        research.add(row.rd_project_id)
+
+
 def post(db, period, run, snapshot, actor, reverse=False):
     start, end = bounds(period.period)
     tid = period.tenant_id
@@ -53,14 +100,21 @@ def post(db, period, run, snapshot, actor, reverse=False):
     research = set()
     db.info["posting_labor"] = True
     try:
-        if not reverse:
+        if reverse:
+            # 幂等：已存在冲销分录时不允许重复冲销，避免金额翻倍。
+            if (
+                db.query(CostPosting.id)
+                .filter_by(tenant_id=tid, run_id=run.id, kind="REVERSE")
+                .first()
+            ):
+                raise ValueError("该版本已冲销，请勿重复操作")
+            _restore_replaced(db, tid, start, end, snapshot, touched, research)
+        else:
             # 只替换本模块可逐笔回溯的暂估行，保留参考原值，绝不清空历史期间。
-            replaced = {k: set() for k in ("P", "R", "W")}
-            for k, row_id, *_ in snapshot["replaced"]:
-                replaced[k].add(row_id)
+            groups = _replaced_groups(snapshot)
             for cost in db.query(ProjectCost).filter(
                 ProjectCost.tenant_id == tid,
-                ProjectCost.id.in_(replaced["P"]),
+                ProjectCost.id.in_(groups["P"] or {-1}),
                 ProjectCost.cost_date.between(start, end),
                 ProjectCost.source_type == "LABOR_COST",
                 ProjectCost.source_no.startswith("TS#"),
@@ -70,7 +124,7 @@ def post(db, period, run, snapshot, actor, reverse=False):
                 touched.add(cost.project_id)
             for cost in db.query(ProjectCost).filter(
                 ProjectCost.tenant_id == tid,
-                ProjectCost.id.in_(replaced["W"]),
+                ProjectCost.id.in_(groups["W"] or {-1}),
                 ProjectCost.source_type == "WORK_ORDER",
                 ProjectCost.cost_date.between(start, end),
             ):
@@ -78,7 +132,7 @@ def post(db, period, run, snapshot, actor, reverse=False):
                 touched.add(cost.project_id)
             for row in db.query(RdCost).filter(
                 RdCost.tenant_id == tid,
-                RdCost.id.in_(replaced["R"]),
+                RdCost.id.in_(groups["R"] or {-1}),
                 RdCost.cost_date.between(start, end),
                 RdCost.source_type == "TIMESHEET",
                 RdCost.status.in_(["APPROVED", "DRAFT"]),

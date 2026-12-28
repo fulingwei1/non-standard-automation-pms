@@ -29,7 +29,12 @@ from app.services.cost.cost_basis import actual_project_cost_filter
 from app.services.data_scope.config import DataScopeConfig
 from app.services.data_scope.data_scope_service import DataScopeService
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[
+        Depends(security.require_permission("finance:report:read")),
+        Depends(deps.require_module("cost-finance")),
+    ],
+)
 
 # 项目盈利榜数据权限配置（PERM-17）
 # project-profitability 按项目逐行输出，可以直接对 Project 本身应用数据权限：
@@ -188,7 +193,7 @@ def _budget_by_cost_category(db: Session) -> dict[str, float]:
 def get_monthly_trend(
     year: int = Query(default_factory=lambda: date.today().year),
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
     revenue_by_month = _zero_parts_by_month()
     cost_by_month = _zero_parts_by_month()
@@ -266,7 +271,7 @@ def get_monthly_trend(
 def get_cost_analysis(
     period: str = Query("month"),
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
     totals: defaultdict[str, dict[str, float]] = defaultdict(
         lambda: {"net": 0.0, "tax": 0.0, "gross": 0.0}
@@ -308,13 +313,7 @@ def get_cost_analysis(
     return rows
 
 
-@router.get(
-    "/project-profitability",
-    dependencies=[
-        Depends(security.require_permission("finance:report:read")),
-        Depends(deps.require_module("cost-finance")),
-    ],
-)
+@router.get("/project-profitability")
 def get_project_profitability(
     limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(deps.get_db),
@@ -381,7 +380,7 @@ def get_cash_flow(
     period: str = Query("month"),
     year: int = Query(default_factory=lambda: date.today().year),
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
     inflow_by_month = _zero_parts_by_month()
     outflow_by_month = _zero_parts_by_month()

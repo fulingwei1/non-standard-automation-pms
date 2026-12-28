@@ -202,7 +202,8 @@ def get_collection_by_project(
     current_user: User = Depends(deps.get_current_active_user),
 ) -> Any:
     """按项目汇总已归集的成本和来源。"""
-    if getattr(current_user,"tenant_id",None):authorize(db,current_user)
+    # tenant_id 为空时也必须授权，避免跳过权限检查。
+    authorize(db, current_user)
     source_type = _source_type_expr()
     cost_basis = actual_cost_basis_expr()
     actual_total_cost = func.coalesce(
