@@ -698,6 +698,16 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
+from app.models.rd_tax_ledger import (  # noqa: E402,F401
+    RdTaxConfig,
+    RdTaxProject,
+    RdTaxMilestoneReview,
+    RdTaxPersonnelHours,
+    RdTaxIpAsset,
+    RdTaxExpenseEntry,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -706,6 +716,12 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "RdTaxConfig",
+        "RdTaxProject",
+        "RdTaxMilestoneReview",
+        "RdTaxPersonnelHours",
+        "RdTaxIpAsset",
+        "RdTaxExpenseEntry",
     ]
 )
 
