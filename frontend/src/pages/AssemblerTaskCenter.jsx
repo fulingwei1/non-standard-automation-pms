@@ -111,7 +111,7 @@ export default function AssemblerTaskCenter() {
         setCompleteDialog({ open: true, task });
         break;
       case "start":
-        taskCenterApi.updateTask(task.id, { status: "in_progress" }).then(() => {
+        taskCenterApi.updateProgress(task.id, { progress: Math.max(task.progress || 0, 1) }).then(() => {
           fetchTasks();
         }).catch(() => {
           // fallback to local state
@@ -129,7 +129,10 @@ export default function AssemblerTaskCenter() {
     try {
       await taskCenterApi.completeTask(taskId);
       if (hours) {
-        await taskCenterApi.updateTask(taskId, { actual_hours: hours });
+        await taskCenterApi.updateProgress(taskId, {
+          progress: 100,
+          actual_hours: hours,
+        });
       }
       fetchTasks();
     } catch (_err) {

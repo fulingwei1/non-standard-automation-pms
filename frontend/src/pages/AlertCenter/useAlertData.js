@@ -9,6 +9,10 @@ import { toast } from "../../components/ui/toast";
 import { alertApi, projectApi } from "../../services/api";
 import { extractItems } from "../../utils/responseFormatter";
 import { asArray } from "../../utils/safeArray";
+import {
+  buildAlertListParams,
+  normalizeAlertList,
+} from "../../utils/alertFieldMapper";
 
 export default function useAlertData() {
   const navigate = useNavigate();
@@ -72,38 +76,30 @@ export default function useAlertData() {
     try {
       setLoading(true);
       setError(null);
-      const params = {
+      const params = buildAlertListParams({
         page,
-        page_size: pageSize
-      };
-
-      if (selectedLevel !== "ALL") {
-        params.alert_level = selectedLevel;
-      }
-      if (selectedStatus !== "ALL") {
-        params.status = selectedStatus === "ACTIVE" ? "PENDING" : selectedStatus;
-      }
-      if (selectedProject !== "ALL") {
-        params.project_id = parseInt(selectedProject);
-      }
-      if (dateRange.start) {
-        params.date_from = dateRange.start;
-      }
-      if (dateRange.end) {
-        params.date_to = dateRange.end;
-      }
-      if (searchQuery) {
-        params.keyword = searchQuery;
-      }
-
-      params.ordering = sortOrder === "desc" ? `-${sortBy}` : sortBy;
+        page_size: pageSize,
+        alert_level: selectedLevel !== "ALL" ? selectedLevel : undefined,
+        status: selectedStatus !== "ALL"
+          ? (selectedStatus === "ACTIVE" ? "PENDING" : selectedStatus)
+          : undefined,
+        project_id: selectedProject !== "ALL" ? parseInt(selectedProject) : undefined,
+        date_from: dateRange.start || undefined,
+        date_to: dateRange.end || undefined,
+      });
 
       const response = await alertApi.list(params);
       const data = response.data?.data || response.data || response;
-
-      const alertList = extractItems(data);
-      setAlerts(alertList);
-      setTotal(data.total || alertList.length || 0);
+      const alertList = normalizeAlertList(extractItems(data));
+      const keyword = (searchQuery || "").trim().toLowerCase();
+      const visibleItems = keyword
+        ? alertList.filter((alert) =>
+          (alert.alert_title || "").toLowerCase().includes(keyword) ||
+          (alert.alert_content || "").toLowerCase().includes(keyword)
+        )
+        : alertList;
+      setAlerts(visibleItems);
+      setTotal(keyword ? visibleItems.length : (data?.total || visibleItems.length || 0));
     } catch (error) {
       console.error("Failed to load alerts:", error);
       setError(error.response?.data?.detail || error.message || "加载预警失败");

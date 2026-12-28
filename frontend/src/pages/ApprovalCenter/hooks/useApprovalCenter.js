@@ -206,7 +206,7 @@ export function useApprovalCenter() {
    */
   const markCcAsRead = useCallback(async (ccId) => {
     try {
-      await api.post(`/pending/cc/${ccId}/read`);
+      await api.post(`/approvals/pending/cc/${ccId}/read`);
       // 刷新数据
       await Promise.all([loadItems(), loadCounts()]);
       return { success: true };

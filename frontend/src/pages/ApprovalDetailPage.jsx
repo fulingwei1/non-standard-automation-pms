@@ -190,12 +190,7 @@ const ApprovalDetailPage = () => {
    * 催办
    */
   const handleUrge = async () => {
-    try {
-      await api.post(`/approvals/instances/${id}/urge`);
-      // TODO: 显示成功提示
-    } catch (err) {
-      console.error("催办失败:", err);
-    }
+    setError("当前审批流暂不支持催办，请通过待办列表跟进处理进度");
   };
 
   // 加载中状态

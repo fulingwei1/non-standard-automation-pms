@@ -49,6 +49,7 @@ import {
 '../components/customer-360';
 
 import { customerApi } from '../services/api/crm';
+import { normalizeCustomer360 } from '../utils/customer360Mapper';
 
 
 
@@ -86,7 +87,7 @@ const Customer360 = () => {
     setLoading(true);
     try {
       const response = await customerApi.get360(resolvedCustomerId);
-      setCustomer(response.data || response);
+      setCustomer(normalizeCustomer360(response.data || response));
     } catch (_error) {
       message.error('加载客户数据失败');
     } finally {
@@ -284,7 +285,7 @@ const Customer360 = () => {
               </Title>
               {customer &&
               <Text type="secondary">
-                  {customer.name} - {customer.contactPerson}
+                  {customer.customer_name || customer.name} - {customer.contact_person || customer.contactPerson}
               </Text>
               }
             </div>
