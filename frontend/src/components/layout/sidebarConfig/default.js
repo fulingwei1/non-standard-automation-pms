@@ -279,6 +279,13 @@ export const defaultNavGroups = [
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },
+      {
+        name: "IPO审计证据中心",
+        path: "/ipo-audit-evidence",
+        icon: "FileSearch",
+        permission: "ipo_audit:read",
+        permissionLabel: "IPO审计证据中心"
+      },
       { name: "多币种", path: "/multi-currency", icon: "Coins", permission: "finance:read", permissionLabel: "多币种管理" }
     ],
     roles: ["finance", "accounting", "财务", "会计", "admin", "super_admin"]
