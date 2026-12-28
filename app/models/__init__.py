@@ -493,6 +493,11 @@ __all__ = [
     "RdCost",
     "RdCostAllocationRule",
     "RdReportRecord",
+    # RD Prototype Ledger
+    "RdPrototype",
+    "RdPrototypeStatusLog",
+    "RdPrototypeMovement",
+    "RdScrapDisposal",
     # Project Review
     "ProjectReview",
     "ProjectLesson",

@@ -1172,6 +1172,16 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
 
+    # ==================== 研发样机与报废台账 ====================
+    try:
+        from app.api.v1.endpoints.rd_prototype import router as rd_prototype_router
+        api_router.include_router(rd_prototype_router)
+        print("✓ 研发样机与报废台账模块加载成功")
+    except Exception as e:
+        print(f"✗ 研发样机与报废台账模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[rd-prototype-ledger]: {e}") from e
+
     # ==================== 资源辅助模块 ====================
     try:
         from app.api.v1.endpoints.margin_prediction import router as margin_prediction_router

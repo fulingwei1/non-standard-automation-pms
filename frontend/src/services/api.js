@@ -13,6 +13,7 @@ export * from "./api/crm.js";
 export * from "./api/budget.js";
 export * from "./api/ecn.js";
 export * from "./api/engineering.js";
+export * from "./api/rdPrototype.js";
 export * from "./api/funnel.js";
 export * from "./api/finance.js";
 export * from "./api/hr.js";
