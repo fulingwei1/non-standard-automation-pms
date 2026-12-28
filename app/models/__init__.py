@@ -698,6 +698,25 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
+from app.models.supplier_onboarding import (  # noqa: E402,F401
+    SupplierOnboardingApplication,
+    SupplierQualificationDoc,
+    SupplierSampleReview,
+    SupplierAvlEntry,
+    SupplierOnboardingAuditLog,
+)
+
+__all__.extend(
+    [
+        "SupplierOnboardingApplication",
+        "SupplierQualificationDoc",
+        "SupplierSampleReview",
+        "SupplierAvlEntry",
+        "SupplierOnboardingAuditLog",
+    ]
+)
+
 __all__.extend(
     [
         "EngineerCapacity",

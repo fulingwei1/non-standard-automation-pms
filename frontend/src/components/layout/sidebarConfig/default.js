@@ -190,6 +190,13 @@ export const defaultNavGroups = [
       },
       { name: "供应商管理", path: "/suppliers", icon: "Building2", permission: "supplier:read", permissionLabel: "供应商管理" },
       {
+        name: "供应商准入与AVL",
+        path: "/supplier-onboarding-avl",
+        icon: "Shield",
+        permission: "supplier:read",
+        permissionLabel: "供应商准入与AVL"
+      },
+      {
         name: "物料中心",
         path: "/procurement/material-center",
         icon: "Layers",

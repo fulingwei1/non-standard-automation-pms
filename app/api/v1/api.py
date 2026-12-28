@@ -203,8 +203,12 @@ def create_api_router() -> APIRouter:
     try:
         from app.api.v1.endpoints import customers
         from app.api.v1.endpoints.suppliers import router as suppliers_router
+        from app.api.v1.endpoints.supplier_onboarding import (
+            router as supplier_onboarding_router,
+        )
         api_router.include_router(customers.router, prefix="/customers", tags=["customers"])
         api_router.include_router(suppliers_router, prefix="/suppliers", tags=["suppliers"])
+        api_router.include_router(supplier_onboarding_router)
         print("✓ 客户供应商模块加载成功")
     except Exception as e:
         print(f"✗ 客户供应商模块加载失败: {e}")

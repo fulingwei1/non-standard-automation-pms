@@ -36,6 +36,7 @@ export * from "./api/strategy.js";
 export * from "./api/shortage.js";
 export * from "./api/warehouse.js";
 export * from "./api/supplierPriceTrend.js";
+export * from "./api/supplierOnboarding.js";
 export * from "./api/ganttDependency.js";
 export * from "./api/performanceContract.js";
 export * from "./api/ecnBom.js";
