@@ -703,6 +703,8 @@ from app.models.inventory_aging_impairment import (  # noqa: E402,F401
     InvAgingLine,
     InvStaleItem,
     InvAgingAuditLog,
+    InvStaleReuseReservation,
+    InvStaleSkipJustification,
 )
 
 __all__.extend(

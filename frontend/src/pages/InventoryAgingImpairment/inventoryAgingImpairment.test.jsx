@@ -19,6 +19,8 @@ vi.mock("../../services/api/inventoryAgingImpairment", () => ({
     getWorksheet: vi.fn(),
     confirmWorksheet: vi.fn(),
     updateStaleItem: vi.fn(),
+    reuseDashboard: vi.fn(),
+    matchSlowMoving: vi.fn(),
     exportCsvUrl: (id) => `/inventory-aging-impairment/worksheets/${id}/export.csv`,
   },
 }));
@@ -85,6 +87,17 @@ function mockOk() {
         },
       ],
       total: 1,
+    },
+  });
+  invApi.reuseDashboard.mockResolvedValue({
+    data: {
+      reuse_count: 1,
+      skip_count: 1,
+      reuse_rate_pct: "50.00",
+      total_saved_amount: "200.00",
+      skip_reason_distribution: [
+        { reason_code: "CUSTOMER_BRAND", label: "客户指定品牌", count: 1 },
+      ],
     },
   });
 }

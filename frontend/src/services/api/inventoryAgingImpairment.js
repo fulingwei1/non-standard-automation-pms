@@ -19,4 +19,11 @@ export const inventoryAgingImpairmentApi = {
   listStaleItems: (params) => api.get(`${prefix}/stale-items`, { params }),
   updateStaleItem: (id, body) => api.patch(`${prefix}/stale-items/${id}`, body),
   auditLogs: (params) => api.get(`${prefix}/audit-logs`, { params }),
+  matchSlowMoving: (body) =>
+    api.post(`${prefix}/slow-moving/match-candidates`, body),
+  reserveReuse: (body) =>
+    api.post(`${prefix}/slow-moving/reserve-reuse`, body),
+  skipJustification: (body) =>
+    api.post(`${prefix}/slow-moving/skip-justification`, body),
+  reuseDashboard: () => api.get(`${prefix}/slow-moving/reuse-dashboard`),
 };

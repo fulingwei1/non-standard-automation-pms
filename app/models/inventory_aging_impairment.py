@@ -214,3 +214,99 @@ class InvAgingAuditLog(Base, TimestampMixin):
         nullable=False,
         default="",
     )
+
+
+class InvStaleReuseReservation(Base, TimestampMixin):
+    """呆滞料优先领用/复用预留与节支台账。"""
+
+    __tablename__ = "inv_stale_reuse_reservation"
+    __table_args__ = (
+        Index("ix_inv_stale_reuse_tenant", "tenant_id", "status"),
+        Index("ix_inv_stale_reuse_source", "tenant_id", "source_type", "source_id"),
+        UniqueConstraint(
+            "tenant_id", "request_id", name="uq_inv_stale_reuse_req"
+        ),
+        {"comment": "呆滞料复用预留与节支台账"},
+    )
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    reuse_no = Column(String(40), nullable=False, comment="复用单号")
+    material_id = Column(Integer, nullable=False)
+    material_code = Column(String(50), nullable=False)
+    material_name = Column(String(200), nullable=False, default="")
+    stock_id = Column(Integer, ForeignKey("material_stock.id"))
+    location = Column(String(100), nullable=False, default="")
+    batch_number = Column(String(100), nullable=False, default="")
+    quantity = Column(Numeric(14, 4), nullable=False)
+    unit_cost = Column(Numeric(12, 4), nullable=False, default=0)
+    saved_amount = Column(Numeric(14, 2), nullable=False, default=0)
+    aging_days = Column(Integer, nullable=False, default=0)
+    aging_bucket = Column(String(16), nullable=False, default="")
+    match_type = Column(
+        String(16),
+        nullable=False,
+        default="EXACT",
+        comment="EXACT/SPEC_ALT",
+    )
+    suggested_action = Column(
+        String(24),
+        nullable=False,
+        default="PREFER_ISSUE",
+        comment="PREFER_ISSUE/ALT_REUSE",
+    )
+    source_type = Column(
+        String(32),
+        nullable=False,
+        comment="bom/purchase_request/purchase_order",
+    )
+    source_id = Column(Integer)
+    source_ref = Column(String(80), nullable=False, default="")
+    project_id = Column(Integer, ForeignKey("projects.id"))
+    inventory_reservation_id = Column(
+        Integer, ForeignKey("material_reservation.id")
+    )
+    status = Column(
+        String(24),
+        nullable=False,
+        default="ACTIVE",
+        comment="ACTIVE/CONSUMED/CANCELLED",
+    )
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    note = Column(String(600), nullable=False, default="")
+
+
+class InvStaleSkipJustification(Base, TimestampMixin):
+    """跳过呆滞料复用的结构化原因留痕（IPO 内控）。"""
+
+    __tablename__ = "inv_stale_skip_justification"
+    __table_args__ = (
+        Index("ix_inv_stale_skip_tenant", "tenant_id", "created_at"),
+        Index("ix_inv_stale_skip_source", "tenant_id", "source_type", "source_id"),
+        UniqueConstraint(
+            "tenant_id", "request_id", name="uq_inv_stale_skip_req"
+        ),
+        {"comment": "呆滞料跳过复用原因留痕"},
+    )
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    material_id = Column(Integer)
+    material_code = Column(String(50), nullable=False)
+    material_name = Column(String(200), nullable=False, default="")
+    candidate_stock_id = Column(Integer)
+    candidate_qty = Column(Numeric(14, 4), nullable=False, default=0)
+    candidate_saved_amount = Column(Numeric(14, 2), nullable=False, default=0)
+    reason_code = Column(
+        String(32),
+        nullable=False,
+        comment="SPEC_MISMATCH/WARRANTY/CUSTOMER_BRAND/QUALITY_RISK/OTHER",
+    )
+    reason_note = Column(String(600), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    source_id = Column(Integer)
+    source_ref = Column(String(80), nullable=False, default="")
+    project_id = Column(Integer, ForeignKey("projects.id"))
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    request_id = Column(String(36), nullable=False)

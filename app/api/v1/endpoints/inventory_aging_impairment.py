@@ -381,3 +381,11 @@ def audit_logs(
         for r in rows
     ]
     return pagination.to_response(items, total)
+
+
+# 呆滞料优先领用子路由（同一模块前缀下）
+from app.api.v1.endpoints.inventory_aging_slow_moving import (  # noqa: E402
+    router as slow_moving_router,
+)
+
+router.include_router(slow_moving_router)

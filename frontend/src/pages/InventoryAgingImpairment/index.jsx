@@ -2,37 +2,15 @@ import { useEffect, useState } from "react";
 import { api } from "../../services/api/client";
 import { usePermission } from "../../hooks/usePermission";
 import { inventoryAgingImpairmentApi as invApi } from "../../services/api/inventoryAgingImpairment";
-
-const prefix = "/inventory-aging-impairment";
-
-const money = (v) =>
-  v == null || v === ""
-    ? "—"
-    : "¥" +
-      Number(v).toLocaleString("zh-CN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-
-const errorText = (e) => {
-  const v = e.response?.data?.detail || e.response?.data?.message;
-  return typeof v === "string" ? v : "请求失败，请稍后重试";
-};
-
-const currentPeriod = () => {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-};
-
-function Card({ title, value, hint }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-sm text-slate-500">{title}</div>
-      <div className="mt-1 text-2xl font-semibold text-slate-900">{value}</div>
-      {hint ? <div className="mt-1 text-xs text-slate-400">{hint}</div> : null}
-    </div>
-  );
-}
+import SlowMovingReuseAlertModal from "../../components/inventory/SlowMovingReuseAlertModal";
+import SlowMovingReuseBanner from "../../components/inventory/SlowMovingReuseBanner";
+import {
+  Card,
+  currentPeriod,
+  errorText,
+  money,
+  prefix,
+} from "./helpers";
 
 export default function InventoryAgingImpairment() {
   const { hasPermission, isLoading } = usePermission();
@@ -44,6 +22,9 @@ export default function InventoryAgingImpairment() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [reuseDash, setReuseDash] = useState(null);
+  const [reuseModalOpen, setReuseModalOpen] = useState(false);
+  const [reuseCandidates, setReuseCandidates] = useState([]);
 
   const canView = hasPermission("inventory:view");
   const canManage = hasPermission("inventory:update");
@@ -55,15 +36,17 @@ export default function InventoryAgingImpairment() {
       setErr("");
       try {
         const asOf = period + "-28";
-        const [sumRes, wsRes, staleRes] = await Promise.all([
+        const [sumRes, wsRes, staleRes, dashRes] = await Promise.all([
           invApi.summary(asOf),
           invApi.listWorksheets({ period, page: 1, page_size: 20 }),
           invApi.listStaleItems({ period, page: 1, page_size: 50 }),
+          invApi.reuseDashboard().catch(() => ({ data: null })),
         ]);
         if (cancelled) return;
         setSummary(sumRes.data);
         setWorksheets(wsRes.data?.items || []);
         setStaleItems(staleRes.data?.items || []);
+        setReuseDash(dashRes.data);
       } catch (e) {
         if (!cancelled) setErr(errorText(e));
       }
@@ -85,14 +68,40 @@ export default function InventoryAgingImpairment() {
 
   const reload = async () => {
     const asOf = period + "-28";
-    const [sumRes, wsRes, staleRes] = await Promise.all([
+    const [sumRes, wsRes, staleRes, dashRes] = await Promise.all([
       invApi.summary(asOf),
       invApi.listWorksheets({ period, page: 1, page_size: 20 }),
       invApi.listStaleItems({ period, page: 1, page_size: 50 }),
+      invApi.reuseDashboard().catch(() => ({ data: null })),
     ]);
     setSummary(sumRes.data);
     setWorksheets(wsRes.data?.items || []);
     setStaleItems(staleRes.data?.items || []);
+    setReuseDash(dashRes.data);
+  };
+
+  const openReuseForStale = async (item) => {
+    try {
+      const res = await invApi.matchSlowMoving({
+        items: [
+          {
+            material_id: item.material_id || undefined,
+            material_code: item.material_code,
+            quantity: item.quantity,
+          },
+        ],
+      });
+      const hit = res.data?.items?.[0];
+      const rows = [...(hit?.exact || []), ...(hit?.alternatives || [])];
+      if (!rows.length) {
+        setMsg("未匹配到可用呆滞库存（可能已预留或数量为 0）");
+        return;
+      }
+      setReuseCandidates(rows);
+      setReuseModalOpen(true);
+    } catch (e) {
+      setErr(errorText(e));
+    }
   };
 
   const createDraft = async () => {
@@ -208,6 +217,11 @@ export default function InventoryAgingImpairment() {
         </div>
       ) : null}
 
+      <SlowMovingReuseBanner
+        candidates={reuseCandidates}
+        onOpen={() => setReuseModalOpen(true)}
+      />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card title="账面原值" value={money(summary?.total_book_cost)} />
         <Card title="跌价准备" value={money(summary?.total_provision)} />
@@ -217,6 +231,34 @@ export default function InventoryAgingImpairment() {
           value={summary?.stale_count ?? "—"}
           hint={`明细 ${summary?.line_count ?? 0} 行`}
         />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card
+          title="呆滞复用率"
+          value={
+            reuseDash?.reuse_rate_pct != null
+              ? `${reuseDash.reuse_rate_pct}%`
+              : "—"
+          }
+          hint={`复用 ${reuseDash?.reuse_count ?? 0} / 跳过 ${reuseDash?.skip_count ?? 0}`}
+        />
+        <Card
+          title="累计节支"
+          value={money(reuseDash?.total_saved_amount)}
+        />
+        <Card
+          title="跳过原因数"
+          value={
+            (reuseDash?.skip_reason_distribution || []).filter((r) => r.count)
+              .length
+          }
+          hint={(reuseDash?.skip_reason_distribution || [])
+            .filter((r) => r.count)
+            .map((r) => `${r.label}:${r.count}`)
+            .join(" · ") || "暂无"}
+        />
+        <Card title="降本闭环" value="优先领用" hint="BOM/采购选料强提示" />
       </div>
 
       <section className="rounded-lg border border-slate-200 bg-white p-4">
@@ -383,7 +425,14 @@ export default function InventoryAgingImpairment() {
                   <td className="py-2 pr-4">{item.disposal_advice_label}</td>
                   <td className="py-2 pr-4">{money(item.book_cost)}</td>
                   <td className="py-2 pr-4">{item.status}</td>
-                  <td className="py-2">
+                  <td className="py-2 space-x-2">
+                    <button
+                      type="button"
+                      className="text-amber-800 underline"
+                      onClick={() => openReuseForStale(item)}
+                    >
+                      优先领用
+                    </button>
                     {canManage && item.status !== "DONE" ? (
                       <button
                         type="button"
@@ -392,9 +441,7 @@ export default function InventoryAgingImpairment() {
                       >
                         标记完成
                       </button>
-                    ) : (
-                      "—"
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -412,6 +459,21 @@ export default function InventoryAgingImpairment() {
           API 前缀 {prefix} · 权限 inventory:view / inventory:update
         </p>
       </section>
+
+      <SlowMovingReuseAlertModal
+        open={reuseModalOpen}
+        onOpenChange={setReuseModalOpen}
+        candidates={reuseCandidates}
+        sourceType="bom"
+        onReserved={async () => {
+          setMsg("已预留呆滞料并计入降本台账");
+          await reload();
+        }}
+        onSkipped={async () => {
+          setMsg("已记录不复用原因");
+          await reload();
+        }}
+      />
     </div>
   );
 }
