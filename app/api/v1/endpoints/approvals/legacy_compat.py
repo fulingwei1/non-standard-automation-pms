@@ -320,7 +320,24 @@ def batch_approve_tasks(
 
     task_ids = payload.get("task_ids") or []
     require_independent_tasks(db,task_ids)
-    tasks = db.query(ApprovalTask).filter(ApprovalTask.id.in_(task_ids)).all() if task_ids else []
+    # 兼容入口只允许办理人处理自己名下的待办；与统一审批引擎的校验口径一致。
+    tasks = (
+        db.query(ApprovalTask)
+        .filter(
+            ApprovalTask.id.in_(task_ids),
+            ApprovalTask.assignee_id == current_user.id,
+            ApprovalTask.status == "PENDING",
+        )
+        .all()
+        if task_ids
+        else []
+    )
+    # 工时与人工月结审批依赖引擎内的独立审批人、关账期等校验，禁止走旧入口直接标完成。
+    if any(
+        (task.instance.entity_type if task.instance else None) in ("TIMESHEET", "PAYROLL_CLOSE")
+        for task in tasks
+    ):
+        raise HTTPException(status_code=409, detail="工时与人工月结审批请通过对应审批流程办理")
     for task in tasks:
         task.status = "COMPLETED"
         task.action = "APPROVE"
