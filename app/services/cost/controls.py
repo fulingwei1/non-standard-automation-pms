@@ -6,7 +6,6 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from app.models.project import Project, ProjectCost, Machine
 from app.models.payroll_cost import CostOrigin
-from app.models.acceptance import AcceptanceOrder
 from app.services.payroll_cost.locking import has_table, ensure_open, CONTROLLED
 from app.services.cost.cost_basis import actual_project_cost_filter
 from app.utils.permission_helpers import check_project_access_or_raise
@@ -31,17 +30,9 @@ def require_project(db, user, pid):
 
 
 def check_delivery(db, project):
-    final = (
-        db.query(AcceptanceOrder.id)
-        .filter(
-            AcceptanceOrder.project_id == project.id,
-            AcceptanceOrder.acceptance_type == "FINAL",
-            AcceptanceOrder.status == "COMPLETED",
-            AcceptanceOrder.overall_result == "PASSED",
-        )
-        .first()
-    )
-    if final or project.stage == "S9":
+    from app.services.project_final_acceptance_guard import is_project_finally_accepted
+
+    if is_project_finally_accepted(db, project):
         raise HTTPException(
             409,
             "已终验项目禁止普通成本补录，请通过售后工单、已批准变更或财务更正流程核对",

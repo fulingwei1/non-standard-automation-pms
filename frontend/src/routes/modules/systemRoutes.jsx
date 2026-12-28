@@ -81,6 +81,7 @@ const MobileMaterialRequisition = lazyLoad(() => import("../../pages/mobile/Mobi
 const MobileScanShortage = lazyLoad(() => import("../../pages/mobile/MobileScanShortage"));
 const MobileShortageReport = lazyLoad(() => import("../../pages/mobile/MobileShortageReport"));
 const MobileMyShortageReports = lazyLoad(() => import("../../pages/mobile/MobileMyShortageReports"));
+const MobileFieldAcceptance = lazyLoad(() => import("../../pages/mobile/MobileFieldAcceptance"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
@@ -320,6 +321,10 @@ export function SystemRoutes() {
       <Route
         path="/mobile/my-shortage-reports"
         element={<MobileMyShortageReports />}
+      />
+      <Route
+        path="/mobile/field-acceptance"
+        element={<MobileFieldAcceptance />}
       />
 
       {/* Debug Routes */}

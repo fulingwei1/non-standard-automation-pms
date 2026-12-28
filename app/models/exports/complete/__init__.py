@@ -238,6 +238,7 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
     # Other modules (from other_modules)
     "AlertRule",
     "AlertRecord",

@@ -274,6 +274,7 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
     # Issue
     "Issue",
     "IssueFollowUpRecord",

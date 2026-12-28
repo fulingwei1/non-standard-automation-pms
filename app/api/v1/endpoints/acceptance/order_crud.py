@@ -150,7 +150,16 @@ def read_acceptance_orders(
                 pass_rate=order.pass_rate or Decimal("0"),
                 open_issues=open_issues,
                 customer_representative=order.customer_signer,
-                is_officially_completed=bool(order.is_officially_completed or order.customer_signed_file_path),
+                evidence_type=getattr(order, "evidence_type", None),
+                seal_type=getattr(order, "seal_type", None),
+                pending_signed_document=bool(
+                    getattr(order, "pending_signed_document", False)
+                ),
+                is_officially_completed=bool(
+                    order.is_officially_completed or order.customer_signed_file_path
+                ),
+                customer_signed_at=getattr(order, "customer_signed_at", None),
+                officially_completed_at=getattr(order, "officially_completed_at", None),
                 created_at=order.created_at,
             )
         )
@@ -210,6 +219,10 @@ def read_acceptance_order(
         conclusion=order.conclusion,
         conditions=order.conditions,
         customer_signed_file_path=order.customer_signed_file_path,
+        customer_signed_at=getattr(order, "customer_signed_at", None),
+        evidence_type=getattr(order, "evidence_type", None),
+        seal_type=getattr(order, "seal_type", None),
+        pending_signed_document=bool(getattr(order, "pending_signed_document", False)),
         is_officially_completed=order.is_officially_completed or False,
         officially_completed_at=order.officially_completed_at,
         created_at=order.created_at,
