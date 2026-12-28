@@ -290,6 +290,12 @@ export const allMenuGroups = [
       },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
+      {
+        id: "procurement-price-fairness",
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+      },
     ],
   },
   {

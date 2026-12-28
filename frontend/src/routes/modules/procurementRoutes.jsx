@@ -43,6 +43,9 @@ const TimeBasedKitRateBoard = lazyLoad(() => import("../../pages/TimeBasedKitRat
 const ProcurementExecutionCenter = lazyLoad(() => import("../../pages/ProcurementExecutionCenter"));
 const MaterialCenter = lazyLoad(() => import("../../pages/MaterialCenter"));
 const ProcurementAnalysisCenter = lazyLoad(() => import("../../pages/ProcurementAnalysisCenter"));
+const ProcurementPriceFairness = lazyLoad(
+  () => import("../../pages/ProcurementPriceFairness")
+);
 
 export function ProcurementRoutes() {
   return (
@@ -260,6 +263,14 @@ export function ProcurementRoutes() {
         element={
           <ProcurementProtectedRoute>
             <SupplierPriceTrend />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
+        path="/procurement-price-fairness"
+        element={
+          <ProcurementProtectedRoute>
+            <ProcurementPriceFairness />
           </ProcurementProtectedRoute>
         }
       />

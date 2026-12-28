@@ -202,6 +202,13 @@ export const defaultNavGroups = [
         icon: "BarChart3",
         permissionAny: ["material:analysis:read", "purchase:read", "purchase:analysis:read"],
         permissionLabel: "采购分析中心"
+      },
+      {
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+        permission: "purchase:read",
+        permissionLabel: "采购比价公允性"
       }
     ]
   },
