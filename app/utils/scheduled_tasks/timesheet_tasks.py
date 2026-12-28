@@ -11,6 +11,47 @@ from app.dependencies import get_db_session
 logger = logging.getLogger(__name__)
 
 
+def _active_tenant_ids(db):
+    """启用中的租户 ID 列表，供后台汇总按公司隔离处理。"""
+    from app.models.tenant import Tenant, TenantStatus
+
+    active = TenantStatus.ACTIVE.value
+    return [
+        row[0]
+        for row in db.query(Tenant.id)
+        .filter(Tenant.status.in_((active, active.lower())))
+        .order_by(Tenant.id)
+    ]
+
+
+def _aggregate_for_tenants(db, year, month):
+    """按租户循环执行月度工时汇总，显式设置租户上下文。"""
+    from app.core.middleware.tenant_middleware import (
+        set_current_tenant_id,
+        set_current_user_is_superuser,
+    )
+    from app.services.timesheet.timesheet_aggregation_service import (
+        TimesheetAggregationService,
+    )
+
+    results = []
+    for tenant_id in _active_tenant_ids(db):
+        set_current_tenant_id(tenant_id)
+        set_current_user_is_superuser(False)
+        try:
+            service = TimesheetAggregationService(db)
+            result = service.aggregate_monthly_timesheet(year, month)
+            results.append({"tenant_id": tenant_id, **(result or {})})
+        finally:
+            set_current_tenant_id(None)
+            set_current_user_is_superuser(None)
+    return {
+        "message": f"已按 {len(results)} 个租户完成汇总",
+        "tenant_count": len(results),
+        "results": results,
+    }
+
+
 def daily_timesheet_reminder_task():
     """
     每日工时填报提醒任务
@@ -159,17 +200,13 @@ def daily_timesheet_aggregation_task():
     每日工时汇总任务
     每天凌晨1点执行，汇总前一天的数据
     """
-    from app.services.timesheet.timesheet_aggregation_service import TimesheetAggregationService
-
     with get_db_session() as db:
         try:
             # 汇总前一天的数据
             yesterday = date.today() - timedelta(days=1)
             year = yesterday.year
             month = yesterday.month
-
-            service = TimesheetAggregationService(db)
-            result = service.aggregate_monthly_timesheet(year, month)
+            result = _aggregate_for_tenants(db, year, month)
 
             logger.info(
                 f"[{datetime.now()}] 每日工时汇总完成（{year}年{month}月）: "
@@ -190,8 +227,6 @@ def weekly_timesheet_aggregation_task():
     每周工时汇总任务
     每周一凌晨2点执行，汇总上一周的数据
     """
-    from app.services.timesheet.timesheet_aggregation_service import TimesheetAggregationService
-
     with get_db_session() as db:
         try:
             # 汇总上一周的数据（上周一到上周日）
@@ -204,13 +239,16 @@ def weekly_timesheet_aggregation_task():
             if last_monday.month == last_sunday.month:
                 year = last_monday.year
                 month = last_monday.month
-                service = TimesheetAggregationService(db)
-                result = service.aggregate_monthly_timesheet(year, month)
+                result = _aggregate_for_tenants(db, year, month)
                 logger.info(f"[{datetime.now()}] 每周工时汇总完成（{year}年{month}月）")
             else:
-                # 跨月情况，分别汇总两个月
+                first = _aggregate_for_tenants(db, last_monday.year, last_monday.month)
+                second = _aggregate_for_tenants(db, last_sunday.year, last_sunday.month)
                 logger.info(f"[{datetime.now()}] 每周工时汇总：跨月情况，分别汇总")
-                result = {"message": "跨月汇总完成"}
+                result = {
+                    "message": "跨月汇总完成",
+                    "months": [first, second],
+                }
 
             return result
         except Exception as e:
@@ -226,8 +264,6 @@ def monthly_timesheet_aggregation_task():
     每月工时汇总任务
     每月1号凌晨3点执行，汇总上一个月的数据
     """
-    from app.services.timesheet.timesheet_aggregation_service import TimesheetAggregationService
-
     with get_db_session() as db:
         try:
             # 计算上个月
@@ -239,9 +275,7 @@ def monthly_timesheet_aggregation_task():
                 year = today.year
                 month = today.month - 1
 
-            # 执行月度汇总
-            service = TimesheetAggregationService(db)
-            result = service.aggregate_monthly_timesheet(year, month)
+            result = _aggregate_for_tenants(db, year, month)
 
             logger.info(
                 f"[{datetime.now()}] 月度工时汇总完成（{year}年{month}月）: "

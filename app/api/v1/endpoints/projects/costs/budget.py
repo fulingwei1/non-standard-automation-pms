@@ -244,14 +244,16 @@ def list_project_cost_entries_legacy(
     for item in query.order_by(
         ProjectCost.cost_date.desc(), ProjectCost.id.desc()
     ).all():
+        masked = safe_cost_fields(item)
+        raw_amount = masked["amount"] if "amount" in masked else item.amount
         items.append(
             {
                 "id": item.id,
                 "cost_category": item.cost_category,
-                "amount": float(item.amount or 0),
-                "description": safe_cost_fields(item).get("description",item.description),
+                "amount": None if raw_amount is None else float(raw_amount or 0),
+                "description": masked.get("description", item.description),
                 "cost_date": item.cost_date.isoformat() if item.cost_date else None,
-                "vendor": safe_cost_fields(item).get("source_no",item.source_no),
+                "vendor": masked.get("source_no", item.source_no),
             }
         )
 

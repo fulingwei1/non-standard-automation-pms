@@ -79,6 +79,8 @@ class AcceptanceOrderCreate(BaseModel):
     template_id: Optional[int] = None
     planned_date: Optional[date] = None
     location: Optional[str] = None
+    customer_representative: Optional[str] = Field(None, max_length=100)
+    our_representative: Optional[str] = Field(None, max_length=100)
 
 
 class AcceptanceOrderUpdate(BaseModel):
@@ -88,6 +90,8 @@ class AcceptanceOrderUpdate(BaseModel):
     location: Optional[str] = None
     conclusion: Optional[str] = None
     conditions: Optional[str] = None
+    customer_representative: Optional[str] = Field(None, max_length=100)
+    our_representative: Optional[str] = Field(None, max_length=100)
 
 
 class AcceptanceOrderStart(BaseModel):
@@ -120,6 +124,8 @@ class AcceptanceOrderResponse(TimestampSchema):
     actual_start_date: Optional[datetime] = None
     actual_end_date: Optional[datetime] = None
     location: Optional[str] = None
+    customer_representative: Optional[str] = None
+    our_representative: Optional[str] = None
     status: str = "DRAFT"
     total_items: int = 0
     passed_items: int = 0
@@ -148,6 +154,7 @@ class AcceptanceOrderListResponse(BaseSchema):
     pass_rate: Decimal = 0
     open_issues: int = 0
     customer_representative: Optional[str] = None
+    our_representative: Optional[str] = None
     is_officially_completed: bool = False
 
 

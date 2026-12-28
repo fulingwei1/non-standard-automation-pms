@@ -191,10 +191,12 @@ def create_quote(db, user, ticket, flow):
     )
     draft = costed_quote.save_draft(db, user, body)
     flow.cost_draft_id = draft["id"]
-    quote = AIQuotationGeneratorService(db).promote_to_sales_quote(
+    quote = AIQuotationGeneratorService(db, tenant_id=flow.tenant_id).promote_to_sales_quote(
         draft["id"], user.id, ticket.opportunity_id
     )
     version = db.get(QuoteVersion, quote.current_version_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail="报价版本不存在")
     version.presale_solution_id = solution.id
     version.lead_time_days = flow.data["estimate"]["lead_days"]
     version.risk_terms = "\n".join(
@@ -472,6 +474,8 @@ def decision(db, user, ticket, flow, cmd):
     db.refresh(record)
     if quote:
         version = db.get(QuoteVersion, flow.quote_version_id)
+        if version is None:
+            raise HTTPException(status_code=404, detail="报价版本不存在")
         version.approval_status = record.status
         if record.status == "APPROVED":
             version.approved_by = user.id

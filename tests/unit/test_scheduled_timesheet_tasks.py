@@ -219,15 +219,34 @@ class TestDailyTimesheetAggregationTask:
             "total_hours": 800.5,
         }
 
-        with patch(
-            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
-            return_value=mock_service,
+        with (
+            patch(
+                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                return_value=[11, 22],
+            ),
+            patch(
+                "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
+                return_value=mock_service,
+            ),
+            patch(
+                "app.core.middleware.tenant_middleware.set_current_tenant_id"
+            ) as set_tid,
+            patch(
+                "app.core.middleware.tenant_middleware.set_current_user_is_superuser"
+            ),
         ):
-            from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_aggregation_task
+            from app.utils.scheduled_tasks.timesheet_tasks import (
+                daily_timesheet_aggregation_task,
+            )
 
             result = daily_timesheet_aggregation_task()
 
-        assert result.get("message") == "汇总完成"
+        assert result["tenant_count"] == 2
+        assert mock_service.aggregate_monthly_timesheet.call_count == 2
+        assert {c.args[0] for c in set_tid.call_args_list if c.args[0] is not None} == {
+            11,
+            22,
+        }
 
     @patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session")
     def test_exception_returns_error(self, mock_db_ctx):
@@ -235,11 +254,23 @@ class TestDailyTimesheetAggregationTask:
         mock_db_ctx.return_value.__enter__.return_value = db
         mock_db_ctx.return_value.__exit__.return_value = False
 
-        with patch(
-            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
-            side_effect=Exception("agg error"),
+        with (
+            patch(
+                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                return_value=[1],
+            ),
+            patch(
+                "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
+                side_effect=Exception("agg error"),
+            ),
+            patch("app.core.middleware.tenant_middleware.set_current_tenant_id"),
+            patch(
+                "app.core.middleware.tenant_middleware.set_current_user_is_superuser"
+            ),
         ):
-            from app.utils.scheduled_tasks.timesheet_tasks import daily_timesheet_aggregation_task
+            from app.utils.scheduled_tasks.timesheet_tasks import (
+                daily_timesheet_aggregation_task,
+            )
 
             result = daily_timesheet_aggregation_task()
 
@@ -261,17 +292,32 @@ class TestMonthlyTimesheetAggregationTask:
         mock_db_ctx.return_value.__exit__.return_value = False
 
         mock_service = MagicMock()
-        mock_service.aggregate_monthly_timesheet.return_value = {"message": "月度汇总完成"}
+        mock_service.aggregate_monthly_timesheet.return_value = {
+            "message": "月度汇总完成"
+        }
 
-        with patch(
-            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
-            return_value=mock_service,
+        with (
+            patch(
+                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                return_value=[7],
+            ),
+            patch(
+                "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
+                return_value=mock_service,
+            ),
+            patch("app.core.middleware.tenant_middleware.set_current_tenant_id"),
+            patch(
+                "app.core.middleware.tenant_middleware.set_current_user_is_superuser"
+            ),
         ):
-            from app.utils.scheduled_tasks.timesheet_tasks import monthly_timesheet_aggregation_task
+            from app.utils.scheduled_tasks.timesheet_tasks import (
+                monthly_timesheet_aggregation_task,
+            )
 
             result = monthly_timesheet_aggregation_task()
 
         assert mock_service.aggregate_monthly_timesheet.called
+        assert result["tenant_count"] == 1
 
     @patch("app.utils.scheduled_tasks.timesheet_tasks.get_db_session")
     def test_exception_returns_error(self, mock_db_ctx):
@@ -279,11 +325,23 @@ class TestMonthlyTimesheetAggregationTask:
         mock_db_ctx.return_value.__enter__.return_value = db
         mock_db_ctx.return_value.__exit__.return_value = False
 
-        with patch(
-            "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
-            side_effect=Exception("month error"),
+        with (
+            patch(
+                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                return_value=[1],
+            ),
+            patch(
+                "app.services.timesheet.timesheet_aggregation_service.TimesheetAggregationService",
+                side_effect=Exception("month error"),
+            ),
+            patch("app.core.middleware.tenant_middleware.set_current_tenant_id"),
+            patch(
+                "app.core.middleware.tenant_middleware.set_current_user_is_superuser"
+            ),
         ):
-            from app.utils.scheduled_tasks.timesheet_tasks import monthly_timesheet_aggregation_task
+            from app.utils.scheduled_tasks.timesheet_tasks import (
+                monthly_timesheet_aggregation_task,
+            )
 
             result = monthly_timesheet_aggregation_task()
 
