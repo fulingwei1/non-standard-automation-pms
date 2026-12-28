@@ -698,6 +698,10 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
+from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
+from app.models.bom_baseline import BomBaseline, BomBaselineItem  # noqa: E402,F401
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -706,6 +710,10 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "DesignReviewGate",
+        "DesignReviewSignoff",
+        "BomBaseline",
+        "BomBaselineItem",
     ]
 )
 

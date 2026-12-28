@@ -166,7 +166,14 @@ export const defaultNavGroups = [
         permissionAny: ["ecn:read", "ecn:type:read", "ecn:statistics:read"],
         permissionLabel: "ECN中心"
       },
-      { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" }
+      { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" },
+      {
+        name: "设计评审门禁/BOM基线",
+        path: "/design-review-bom-baseline",
+        icon: "GitCompare",
+        permission: "bom:read",
+        permissionLabel: "设计评审门禁与BOM基线"
+      }
     ]
   },
   // 7. 研发管理

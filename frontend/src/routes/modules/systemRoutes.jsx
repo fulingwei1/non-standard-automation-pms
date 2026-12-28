@@ -50,6 +50,7 @@ const ECNCenter = lazyLoad(() => import("../../pages/ECNCenter"));
 const TechnicalSpecManagement = lazyLoad(() => import("../../pages/TechnicalSpecManagement"));
 const TechnicalReviewList = lazyLoad(() => import("../../pages/TechnicalReviewList"));
 const TechnicalReviewDetail = lazyLoad(() => import("../../pages/TechnicalReviewDetail"));
+const DesignReviewBomBaseline = lazyLoad(() => import("../../pages/DesignReviewBomBaseline"));
 const SpecMatchCheck = lazyLoad(() => import("../../pages/SpecMatchCheck"));
 const CustomerServiceDashboard = lazyLoad(() => import("../../pages/CustomerServiceDashboard"));
 const ServiceTicketManagement = lazyLoad(() => import("../../pages/ServiceTicketManagement"));
@@ -163,6 +164,14 @@ export function SystemRoutes() {
       <Route
         path="/technical-reviews/:reviewId/edit"
         element={<TechnicalReviewDetail />}
+      />
+      <Route
+        path="/design-review-bom-baseline"
+        element={
+          <ModuleProtectedRoute permission="bom:read" moduleName="设计评审门禁与BOM基线">
+            <DesignReviewBomBaseline />
+          </ModuleProtectedRoute>
+        }
       />
       <Route path="/spec-match-check" element={<SpecMatchCheck />} />
 

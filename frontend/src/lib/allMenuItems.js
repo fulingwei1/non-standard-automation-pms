@@ -247,6 +247,12 @@ export const allMenuGroups = [
         icon: "FileCheck",
       },
       {
+        id: "design-review-bom-baseline",
+        name: "设计评审门禁/BOM基线",
+        path: "/design-review-bom-baseline",
+        icon: "GitCompare",
+      },
+      {
         id: "solutions",
         name: "方案设计",
         path: "/presales/technical-solutions?tab=solutions",
