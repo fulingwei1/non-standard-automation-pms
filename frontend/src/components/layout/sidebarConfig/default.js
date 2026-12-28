@@ -275,6 +275,7 @@ export const defaultNavGroups = [
         permission: "cost:accounting:read",
         permissionLabel: "成本中心"
       },
+      { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
       { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },

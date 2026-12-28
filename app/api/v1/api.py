@@ -1167,6 +1167,10 @@ def create_api_router() -> APIRouter:
 
     from app.api.v1.endpoints.payroll_cost import router as payroll_cost_router
     api_router.include_router(payroll_cost_router)
+    from app.api.v1.endpoints.period_closing import router as period_closing_router
+    api_router.include_router(period_closing_router)
+    # 注册关账硬锁 before_flush 监听
+    from app.services.period_closing import guard as _period_closing_guard  # noqa: F401
     from app.api.v1.endpoints.cost_ledger import router as cost_ledger_router
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
