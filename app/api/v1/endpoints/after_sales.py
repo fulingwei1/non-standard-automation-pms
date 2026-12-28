@@ -21,12 +21,14 @@ from app.api.v1.endpoints.installation_dispatch.utils import generate_order_no
 from app.core import security
 from app.models.installation_dispatch import InstallationDispatchOrder
 from app.models.after_sales import (
+    AfterSalesCostEntry,
     AfterSalesFieldService,
     AfterSalesFeedback,
     AfterSalesKnowledge,
     AfterSalesMaintenance,
     AfterSalesSLA,
     AfterSalesSatisfaction,
+    AfterSalesSpareIssue,
     AfterSalesSparePart,
     AfterSalesWarranty,
 )
@@ -35,12 +37,29 @@ from app.models.service import ServiceTicket
 from app.models.user import User
 from app.models.warehouse import Inventory, Warehouse
 from app.schemas.service import ServiceTicketCreate
+from app.services.after_sales.ticket_workflow import (
+    append_ticket_timeline,
+    map_support_problem_type,
+)
+from app.services.after_sales.warranty_calculator import (
+    compute_warranty_window,
+    evaluate_project_warranty,
+    expire_outdated_warranties,
+    format_date_safe,
+    is_warranty_active,
+)
+from app.services.after_sales.warranty_cost_service import (
+    post_after_sales_cost,
+    record_spare_issue_and_costs,
+    summarize_warranty_costs,
+)
 from app.services.notification.channels.base import (
     NotificationChannel,
     NotificationPriority,
     NotificationRequest,
 )
 from app.services.notification.unified_notification_service import get_notification_service
+from app.utils.permission_helpers import check_project_access_or_raise
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -50,6 +69,8 @@ AFTER_SALES_TABLE_MODELS = (
     AfterSalesMaintenance,
     AfterSalesWarranty,
     AfterSalesSparePart,
+    AfterSalesSpareIssue,
+    AfterSalesCostEntry,
     AfterSalesFieldService,
     AfterSalesSLA,
     AfterSalesSatisfaction,
@@ -58,6 +79,13 @@ AFTER_SALES_TABLE_MODELS = (
 
 AFTER_SALES_SPARE_WAREHOUSE_CODE = "AFTER_SALES_SPARES"
 AFTER_SALES_SPARE_WAREHOUSE_NAME = "售后备件仓"
+
+FIELD_SERVICE_STATUS_TRANSITIONS = {
+    "PLANNED": ["IN_PROGRESS", "CANCELLED"],
+    "IN_PROGRESS": ["COMPLETED", "CANCELLED"],
+    "COMPLETED": [],
+    "CANCELLED": [],
+}
 
 
 def _ensure_after_sales_tables(db: Session) -> None:
@@ -117,68 +145,7 @@ def _spare_part_status(quantity: int, min_stock: int | None = None) -> str:
 
 
 def _evaluate_project_warranty(db: Session, project: Project, planned_date: date) -> dict:
-    warranty = (
-        db.query(AfterSalesWarranty)
-        .filter(
-            AfterSalesWarranty.project_id == project.id,
-            AfterSalesWarranty.status == "ACTIVE",
-            AfterSalesWarranty.warranty_start <= planned_date,
-            AfterSalesWarranty.warranty_end >= planned_date,
-        )
-        .first()
-    )
-    if warranty:
-        return {
-            "is_warranty": True,
-            "warranty_source": "after_sales_warranty",
-            "warranty_id": warranty.id,
-        }
-
-    project_warranties = (
-        db.query(ProjectWarranty)
-        .filter(ProjectWarranty.project_id == project.id)
-        .all()
-    )
-    for project_warranty in project_warranties:
-        if project_warranty.warranty_status not in {"ACTIVE", "EXTENDED"}:
-            continue
-        if not project_warranty.warranty_start_date or not project_warranty.warranty_end_date:
-            continue
-        if not (
-            project_warranty.warranty_start_date
-            <= planned_date
-            <= project_warranty.warranty_end_date
-        ):
-            continue
-        return {
-            "is_warranty": True,
-            "warranty_source": "project_warranty",
-            "warranty_id": project_warranty.id,
-        }
-
-    if (
-        project.warranty_start_date
-        and project.warranty_end_date
-        and project.warranty_start_date <= planned_date <= project.warranty_end_date
-    ):
-        return {
-            "is_warranty": True,
-            "warranty_source": "project_core",
-            "warranty_id": None,
-        }
-
-    return {
-        "is_warranty": False,
-        "warranty_source": (
-            "project_warranty"
-            if project_warranties
-            else
-            "project_core"
-            if project.warranty_start_date or project.warranty_end_date
-            else None
-        ),
-        "warranty_id": project_warranties[0].id if project_warranties else None,
-    }
+    return evaluate_project_warranty(db, project, planned_date)
 
 
 def _charge_status(charge_required: bool, total_cost: Decimal) -> str:
@@ -193,11 +160,7 @@ def _is_warranty_active(
     status_value: Optional[str],
     as_of: date,
 ) -> bool:
-    if status_value not in {"ACTIVE", "EXTENDED"}:
-        return False
-    if not start_date or not end_date:
-        return False
-    return start_date <= as_of <= end_date
+    return is_warranty_active(start_date, end_date, status_value, as_of)
 
 
 def _project_under_warranty(db: Session, project_id: int, planned_date: date) -> bool:
@@ -205,6 +168,26 @@ def _project_under_warranty(db: Session, project_id: int, planned_date: date) ->
     if not project:
         return False
     return bool(_evaluate_project_warranty(db, project, planned_date)["is_warranty"])
+
+
+def _ensure_project_access(db: Session, current_user: User, project_id: int) -> Project:
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail=f"项目不存在 (ID: {project_id})")
+    check_project_access_or_raise(
+        db, current_user, project_id, "您没有权限访问该项目的售后数据"
+    )
+    return project
+
+
+def _tenant_id_of(user: User) -> Optional[int]:
+    return getattr(user, "tenant_id", None)
+
+
+def _spare_warehouse_code(tenant_id: Optional[int]) -> str:
+    if tenant_id is None:
+        return AFTER_SALES_SPARE_WAREHOUSE_CODE
+    return f"{AFTER_SALES_SPARE_WAREHOUSE_CODE}-T{tenant_id}"
 
 
 def _dispatch_task_type(service_type: str) -> str:
@@ -250,17 +233,20 @@ def _create_dispatch_order_for_field_service(
     return dispatch
 
 
-def _get_or_create_spare_warehouse(db: Session) -> Warehouse:
-    warehouse = (
-        db.query(Warehouse)
-        .filter(Warehouse.warehouse_code == AFTER_SALES_SPARE_WAREHOUSE_CODE)
-        .first()
-    )
+def _get_or_create_spare_warehouse(
+    db: Session, tenant_id: Optional[int] = None
+) -> Warehouse:
+    warehouse_code = _spare_warehouse_code(tenant_id)
+    query = db.query(Warehouse).filter(Warehouse.warehouse_code == warehouse_code)
+    if tenant_id is not None:
+        query = query.filter(Warehouse.tenant_id == tenant_id)
+    warehouse = query.first()
     if warehouse:
         return warehouse
 
     warehouse = Warehouse(
-        warehouse_code=AFTER_SALES_SPARE_WAREHOUSE_CODE,
+        tenant_id=tenant_id,
+        warehouse_code=warehouse_code,
         warehouse_name=AFTER_SALES_SPARE_WAREHOUSE_NAME,
         warehouse_type="AFTER_SALES",
         is_active=True,
@@ -279,8 +265,10 @@ def _get_spare_part_inventory(
     part: AfterSalesSparePart,
     *,
     create: bool,
+    tenant_id: Optional[int] = None,
 ) -> Inventory | None:
-    warehouse = _get_or_create_spare_warehouse(db)
+    resolved_tenant = tenant_id if tenant_id is not None else getattr(part, "tenant_id", None)
+    warehouse = _get_or_create_spare_warehouse(db, resolved_tenant)
     batch_no = _spare_part_batch_no(part.project_id)
     inventory = (
         db.query(Inventory)
@@ -295,6 +283,7 @@ def _get_spare_part_inventory(
         return inventory
 
     inventory = Inventory(
+        tenant_id=resolved_tenant,
         warehouse_id=warehouse.id,
         material_code=part.part_no,
         material_name=part.part_name,
@@ -311,8 +300,12 @@ def _get_spare_part_inventory(
     return inventory
 
 
-def _sync_spare_part_inventory(db: Session, part: AfterSalesSparePart) -> Inventory:
-    inventory = _get_spare_part_inventory(db, part, create=True)
+def _sync_spare_part_inventory(
+    db: Session, part: AfterSalesSparePart, tenant_id: Optional[int] = None
+) -> Inventory:
+    inventory = _get_spare_part_inventory(
+        db, part, create=True, tenant_id=tenant_id or getattr(part, "tenant_id", None)
+    )
     quantity = _to_decimal(part.quantity)
     inventory.material_name = part.part_name
     inventory.specification = part.part_spec
@@ -378,9 +371,9 @@ def _send_after_sales_notification(
             source_type=source_type,
             source_id=source_id,
             link_url=(
-                f"/after-sales/projects/{project_id}"
+                f"/projects/{project_id}/after-sales"
                 if project_id is not None
-                else "/after-sales/knowledge"
+                else "/service/knowledge-base"
             ),
             extra_data={"project_id": project_id, "event": event},
             force_send=True,
@@ -659,16 +652,14 @@ def create_support_ticket(
     project_id: int,
     subject: str = Query(..., description="主题"),
     description: str = Query(..., description="问题描述"),
-    category: str = Query("TECHNICAL", description="分类"),
+    category: str = Query("MECHANICAL", description="故障分类：MECHANICAL/ELECTRICAL/VISION/SOFTWARE/CUSTOMER_MISUSE/OTHER"),
     priority: str = Query("MEDIUM", description="优先级"),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("aftersales:manage")),
 ):
     """创建技术支持工单"""
     _ensure_after_sales_tables(db)
-    project = db.query(Project).filter(Project.id == project_id).first()
-    if not project:
-        raise HTTPException(status_code=404, detail=f"项目不存在 (ID: {project_id})")
+    project = _ensure_project_access(db, current_user, project_id)
     if not project.customer_id:
         raise HTTPException(status_code=400, detail="项目缺少客户，无法创建统一服务工单")
 
@@ -681,7 +672,7 @@ def create_support_ticket(
         ticket_in=ServiceTicketCreate(
             project_id=project_id,
             customer_id=project.customer_id,
-            problem_type=category,
+            problem_type=map_support_problem_type(category),
             problem_desc=description or subject,
             urgency=priority,
             reported_by=str(current_user.id or current_user.username),
@@ -716,7 +707,11 @@ def create_support_ticket(
 def get_warranty(project_id: int, as_of: Optional[date] = Query(None), db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
     """获取项目质保信息"""
     _ensure_after_sales_tables(db)
+    project = _ensure_project_access(db, current_user, project_id)
     as_of_date = _query_default(as_of) or date.today()
+    expire_outdated_warranties(db, project_id, as_of_date)
+    db.commit()
+
     warranties = db.query(AfterSalesWarranty).filter(AfterSalesWarranty.project_id == project_id).all()
     response = []
     for w in warranties:
@@ -732,8 +727,9 @@ def get_warranty(project_id: int, as_of: Optional[date] = Query(None), db: Sessi
                 "source": "after_sales_warranty",
                 "warranty_no": w.warranty_no,
                 "warranty_type": w.warranty_type,
-                "warranty_start": str(w.warranty_start),
-                "warranty_end": str(w.warranty_end),
+                "warranty_start": format_date_safe(w.warranty_start),
+                "warranty_end": format_date_safe(w.warranty_end),
+                "warranty_months": w.warranty_months,
                 "status": w.status,
                 "scope": w.scope,
                 "is_under_warranty": is_under_warranty,
@@ -759,8 +755,9 @@ def get_warranty(project_id: int, as_of: Optional[date] = Query(None), db: Sessi
                 "source": "project_warranty",
                 "warranty_no": None,
                 "warranty_type": None,
-                "warranty_start": str(w.warranty_start_date),
-                "warranty_end": str(w.warranty_end_date),
+                "warranty_start": format_date_safe(w.warranty_start_date),
+                "warranty_end": format_date_safe(w.warranty_end_date),
+                "warranty_months": w.warranty_period_months,
                 "status": w.warranty_status,
                 "scope": w.warranty_notes,
                 "is_under_warranty": is_under_warranty,
@@ -769,22 +766,20 @@ def get_warranty(project_id: int, as_of: Optional[date] = Query(None), db: Sessi
         )
 
     if not response:
-        project = db.query(Project).filter(Project.id == project_id).first()
-        if project and (project.warranty_start_date or project.warranty_end_date):
-            is_under_warranty = _is_warranty_active(
-                project.warranty_start_date,
-                project.warranty_end_date,
-                "ACTIVE",
-                as_of_date,
-            )
+        evaluation = _evaluate_project_warranty(db, project, as_of_date)
+        window_start = evaluation.get("warranty_start") or project.warranty_start_date
+        window_end = evaluation.get("warranty_end") or project.warranty_end_date
+        if window_start or window_end or evaluation.get("warranty_source"):
+            is_under_warranty = bool(evaluation.get("is_warranty"))
             response.append(
                 {
-                    "id": None,
-                    "source": "project_core",
+                    "id": evaluation.get("warranty_id"),
+                    "source": evaluation.get("warranty_source") or "project_core",
                     "warranty_no": None,
                     "warranty_type": None,
-                    "warranty_start": str(project.warranty_start_date),
-                    "warranty_end": str(project.warranty_end_date),
+                    "warranty_start": format_date_safe(window_start),
+                    "warranty_end": format_date_safe(window_end),
+                    "warranty_months": project.warranty_period_months,
                     "status": "ACTIVE" if is_under_warranty else "EXPIRED",
                     "scope": None,
                     "is_under_warranty": is_under_warranty,
@@ -794,15 +789,81 @@ def get_warranty(project_id: int, as_of: Optional[date] = Query(None), db: Sessi
     return response
 
 @router.post("/projects/{project_id}/warranty", status_code=status.HTTP_201_CREATED)
-def create_warranty(project_id: int, warranty_type: str = Query("STANDARD"), warranty_months: int = Query(12), scope: str = Query(""), db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
-    """创建质保记录"""
+def create_warranty(
+    project_id: int,
+    warranty_type: str = Query("STANDARD"),
+    warranty_months: int = Query(12),
+    scope: str = Query(""),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+):
+    """创建质保记录（基于验收日 + 合同质保月数，避免重复 ACTIVE）。"""
     _ensure_after_sales_tables(db)
-    from app.models.after_sales import AfterSalesWarranty
-    from dateutil.relativedelta import relativedelta
-    start = date.today()
-    end = start + relativedelta(months=warranty_months)
-    w = AfterSalesWarranty(project_id=project_id, warranty_no=f"WRT-{project_id}-{start.strftime('%Y%m%d')}", warranty_type=warranty_type, warranty_start=start, warranty_end=end, warranty_months=warranty_months, scope=scope, status="ACTIVE")
+    project = _ensure_project_access(db, current_user, project_id)
+    months = int(_query_default(warranty_months) or project.warranty_period_months or 12)
+    window = compute_warranty_window(db, project, warranty_months=months)
+    start = window["warranty_start"]
+    end = window["warranty_end"]
+
+    expire_outdated_warranties(db, project_id, date.today())
+    existing_active = (
+        db.query(AfterSalesWarranty)
+        .filter(
+            AfterSalesWarranty.project_id == project_id,
+            AfterSalesWarranty.status == "ACTIVE",
+        )
+        .first()
+    )
+    if existing_active:
+        existing_active.warranty_type = warranty_type or existing_active.warranty_type
+        existing_active.warranty_months = months
+        existing_active.warranty_start = start
+        existing_active.warranty_end = end
+        if scope:
+            existing_active.scope = scope
+        existing_active.customer_id = project.customer_id
+        if existing_active.tenant_id is None:
+            existing_active.tenant_id = _tenant_id_of(current_user)
+        db.add(existing_active)
+        db.commit()
+        db.refresh(existing_active)
+        return {
+            "id": existing_active.id,
+            "warranty_no": existing_active.warranty_no,
+            "warranty_start": format_date_safe(existing_active.warranty_start),
+            "warranty_end": format_date_safe(existing_active.warranty_end),
+            "reused_existing": True,
+        }
+
+    warranty_no_base = f"WRT-{project_id}-{start.strftime('%Y%m%d')}"
+    collision = (
+        db.query(AfterSalesWarranty)
+        .filter(AfterSalesWarranty.warranty_no.like(f"{warranty_no_base}%"))
+        .count()
+    )
+    warranty_no = (
+        warranty_no_base if collision == 0 else f"{warranty_no_base}-{collision + 1}"
+    )
+    w = AfterSalesWarranty(
+        tenant_id=_tenant_id_of(current_user),
+        project_id=project_id,
+        customer_id=project.customer_id,
+        warranty_no=warranty_no,
+        warranty_type=warranty_type,
+        warranty_start=start,
+        warranty_end=end,
+        warranty_months=months,
+        scope=scope,
+        status="ACTIVE",
+    )
     db.add(w)
+    if not project.warranty_period_months:
+        project.warranty_period_months = months
+    if not project.warranty_start_date:
+        project.warranty_start_date = start
+    if not project.warranty_end_date:
+        project.warranty_end_date = end
+    db.add(project)
     db.commit()
     db.refresh(w)
     _send_after_sales_notification(
@@ -815,7 +876,13 @@ def create_warranty(project_id: int, warranty_type: str = Query("STANDARD"), war
         source_type="after_sales_warranty",
         source_id=w.id,
     )
-    return {"id": w.id, "warranty_no": w.warranty_no}
+    return {
+        "id": w.id,
+        "warranty_no": w.warranty_no,
+        "warranty_start": format_date_safe(w.warranty_start),
+        "warranty_end": format_date_safe(w.warranty_end),
+        "reused_existing": False,
+    }
 
 
 # ==================== 备件管理 ====================
@@ -824,10 +891,13 @@ def create_warranty(project_id: int, warranty_type: str = Query("STANDARD"), war
 def get_spare_parts(project_id: int, db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
     """获取项目备件列表"""
     _ensure_after_sales_tables(db)
+    _ensure_project_access(db, current_user, project_id)
     parts = db.query(AfterSalesSparePart).filter(AfterSalesSparePart.project_id == project_id).all()
     response = []
     for part in parts:
-        inventory = _get_spare_part_inventory(db, part, create=False)
+        inventory = _get_spare_part_inventory(
+            db, part, create=False, tenant_id=_tenant_id_of(current_user)
+        )
         response.append(
             {
                 "id": part.id,
@@ -850,9 +920,12 @@ def get_spare_parts(project_id: int, db: Session = Depends(deps.get_db), current
 def create_spare_part(project_id: int, part_name: str = Query(...), part_spec: str = Query(""), quantity: int = Query(0), supplier: str = Query(""), part_no: str = Query(""), min_stock: int = Query(1), unit_price: Decimal = Query(Decimal("0")), db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
     """添加备件"""
     _ensure_after_sales_tables(db)
+    _ensure_project_access(db, current_user, project_id)
+    tenant_id = _tenant_id_of(current_user)
     normalized_part_no = _query_default(part_no) or f"SP-{project_id}-{datetime.now().strftime('%H%M%S')}"
     min_stock_value = int(_query_default(min_stock) or 1)
     p = AfterSalesSparePart(
+        tenant_id=tenant_id,
         project_id=project_id,
         part_no=normalized_part_no,
         part_name=part_name,
@@ -865,7 +938,7 @@ def create_spare_part(project_id: int, part_name: str = Query(...), part_spec: s
     )
     db.add(p)
     db.flush()
-    inventory = _sync_spare_part_inventory(db, p)
+    inventory = _sync_spare_part_inventory(db, p, tenant_id=tenant_id)
     db.commit()
     db.refresh(p)
     _send_after_sales_notification(
@@ -892,11 +965,13 @@ def issue_spare_part(
     part_id: int,
     quantity: int = Query(..., gt=0),
     field_service_id: Optional[int] = Query(None),
+    ticket_id: Optional[int] = Query(None),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.get_current_active_user),
 ):
-    """领用备件并同步扣减售后备件台账和库存。"""
+    """领用备件：扣减库存，写入独立领用台账，并归集质保/过保成本。"""
     _ensure_after_sales_tables(db)
+    project = _ensure_project_access(db, current_user, project_id)
     part = (
         db.query(AfterSalesSparePart)
         .filter(AfterSalesSparePart.id == part_id, AfterSalesSparePart.project_id == project_id)
@@ -907,7 +982,9 @@ def issue_spare_part(
     if (part.quantity or 0) < quantity:
         raise HTTPException(status_code=400, detail="备件库存不足")
 
-    inventory = _get_spare_part_inventory(db, part, create=False)
+    inventory = _get_spare_part_inventory(
+        db, part, create=False, tenant_id=_tenant_id_of(current_user)
+    )
     issue_quantity = _to_decimal(quantity)
     if not inventory or _to_decimal(inventory.available_quantity) < issue_quantity:
         raise HTTPException(status_code=400, detail="库存台账可用数量不足")
@@ -919,6 +996,7 @@ def issue_spare_part(
     inventory.last_outbound_date = datetime.now()
 
     field_service = None
+    is_warranty = True
     if field_service_id is not None:
         field_service = (
             db.query(AfterSalesFieldService)
@@ -930,6 +1008,7 @@ def issue_spare_part(
         )
         if not field_service:
             raise HTTPException(status_code=404, detail="现场服务记录不存在")
+        is_warranty = bool(field_service.is_warranty)
         field_service.parts_cost = _to_decimal(field_service.parts_cost) + (
             _to_decimal(part.unit_price) * issue_quantity
         )
@@ -938,7 +1017,30 @@ def issue_spare_part(
             + _to_decimal(field_service.parts_cost)
             + _to_decimal(field_service.service_fee)
         )
+        field_service.charge_status = _charge_status(
+            bool(field_service.charge_required),
+            _to_decimal(field_service.total_cost),
+        )
         db.add(field_service)
+    else:
+        as_of = date.today()
+        is_warranty = bool(
+            _evaluate_project_warranty(db, project, as_of).get("is_warranty")
+        )
+
+    ledger = record_spare_issue_and_costs(
+        db,
+        project_id=project_id,
+        part=part,
+        quantity=quantity,
+        unit_price=_to_decimal(part.unit_price),
+        is_warranty=is_warranty,
+        field_service_id=field_service.id if field_service else None,
+        ticket_id=_query_default(ticket_id)
+        or (field_service.ticket_id if field_service else None),
+        tenant_id=_tenant_id_of(current_user),
+        issued_by=current_user.id,
+    )
 
     db.add(part)
     db.add(inventory)
@@ -963,6 +1065,11 @@ def issue_spare_part(
         "field_service_parts_cost": (
             float(field_service.parts_cost or 0) if field_service is not None else None
         ),
+        "is_warranty": is_warranty,
+        "cost_bucket": ledger["issue"].cost_bucket,
+        "issue_id": ledger["issue"].id,
+        "cost_entry_id": ledger["cost_entry"].id,
+        "issued_amount": float(ledger["total_amount"]),
     }
 
 
@@ -972,16 +1079,31 @@ def issue_spare_part(
 def get_field_services(project_id: int, db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
     """获取项目现场服务记录"""
     _ensure_after_sales_tables(db)
+    _ensure_project_access(db, current_user, project_id)
     services = db.query(AfterSalesFieldService).filter(AfterSalesFieldService.project_id == project_id).all()
-    return [{"id": s.id, "service_no": s.service_no, "service_type": s.service_type, "service_content": s.service_content, "planned_date": str(s.planned_date), "engineer_name": s.engineer_name, "status": s.status, "is_warranty": s.is_warranty, "warranty_source": s.warranty_source, "charge_required": s.charge_required, "charge_reason": s.charge_reason, "charge_status": s.charge_status, "service_fee": float(s.service_fee or 0), "travel_cost": float(s.travel_cost or 0), "parts_cost": float(s.parts_cost or 0), "total_cost": float(s.total_cost or 0), "dispatch_order_id": s.dispatch_order_id} for s in services]
+    return [{"id": s.id, "service_no": s.service_no, "service_type": s.service_type, "service_content": s.service_content, "planned_date": str(s.planned_date) if s.planned_date else None, "engineer_name": s.engineer_name, "status": s.status, "is_warranty": s.is_warranty, "warranty_source": s.warranty_source, "charge_required": s.charge_required, "charge_reason": s.charge_reason, "charge_status": s.charge_status, "service_fee": float(s.service_fee or 0), "travel_cost": float(s.travel_cost or 0), "parts_cost": float(s.parts_cost or 0), "total_cost": float(s.total_cost or 0), "dispatch_order_id": s.dispatch_order_id, "ticket_id": s.ticket_id} for s in services]
 
 @router.post("/projects/{project_id}/field-services", status_code=status.HTTP_201_CREATED)
-def create_field_service(project_id: int, service_type: str = Query(...), service_content: str = Query(...), planned_date: date = Query(...), engineer_name: str = Query(""), engineer_id: Optional[int] = Query(None), is_warranty: Optional[bool] = Query(None), priority: str = Query("NORMAL"), service_fee: Decimal = Query(Decimal("0")), travel_cost: Decimal = Query(Decimal("0")), parts_cost: Decimal = Query(Decimal("0")), db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
-    """创建现场服务记录"""
+def create_field_service(
+    project_id: int,
+    service_type: str = Query(...),
+    service_content: str = Query(...),
+    planned_date: date = Query(...),
+    engineer_name: str = Query(""),
+    engineer_id: Optional[int] = Query(None),
+    ticket_id: Optional[int] = Query(None),
+    force_warranty_override: bool = Query(False, description="仅管理员可强制覆盖系统质保判定"),
+    is_warranty: Optional[bool] = Query(None),
+    priority: str = Query("NORMAL"),
+    service_fee: Decimal = Query(Decimal("0")),
+    travel_cost: Decimal = Query(Decimal("0")),
+    parts_cost: Decimal = Query(Decimal("0")),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+):
+    """创建现场服务记录（质保判定以系统计算为准，默认忽略客户端覆盖）。"""
     _ensure_after_sales_tables(db)
-    project = db.query(Project).filter(Project.id == project_id).first()
-    if not project:
-        raise HTTPException(status_code=404, detail=f"项目不存在 (ID: {project_id})")
+    project = _ensure_project_access(db, current_user, project_id)
 
     engineer_id_value = _query_default(engineer_id)
     engineer_name_value = _query_default(engineer_name) or ""
@@ -991,22 +1113,43 @@ def create_field_service(project_id: int, service_type: str = Query(...), servic
             raise HTTPException(status_code=404, detail="服务工程师不存在")
         engineer_name_value = engineer.real_name or engineer.username
 
-    warranty_value = _query_default(is_warranty)
     warranty_evaluation = _evaluate_project_warranty(db, project, planned_date)
-    warranty_flag = (
-        bool(warranty_value)
-        if warranty_value is not None
-        else bool(warranty_evaluation["is_warranty"])
-    )
+    warranty_flag = bool(warranty_evaluation["is_warranty"])
+    warranty_source = warranty_evaluation["warranty_source"]
+    # 默认禁止客户端覆盖质保判定；仅显式 force + 超管才允许
+    if (
+        bool(_query_default(force_warranty_override))
+        and _query_default(is_warranty) is not None
+        and bool(getattr(current_user, "is_superuser", False))
+    ):
+        warranty_flag = bool(_query_default(is_warranty))
+        warranty_source = "manual_override"
+
+    ticket_id_value = _query_default(ticket_id)
+    if ticket_id_value is not None:
+        ticket = (
+            db.query(ServiceTicket)
+            .filter(ServiceTicket.id == ticket_id_value, ServiceTicket.project_id == project_id)
+            .first()
+        )
+        if not ticket:
+            raise HTTPException(status_code=404, detail="关联服务工单不存在")
+
     service_fee_value = _to_decimal(service_fee)
     travel_cost_value = _to_decimal(travel_cost)
     parts_cost_value = _to_decimal(parts_cost)
+    # 质保内不向客户收取服务费；内部成本仍记台账
+    if warranty_flag:
+        service_fee_value = Decimal("0")
     total_cost = service_fee_value + travel_cost_value + parts_cost_value
     charge_required = not warranty_flag
+    service_no_base = f"FS-{project_id}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
     s = AfterSalesFieldService(
+        tenant_id=_tenant_id_of(current_user),
         project_id=project_id,
         customer_id=project.customer_id,
-        service_no=f"FS-{project_id}-{datetime.now().strftime('%Y%m%d%H%M')}",
+        ticket_id=ticket_id_value,
+        service_no=service_no_base,
         service_type=service_type,
         service_content=service_content,
         planned_date=planned_date,
@@ -1014,7 +1157,7 @@ def create_field_service(project_id: int, service_type: str = Query(...), servic
         engineer_name=engineer_name_value,
         status="PLANNED",
         is_warranty=warranty_flag,
-        warranty_source=warranty_evaluation["warranty_source"],
+        warranty_source=warranty_source,
         service_fee=service_fee_value,
         travel_cost=travel_cost_value,
         parts_cost=parts_cost_value,
@@ -1032,6 +1175,60 @@ def create_field_service(project_id: int, service_type: str = Query(...), servic
         current_user=current_user,
         priority=_query_default(priority) or "NORMAL",
     )
+
+    # 独立归集差旅/人工（服务费）到售后质保成本，不进生产成本
+    if travel_cost_value > 0:
+        post_after_sales_cost(
+            db,
+            project_id=project_id,
+            amount=travel_cost_value,
+            cost_category="WARRANTY_TRAVEL" if warranty_flag else "BILLABLE_TRAVEL",
+            is_warranty=warranty_flag,
+            source_type="after_sales_field_service_travel",
+            source_id=s.id,
+            source_no=s.service_no,
+            description=f"售后差旅费用 {s.service_no}",
+            cost_date=planned_date,
+            tenant_id=_tenant_id_of(current_user),
+            field_service_id=s.id,
+            ticket_id=ticket_id_value,
+            created_by=current_user.id,
+        )
+    if parts_cost_value > 0:
+        post_after_sales_cost(
+            db,
+            project_id=project_id,
+            amount=parts_cost_value,
+            cost_category="WARRANTY_PARTS" if warranty_flag else "BILLABLE_PARTS",
+            is_warranty=warranty_flag,
+            source_type="after_sales_field_service_parts",
+            source_id=s.id,
+            source_no=s.service_no,
+            description=f"售后服务备件成本 {s.service_no}",
+            cost_date=planned_date,
+            tenant_id=_tenant_id_of(current_user),
+            field_service_id=s.id,
+            ticket_id=ticket_id_value,
+            created_by=current_user.id,
+        )
+    if service_fee_value > 0:
+        post_after_sales_cost(
+            db,
+            project_id=project_id,
+            amount=service_fee_value,
+            cost_category="BILLABLE_SERVICE",
+            is_warranty=False,
+            source_type="after_sales_field_service_fee",
+            source_id=s.id,
+            source_no=s.service_no,
+            description=f"过保服务费 {s.service_no}",
+            cost_date=planned_date,
+            tenant_id=_tenant_id_of(current_user),
+            field_service_id=s.id,
+            ticket_id=ticket_id_value,
+            created_by=current_user.id,
+        )
+
     db.commit()
     db.refresh(s)
     _send_after_sales_notification(
@@ -1053,6 +1250,7 @@ def create_field_service(project_id: int, service_type: str = Query(...), servic
         "charge_required": s.charge_required,
         "charge_status": s.charge_status,
         "total_cost": float(s.total_cost or 0),
+        "ticket_id": s.ticket_id,
     }
 
 
@@ -1077,9 +1275,22 @@ def update_field_service_status(
     if not service:
         raise HTTPException(status_code=404, detail="现场服务记录不存在")
 
+    _ensure_project_access(db, current_user, project_id)
     next_status = _query_default(service_status)
-    if next_status not in {"PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"}:
+    if next_status not in FIELD_SERVICE_STATUS_TRANSITIONS:
         raise HTTPException(status_code=400, detail="现场服务状态无效")
+
+    current_fs_status = service.status or "PLANNED"
+    if next_status != current_fs_status:
+        allowed = FIELD_SERVICE_STATUS_TRANSITIONS.get(current_fs_status, [])
+        if next_status not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"不允许的现场服务状态转换: {current_fs_status} → {next_status}。"
+                    f"允许的转换: {', '.join(allowed) if allowed else '无'}"
+                ),
+            )
 
     dispatch = (
         db.query(InstallationDispatchOrder)
@@ -1105,29 +1316,31 @@ def update_field_service_status(
     report_content_value = _query_default(report_content) or ""
 
     if next_status == "IN_PROGRESS":
-        dispatch.status = "IN_PROGRESS"
-        dispatch.start_time = dispatch.start_time or datetime.now()
-        dispatch.progress = max(dispatch.progress or 0, 10)
+        # 仅在派工单处于可前进状态时同步，避免非法回退
+        if dispatch.status in {"PENDING", "ASSIGNED", "IN_PROGRESS"}:
+            if dispatch.status in {"PENDING", "ASSIGNED"}:
+                dispatch.status = "IN_PROGRESS"
+            dispatch.start_time = dispatch.start_time or datetime.now()
+            dispatch.progress = max(dispatch.progress or 0, 10)
     elif next_status == "COMPLETED":
         service.actual_date = actual_date_value or date.today()
         if service_hours_value is not None:
             service.service_hours = service_hours_value
         if report_content_value:
             service.report_content = report_content_value
-        dispatch.status = "COMPLETED"
-        dispatch.end_time = dispatch.end_time or datetime.now()
-        dispatch.progress = 100
-        dispatch.actual_hours = (
-            _to_decimal(service_hours_value)
-            if service_hours_value is not None
-            else _to_decimal(service.service_hours)
-        )
-        dispatch.execution_notes = report_content_value or dispatch.execution_notes
+        if dispatch.status != "CANCELLED":
+            dispatch.status = "COMPLETED"
+            dispatch.end_time = dispatch.end_time or datetime.now()
+            dispatch.progress = 100
+            dispatch.actual_hours = (
+                _to_decimal(service_hours_value)
+                if service_hours_value is not None
+                else _to_decimal(service.service_hours)
+            )
+            dispatch.execution_notes = report_content_value or dispatch.execution_notes
     elif next_status == "CANCELLED":
-        dispatch.status = "CANCELLED"
-    elif next_status == "PLANNED":
-        dispatch.status = "ASSIGNED" if dispatch.assigned_to_id else "PENDING"
-        dispatch.progress = 0
+        if dispatch.status not in {"COMPLETED"}:
+            dispatch.status = "CANCELLED"
 
     db.add(service)
     db.add(dispatch)
@@ -1257,8 +1470,9 @@ def create_knowledge(title: str = Query(...), category: str = Query("FAQ"), cont
 
 @router.post("/projects/{project_id}/support-tickets/{ticket_id}/escalate")
 def escalate_ticket(project_id: int, ticket_id: int, reason: str = Query(...), db: Session = Depends(deps.get_db), current_user: User = Depends(security.get_current_active_user)):
-    """工单升级"""
+    """工单升级：仅提升优先级并写审计时间线，不绕过状态机。"""
     _ensure_after_sales_tables(db)
+    _ensure_project_access(db, current_user, project_id)
     service_ticket = (
         db.query(ServiceTicket)
         .filter(ServiceTicket.id == ticket_id, ServiceTicket.project_id == project_id)
@@ -1266,18 +1480,24 @@ def escalate_ticket(project_id: int, ticket_id: int, reason: str = Query(...), d
     )
     if not service_ticket:
         raise HTTPException(status_code=404, detail="工单不存在")
-    # 升级优先级
+    # 升级优先级（不改变工单状态，避免 PENDING→IN_PROGRESS 非法跳过派工）
     priority_order = ["LOW", "MEDIUM", "HIGH", "URGENT"]
-    current_priority = service_ticket.urgency
+    current_priority = service_ticket.urgency or "LOW"
     current_idx = priority_order.index(current_priority) if current_priority in priority_order else 0
     new_priority = current_priority
     if current_idx < len(priority_order) - 1:
         new_priority = priority_order[current_idx + 1]
     service_ticket.urgency = new_priority
-    if service_ticket.status == "PENDING":
-        service_ticket.status = "IN_PROGRESS"
+    append_ticket_timeline(
+        service_ticket,
+        event_type="ESCALATED",
+        user_name=current_user.real_name or current_user.username,
+        description=f"优先级升级 {current_priority} → {new_priority}：{reason}",
+        extra={"from_priority": current_priority, "to_priority": new_priority},
+    )
     ticket_no = service_ticket.ticket_no
     source_id = service_ticket.id
+    previous_status = service_ticket.status
     db.commit()
     db.refresh(service_ticket)
     _send_after_sales_notification(
@@ -1291,4 +1511,21 @@ def escalate_ticket(project_id: int, ticket_id: int, reason: str = Query(...), d
         source_id=source_id,
         priority=NotificationPriority.HIGH,
     )
-    return {"id": source_id, "new_priority": new_priority, "message": f"工单已升级为 {new_priority}，原因：{reason}"}
+    return {
+        "id": source_id,
+        "new_priority": new_priority,
+        "status": previous_status,
+        "message": f"工单已升级为 {new_priority}，原因：{reason}",
+    }
+
+
+@router.get("/projects/{project_id}/warranty-costs")
+def get_warranty_costs(
+    project_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+):
+    """获取项目售后质保成本汇总（IPO 质保费用核查）。"""
+    _ensure_after_sales_tables(db)
+    _ensure_project_access(db, current_user, project_id)
+    return summarize_warranty_costs(db, project_id)

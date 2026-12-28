@@ -1,0 +1,47 @@
+-- 售后质保成本台账 / 备件领用台账（MySQL）
+CREATE TABLE IF NOT EXISTS after_sales_spare_issues (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL,
+    project_id INT NOT NULL,
+    spare_part_id INT NOT NULL,
+    field_service_id INT NULL,
+    ticket_id INT NULL,
+    part_no VARCHAR(50) NULL,
+    part_name VARCHAR(200) NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    unit_price DECIMAL(14, 2) DEFAULT 0,
+    total_amount DECIMAL(14, 2) DEFAULT 0,
+    is_warranty TINYINT(1) DEFAULT 1,
+    cost_bucket VARCHAR(30) DEFAULT 'WARRANTY_PARTS',
+    issued_by INT NULL,
+    issued_at DATETIME NULL,
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL,
+    INDEX idx_assi_project (project_id),
+    INDEX idx_assi_part (spare_part_id),
+    INDEX idx_assi_warranty (is_warranty)
+) COMMENT='售后备件领用台账';
+
+CREATE TABLE IF NOT EXISTS after_sales_cost_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL,
+    project_id INT NOT NULL,
+    field_service_id INT NULL,
+    ticket_id INT NULL,
+    cost_type VARCHAR(30) NOT NULL COMMENT 'WARRANTY / AFTER_SALES_BILLABLE',
+    cost_category VARCHAR(50) NOT NULL,
+    amount DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    is_warranty TINYINT(1) DEFAULT 1,
+    source_type VARCHAR(50) NULL,
+    source_id INT NULL,
+    source_no VARCHAR(100) NULL,
+    cost_date DATE NULL,
+    description TEXT NULL,
+    created_by INT NULL,
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL,
+    INDEX idx_asce_project (project_id),
+    INDEX idx_asce_type (cost_type),
+    INDEX idx_asce_category (cost_category),
+    INDEX idx_asce_source (source_type, source_id)
+) COMMENT='售后质保成本台账';
