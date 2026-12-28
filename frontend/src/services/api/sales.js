@@ -254,7 +254,8 @@ export const invoiceApi = {
 export const paymentApi = {
   list: (params) => api.get("/sales/payments/records", { params }),
   get: (id) => api.get(`/sales/payments/records/${id}`),
-  create: (params) => api.post("/sales/payments/records", null, { params }),
+  // 后端 PaymentRecordCreate 要求 JSON body：contract_id / amount / payment_date
+  create: (data) => api.post("/sales/payments/records", data),
   matchInvoice: (id, params) =>
     api.put(`/sales/payments/records/${id}/match-invoice`, null, { params }),
   // 新增API端点

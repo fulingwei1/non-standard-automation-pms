@@ -138,6 +138,16 @@ try:
 
             logging.getLogger(__name__).error(f"状态处理器注册失败: {e}")
 
+        # 注册销售模块事件监听器（发票回款 → 合同已回款同步等）
+        try:
+            from app.models.sales.event_listeners import register_sales_event_listeners
+
+            register_sales_event_listeners()
+        except Exception as e:
+            import logging
+
+            logging.getLogger(__name__).error(f"销售事件监听器注册失败: {e}")
+
         # 恢复上一进程遗留的 AI 后台任务（线程池不跨重启，PENDING/RUNNING 标 FAILED）
         try:
             from app.services.ai_job_service import recover_stale_jobs
