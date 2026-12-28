@@ -698,6 +698,13 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.supplier_performance import (  # noqa: E402,F401
+    SupplierPerfProfile,
+    SupplierPerfWeightConfig,
+    SupplierPerfPeriodScore,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -706,6 +713,9 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "SupplierPerfProfile",
+        "SupplierPerfWeightConfig",
+        "SupplierPerfPeriodScore",
     ]
 )
 
