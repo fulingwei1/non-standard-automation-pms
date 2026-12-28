@@ -53,6 +53,7 @@ def clean_timesheets(db_session):
     残留数据会让断言不稳定。
     """
     from app.models.approval import ApprovalInstance, ApprovalTask
+    from app.models.payroll_cost import LaborTimeLink
     from app.models.timesheet import Timesheet
 
     def _purge():
@@ -71,6 +72,9 @@ def clean_timesheets(db_session):
             db_session.query(ApprovalInstance).filter(
                 ApprovalInstance.id.in_(instance_ids)
             ).delete(synchronize_session=False)
+        # db_session 关闭了 SQLite 外键，删工时不会级联清掉起止时段。
+        # 残留 link 会在工时编号复用后挡住普通草稿的工时修改。
+        db_session.query(LaborTimeLink).delete()
         db_session.query(Timesheet).delete()
         db_session.commit()
 
@@ -89,6 +93,51 @@ def _payload(project_id, **overrides):
     }
     payload.update(overrides)
     return payload
+
+
+def _timesheet_node_snapshot(db_session):
+    """记下工时审批节点，便于用例结束后还原，避免污染后续文件。"""
+    from app.models.approval import ApprovalNodeDefinition
+
+    return [
+        (node.id, node.approver_type, node.approver_config, node.is_active)
+        for node in db_session.query(ApprovalNodeDefinition).filter(
+            ApprovalNodeDefinition.node_code == "TIMESHEET_MANAGER_APPROVAL"
+        )
+    ]
+
+
+def _restore_timesheet_nodes(db_session, snapshot):
+    """把工时审批节点恢复为用例开始前的办理人配置。"""
+    from app.models.approval import ApprovalNodeDefinition
+
+    saved = {row[0]: row for row in snapshot}
+    for node in db_session.query(ApprovalNodeDefinition).filter(
+        ApprovalNodeDefinition.node_code == "TIMESHEET_MANAGER_APPROVAL"
+    ):
+        row = saved.get(node.id)
+        if not row:
+            continue
+        _, node.approver_type, node.approver_config, node.is_active = row
+    db_session.commit()
+
+
+@pytest.fixture
+def independent_pm(db_session, pm_user):
+    """将工时审批改到项目经理，用例结束后恢复原节点。"""
+    snapshot = _timesheet_node_snapshot(db_session)
+    _ensure_independent_approver(db_session, pm_user.id)
+    yield pm_user
+    _restore_timesheet_nodes(db_session, snapshot)
+
+
+@pytest.fixture
+def sole_admin_approver(db_session, current_user_id):
+    """把唯一办理人设为发起人本人，用于断言自审提交被拒绝。"""
+    snapshot = _timesheet_node_snapshot(db_session)
+    _ensure_independent_approver(db_session, current_user_id)
+    yield current_user_id
+    _restore_timesheet_nodes(db_session, snapshot)
 
 
 def _ensure_independent_approver(db_session, approver_id: int):
@@ -375,12 +424,11 @@ class TestTimesheetPendingAPI:
     """待审核工时 API 测试"""
 
     def test_get_pending_approval(
-        self, client, admin_token, test_project, db_session, pm_user, pm_auth_headers
+        self, client, admin_token, test_project, independent_pm, pm_auth_headers
     ):
         """
         待审核列表只列独立审批人可办理的单据，本人提交不进入本人可审批清单。
         """
-        _ensure_independent_approver(db_session, pm_user.id)
         record = _create_record(client, admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
@@ -408,9 +456,10 @@ class TestTimesheetPendingAPI:
         assert response.status_code == 200
         assert response.json()["total"] >= 1
 
-    def test_sole_admin_self_submit_rejected(self, client, admin_token, test_project, db_session, current_user_id):
+    def test_sole_admin_self_submit_rejected(
+        self, client, admin_token, test_project, sole_admin_approver
+    ):
         """单管理员自审会被拒绝，避免无人可审死锁。"""
-        _ensure_independent_approver(db_session, current_user_id)
         record = _create_record(client, admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
@@ -426,10 +475,9 @@ class TestTimesheetWorkflowAPI:
     """工时审批流程 API 测试"""
 
     def test_submit_timesheets(
-        self, client, admin_token, test_project, db_session, pm_user
+        self, client, admin_token, test_project, independent_pm
     ):
         """测试提交工时审批：成功计数 + 状态变 SUBMITTED + 出现审批任务"""
-        _ensure_independent_approver(db_session, pm_user.id)
         record = _create_record(client, admin_token, test_project.id)
 
         response = client.post(
@@ -458,10 +506,9 @@ class TestTimesheetWorkflowAPI:
         assert response.json()["status"] == "SUBMITTED"
 
     def test_submit_validation(
-        self, client, admin_token, test_project, db_session, pm_user
+        self, client, admin_token, test_project, independent_pm
     ):
         """测试提交校验：空列表 / 记录不存在 / 重复提交 / 缺字段"""
-        _ensure_independent_approver(db_session, pm_user.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": []},
@@ -502,10 +549,9 @@ class TestTimesheetWorkflowAPI:
         assert response.status_code == 422
 
     def test_get_pending_tasks(
-        self, client, admin_token, test_project, db_session, pm_user, pm_auth_headers
+        self, client, admin_token, test_project, independent_pm, pm_auth_headers
     ):
         """测试待审批任务列表：提交后独立审批人可见该工时任务"""
-        _ensure_independent_approver(db_session, pm_user.id)
         record = _create_record(client, admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
@@ -545,10 +591,9 @@ class TestTimesheetWorkflowAPI:
         assert isinstance(body["data"]["history"], list)
 
     def test_delete_submitted_record_rejected(
-        self, client, admin_token, test_project, db_session, pm_user
+        self, client, admin_token, test_project, independent_pm
     ):
         """测试删除已提交工时：400 + 记录仍在"""
-        _ensure_independent_approver(db_session, pm_user.id)
         record = _create_record(client, admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
