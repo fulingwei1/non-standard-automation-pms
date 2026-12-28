@@ -289,6 +289,12 @@ export const allMenuGroups = [
         icon: "Building2",
       },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
+      {
+        id: "long-lead-kit",
+        name: "长交期齐套红绿灯",
+        path: "/long-lead-kit",
+        icon: "Gauge",
+      },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
     ],
   },

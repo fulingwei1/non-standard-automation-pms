@@ -698,6 +698,17 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.long_lead_kit import (  # noqa: E402,F401
+    LongLeadKitConfig,
+    LongLeadMaterialMark,
+    LongLeadKitSnapshot,
+    LongLeadBottleneckItem,
+    LongLeadExpediteLog,
+    LongLeadPromiseHistory,
+    LongLeadAlternativePlan,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -706,6 +717,13 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "LongLeadKitConfig",
+        "LongLeadMaterialMark",
+        "LongLeadKitSnapshot",
+        "LongLeadBottleneckItem",
+        "LongLeadExpediteLog",
+        "LongLeadPromiseHistory",
+        "LongLeadAlternativePlan",
     ]
 )
 

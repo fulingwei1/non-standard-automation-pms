@@ -22,6 +22,7 @@ export * from "./api/pmo.js";
 export * from "./api/presales.js";
 export * from "./api/presaleWorkbench.js";
 export * from "./api/procurement.js";
+export * from "./api/longLeadKit.js";
 export * from "./api/production.js";
 export * from "./api/progress.js";
 export * from "./api/projectRoles.js";
