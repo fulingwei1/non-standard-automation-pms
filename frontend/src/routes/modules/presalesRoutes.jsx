@@ -7,6 +7,8 @@ import {
 
 const PresalesWorkstation = lazyLoad(() => import("../../pages/PresalesWorkstation"));
 const PresalesWorkbench = lazyLoad(() => import("../../pages/PresalesWorkbench"));
+const PresaleLifecycle = lazyLoad(() => import("../../pages/PresaleLifecycle"));
+const ProjectLibrary = lazyLoad(() => import("../../pages/PresaleProjectLibrary"));
 const PresaleAIWorkbench = lazyLoad(() => import("../../pages/PresaleAIWorkbench"));
 const SalesPresaleWorkbench = lazyLoad(() => import("../../pages/SalesPresaleWorkbench"));
 const PresaleAnalytics = lazyLoad(() => import("../../pages/PresaleAnalytics"));
@@ -28,6 +30,8 @@ export function PresalesRoutes() {
       <Route path="/presales/proposal-review" element={<PresaleProposalReview />} />
       <Route path="/presales/audit-pack" element={<AuditPack />} />
       <Route path="/presales/usage-feedback" element={<PresaleUsageFeedback />} />
+      <Route path="/presales/lifecycle" element={<PresaleLifecycle />} />
+      <Route path="/presales/project-library" element={<ProjectLibrary />} />
       <Route path="/presales/ai-workbench" element={<PresaleAIWorkbench />} />
       <Route path="/presales/workbench/sales" element={<SalesPresaleWorkbench />} />
       <Route path="/presales/workbench/execution" element={<PresalesWorkstation />} />

@@ -357,7 +357,8 @@ class PresaleAIKnowledgeService:
         page_size: int = 20,
     ) -> Tuple[List[PresaleKnowledgeCase], int]:
         """知识库搜索"""
-        query = self.db.query(PresaleKnowledgeCase)
+        # 项目私有的交付复盘只能经有数据范围校验的原项目档案访问。
+        query = self.db.query(PresaleKnowledgeCase).filter(PresaleKnowledgeCase.is_public.is_(True))
 
         # 构建筛选条件
         if keyword:
@@ -365,6 +366,7 @@ class PresaleAIKnowledgeService:
                 PresaleKnowledgeCase.case_name.like(f"%{keyword}%"),
                 PresaleKnowledgeCase.project_summary.like(f"%{keyword}%"),
                 PresaleKnowledgeCase.technical_highlights.like(f"%{keyword}%"),
+                PresaleKnowledgeCase.lessons_learned.like(f"%{keyword}%"),
             )
             query = query.filter(keyword_filter)
 
@@ -400,7 +402,11 @@ class PresaleAIKnowledgeService:
 
     def get_all_tags(self) -> Dict[str, Any]:
         """获取所有标签"""
-        cases = self.db.query(PresaleKnowledgeCase).all()
+        cases = (
+            self.db.query(PresaleKnowledgeCase)
+            .filter(PresaleKnowledgeCase.is_public.is_(True))
+            .all()
+        )
 
         tag_counter = {}
         all_tags = set()

@@ -13,6 +13,7 @@ from app.models.approval import ApprovalActionLog, ApprovalInstance
 from app.models.sales import Quote
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.services.sales.quote_operation_audit import log_quote_operation, quote_audit_value
 from app.services.status_update_service import StatusUpdateService
@@ -141,6 +142,7 @@ def change_quote_status(
     """
     quote = get_or_404(db, Quote, quote_id, detail="报价不存在")
     old_value = quote_audit_value(quote)
+    require_independent(db, "QUOTE", quote.id)
 
     new_status = status_data.get("new_status")
     if not new_status:

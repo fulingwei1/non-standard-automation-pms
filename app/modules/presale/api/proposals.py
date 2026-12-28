@@ -550,6 +550,8 @@ def update_solution(
     更新方案
     """
     solution = get_or_404(db, PresaleSolution, solution_id, detail="方案不存在")
+    if str(solution.solution_no or "").startswith("PSF-"):
+        raise HTTPException(409,"贯通方案请在售前流程中处理，避免覆盖已审核版本")
 
     if solution.status not in ["DRAFT", "REJECTED"]:
         raise HTTPException(status_code=400, detail="只有草稿或已驳回状态的方案才能修改")
@@ -657,6 +659,8 @@ def review_solution(
     方案审核
     """
     solution = get_or_404(db, PresaleSolution, solution_id, detail="方案不存在")
+    if str(solution.solution_no or "").startswith("PSF-"):
+        raise HTTPException(409,"贯通方案请在售前流程中处理，避免覆盖已审核版本")
 
     review_status = (review_request.review_status or "").strip().upper()
     status_map = {

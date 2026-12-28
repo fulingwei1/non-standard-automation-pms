@@ -1,0 +1,50 @@
+import { api } from "./api/client";
+const root = "/presale/flows";
+const read = (path, params) =>
+  api.get(root + path, { params }).then((r) => r.data);
+const write = (path, body, options) =>
+  api.post(root + path, body, options).then((r) => r.data);
+
+export const lifecycle = {
+  capabilities: () => read("/capabilities"),
+  tickets: (params) => read("/tickets", params),
+  inbox: (params) => read("/inbox", params),
+  opportunities: (params) => read("/opportunities", params),
+  open: (payload) => write("/open", payload),
+  managers: (params) => read("/managers", params),
+  flow: (id) => read("/" + id),
+  matches: (id) => read("/" + id + "/matches"),
+  feedback: (id) => read("/" + id + "/feedback"),
+  preview: (id, cmd) => write("/" + id + "/cost-preview", cmd),
+  act: (id, cmd) => write("/" + id + "/actions", cmd),
+  intake: (
+    id,
+    { revision, key, inquiry, sources, keep_source_ids = [], use_local_ai },
+  ) => {
+    const form = new FormData();
+    form.set("key", key);
+    form.set("revision", String(revision));
+    form.set("inquiry", inquiry);
+    form.set("use_local_ai", String(use_local_ai));
+    form.set("keep_source_ids", JSON.stringify(keep_source_ids));
+    form.set("kinds", JSON.stringify(sources.map((s) => s.kind)));
+    for (const source of sources) form.append("files", source.file);
+    return write("/" + id + "/intake", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 900000,
+    });
+  },
+  download: async (ticket, path, filename) => {
+    const response = await api.get(root + "/" + ticket + "/" + path, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  },
+};

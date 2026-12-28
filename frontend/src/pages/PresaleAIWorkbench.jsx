@@ -124,7 +124,11 @@ export default function PresaleAIWorkbench() {
   return (
     <div className="p-6 space-y-4 max-w-4xl">
       <div>
-        <h1 className="text-xl font-bold">售前 AI 工作台</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">售前 AI 工作台</h1>
+          <a className="text-sm text-cyan-300 underline" href={"/presales/lifecycle?ticket_id="+encodeURIComponent(ticketId)}>多资料询盘与交付 →</a>
+          <a className="text-sm text-cyan-300 underline" href={`/presales/project-library?ticket_id=${encodeURIComponent(ticketId)}`}>历史项目与成本核价 →</a>
+        </div>
         <p className="text-sm text-muted-foreground">
           需求只录一次：AI 分析 → 人工确认回填商机 → 方案与三档报价自动带出分析结果。
         </p>
@@ -232,10 +236,11 @@ export default function PresaleAIWorkbench() {
       />
 
       <JobResultCard
-        title="💰 三档报价"
+        title="💰 三档报价 · AI 参考值，待逐项核价"
         job={quoteJob}
         renderResult={(r) => (
           <div className="grid grid-cols-3 gap-2 text-xs">
+            <p className="col-span-3 text-amber-300">仅供方案比较，不能直接对外报价。请在历史项目与核价中核对用量和价格来源。</p>
             {["basic", "standard", "premium"].map((tier) => (
               <div key={tier} className="rounded border p-2 text-center">
                 <div className="text-muted-foreground">
@@ -243,6 +248,7 @@ export default function PresaleAIWorkbench() {
                 </div>
                 <div className="font-bold">{money(r[tier]?.total)}</div>
                 <div className="text-muted-foreground">{r[tier]?.quotation_number}</div>
+                {r[tier]?.id && <a className="text-cyan-300 underline" href={`/presales/project-library?ticket_id=${encodeURIComponent(analysis?.presale_ticket_id || ticketId)}&suggestion=${r[tier].id}`}>带入明细核价</a>}
               </div>
             ))}
           </div>

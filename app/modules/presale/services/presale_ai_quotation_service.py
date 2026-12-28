@@ -6,6 +6,7 @@ Team 5: AI Quotation Generator Service
 import json
 import re
 import time
+from functools import cached_property
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,9 +20,13 @@ from app.modules.presale.models.presale_ai_quotation import (
     QuotationType,
     QuotationVersion,
 )
-from app.models.sales.leads import Opportunity
 from app.models.sales.quotes import Quote, QuoteItem, QuoteVersion as SalesQuoteVersion
-from app.modules.presale.models import PresaleSupportTicket
+from app.models.user import User
+from app.modules.presale.services.costed_quote import (
+    MODEL,
+    sales_context,
+    verified_calculation,
+)
 from app.schemas.presale_ai_quotation import (
     QuotationGenerateRequest,
     QuotationItem,
@@ -36,13 +41,17 @@ from app.utils.db_helpers import save_obj
 class AIQuotationGeneratorService:
     """AI报价单生成服务"""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, *, tenant_id: int | None = None):
         self.db = db
-        self.ai_client = AIClientService()
-        # 报价项为结构化JSON且需连出3档，优先用更快的 coder 模型，避免重推理模型串行超时
-        self.ai_model = (
-            "qwen3-coder-plus" if getattr(self.ai_client, "qwen_api_key", "") else "gpt-4"
-        )
+        self.tenant_id = tenant_id
+    @cached_property
+    def ai_client(self):
+        # 已核价的销售草稿转换不调用模型，也不额外打开配置会话。
+        return AIClientService()
+
+    @cached_property
+    def ai_model(self):
+        return "qwen3-coder-plus" if getattr(self.ai_client,"qwen_api_key","") else "gpt-4"
 
     def generate_quotation_number(self) -> str:
         """生成报价单编号"""
@@ -86,12 +95,16 @@ class AIQuotationGeneratorService:
 
         # 序列化报价项（JSON 列不支持 Decimal，需转为 float）
         items_data = [
-            {k: (float(v) if isinstance(v, Decimal) else v) for k, v in item.dict().items()}
+            {
+                k: (float(v) if isinstance(v, Decimal) else v)
+                for k, v in item.dict().items()
+            }
             for item in request.items
         ]
 
         # 创建报价单
         quotation = PresaleAIQuotation(
+            tenant_id=self.tenant_id,
             presale_ticket_id=request.presale_ticket_id,
             customer_id=request.customer_id,
             quotation_number=quotation_number,
@@ -123,15 +136,21 @@ class AIQuotationGeneratorService:
         if base:
             return base
         if request.requirement_analysis_id:
-            from app.modules.presale.services import requirement_analysis_bridge as bridge
+            from app.modules.presale.services import (
+                requirement_analysis_bridge as bridge,
+            )
 
             analysis = bridge.get_analysis(self.db, request.requirement_analysis_id)
             if not analysis:
-                raise ValueError(f"需求分析记录 {request.requirement_analysis_id} 不存在")
+                raise ValueError(
+                    f"需求分析记录 {request.requirement_analysis_id} 不存在"
+                )
             composed = bridge.compose_requirements_text(analysis)
             if composed:
                 return composed
-        raise ValueError("需求为空：请提供 base_requirements 或有效的 requirement_analysis_id")
+        raise ValueError(
+            "需求为空：请提供 base_requirements 或有效的 requirement_analysis_id"
+        )
 
     def generate_three_tier_quotations(
         self, request: ThreeTierQuotationRequest, user_id: int
@@ -203,11 +222,18 @@ class AIQuotationGeneratorService:
             更新后的报价单
         """
         quotation = (
-            self.db.query(PresaleAIQuotation).filter(PresaleAIQuotation.id == quotation_id).first()
+            self.db.query(PresaleAIQuotation)
+            .filter(PresaleAIQuotation.id == quotation_id)
+            .first()
         )
 
         if not quotation:
             raise ValueError(f"Quotation {quotation_id} not found")
+
+        if quotation.ai_model == MODEL:
+            raise ValueError("已核价快照不可覆盖，请重新核价另存")
+        if request.status and request.status.value != "draft":
+            raise ValueError("未核价的草稿不能通过修改状态直接生效")
 
         # 创建版本快照
         change_summary = []
@@ -225,7 +251,9 @@ class AIQuotationGeneratorService:
 
         # 更新税率
         if request.items is not None or request.tax_rate is not None:
-            tax_rate = request.tax_rate if request.tax_rate is not None else existing_tax_rate
+            tax_rate = (
+                request.tax_rate if request.tax_rate is not None else existing_tax_rate
+            )
             quotation.tax = quotation.subtotal * tax_rate
         if request.tax_rate is not None:
             change_summary.append(f"税率调整为{request.tax_rate}")
@@ -275,7 +303,9 @@ class AIQuotationGeneratorService:
     def get_quotation(self, quotation_id: int) -> Optional[PresaleAIQuotation]:
         """获取报价单"""
         return (
-            self.db.query(PresaleAIQuotation).filter(PresaleAIQuotation.id == quotation_id).first()
+            self.db.query(PresaleAIQuotation)
+            .filter(PresaleAIQuotation.id == quotation_id)
+            .first()
         )
 
     def get_quotation_response(self, quotation_id: int) -> Optional[Dict[str, Any]]:
@@ -291,7 +321,7 @@ class AIQuotationGeneratorService:
                     text(
                         """
                         SELECT
-                            id,
+                            id, tenant_id,
                             presale_ticket_id,
                             customer_id,
                             quotation_number,
@@ -332,7 +362,7 @@ class AIQuotationGeneratorService:
                 text(
                     """
                     SELECT
-                        id,
+                        id, tenant_id,
                         presale_ticket_id,
                         customer_id,
                         quotation_number,
@@ -387,7 +417,9 @@ class AIQuotationGeneratorService:
 
     def _quotation_row_to_response(self, row: Any) -> Dict[str, Any]:
         payload = dict(row)
-        payload["quotation_type"] = self._normalize_quotation_type(payload.get("quotation_type"))
+        payload["quotation_type"] = self._normalize_quotation_type(
+            payload.get("quotation_type")
+        )
         payload["status"] = self._normalize_quotation_status(payload.get("status"))
         payload["items"] = self._json_or_default(payload.get("items"), [])
         payload["validity_days"] = payload.get("validity_days") or 30
@@ -411,7 +443,10 @@ class AIQuotationGeneratorService:
     @staticmethod
     def _serialize_items(items: List[QuotationItem]) -> List[Dict[str, Any]]:
         return [
-            {k: (float(v) if isinstance(v, Decimal) else v) for k, v in item.dict().items()}
+            {
+                k: (float(v) if isinstance(v, Decimal) else v)
+                for k, v in item.dict().items()
+            }
             for item in items
         ]
 
@@ -429,12 +464,23 @@ class AIQuotationGeneratorService:
         if hasattr(value, "value"):
             value = value.value
         value = str(value or "").lower()
-        if value in {"draft", "pending_approval", "approved", "sent", "accepted", "rejected"}:
+        if value in {
+            "draft",
+            "pending_approval",
+            "approved",
+            "sent",
+            "accepted",
+            "rejected",
+        }:
             return value
         return "draft"
 
     def approve_quotation(
-        self, quotation_id: int, approver_id: int, status: str, comments: Optional[str] = None
+        self,
+        quotation_id: int,
+        approver_id: int,
+        status: str,
+        comments: Optional[str] = None,
     ) -> dict:
         """
         审批报价单
@@ -450,8 +496,14 @@ class AIQuotationGeneratorService:
         if not quotation:
             raise ValueError(f"Quotation {quotation_id} not found")
 
+        if quotation.created_by == approver_id:
+            raise ValueError("草稿编制人不能审核自己的报价")
+        if quotation.status == QuotationStatus.ACCEPTED:
+            raise ValueError("已采纳的报价不可重复审核")
         # 更新报价单状态
         if status == "approved":
+            if quotation.ai_model != MODEL or quotation.status != QuotationStatus.DRAFT:
+                raise ValueError("请先逐项核价，仅可审核未采纳的草稿")
             quotation.status = QuotationStatus.APPROVED
         elif status == "rejected":
             quotation.status = QuotationStatus.REJECTED
@@ -475,39 +527,50 @@ class AIQuotationGeneratorService:
         opportunity_id: Optional[int] = None,
     ) -> Quote:
         """Promote an AI quotation draft into the formal sales quote chain."""
-        quotation = self.get_quotation(quotation_id)
-        if not quotation:
-            raise ValueError(f"Quotation {quotation_id} not found")
-
-        existing_quote_id = self._promoted_quote_id_from_notes(quotation.notes)
-        if existing_quote_id:
-            existing_quote = self.db.query(Quote).filter(Quote.id == existing_quote_id).first()
-            if existing_quote:
-                return existing_quote
-
-        ticket = (
-            self.db.query(PresaleSupportTicket)
-            .filter(PresaleSupportTicket.id == quotation.presale_ticket_id)
+        quotation = (
+            self.db.query(PresaleAIQuotation)
+            .filter(PresaleAIQuotation.id == quotation_id)
+            .with_for_update()
             .first()
         )
-        resolved_opportunity = self._resolve_sales_opportunity(
-            quotation,
-            ticket,
-            opportunity_id=opportunity_id,
-        )
-        if not resolved_opportunity:
-            raise ValueError("AI报价转正式报价需要关联商机")
-
-        customer_id = quotation.customer_id or resolved_opportunity.customer_id
-        if not customer_id:
-            raise ValueError("AI报价转正式报价需要关联客户")
+        user = self.db.get(User, user_id)
+        if (
+            not quotation
+            or not user
+            or quotation.created_by != user_id
+            or user.tenant_id != quotation.tenant_id
+        ):
+            raise ValueError("Quotation not found")
+        if quotation.ai_model != MODEL:
+            raise ValueError("请关联商机并逐项核价后再转销售报价")
+        resolved_opportunity = sales_context(self.db, user, quotation, opportunity_id)
+        customer_id = resolved_opportunity.customer_id
+        existing_quote_id = self._promoted_quote_id_from_notes(quotation.notes)
+        if existing_quote_id:
+            existing = self.db.get(Quote, existing_quote_id)
+            if (
+                existing
+                and existing.opportunity_id == resolved_opportunity.id
+                and existing.tenant_id == quotation.tenant_id
+            ):
+                return existing
+            raise ValueError("原销售报价关联异常，不重复生成")
+        if quotation.status not in (QuotationStatus.DRAFT, QuotationStatus.APPROVED):
+            raise ValueError("当前草稿状态不允许采纳")
+        if (
+            quotation.created_at.date() + timedelta(days=quotation.validity_days or 30)
+            < date.today()
+        ):
+            raise ValueError("报价草稿已过期，请重新核价")
+        pricing = verified_calculation(self.db, user, quotation)
 
         quote = Quote(
-            quote_code=self._generate_sales_quote_code(quotation),
+            quote_code=f"AIQ-C{quotation.id}",
             opportunity_id=resolved_opportunity.id,
             customer_id=customer_id,
             status="DRAFT",
-            valid_until=date.today() + timedelta(days=quotation.validity_days or 30),
+            valid_until=quotation.created_at.date()
+            + timedelta(days=quotation.validity_days or 30),
             owner_id=user_id,
             tenant_id=quotation.tenant_id,
         )
@@ -519,11 +582,7 @@ class AIQuotationGeneratorService:
         )
         tax_amount = self._round_money(self._to_decimal(quotation.tax))
         total_price = self._round_money(self._to_decimal(quotation.total))
-        tax_rate = Decimal("0")
-        if self._to_decimal(quotation.subtotal):
-            tax_rate = self._round_money(
-                tax_amount / self._to_decimal(quotation.subtotal) * Decimal("100")
-            )
+        tax_rate = Decimal(pricing["tax_pct"])
 
         version = SalesQuoteVersion(
             quote_id=quote.id,
@@ -535,8 +594,9 @@ class AIQuotationGeneratorService:
             tax_rate=tax_rate,
             tax_amount=tax_amount,
             amount_with_tax=total_price,
-            cost_total=Decimal("0"),
-            gross_margin=Decimal("100.00") if total_price > 0 else Decimal("0"),
+            cost_total=Decimal(pricing["cost_total"]),
+            gross_margin=Decimal(pricing["gross_margin"]),
+            cost_breakdown_complete=True,
             risk_terms=self._build_sales_quote_risk_terms(quotation),
             presale_ticket_id=quotation.presale_ticket_id,
             created_by=user_id,
@@ -545,19 +605,25 @@ class AIQuotationGeneratorService:
         self.db.add(version)
         self.db.flush()
 
-        for item in self._normalised_sales_quote_items(quotation.items):
+        for item in pricing["items"]:
+            proof = item["evidence"]
             self.db.add(
                 QuoteItem(
                     quote_version_id=version.id,
                     item_type="AI_QUOTATION",
                     item_name=item["name"],
-                    qty=item["quantity"],
+                    qty=Decimal(item["quantity"]),
                     unit=item["unit"],
                     unit_price=item["unit_price"],
-                    cost=Decimal("0"),
+                    cost=Decimal(item["unit_cost"]),
+                    cost_source={
+                        "purchase": "HISTORY",
+                        "standard": "TEMPLATE",
+                        "estimate": "MANUAL",
+                    }[proof["source"]],
                     cost_category=item["category"],
                     specification=item["description"],
-                    remark=f"来源AI报价: {quotation.quotation_number}",
+                    remark=f"核价单 {quotation.quotation_number} · {proof['reference']}",
                     tenant_id=quotation.tenant_id,
                 )
             )
@@ -574,68 +640,6 @@ class AIQuotationGeneratorService:
         return quote
 
     # ========== 私有方法 ==========
-
-    def _resolve_sales_opportunity(
-        self,
-        quotation: PresaleAIQuotation,
-        ticket: Optional[PresaleSupportTicket],
-        *,
-        opportunity_id: Optional[int] = None,
-    ) -> Optional[Opportunity]:
-        if opportunity_id:
-            return self.db.query(Opportunity).filter(Opportunity.id == opportunity_id).first()
-        if ticket and ticket.opportunity_id:
-            return (
-                self.db.query(Opportunity)
-                .filter(Opportunity.id == ticket.opportunity_id)
-                .first()
-            )
-        if quotation.customer_id:
-            return (
-                self.db.query(Opportunity)
-                .filter(Opportunity.customer_id == quotation.customer_id)
-                .order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
-                .first()
-            )
-        return None
-
-    def _generate_sales_quote_code(self, quotation: PresaleAIQuotation) -> str:
-        base = f"AIQ-{quotation.id}-{datetime.now().strftime('%m%d')}"[:20]
-        candidate = base
-        counter = 1
-        while self.db.query(Quote).filter(Quote.quote_code == candidate).first():
-            suffix = f"-{counter}"
-            candidate = f"{base[: 20 - len(suffix)]}{suffix}"
-            counter += 1
-        return candidate
-
-    def _normalised_sales_quote_items(self, raw_items: Any) -> List[Dict[str, Any]]:
-        items = self._json_or_default(raw_items, [])
-        if not isinstance(items, list):
-            return []
-        normalised: List[Dict[str, Any]] = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            name = item.get("name") or item.get("item_name") or item.get("product_name")
-            if not name:
-                continue
-            quantity = self._to_decimal(item.get("quantity") or item.get("qty") or 1)
-            unit_price = self._to_decimal(item.get("unit_price"))
-            total_price = self._to_decimal(item.get("total_price"))
-            if not unit_price and quantity:
-                unit_price = total_price / quantity
-            normalised.append(
-                {
-                    "name": str(name),
-                    "description": item.get("description") or item.get("specification"),
-                    "quantity": quantity,
-                    "unit": item.get("unit") or "项",
-                    "unit_price": unit_price,
-                    "category": item.get("category") or item.get("cost_category"),
-                }
-            )
-        return normalised
 
     def _build_sales_quote_risk_terms(self, quotation: PresaleAIQuotation) -> str:
         parts = [
@@ -654,15 +658,21 @@ class AIQuotationGeneratorService:
         return int(match.group(1)) if match else None
 
     @staticmethod
-    def _append_promotion_note(notes: Optional[str], *, quote_id: int, version_id: int) -> str:
-        promotion_note = f"promoted_quote_id={quote_id}; promoted_quote_version_id={version_id}"
+    def _append_promotion_note(
+        notes: Optional[str], *, quote_id: int, version_id: int
+    ) -> str:
+        promotion_note = (
+            f"promoted_quote_id={quote_id}; promoted_quote_version_id={version_id}"
+        )
         if not notes:
             return promotion_note
         if "promoted_quote_id=" in notes:
             return notes
         return f"{notes}\n{promotion_note}"
 
-    def _generate_payment_terms(self, total: Decimal, quotation_type: QuotationType) -> str:
+    def _generate_payment_terms(
+        self, total: Decimal, quotation_type: QuotationType
+    ) -> str:
         """
         AI生成付款条款
         Args:
@@ -681,7 +691,7 @@ class AIQuotationGeneratorService:
         ai_items = self._generate_items_with_ai(requirements, QuotationType.BASIC)
         if ai_items:
             return ai_items
-        return self._fallback_basic_items()
+        raise ValueError("未能生成有效报价项，请改用项目库逐行核价")
 
     def _generate_standard_items(
         self, requirements: str, basic_items: List[QuotationItem]
@@ -695,7 +705,7 @@ class AIQuotationGeneratorService:
         if ai_items:
             items = ai_items
         else:
-            items = self._fallback_standard_items()
+            raise ValueError("未能生成有效报价项，请改用项目库逐行核价")
 
         return self._ensure_minimum_subtotal(
             items,
@@ -715,136 +725,13 @@ class AIQuotationGeneratorService:
         if ai_items:
             items = ai_items
         else:
-            items = self._fallback_premium_items()
+            raise ValueError("未能生成有效报价项，请改用项目库逐行核价")
 
         return self._ensure_minimum_subtotal(
             items,
             reference_items=standard_items,
             multiplier=Decimal("1.22"),
         )
-
-    def _fallback_basic_items(self) -> List[QuotationItem]:
-        """基础版静态回退报价项。"""
-        return [
-            QuotationItem(
-                name="基础检测工装与控制单元",
-                description="包含基础测试工装、控制单元、I/O模块和必要安全互锁，满足单工位检测需求",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("80000"),
-                total_price=Decimal("80000"),
-                category="设备",
-            ),
-            QuotationItem(
-                name="通用夹治具与安全防护",
-                description="包含产品定位夹具、压紧机构、探针/接插件和基础防护罩",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("28000"),
-                total_price=Decimal("28000"),
-                category="夹治具",
-            ),
-            QuotationItem(
-                name="现场安装调试与操作培训",
-                description="完成现场安装、基础参数调试、操作培训和试运行支持",
-                quantity=Decimal("1"),
-                unit="次",
-                unit_price=Decimal("12000"),
-                total_price=Decimal("12000"),
-                category="服务",
-            ),
-        ]
-
-    def _fallback_standard_items(self) -> List[QuotationItem]:
-        """标准版静态回退报价项。"""
-        return [
-            QuotationItem(
-                name="标准自动化检测工作站",
-                description="包含标准机架、PLC控制、气动执行、测试仪表集成和安全防护",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("120000"),
-                total_price=Decimal("120000"),
-                category="自动化集成",
-            ),
-            QuotationItem(
-                name="视觉与传感检测模块",
-                description="配置工业相机、光源、传感器和检测算法，用于关键尺寸/状态识别",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("45000"),
-                total_price=Decimal("45000"),
-                category="视觉检测",
-            ),
-            QuotationItem(
-                name="数据采集与追溯模块",
-                description="采集检测数据、条码信息和工艺参数，支持本地报表与追溯查询",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("30000"),
-                total_price=Decimal("30000"),
-                category="数据系统",
-            ),
-            QuotationItem(
-                name="现场安装调试与验收培训",
-                description="完成现场联调、节拍验证、验收资料和班组培训",
-                quantity=Decimal("1"),
-                unit="次",
-                unit_price=Decimal("25000"),
-                total_price=Decimal("25000"),
-                category="服务",
-            ),
-        ]
-
-    def _fallback_premium_items(self) -> List[QuotationItem]:
-        """高级版静态回退报价项。"""
-        return [
-            QuotationItem(
-                name="高节拍自动化检测产线",
-                description="包含多工位检测平台、节拍平衡、自动流转机构和完整安全防护",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("180000"),
-                total_price=Decimal("180000"),
-                category="自动化集成",
-            ),
-            QuotationItem(
-                name="机器人或自动上下料模块",
-                description="配置机器人/机械手、料仓、输送定位和防呆检测，实现自动上下料",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("85000"),
-                total_price=Decimal("85000"),
-                category="自动上下料",
-            ),
-            QuotationItem(
-                name="高级视觉与数据追溯系统",
-                description="包含多相机检测、缺陷判定、检测数据归档、看板和接口对接",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("65000"),
-                total_price=Decimal("65000"),
-                category="视觉检测",
-            ),
-            QuotationItem(
-                name="定制夹治具与安全防护系统",
-                description="针对多型号产品配置快换夹治具、互锁防护、光栅和安全门",
-                quantity=Decimal("1"),
-                unit="套",
-                unit_price=Decimal("42000"),
-                total_price=Decimal("42000"),
-                category="夹治具",
-            ),
-            QuotationItem(
-                name="一年质保与驻场支持",
-                description="提供验收后一年的质保、远程诊断和关键阶段驻场支持",
-                quantity=Decimal("1"),
-                unit="年",
-                unit_price=Decimal("28000"),
-                total_price=Decimal("28000"),
-                category="服务",
-            ),
-        ]
 
     @staticmethod
     def _round_money(value: Decimal) -> Decimal:
@@ -855,7 +742,9 @@ class AIQuotationGeneratorService:
         return value.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
 
     def _items_subtotal(self, items: List[QuotationItem]) -> Decimal:
-        return self._round_money(sum((self._to_decimal(item.total_price) for item in items), Decimal("0")))
+        return self._round_money(
+            sum((self._to_decimal(item.total_price) for item in items), Decimal("0"))
+        )
 
     def _ensure_minimum_subtotal(
         self,
@@ -883,7 +772,9 @@ class AIQuotationGeneratorService:
         if adjusted and adjusted_subtotal < minimum_subtotal:
             shortfall = minimum_subtotal - adjusted_subtotal
             last = adjusted[-1]
-            unit_increment = self._ceil_money(shortfall / self._to_decimal(last.quantity))
+            unit_increment = self._ceil_money(
+                shortfall / self._to_decimal(last.quantity)
+            )
             adjusted[-1] = self._copy_item_with_price(
                 last,
                 self._to_decimal(last.unit_price) + unit_increment,
@@ -891,7 +782,9 @@ class AIQuotationGeneratorService:
 
         return adjusted
 
-    def _copy_item_with_price(self, item: QuotationItem, unit_price: Decimal) -> QuotationItem:
+    def _copy_item_with_price(
+        self, item: QuotationItem, unit_price: Decimal
+    ) -> QuotationItem:
         unit_price = self._round_money(unit_price)
         quantity = self._to_decimal(item.quantity)
         return QuotationItem(
@@ -923,6 +816,7 @@ class AIQuotationGeneratorService:
         }
 
         version = QuotationVersion(
+            tenant_id=quotation.tenant_id,
             quotation_id=quotation.id,
             version=quotation.version,
             snapshot_data=snapshot_data,
@@ -991,7 +885,9 @@ class AIQuotationGeneratorService:
 
         return self._generate_ai_content(prompt, temperature=0.2, max_tokens=600)
 
-    def _default_payment_terms(self, total: Decimal, quotation_type: QuotationType) -> str:
+    def _default_payment_terms(
+        self, total: Decimal, quotation_type: QuotationType
+    ) -> str:
         """静态付款条款回退。"""
         if quotation_type == QuotationType.BASIC:
             return f"总金额：¥{total:,.2f}\n付款方式：签订合同后一次性支付全款"
@@ -1018,9 +914,7 @@ class AIQuotationGeneratorService:
     ) -> Optional[List[QuotationItem]]:
         """使用AI生成结构化报价项。"""
         reference_payload = (
-            [item.model_dump() for item in reference_items]
-            if reference_items
-            else []
+            [item.model_dump() for item in reference_items] if reference_items else []
         )
         prompt = f"""你是一名非标自动化行业报价工程师，请根据需求生成 {quotation_type.value} 档报价项。
 

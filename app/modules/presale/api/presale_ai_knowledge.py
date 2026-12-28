@@ -26,7 +26,9 @@ from app.schemas.presale_ai_knowledge import (
     SemanticSearchResponse,
     TagsResponse,
 )
-from app.modules.presale.services.presale_ai_knowledge_service import PresaleAIKnowledgeService
+from app.modules.presale.services.presale_ai_knowledge_service import (
+    PresaleAIKnowledgeService,
+)
 
 router = APIRouter(prefix="/presale/ai", tags=["售前AI知识库"])
 
@@ -57,7 +59,8 @@ def search_similar_cases(
         return SemanticSearchResponse(
             cases=[
                 KnowledgeCaseResponse(
-                    **case.to_dict(), similarity_score=getattr(case, "similarity_score", None)
+                    **case.to_dict(),
+                    similarity_score=getattr(case, "similarity_score", None),
                 )
                 for case in cases
             ],
@@ -67,8 +70,40 @@ def search_similar_cases(
         )
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"语义搜索失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"语义搜索失败: {str(e)}",
         )
+
+
+def _visible_case(service, user, case_id, *, writing=False):
+    from app.modules.presale.services.project_library import allowed, require_project
+    from app.modules.presale.models.lifecycle import PresaleFlow
+    from sqlalchemy import inspect
+
+    case = service.get_case(case_id)
+    if not case or case.tenant_id != user.tenant_id:
+        raise HTTPException(404, "案例不存在或不在可见范围")
+    # 没有来源项目的私有案例，无法由项目数据范围证明访问权。
+    if not case.is_public:
+        if (
+            not case.source_project_id
+            or not allowed(service.db, user, "project:read")
+            or not allowed(service.db, user, "knowledge:read")
+        ):
+            raise HTTPException(404, "案例不存在或不在可见范围")
+        require_project(service.db, user, case.source_project_id)
+    if writing:
+        # 审核来源以关联键为准，不能用可编辑的标签代替。
+        if (
+            inspect(service.db.connection()).has_table(PresaleFlow.__tablename__)
+            and service.db.query(PresaleFlow.id)
+            .filter(
+                PresaleFlow.tenant_id == user.tenant_id, PresaleFlow.case_id == case.id
+            )
+            .first()
+        ):
+            raise HTTPException(409, "复盘记录只允许从原工单复核更新")
+    return case
 
 
 # ============= 获取案例详情 =============
@@ -86,10 +121,7 @@ def get_case(
     _current_user: User = Depends(security.require_permission("knowledge:read")),
 ):
     """获取案例详情"""
-    case = service.get_case(case_id)
-    if not case:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"案例不存在: {case_id}")
-
+    case = _visible_case(service, _current_user, case_id)
     return KnowledgeCaseResponse(**case.to_dict())
 
 
@@ -114,7 +146,8 @@ def recommend_best_practices(
         return BestPracticeResponse(
             recommended_cases=[
                 KnowledgeCaseResponse(
-                    **case.to_dict(), similarity_score=getattr(case, "similarity_score", None)
+                    **case.to_dict(),
+                    similarity_score=getattr(case, "similarity_score", None),
                 )
                 for case in result["recommended_cases"]
             ],
@@ -123,7 +156,8 @@ def recommend_best_practices(
         )
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"最佳实践推荐失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"最佳实践推荐失败: {str(e)}",
         )
 
 
@@ -153,7 +187,8 @@ def extract_case_knowledge(
         )
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"知识提取失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"知识提取失败: {str(e)}",
         )
 
 
@@ -161,7 +196,10 @@ def extract_case_knowledge(
 
 
 @router.post(
-    "/qa", response_model=AIQAResponse, summary="智能问答", description="基于知识库的智能问答系统"
+    "/qa",
+    response_model=AIQAResponse,
+    summary="智能问答",
+    description="基于知识库的智能问答系统",
 )
 def ask_question(
     request: AIQARequest,
@@ -175,14 +213,16 @@ def ask_question(
         return AIQAResponse(
             answer=result["answer"],
             matched_cases=[
-                KnowledgeCaseResponse(**case.to_dict()) for case in result["matched_cases"]
+                KnowledgeCaseResponse(**case.to_dict())
+                for case in result["matched_cases"]
             ],
             confidence_score=result["confidence_score"],
             sources=result["sources"],
         )
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"智能问答失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"智能问答失败: {str(e)}",
         )
 
 
@@ -229,7 +269,8 @@ def search_knowledge_base(
         )
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"知识库搜索失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"知识库搜索失败: {str(e)}",
         )
 
 
@@ -248,12 +289,15 @@ def add_case(
     _current_user: User = Depends(security.require_permission("knowledge:write")),
 ):
     """添加案例"""
+    if not case_data.is_public:
+        raise HTTPException(422, "私有案例须从原项目复盘创建")
     try:
         case = service.create_case(case_data)
         return KnowledgeCaseResponse(**case.to_dict())
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"添加案例失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"添加案例失败: {str(e)}",
         )
 
 
@@ -273,9 +317,20 @@ def update_case(
     _current_user: User = Depends(security.require_permission("knowledge:write")),
 ):
     """更新案例"""
+    prior = _visible_case(service, _current_user, case_id, writing=True)
+    if not prior.is_public and update_data.is_public:
+        raise HTTPException(409, "项目私有案例不可通过通用编辑接口公开")
+    if (
+        not prior.source_project_id
+        and "is_public" in update_data.model_fields_set
+        and not update_data.is_public
+    ):
+        raise HTTPException(422, "请先关联来源项目，再设为私有")
     case = service.update_case(case_id, update_data)
     if not case:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"案例不存在: {case_id}")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"案例不存在: {case_id}"
+        )
 
     return KnowledgeCaseResponse(**case.to_dict())
 
@@ -299,7 +354,8 @@ def get_all_tags(
         return TagsResponse(tags=result["tags"], tag_counts=result["tag_counts"])
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"获取标签失败: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取标签失败: {str(e)}",
         )
 
 
@@ -321,7 +377,8 @@ def submit_qa_feedback(
 
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"问答记录不存在: {feedback.qa_id}"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"问答记录不存在: {feedback.qa_id}",
         )
 
     return {"message": "反馈已提交", "qa_id": feedback.qa_id}

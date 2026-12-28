@@ -22,6 +22,7 @@ from app.core import security
 from app.models.sales import Quote
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
+from app.modules.presale.services.lifecycle.guards import require_independent
 from app.schemas.common import ResponseModel
 from app.services.quote_approval import QuoteApprovalService
 from app.services.sales.quote_operation_audit import (
@@ -146,6 +147,7 @@ def approve_quote(
     service = QuoteApprovalService(db)
 
     # 查找该报价关联的当前用户待处理的审批任务
+    require_independent(db, "QUOTE", quote_id)
     pending = service.get_pending_tasks(user_id=current_user.id, offset=0, limit=100)
     task_id = _find_task_for_quote(pending, quote_id)
 
@@ -200,6 +202,7 @@ def reject_quote(
 
     查找当前用户在该报价上的待处理审批任务并执行驳回操作。
     """
+    require_independent(db, "QUOTE", quote_id)
     service = QuoteApprovalService(db)
 
     pending = service.get_pending_tasks(user_id=current_user.id, offset=0, limit=100)
