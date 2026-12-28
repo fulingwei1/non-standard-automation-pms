@@ -14,9 +14,17 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const MarginCostRedlineDashboard = lazyLoad(
+  () => import("../../pages/MarginCostRedlineDashboard")
+);
 
 const protect = (element, permission, moduleName) => (
-  <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
+  <ModuleProtectedRoute
+    {...(Array.isArray(permission)
+      ? { permissions: permission }
+      : { permission })}
+    moduleName={moduleName}
+  >
     {element}
   </ModuleProtectedRoute>
 );
@@ -24,6 +32,14 @@ const protect = (element, permission, moduleName) => (
 export function FinanceRoutes() {
   return (
     <>
+      <Route
+        path="/finance/margin-cost-redline"
+        element={protect(
+          <MarginCostRedlineDashboard />,
+          ["cost:read", "cost:accounting:read", "finance:report:read"],
+          "毛利成本红线看板"
+        )}
+      />
       <Route
         path="/finance/cost-center"
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}

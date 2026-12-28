@@ -138,6 +138,13 @@ export const defaultNavGroups = [
         permissionAny: ["budget:read", "cost:accounting:read"],
         permissionLabel: "成本毛利"
       },
+      {
+        name: "毛利成本红线看板",
+        path: "/finance/margin-cost-redline",
+        icon: "AlertTriangle",
+        permissionAny: ["cost:read", "cost:accounting:read", "finance:report:read"],
+        permissionLabel: "毛利成本红线看板"
+      },
       { name: "项目收尾", path: "/project/management-center?tab=closing", icon: "CheckCircle2", permission: "project:close", permissionLabel: "项目收尾" }
     ]
   },
