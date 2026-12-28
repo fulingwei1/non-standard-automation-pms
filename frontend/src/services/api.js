@@ -43,6 +43,7 @@ export * from "./api/fieldCommissioning.js";
 export * from "./api/multiCurrency.js";
 export * from "./api/aiSales";
 export * from "./api/intelligentQuote";
+export * from "./api/quoteCalibration";
 export * from "./api/engineerScheduling.js";
 export * from "./api/scheduleOptimization.js";
 export * from "./api/templateConfig.js";
