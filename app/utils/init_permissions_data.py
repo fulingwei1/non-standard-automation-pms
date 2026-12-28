@@ -248,6 +248,25 @@ API_PERMISSIONS = [
         "module": "APPROVAL",
         "action": "EDIT",
     },
+    # 设备校准与研发折旧分摊
+    {
+        "perm_code": "equipment_calibration:read",
+        "perm_name": "查看设备校准与折旧分摊",
+        "module": "EQUIPMENT_CALIBRATION",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "equipment_calibration:write",
+        "perm_name": "维护设备校准与折旧分摊",
+        "module": "EQUIPMENT_CALIBRATION",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "equipment_calibration:export",
+        "perm_name": "导出折旧分摊底稿",
+        "module": "EQUIPMENT_CALIBRATION",
+        "action": "EXPORT",
+    },
 ]
 
 # 定义角色权限映射（角色代码 -> 权限代码列表）
@@ -411,6 +430,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "equipment_calibration:read",
+        "equipment_calibration:write",
+        "equipment_calibration:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -421,6 +443,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "equipment_calibration:read",
+        "equipment_calibration:write",
+        "equipment_calibration:export",
     ],
 }
 

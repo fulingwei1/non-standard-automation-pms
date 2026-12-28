@@ -3,6 +3,9 @@ import { lazyLoad } from "../lazyLoad";
 import { ModuleProtectedRoute } from "../../lib/permission";
 
 const PayrollCost = lazyLoad(() => import("../../pages/PayrollCost"));
+const EquipmentCalibrationDepreciation = lazyLoad(
+  () => import("../../pages/EquipmentCalibrationDepreciation"),
+);
 const CostAccounting = lazyLoad(() => import("../../pages/CostAccounting"));
 const PaymentApproval = lazyLoad(() => import("../../pages/PaymentApproval"));
 const ProjectSettlement = lazyLoad(() => import("../../pages/ProjectSettlement"));
@@ -29,6 +32,14 @@ export function FinanceRoutes() {
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/equipment-calibration-depreciation"
+        element={protect(
+          <EquipmentCalibrationDepreciation />,
+          "equipment_calibration:read",
+          "设备校准与研发折旧分摊",
+        )}
+      />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
       <Route path="/settlement" element={protect(<ProjectSettlement />, "settlement:read", "项目结算")} />
