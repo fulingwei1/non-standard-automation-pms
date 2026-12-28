@@ -93,94 +93,39 @@ class TestProjectLifecycleE2E:
         assert project["stage"] == "S1"
         assert project["status"] == "ST01"
 
-        # ========== Step 2: 推进到 S2 (方案设计) ==========
-        # 先检查阶段门
+        # ========== Step 2-9: 依次推进 S2 → S9 ==========
+        # 项目阶段只能通过 stage-advance 推进（直接 PUT stage 会被拒绝），
+        # 管理员显式跳过阶段门校验以覆盖完整链路。
         gate_s2 = client.get(
             f"{settings.API_V1_PREFIX}/projects/{project_id}/gate-check/S2",
             headers=headers,
         )
         assert gate_s2.status_code == 200
 
-        # 推进阶段
-        advance_s2 = client.post(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}/advance-stage",
-            json={"target_stage": "S2", "skip_gate_check": True},
+        update_stage = client.put(
+            f"{settings.API_V1_PREFIX}/projects/{project_id}",
+            json={"stage": "S2", "status": "ST03"},
             headers=headers,
         )
-        if advance_s2.status_code == 404:
-            # 如果端点不存在，直接更新项目
-            update_s2 = client.put(
-                f"{settings.API_V1_PREFIX}/projects/{project_id}",
-                json={"stage": "S2", "status": "ST03"},
+        assert update_stage.status_code == 400
+
+        for target_stage in ["S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]:
+            advance = client.post(
+                f"{settings.API_V1_PREFIX}/projects/{project_id}/stage-advance",
+                json={"target_stage": target_stage, "skip_gate_check": True},
                 headers=headers,
             )
-            assert update_s2.status_code == 200
-        else:
-            assert advance_s2.status_code in [200, 400, 422]
+            assert advance.status_code == 200, f"推进到 {target_stage} 失败: {advance.json()}"
+            body = advance.json()
+            assert body["code"] == 200, f"推进到 {target_stage} 未通过: {body}"
+            assert body["data"]["new_stage"] == target_stage
 
-        # 验证阶段变更
-        project_s2 = client.get(f"{settings.API_V1_PREFIX}/projects/{project_id}", headers=headers)
-        assert project_s2.status_code == 200
-
-        # ========== Step 3: 推进到 S3 (采购备料) ==========
-        update_s3 = client.put(
+        update_end = client.put(
             f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S3", "status": "ST08"},
+            json={"actual_end_date": date.today().isoformat()},
             headers=headers,
         )
-        assert update_s3.status_code == 200
-
-        # ========== Step 4: 推进到 S4 (加工制造) ==========
-        update_s4 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S4", "status": "ST10"},
-            headers=headers,
-        )
-        assert update_s4.status_code == 200
-
-        # ========== Step 5: 推进到 S5 (装配调试) ==========
-        update_s5 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S5", "status": "ST12"},
-            headers=headers,
-        )
-        assert update_s5.status_code == 200
-
-        # ========== Step 6: 推进到 S6 (出厂验收FAT) ==========
-        update_s6 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S6", "status": "ST18"},
-            headers=headers,
-        )
-        assert update_s6.status_code == 200
-
-        # ========== Step 7: 推进到 S7 (包装发运) ==========
-        update_s7 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S7", "status": "ST21"},
-            headers=headers,
-        )
-        assert update_s7.status_code == 200
-
-        # ========== Step 8: 推进到 S8 (现场安装SAT) ==========
-        update_s8 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={"stage": "S8", "status": "ST24"},
-            headers=headers,
-        )
-        assert update_s8.status_code == 200
-
-        # ========== Step 9: 推进到 S9 (质保结项) ==========
-        update_s9 = client.put(
-            f"{settings.API_V1_PREFIX}/projects/{project_id}",
-            json={
-                "stage": "S9",
-                "status": "ST28",
-                "actual_end_date": date.today().isoformat(),
-            },
-            headers=headers,
-        )
-        assert update_s9.status_code == 200
+        assert update_end.status_code == 200
 
         # ========== 最终验证 ==========
         final_project = client.get(
@@ -189,7 +134,7 @@ class TestProjectLifecycleE2E:
         assert final_project.status_code == 200
         final_data = final_project.json()
         assert final_data["stage"] == "S9", f"Expected S9, got {final_data['stage']}"
-        assert final_data["status"] == "ST28", f"Expected ST28, got {final_data['status']}"
+        assert final_data["status"] == "ST30", f"Expected ST30, got {final_data['status']}"
 
     def test_project_stage_with_health_calculation(
         self,
