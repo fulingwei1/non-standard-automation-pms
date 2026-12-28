@@ -112,10 +112,13 @@ def select_costs(query, span, basis):
 
 
 def safe_cost_fields(cost):
+    """遮蔽人工试算成本中的敏感字段（来源编号与金额）。"""
     if (cost.source_type or "").upper() == "LABOR_COST":
         return dict(
             source_id=None,
             source_no=None,
             description="已审批工时试算，个人核对请查看人工月结",
+            amount=None,
+            tax_amount=None,
         )
     return {}

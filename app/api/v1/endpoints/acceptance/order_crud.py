@@ -80,7 +80,11 @@ def read_acceptance_orders(
     if keyword:
         matching_projects = apply_keyword_filter(db.query(Project.id), Project, keyword, ["project_name"])
         query = query.filter(or_(
-            *build_keyword_conditions(AcceptanceOrder, keyword, ["order_no", "customer_signer"]),
+            *build_keyword_conditions(
+                AcceptanceOrder,
+                keyword,
+                ["order_no", "customer_representative", "our_representative"],
+            ),
             AcceptanceOrder.project_id.in_(matching_projects),
         ))
 
@@ -149,7 +153,8 @@ def read_acceptance_orders(
                 overall_result=order.overall_result,
                 pass_rate=order.pass_rate or Decimal("0"),
                 open_issues=open_issues,
-                customer_representative=order.customer_signer,
+                customer_representative=order.customer_representative,
+                our_representative=order.our_representative,
                 evidence_type=getattr(order, "evidence_type", None),
                 seal_type=getattr(order, "seal_type", None),
                 pending_signed_document=bool(
@@ -209,6 +214,8 @@ def read_acceptance_order(
         actual_start_date=order.actual_start_date,
         actual_end_date=order.actual_end_date,
         location=order.location,
+        customer_representative=order.customer_representative,
+        our_representative=order.our_representative,
         status=order.status or "DRAFT",
         total_items=order.total_items or 0,
         passed_items=order.passed_items or 0,
@@ -298,6 +305,8 @@ def create_acceptance_order(
         template_id=order_in.template_id,
         planned_date=order_in.planned_date,
         location=order_in.location,
+        customer_representative=order_in.customer_representative,
+        our_representative=order_in.our_representative,
         status="DRAFT",
         created_by=current_user.id,
     )

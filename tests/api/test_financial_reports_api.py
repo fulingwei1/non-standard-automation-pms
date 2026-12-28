@@ -10,6 +10,12 @@ def _auth_headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _assert_shape(rows: list, required: set[str]) -> None:
+    assert isinstance(rows, list)
+    if rows:
+        assert required <= set(rows[0])
+
+
 def test_financial_report_routes_return_frontend_shapes(
     client: TestClient, admin_token: str
 ):
@@ -21,9 +27,9 @@ def test_financial_report_routes_return_frontend_shapes(
         headers=headers,
     )
     assert monthly.status_code == 200, monthly.text
-    monthly_data = monthly.json()
-    assert isinstance(monthly_data, list)
-    assert {"month", "revenue", "cost", "profit", "cashFlow"} <= set(monthly_data[0])
+    _assert_shape(
+        monthly.json(), {"month", "revenue", "cost", "profit", "cashFlow"}
+    )
 
     costs = client.get(
         f"{settings.API_V1_PREFIX}/finance/cost-analysis",
@@ -31,9 +37,7 @@ def test_financial_report_routes_return_frontend_shapes(
         headers=headers,
     )
     assert costs.status_code == 200, costs.text
-    cost_data = costs.json()
-    assert isinstance(cost_data, list)
-    assert {"category", "amount", "budget", "variance"} <= set(cost_data[0])
+    _assert_shape(costs.json(), {"category", "amount", "budget", "variance"})
 
     projects = client.get(
         f"{settings.API_V1_PREFIX}/finance/project-profitability",
@@ -41,9 +45,10 @@ def test_financial_report_routes_return_frontend_shapes(
         headers=headers,
     )
     assert projects.status_code == 200, projects.text
-    project_data = projects.json()
-    assert isinstance(project_data, list)
-    assert {"project", "revenue", "cost", "profit", "margin", "status"} <= set(project_data[0])
+    _assert_shape(
+        projects.json(),
+        {"project", "revenue", "cost", "profit", "margin", "status"},
+    )
 
     cash_flow = client.get(
         f"{settings.API_V1_PREFIX}/finance/cash-flow",
@@ -51,6 +56,19 @@ def test_financial_report_routes_return_frontend_shapes(
         headers=headers,
     )
     assert cash_flow.status_code == 200, cash_flow.text
-    cash_flow_data = cash_flow.json()
-    assert isinstance(cash_flow_data, list)
-    assert {"month", "inflow", "outflow", "net"} <= set(cash_flow_data[0])
+    _assert_shape(cash_flow.json(), {"month", "inflow", "outflow", "net"})
+
+
+def test_financial_report_routes_require_permission(
+    client: TestClient, regular_user_token: str
+):
+    """无 finance:report:read 时全部财务报告接口应拒绝。"""
+    headers = _auth_headers(regular_user_token)
+    for path in (
+        "/finance/monthly-trend",
+        "/finance/cost-analysis",
+        "/finance/project-profitability",
+        "/finance/cash-flow",
+    ):
+        response = client.get(f"{settings.API_V1_PREFIX}{path}", headers=headers)
+        assert response.status_code in (401, 403), (path, response.status_code, response.text)

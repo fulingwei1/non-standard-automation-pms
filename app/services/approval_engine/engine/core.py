@@ -139,11 +139,26 @@ class ApprovalEngineCore:
             else:
                 processed_approver_ids.append(approver_id)
 
-        if instance.entity_type=="TIMESHEET":
+        if instance.entity_type == "TIMESHEET":
             from app.models.user import User
-            local={uid for uid, in self.db.query(User.id).filter(User.tenant_id==instance.tenant_id,User.is_active.is_(True),User.id.in_(processed_approver_ids))}
-            if local!=set(processed_approver_ids) or not local:raise ValueError("工时审批人失效或公司归属不符")
-            processed_approver_ids=[u for u in processed_approver_ids if u!=instance.initiator_id] or processed_approver_ids
+
+            local = {
+                uid
+                for (uid,) in self.db.query(User.id).filter(
+                    User.tenant_id == instance.tenant_id,
+                    User.is_active.is_(True),
+                    User.id.in_(processed_approver_ids),
+                )
+            }
+            if local != set(processed_approver_ids) or not local:
+                raise ValueError("工时审批人失效或公司归属不符")
+            # 禁止回退到发起人本人，否则会形成无人可审死锁（任务已建但本人无法办理）。
+            independent = [
+                uid for uid in processed_approver_ids if uid != instance.initiator_id
+            ]
+            if not independent:
+                raise ValueError("工时审批人不能仅为发起人本人，请配置独立审批人")
+            processed_approver_ids = independent
         # 创建任务
         tasks = self.executor.create_tasks_for_node(
             instance=instance,

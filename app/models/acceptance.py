@@ -120,6 +120,9 @@ class AcceptanceOrder(Base, TimestampMixin):
     actual_start_date = Column(DateTime, comment="实际开始时间")
     actual_end_date = Column(DateTime, comment="实际结束时间")
     location = Column(String(200), comment="验收地点")
+    # 创建时填写的客户/我方代表，与签字确认用的 customer_signer 语义不同。
+    customer_representative = Column(String(100), comment="客户代表")
+    our_representative = Column(String(100), comment="我方代表")
 
     # 状态
     status = Column(String(20), default="DRAFT", comment="验收状态")

@@ -359,6 +359,8 @@ export const acceptanceApi = {
       template_id: data.template_id || null,
       planned_date: data.planned_date || data.scheduled_date || null,
       location: data.location || null,
+      customer_representative: data.customer_representative || null,
+      our_representative: data.our_representative || null,
     }),
   update: (id, data) =>
     acceptanceApi.orders.update(id, {
@@ -366,6 +368,8 @@ export const acceptanceApi = {
       location: data.location || null,
       conclusion: data.conclusion,
       conditions: data.conditions,
+      customer_representative: data.customer_representative,
+      our_representative: data.our_representative,
     }),
   addChecklist: (id, data) => acceptanceApi.templates.addItems(id, data),
   signOff: (id, data) => {

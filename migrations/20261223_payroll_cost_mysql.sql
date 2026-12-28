@@ -4,9 +4,9 @@ CREATE TABLE IF NOT EXISTS labor_periods (
 	id INTEGER NOT NULL AUTO_INCREMENT,
 	tenant_id INTEGER NOT NULL,
 	period VARCHAR(7) NOT NULL COMMENT '工资所属月',
-	revision INTEGER NOT NULL COMMENT '并发版本',
+	revision INTEGER NOT NULL DEFAULT 0 COMMENT '并发版本',
 	current_id INTEGER COMMENT '当前批次',
-	status VARCHAR(24) NOT NULL,
+	status VARCHAR(24) NOT NULL DEFAULT 'OPEN',
 	created_at DATETIME NOT NULL COMMENT '创建时间',
 	updated_at DATETIME NOT NULL COMMENT '更新时间',
 	PRIMARY KEY (id),
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS labor_runs (
 	tenant_id INTEGER NOT NULL,
 	period_id INTEGER NOT NULL,
 	version INTEGER NOT NULL,
-	status VARCHAR(24) NOT NULL,
+	status VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
 	maker_id INTEGER NOT NULL,
 	reviewer_id INTEGER,
 	approval_id INTEGER,
@@ -177,7 +177,9 @@ SELECT IF(numeric_scale >= 4, 'DO 0', CONCAT(
 WHERE table_schema = DATABASE() AND table_name = 'quote_items'
   AND column_name = 'cost' AND data_type = 'decimal' AND extra = '';
 
+SET @presale_cost_sql = IFNULL(@presale_cost_sql, 'SELECT 1');
 PREPARE presale_unit_price_stmt FROM @presale_cost_sql;
+SET @quote_cost_sql = IFNULL(@quote_cost_sql, 'SELECT 1');
 PREPARE quote_unit_price_stmt FROM @quote_cost_sql;
 EXECUTE presale_unit_price_stmt;
 EXECUTE quote_unit_price_stmt;
