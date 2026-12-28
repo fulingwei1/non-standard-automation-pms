@@ -33,6 +33,8 @@ import QualityFeedbackDialog from "../components/production/assembler/QualityFee
 import DrawingViewerDialog from "../components/production/assembler/DrawingViewerDialog";
 import TaskCompleteDialog from "../components/production/assembler/TaskCompleteDialog";
 import AssemblyTaskCard from "../components/production/assembler/AssemblyTaskCard";
+import { extractItems } from "../utils/responseFormatter";
+import { asArray } from "../utils/safeArray";
 
 export default function AssemblerTaskCenter() {
   const [tasks, setTasks] = useState([]);
@@ -66,7 +68,7 @@ export default function AssemblerTaskCenter() {
         status: statusFilter !== "all" ? statusFilter : undefined,
       });
       const data = res.data;
-      setTasks(data?.items || data || []);
+      setTasks(extractItems(data?.data ?? data));
     } catch (_err) {
       console.error("Failed to fetch assembly tasks:", _err);
     } finally {
@@ -114,7 +116,7 @@ export default function AssemblerTaskCenter() {
         }).catch(() => {
           // fallback to local state
           setTasks((prev) =>
-            (prev || []).map((t) =>
+            asArray(prev).map((t) =>
               t.id === task.id ? { ...t, status: "in_progress" } : t
             )
           );
@@ -133,7 +135,7 @@ export default function AssemblerTaskCenter() {
     } catch (_err) {
       // fallback to local state
       setTasks((prev) =>
-        (prev || []).map((t) =>
+        asArray(prev).map((t) =>
           t.id === taskId
             ? {
                 ...t,

@@ -7,6 +7,8 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "../../components/ui/toast";
 import { alertApi, projectApi } from "../../services/api";
+import { extractItems } from "../../utils/responseFormatter";
+import { asArray } from "../../utils/safeArray";
 
 export default function useAlertData() {
   const navigate = useNavigate();
@@ -46,9 +48,9 @@ export default function useAlertData() {
     try {
       const response = await projectApi.list({ page: 1, page_size: 1000 });
       const data = response.data || response;
-      const projectList = data.items || data || [];
+      const projectList = extractItems(data?.data ?? data);
 
-      const transformedProjects = (projectList || []).map((project) => ({
+      const transformedProjects = asArray(projectList).map((project) => ({
         id: project.id || project.project_code,
         name: project.project_name || ""
       }));
@@ -99,8 +101,9 @@ export default function useAlertData() {
       const response = await alertApi.list(params);
       const data = response.data?.data || response.data || response;
 
-      setAlerts(data.items || data || []);
-      setTotal(data.total || data?.length || 0);
+      const alertList = extractItems(data);
+      setAlerts(alertList);
+      setTotal(data.total || alertList.length || 0);
     } catch (error) {
       console.error("Failed to load alerts:", error);
       setError(error.response?.data?.detail || error.message || "加载预警失败");
@@ -300,7 +303,7 @@ export default function useAlertData() {
 
   // 筛选和搜索
   const filteredAlerts = useMemo(() => {
-    const sorted = [...alerts].sort((a, b) => {
+    const sorted = [...asArray(alerts)].sort((a, b) => {
       let aValue = a[sortBy];
       let bValue = b[sortBy];
 

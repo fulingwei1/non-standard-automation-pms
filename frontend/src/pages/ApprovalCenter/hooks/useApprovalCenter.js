@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { api } from '../../../services/api/client';
+import { extractItems } from '../../../utils/responseFormatter';
 
 /**
  * 审批中心标签页类型
@@ -120,7 +121,11 @@ export function useApprovalCenter() {
 
       // 处理响应数据（统一响应格式）
       const responseData = data.data || data;
-      const itemsList = responseData.items || responseData || [];
+      const itemsList = extractItems(
+        responseData?.items != null || Array.isArray(responseData)
+          ? responseData
+          : data,
+      );
 
       setItems(itemsList);
       setPagination({
