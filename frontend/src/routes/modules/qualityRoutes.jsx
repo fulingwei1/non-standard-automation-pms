@@ -12,6 +12,9 @@ const AcceptanceList = lazyLoad(() => import("../../pages/quality/AcceptanceList
 const AcceptanceDetail = lazyLoad(() => import("../../pages/quality/AcceptanceDetail"));
 const QualityReports = lazyLoad(() => import("../../pages/quality/QualityReports"));
 const NCManagement = lazyLoad(() => import("../../pages/quality/NCManagement"));
+const QualityMrbClaimBridge = lazyLoad(
+  () => import("../../pages/QualityMrbClaimBridge"),
+);
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
@@ -155,6 +158,16 @@ export function QualityRoutes() {
         element={
           <QualityProtectedRoute>
             <NCManagement />
+          </QualityProtectedRoute>
+        }
+      />
+
+      {/* 质检隔离 / MRB / 索赔联动 */}
+      <Route
+        path="/quality/mrb-claim-bridge"
+        element={
+          <QualityProtectedRoute>
+            <QualityMrbClaimBridge />
           </QualityProtectedRoute>
         }
       />
