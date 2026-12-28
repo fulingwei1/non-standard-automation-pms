@@ -122,7 +122,7 @@ def _build_issue_response(issue: Issue) -> IssueResponse:
 @router.get("/", response_model=IssueTemplateListResponse)
 def list_issue_templates(
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("issue:read")),
     pagination: PaginationParams = Depends(get_pagination_query),
     keyword: Optional[str] = Query(None, description="关键词搜索（模板编码/名称）"),
     category: Optional[str] = Query(None, description="问题分类筛选"),
@@ -182,7 +182,7 @@ def get_issue_template(
 def create_issue_template(
     template_in: IssueTemplateCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("issue:read")),
+    current_user: User = Depends(security.require_permission("issue:update")),
 ) -> Any:
     """创建问题模板"""
     base_code = template_in.template_code or f"TEMPLATE-{datetime.now().strftime('%Y%m%d%H%M%S')}"
@@ -190,8 +190,9 @@ def create_issue_template(
     while db.query(IssueTemplate.id).filter(IssueTemplate.template_code == candidate_code).first():
         candidate_code = f"{base_code}-{uuid4().hex[:4].upper()}"
 
-    # 创建模板
+    # 创建模板（租户自定义；系统共享模板 tenant_id 保持 NULL）
     template = IssueTemplate(
+        tenant_id=current_user.tenant_id,
         template_name=template_in.template_name,
         template_code=candidate_code,
         category=template_in.category,
@@ -225,12 +226,14 @@ def update_issue_template(
     template_id: int,
     template_in: IssueTemplateUpdate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("issue:read")),
+    current_user: User = Depends(security.require_permission("issue:update")),
 ) -> Any:
     """更新问题模板"""
     template = db.query(IssueTemplate).filter(IssueTemplate.id == template_id).first()
     if not template:
         raise HTTPException(status_code=404, detail="问题模板不存在")
+    if template.tenant_id is None and not current_user.is_superuser:
+        raise HTTPException(status_code=403, detail="系统共享模板仅超级管理员可修改")
 
     # 如果更新模板编码，验证唯一性
     update_data = template_in.dict(exclude_unset=True)
@@ -267,12 +270,14 @@ def update_issue_template(
 def delete_issue_template(
     template_id: int,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("issue:read")),
+    current_user: User = Depends(security.require_permission("issue:update")),
 ) -> Any:
     """删除问题模板（软删除）"""
     template = db.query(IssueTemplate).filter(IssueTemplate.id == template_id).first()
     if not template:
         raise HTTPException(status_code=404, detail="问题模板不存在")
+    if template.tenant_id is None and not current_user.is_superuser:
+        raise HTTPException(status_code=403, detail="系统共享模板仅超级管理员可删除")
 
     # 软删除：设置is_active=False
     template.is_active = False
@@ -289,7 +294,7 @@ def create_issue_from_template(
     template_id: int,
     issue_in: IssueFromTemplateRequest,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("issue:read")),
+    current_user: User = Depends(security.require_permission("issue:create")),
 ) -> Any:
     """从模板创建问题"""
     # 获取模板
