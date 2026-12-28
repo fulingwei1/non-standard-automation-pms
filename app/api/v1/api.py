@@ -1171,6 +1171,8 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
+    from app.api.v1.endpoints.ap_three_way_match import router as ap_three_way_match_router
+    api_router.include_router(ap_three_way_match_router)
 
     # ==================== 资源辅助模块 ====================
     try:

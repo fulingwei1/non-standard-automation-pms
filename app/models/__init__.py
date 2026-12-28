@@ -698,6 +698,19 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 采购三单匹配（PO-入库-发票-应付付款），独立命名空间，隔离测试库 create_all 需要
+from app.models.ap_three_way_match import (  # noqa: E402,F401
+    ApMatchConfig,
+    ApVendorInvoice,
+    ApVendorInvoiceLine,
+    ApMatchRecord,
+    ApMatchVariance,
+    ApExceptionApproval,
+    ApPayableLedger,
+    ApPaymentRequest,
+    ApPaymentAllocation,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",

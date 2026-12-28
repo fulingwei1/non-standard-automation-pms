@@ -14,6 +14,7 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
@@ -29,6 +30,10 @@ export function FinanceRoutes() {
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/ap-three-way-match"
+        element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
+      />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
       <Route path="/settlement" element={protect(<ProjectSettlement />, "settlement:read", "项目结算")} />
