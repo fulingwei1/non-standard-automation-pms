@@ -73,6 +73,13 @@ export const defaultNavGroups = [
       // 财务回收层
       { name: "应收账款", path: "/sales/receivables", icon: "CreditCard", permission: "finance:receivable:read", permissionLabel: "应收账款" },
       { name: "发票管理", path: "/invoices", icon: "Receipt", permission: "finance:invoice:read", permissionLabel: "发票管理" },
+      {
+        name: "销售费用与合规审查",
+        path: "/sales/expense-compliance",
+        icon: "ShieldAlert",
+        permission: "sales_expense_compliance:read",
+        permissionLabel: "销售费用与合规审查"
+      },
       // 团队管理层
       {
         name: "销售团队",

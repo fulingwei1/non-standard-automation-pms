@@ -248,6 +248,31 @@ API_PERMISSIONS = [
         "module": "APPROVAL",
         "action": "EDIT",
     },
+    # 销售费用合规审查（IPO）
+    {
+        "perm_code": "sales_expense_compliance:read",
+        "perm_name": "查看销售费用合规",
+        "module": "SALES_EXPENSE_COMPLIANCE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "sales_expense_compliance:write",
+        "perm_name": "录入销售费用合规单据",
+        "module": "SALES_EXPENSE_COMPLIANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "sales_expense_compliance:approve",
+        "perm_name": "审批销售费用合规单据",
+        "module": "SALES_EXPENSE_COMPLIANCE",
+        "action": "APPROVE",
+    },
+    {
+        "perm_code": "sales_expense_compliance:export",
+        "perm_name": "导出销售费用IPO核查底稿",
+        "module": "SALES_EXPENSE_COMPLIANCE",
+        "action": "EXPORT",
+    },
 ]
 
 # 定义角色权限映射（角色代码 -> 权限代码列表）
@@ -314,6 +339,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "approval:template:view",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:write",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
     "pm": [
         "project:read",
@@ -344,6 +373,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:write",
     ],
     # 工程师 - 项目和任务查看权限
     "ENGINEER": [
@@ -411,6 +442,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -421,6 +455,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
 }
 
