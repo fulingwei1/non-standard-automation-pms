@@ -48,14 +48,41 @@ def test_multi_currency_routes_return_frontend_shapes(
 
 
 def test_settlement_routes_return_frontend_shapes(
-    client: TestClient, admin_token: str
+    client: TestClient, admin_token: str, db_session
 ):
+    from app.models.project import Project
+    from app.models.user import User
+    from uuid import uuid4
+
+    admin = db_session.query(User).filter_by(username="admin").one()
+    project = Project(
+        tenant_id=admin.tenant_id,
+        project_code="SET-" + uuid4().hex[:8],
+        project_name="结算形状核对",
+        contract_amount=1550,
+        is_active=True,
+    )
+    db_session.add(project)
+    db_session.commit()
     headers = _auth_headers(admin_token)
 
     settlements = client.get(f"{settings.API_V1_PREFIX}/settlements", headers=headers)
     assert settlements.status_code == 200, settlements.text
     settlement_data = settlements.json()
     assert isinstance(settlement_data, list)
+    assert any(
+        row["id"] == project.id and row["contractAmount"] == 1550
+        for row in settlement_data
+    )
+    item = next(row for row in settlement_data if row["id"] == project.id)
+    assert item["grossMargin"] is None and item["amountWithoutTax"] is None
+    project.contract_amount = 0
+    project.budget_amount = 1550
+    db_session.commit()
+    detail = client.get(
+        f"{settings.API_V1_PREFIX}/settlements/{project.id}", headers=headers
+    ).json()
+    assert detail["contractAmount"] == 0 and detail["grossProfit"] is None
     assert {
         "id",
         "settlementNo",
@@ -71,7 +98,9 @@ def test_settlement_routes_return_frontend_shapes(
         "statusLabel",
     } <= set(settlement_data[0])
 
-    stats = client.get(f"{settings.API_V1_PREFIX}/settlements/statistics", headers=headers)
+    stats = client.get(
+        f"{settings.API_V1_PREFIX}/settlements/statistics", headers=headers
+    )
     assert stats.status_code == 200, stats.text
     stats_data = stats.json()
     assert {

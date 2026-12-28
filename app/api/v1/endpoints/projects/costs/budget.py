@@ -10,7 +10,9 @@ from datetime import date
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel,Field
+from decimal import Decimal
+from app.services.cost.controls import require_project,safe_cost_fields
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -19,7 +21,7 @@ from app.core import security
 from app.models.project import Project, ProjectCost
 from app.models.user import User
 from app.schemas.common import ResponseModel
-from app.services.cost.cost_basis import actual_project_cost_filter
+from app.services.cost.cost_basis import actual_project_cost_filter, sync_project_actual_cost
 
 router = APIRouter()
 
@@ -44,8 +46,8 @@ class LegacyBudgetApprovalRequest(BaseModel):
 class LegacyCostEntryCreateRequest(BaseModel):
     """兼容旧版成本录入请求体"""
 
-    cost_category: str
-    amount: float
+    cost_category: str=Field(min_length=1,max_length=50)
+    amount: Decimal=Field(gt=0,max_digits=14,decimal_places=2)
     description: Optional[str] = None
     cost_date: date
     vendor: Optional[str] = None
@@ -75,7 +77,7 @@ def get_project_budget_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：获取项目预算"""
-    project = _get_project_or_404(db, project_id)
+    project = require_project(db,current_user,project_id)
     actual_cost = _sum_project_cost(db, project_id)
     budget_amount = float(project.budget_amount or 0)
     return ResponseModel(
@@ -99,7 +101,7 @@ def update_project_budget_legacy(
     current_user: User = Depends(security.require_permission("cost:update")),
 ) -> Any:
     """兼容旧版：更新项目预算"""
-    project = _get_project_or_404(db, project_id)
+    project = require_project(db,current_user,project_id)
     total_budget = payload.total_budget
     if total_budget is None:
         total_budget = (
@@ -129,7 +131,7 @@ def create_budget_approval_legacy(
     current_user: User = Depends(security.require_permission("cost:update")),
 ) -> Any:
     """兼容旧版：提交预算审批（轻量实现）"""
-    _get_project_or_404(db, project_id)
+    require_project(db,current_user,project_id)
     return ResponseModel(
         code=201,
         message="审批申请已提交",
@@ -151,7 +153,7 @@ def get_project_actual_cost_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：获取项目实际成本"""
-    _get_project_or_404(db, project_id)
+    require_project(db,current_user,project_id)
     actual_cost = _sum_project_cost(db, project_id)
     return ResponseModel(
         code=200,
@@ -168,7 +170,7 @@ def get_project_cost_breakdown_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：按类别分解成本"""
-    _get_project_or_404(db, project_id)
+    require_project(db,current_user,project_id)
     rows = (
         db.query(
             ProjectCost.cost_category,
@@ -200,7 +202,7 @@ def get_project_cost_variance_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：成本偏差分析"""
-    project = _get_project_or_404(db, project_id)
+    project = require_project(db,current_user,project_id)
     actual_cost = _sum_project_cost(db, project_id)
     budget_amount = float(project.budget_amount or 0)
     variance = round(budget_amount - actual_cost, 2)
@@ -229,8 +231,8 @@ def list_project_cost_entries_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：获取成本记录列表"""
-    _get_project_or_404(db, project_id)
-    query = db.query(ProjectCost).filter(ProjectCost.project_id == project_id)
+    require_project(db,current_user,project_id)
+    query = db.query(ProjectCost).filter(ProjectCost.project_id == project_id,ProjectCost.tenant_id==current_user.tenant_id,actual_project_cost_filter())
     if start_date:
         query = query.filter(ProjectCost.cost_date >= start_date)
     if end_date:
@@ -247,9 +249,9 @@ def list_project_cost_entries_legacy(
                 "id": item.id,
                 "cost_category": item.cost_category,
                 "amount": float(item.amount or 0),
-                "description": item.description,
+                "description": safe_cost_fields(item).get("description",item.description),
                 "cost_date": item.cost_date.isoformat() if item.cost_date else None,
-                "vendor": item.source_no,
+                "vendor": safe_cost_fields(item).get("source_no",item.source_no),
             }
         )
 
@@ -269,9 +271,11 @@ def create_project_cost_entry_legacy(
     current_user: User = Depends(security.require_permission("cost:create")),
 ) -> Any:
     """兼容旧版：新增成本记录"""
-    _get_project_or_404(db, project_id)
+    require_project(db,current_user,project_id)
+    from app.services.cost.controls import check_mutation
+    check_mutation(db,current_user,project_id,{"cost_date":payload.cost_date,"amount":Decimal(str(payload.amount))})
     cost = ProjectCost(
-        project_id=project_id,
+        tenant_id=current_user.tenant_id,project_id=project_id,
         cost_type=(payload.cost_category or "OTHER").upper(),
         cost_category=payload.cost_category,
         amount=payload.amount,
@@ -280,6 +284,7 @@ def create_project_cost_entry_legacy(
         source_no=payload.vendor,
     )
     db.add(cost)
+    sync_project_actual_cost(db, project_id)
     db.commit()
     db.refresh(cost)
     return ResponseModel(
@@ -296,12 +301,12 @@ def export_project_cost_entries_legacy(
     project_id: int,
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
-    """兼容旧版：成本导出（占位实现）"""
-    _get_project_or_404(db, project_id)
+    """导出链接复用同一项目权限。"""
+    require_project(db,current_user,project_id)
     return ResponseModel(
         code=200,
         message="success",
-        data={"project_id": project_id, "export_url": None},
+        data={"project_id": project_id, "export_url": f"/api/v1/cost-ledger/export?project_id={project_id}&range=all"},
     )
 
 
@@ -313,7 +318,7 @@ def get_project_cost_analysis_charts_legacy(
     current_user: User = Depends(security.require_permission("cost:read")),
 ) -> Any:
     """兼容旧版：成本分析图表数据"""
-    _get_project_or_404(db, project_id)
+    require_project(db,current_user,project_id)
     breakdown = (
         db.query(
             ProjectCost.cost_category,

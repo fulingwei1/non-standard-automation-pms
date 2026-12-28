@@ -156,6 +156,7 @@ def get_evm_analysis(
             or evm_service.calculate_system_evm_data(project_id)
         )
     except ValueError as e:
+        if "缺少预算" in str(e):raise HTTPException(404,"尚无挣值快照且项目缺少预算，无法推算") from e
         raise HTTPException(status_code=400, detail=str(e))
 
     # 绩效分析

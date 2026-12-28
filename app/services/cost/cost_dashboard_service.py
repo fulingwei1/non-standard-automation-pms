@@ -4,7 +4,7 @@
 提供成本看板所需的数据聚合和分析功能
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Dict
 
 from sqlalchemy import and_, func
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.common.date_range import get_month_range
 from app.common.date_range import month_start as get_month_start
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.project import Project, ProjectCost, ProjectPaymentPlan
 from app.models.project.financial import FinancialProjectCost
 from app.services.cost.cost_basis import actual_project_cost_filter
@@ -22,6 +23,24 @@ class CostDashboardService:
 
     def __init__(self, db: Session):
         self.db = db
+
+    def get_cost_summary(self,project_id):
+        from .ledger_totals import summary
+        return summary(self.db,project_id)
+
+    def get_cost_by_category(self,project_id):
+        return self.get_cost_summary(project_id)["categories"]
+
+    def get_cost_trend(self,project_id,months=12):
+        from .ledger_totals import history
+        return history(self.db,project_id,months)
+
+    def generate_dashboard(self,project_id):
+        return {**self.get_cost_summary(project_id),"trend":self.get_cost_trend(project_id)}
+
+    def export_dashboard_pdf(self,project_id):
+        from .ledger_totals import pdf_report
+        return pdf_report(self.get_cost_summary(project_id),self.get_cost_trend(project_id))
 
     def get_cost_overview(self) -> Dict[str, Any]:
         """
@@ -116,7 +135,7 @@ class CostDashboardService:
             self.db.query(func.sum(FinancialProjectCost.amount).label("total"))
             .filter(
                 and_(
-                    FinancialProjectCost.cost_date >= month_start,
+                    additional_financial_filter(),FinancialProjectCost.cost_date >= month_start,
                     FinancialProjectCost.cost_date <= month_end,
                 )
             )
@@ -381,7 +400,7 @@ class CostDashboardService:
                 FinancialProjectCost.cost_type,
                 func.sum(FinancialProjectCost.amount).label("amount"),
             )
-            .filter(FinancialProjectCost.project_id == project_id)
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id == project_id)
             .group_by(FinancialProjectCost.cost_type)
             .all()
         )
@@ -397,6 +416,10 @@ class CostDashboardService:
             breakdown_dict[key] = breakdown_dict.get(key, 0) + float(amount or 0)
 
         total_breakdown = sum(breakdown_dict.values())
+        if breakdown_dict:
+            actual_cost=round(total_breakdown,2)
+            variance=actual_cost-budget_amount
+            variance_pct=100*variance/budget_amount if budget_amount else 0
         cost_breakdown = [
             {
                 "category": category,
@@ -412,9 +435,12 @@ class CostDashboardService:
         monthly_costs = []
         today = date.today()
 
-        for i in range(11, -1, -1):
-            month_date = today - timedelta(days=30 * i)
-            month_start, month_end = get_month_range(month_date)
+        from app.common.date_range import get_last_month_range
+        months=[get_month_range(today)]
+        for _ in range(11):
+            months.append(get_last_month_range(months[-1][0]))
+        for month_start,month_end in reversed(months):
+            month_date=month_start
 
             month_str = month_date.strftime("%Y-%m")
 
@@ -435,7 +461,7 @@ class CostDashboardService:
                 .filter(
                     and_(
                         FinancialProjectCost.project_id == project_id,
-                        FinancialProjectCost.cost_date >= month_start,
+                        additional_financial_filter(),FinancialProjectCost.cost_date >= month_start,
                         FinancialProjectCost.cost_date <= month_end,
                     )
                 )

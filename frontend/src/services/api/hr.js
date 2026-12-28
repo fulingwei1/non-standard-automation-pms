@@ -164,6 +164,7 @@ export const timesheetApi = {
   get: (id) => api.get(`/timesheet/records/${id}`),
   create: (data) => api.post("/timesheet/records", data),
   batchCreate: (data) => api.post("/timesheet/records/batch", data),
+  saveWeek: (data) => api.post("/timesheet/records/save-week", data),
   update: (id, data) => api.put(`/timesheet/records/${id}`, data),
   delete: (id) => api.delete(`/timesheet/records/${id}`),
 

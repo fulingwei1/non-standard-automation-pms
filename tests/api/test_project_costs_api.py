@@ -147,29 +147,19 @@ class TestProjectCostsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_create_project_cost(self, client: TestClient, admin_token: str):
+    def test_create_project_cost(self, client: TestClient, admin_token: str, test_employee):
         """测试创建项目成本"""
         if not admin_token:
             pytest.skip("Admin token not available")
 
         headers = _auth_headers(admin_token)
 
-        # 先获取项目列表
-        projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
-
-        if projects_response.status_code != 200:
-            pytest.skip("Failed to get projects list")
-
-        projects = projects_response.json()
-        items = projects.get("items", projects) if isinstance(projects, dict) else projects
-        if not items:
-            pytest.skip("No projects available for testing")
-
-        project_id = items[0]["id"]
+        from tests.integration.test_cost_accounting_flow import _create_project
+        project_id=_create_project(client,headers,test_employee,"新建项目成本",10000)
 
         cost_data = {
-            "cost_type": "LABOR",
-            "cost_category": "人工费",
+            "cost_type": "MATERIAL",
+            "cost_category": "材料",
             "amount": str(Decimal("1000.00")),
             "tax_amount": str(Decimal("0.00")),
             "cost_date": date.today().isoformat(),
@@ -181,11 +171,6 @@ class TestProjectCostsAPI:
             json=cost_data,
             headers=headers,
         )
-
-        if response.status_code == 403:
-            pytest.skip("User does not have permission to create cost")
-        if response.status_code == 422:
-            pytest.skip("Validation error - schema mismatch")
 
         assert response.status_code in [200, 201], response.text
         data = response.json()

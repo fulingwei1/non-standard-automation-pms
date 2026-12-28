@@ -51,7 +51,7 @@ def get_rd_project_worklogs(
     """
     get_or_404(db, RdProject, project_id, "研发项目不存在")
 
-    query = db.query(Timesheet).filter(Timesheet.rd_project_id == project_id)
+    query = db.query(Timesheet).filter(Timesheet.rd_project_id == project_id,Timesheet.tenant_id==current_user.tenant_id)
 
     if user_id:
         query = query.filter(Timesheet.user_id == user_id)
@@ -77,6 +77,7 @@ def get_rd_project_worklogs(
                 user_id=ts.user_id,
                 user_name=ts.user_name,
                 project_id=ts.project_id,
+                rd_project_id=ts.rd_project_id,
                 project_name=ts.project_name,
                 task_id=ts.task_id,
                 task_name=ts.task_name,
@@ -121,35 +122,12 @@ def create_rd_project_worklog(
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
 
-    # 检查同一天是否已有记录
-    existing = (
-        db.query(Timesheet)
-        .filter(
-            Timesheet.user_id == current_user.id,
-            Timesheet.work_date == worklog_in.work_date,
-            Timesheet.rd_project_id == project_id,
-            Timesheet.status != "REJECTED",
-        )
-        .first()
-    )
-
-    if existing:
-        raise HTTPException(status_code=400, detail="该日期已有工作日志记录，请更新或删除后重试")
-
-    timesheet = Timesheet(
-        user_id=current_user.id,
-        user_name=current_user.name,
-        rd_project_id=project_id,
-        project_id=project.linked_project_id,  # 如果有关联的非标项目，也记录
-        project_name=project.project_name,
-        work_date=worklog_in.work_date,
-        hours=worklog_in.work_hours,
-        overtime_type=worklog_in.work_type,
-        work_content=worklog_in.description,
-        status="DRAFT",
-        created_by=current_user.id,
-    )
-
+    if not current_user.tenant_id or project.tenant_id!=current_user.tenant_id:
+        raise HTTPException(404,"研发项目不存在")
+    if worklog_in.project_id or worklog_in.rd_project_id not in (None,project_id):
+        raise HTTPException(422,"研发工时不能重复分配到生产项目")
+    from app.services.timesheet_records import new_record
+    timesheet=new_record(db,current_user,worklog_in.model_copy(update={"rd_project_id":project_id}))
     save_obj(db, timesheet)
 
     return ResponseModel(
@@ -160,6 +138,7 @@ def create_rd_project_worklog(
             user_id=timesheet.user_id,
             user_name=timesheet.user_name,
             project_id=timesheet.project_id,
+            rd_project_id=timesheet.rd_project_id,
             project_name=timesheet.project_name,
             task_id=timesheet.task_id,
             task_name=timesheet.task_name,

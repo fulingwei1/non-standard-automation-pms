@@ -152,8 +152,8 @@ export default function FinancialCostUpload() {
   };
 
   const handleUpload = async (file) => {
-    if (!file.name.endsWith(".xlsx") && !file.name.endsWith(".xls")) {
-      alert("只支持Excel文件(.xlsx, .xls)");
+    if (!file.name.endsWith(".xlsx") && !file.name.endsWith(".xlsm")) {
+      alert("只支持Excel文件(.xlsx, .xlsm)");
       return;
     }
 
@@ -221,7 +221,7 @@ export default function FinancialCostUpload() {
 
       <PageHeader
         title="财务历史项目成本上传"
-        description="上传历史项目的非物料成本，包括出差费用、人工费用、招待费用等"
+        description="上传差旅、招待等费用。报销单号必填，多行单据标注原单行号。人工请使用人工月结。"
         actions={
         <div className="flex gap-2">
             <Button variant="outline" onClick={handleDownloadTemplate}>
@@ -422,9 +422,10 @@ export default function FinancialCostUpload() {
                 {uploadResult.success_count > 0 &&
               <div className="flex items-center gap-2 text-green-400">
                     <CheckCircle2 className="h-5 w-5" />
-                    <span>成功: {uploadResult.success_count} 条</span>
+                    <span>新增 {uploadResult.success_count} 条</span>
               </div>
               }
+                {uploadResult.duplicates > 0 && <span>已有原单 {uploadResult.duplicates} 条，未重复入账</span>}
                 {uploadResult.error_count > 0 &&
               <div className="flex items-center gap-2 text-red-400">
                     <XCircle className="h-5 w-5" />

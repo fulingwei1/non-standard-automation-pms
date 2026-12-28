@@ -1,40 +1,34 @@
 # -*- coding: utf-8 -*-
 """Project settlement compatibility endpoints used by the settlement page."""
 
-from datetime import date
+from collections import defaultdict
 from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.models.project import FinancialProjectCost, Project, ProjectCost
+from app.models.project import Project, ProjectCost
 from app.models.project.financial import ProjectPaymentPlan
-from app.models.sales.contracts import Contract
+from app.services.cost.project_margin import (
+    contract_bases,
+    unreconciled,
+    cost_check,
+    rounded,
+    margin,
+    ZERO,
+)
+from app.core import security
 from app.services.cost.cost_basis import actual_project_cost_filter
 
-router = APIRouter()
-
-
-def _money(value: Any) -> float:
-    if value is None:
-        return 0.0
-    if isinstance(value, Decimal):
-        return float(value)
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    return (
-        parsed
-        if parsed == parsed and parsed not in (float("inf"), float("-inf"))
-        else 0.0
-    )
-
-
-def _safe_margin(profit: float, revenue: float) -> float:
-    return round(profit / revenue * 100, 2) if revenue > 0 else 0.0
+router = APIRouter(
+    dependencies=[
+        Depends(deps.require_module("cost-finance")),
+        Depends(security.require_permission("settlement:read")),
+    ]
+)
 
 
 def _status_from_project(project: Project) -> tuple[str, str]:
@@ -47,68 +41,43 @@ def _status_from_project(project: Project) -> tuple[str, str]:
     return "DRAFT", "草稿"
 
 
-def _demo_rows() -> list[dict[str, Any]]:
-    today = date.today().isoformat()
-    return [
-        {
-            "id": 1,
-            "settlementNo": "SET-2026-001",
-            "projectName": "新能源电池包EOL测试线",
-            "customerName": "演示客户A",
-            "contractNo": "HT-2026-001",
-            "contractAmount": 4_800_000.0,
-            "materialCost": 2_050_000.0,
-            "laborCost": 680_000.0,
-            "outsourcingCost": 420_000.0,
-            "expenseCost": 160_000.0,
-            "otherCost": 90_000.0,
-            "totalCost": 3_400_000.0,
-            "grossProfit": 1_400_000.0,
-            "grossMargin": 29.17,
-            "receivedAmount": 3_600_000.0,
-            "receivableAmount": 1_200_000.0,
-            "status": "PENDING",
-            "statusLabel": "待确认",
-            "settlementDate": today,
-            "settledBy": "系统演示",
-            "milestones": [
-                {
-                    "name": "预付款",
-                    "amount": 1_440_000.0,
-                    "received": True,
-                    "receivedDate": today,
-                },
-                {
-                    "name": "发货款",
-                    "amount": 1_920_000.0,
-                    "received": True,
-                    "receivedDate": today,
-                },
-                {
-                    "name": "验收款",
-                    "amount": 1_200_000.0,
-                    "received": False,
-                    "dueDate": today,
-                },
-            ],
-        }
-    ]
-
-
 def _project_cost_totals(
-    db: Session, project_id: int, project_actual_cost: Any
-) -> dict[str, float]:
+    db: Session, project_id: int, project_actual_cost: Any, *, tenant_id=None
+) -> dict[str, Decimal]:
+    # 兼容已有调用者，主档数只用于对账，不能当作一条新明细。
+    return _totals(_costs(db, [project_id], tenant_id).get(project_id, []))
+
+
+def _costs(db, project_ids, tenant_id):
+    query = db.query(
+        ProjectCost.project_id,
+        ProjectCost.cost_type,
+        ProjectCost.cost_category,
+        func.sum(ProjectCost.amount).label("amount"),
+    ).filter(ProjectCost.project_id.in_(project_ids), actual_project_cost_filter())
+    if tenant_id is not None:
+        query = query.filter(ProjectCost.tenant_id == tenant_id)
+    by_project = defaultdict(list)
+    for cost in query.group_by(
+        ProjectCost.project_id, ProjectCost.cost_type, ProjectCost.cost_category
+    ):
+        by_project[cost.project_id].append(cost)
+    return by_project
+
+
+def _totals(costs):
     totals = {
-        "materialCost": 0.0,
-        "laborCost": 0.0,
-        "outsourcingCost": 0.0,
-        "expenseCost": 0.0,
-        "otherCost": 0.0,
+        "materialCost": ZERO,
+        "laborCost": ZERO,
+        "outsourcingCost": ZERO,
+        "expenseCost": ZERO,
+        "otherCost": ZERO,
     }
 
     category_map = {
         "material": "materialCost",
         "材料": "materialCost",
+        "物料": "materialCost",
         "bom": "materialCost",
         "purchase": "materialCost",
         "采购": "materialCost",
@@ -122,11 +91,7 @@ def _project_cost_totals(
         "费用": "expenseCost",
     }
 
-    for cost in (
-        db.query(ProjectCost)
-        .filter(ProjectCost.project_id == project_id, actual_project_cost_filter())
-        .all()
-    ):
+    for cost in costs:
         raw_category = f"{cost.cost_type or ''} {cost.cost_category or ''}".lower()
         key = next(
             (
@@ -136,49 +101,24 @@ def _project_cost_totals(
             ),
             "otherCost",
         )
-        totals[key] += _money(cost.amount)
+        totals[key] += cost.amount
 
-    for cost in (
-        db.query(FinancialProjectCost)
-        .filter(FinancialProjectCost.project_id == project_id)
-        .all()
-    ):
-        raw_category = f"{cost.cost_type or ''} {cost.cost_category or ''}".lower()
-        key = next(
-            (
-                target
-                for marker, target in category_map.items()
-                if marker in raw_category
-            ),
-            "otherCost",
-        )
-        totals[key] += _money(cost.amount)
-
-    known_total = sum(totals.values())
-    model_total = _money(project_actual_cost)
-    if known_total <= 0 and model_total > 0:
-        totals["otherCost"] += model_total
     return totals
 
 
-def _milestones(db: Session, project_id: int) -> tuple[list[dict[str, Any]], float]:
-    plans = (
-        db.query(ProjectPaymentPlan)
-        .filter(ProjectPaymentPlan.project_id == project_id)
-        .order_by(ProjectPaymentPlan.payment_no.asc())
-        .all()
-    )
+def _milestones(plans) -> tuple[list[dict[str, Any]], Decimal]:
     rows = []
-    received_total = 0.0
+    received_total = ZERO
     for plan in plans:
-        actual_amount = _money(plan.actual_amount)
-        planned_amount = _money(plan.planned_amount)
-        received = actual_amount > 0 or plan.status == "COMPLETED"
+        actual_amount = plan.actual_amount or ZERO
+        planned_amount = plan.planned_amount or ZERO
+        received = actual_amount > 0 and actual_amount >= planned_amount
         received_total += actual_amount
         rows.append(
             {
                 "name": plan.payment_name,
-                "amount": actual_amount if actual_amount > 0 else planned_amount,
+                "amount": planned_amount,
+                "collected": actual_amount,
                 "received": received,
                 "receivedDate": plan.actual_date.isoformat()
                 if plan.actual_date
@@ -189,40 +129,41 @@ def _milestones(db: Session, project_id: int) -> tuple[list[dict[str, Any]], flo
     return rows, received_total
 
 
-def _rows(db: Session) -> list[dict[str, Any]]:
-    projects = (
-        db.query(Project)
-        .filter(Project.is_active)
-        .order_by(Project.updated_at.desc(), Project.id.desc())
-        .limit(100)
-        .all()
-    )
+def _rows(db: Session, user, project_id=None) -> list[dict[str, Any]]:
+    from app.services.cost.controls import visible
+
+    query = visible(db, user).filter(Project.is_active.is_(True))
+    if project_id is not None:
+        query = query.filter(Project.id == project_id)
+    projects = query.order_by(Project.updated_at.desc(), Project.id.desc()).all()
+    bases = contract_bases(db, projects)
+    pending = unreconciled(db, projects)
+    pids = [project.id for project in projects]
+    by_project = _costs(db, pids, user.tenant_id)
+    plans = defaultdict(list)
+    for plan in (
+        db.query(ProjectPaymentPlan)
+        .filter(
+            ProjectPaymentPlan.project_id.in_(pids),
+            ProjectPaymentPlan.tenant_id == user.tenant_id,
+        )
+        .order_by(ProjectPaymentPlan.payment_no.asc())
+    ):
+        plans[plan.project_id].append(plan)
     rows = []
     for project in projects:
-        contract = None
-        if project.contract_id:
-            contract = (
-                db.query(Contract).filter(Contract.id == project.contract_id).first()
-            )
-        if contract is None:
-            contract = (
-                db.query(Contract).filter(Contract.project_id == project.id).first()
-            )
-
-        contract_amount = _money(project.contract_amount)
-        if contract and contract_amount <= 0:
-            contract_amount = _money(contract.total_amount)
-        if contract_amount <= 0:
-            contract_amount = _money(project.budget_amount)
-
-        cost_totals = _project_cost_totals(db, project.id, project.actual_cost)
-        total_cost = round(sum(cost_totals.values()), 2)
-        gross_profit = round(contract_amount - total_cost, 2)
-        received_amount = _money(contract.received_amount) if contract else 0.0
-        milestones, milestone_received = _milestones(db, project.id)
+        basis = bases[project.id]
+        contract = basis.contract
+        contract_amount = basis.gross
+        cost_totals = _totals(by_project[project.id])
+        total_cost = rounded(sum(cost_totals.values()))
+        issue = basis.reason or cost_check(project, total_cost, pending)
+        gross_profit = None if issue else rounded(basis.net - total_cost)
+        received_amount = (contract.received_amount or ZERO) if contract else ZERO
+        milestones, milestone_received = _milestones(plans[project.id])
         if milestone_received > received_amount:
             received_amount = milestone_received
-        receivable_amount = max(contract_amount - received_amount, 0.0)
+        receivable_amount = max(contract_amount - received_amount, ZERO)
         status, status_label = _status_from_project(project)
         settlement_date = project.final_payment_date or project.actual_end_date
 
@@ -243,7 +184,10 @@ def _rows(db: Session) -> list[dict[str, Any]]:
                 "otherCost": round(cost_totals["otherCost"], 2),
                 "totalCost": total_cost,
                 "grossProfit": gross_profit,
-                "grossMargin": _safe_margin(gross_profit, contract_amount),
+                "grossMargin": None if issue else margin(basis.net, total_cost),
+                "marginNote": issue,
+                "costNote": cost_check(project, total_cost, pending),
+                "amountWithoutTax": basis.net,
                 "receivedAmount": round(received_amount, 2),
                 "receivableAmount": round(receivable_amount, 2),
                 "status": status,
@@ -256,24 +200,26 @@ def _rows(db: Session) -> list[dict[str, Any]]:
             }
         )
 
-    return rows or _demo_rows()
+    return rows
 
 
 @router.get("/settlements/statistics")
 def get_settlement_statistics(
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
-    rows = _rows(db)
+    rows = _rows(db, current_user)
+    ready = [r for r in rows if r["grossProfit"] is not None]
     return {
-        "totalContractAmount": round(
-            sum(_money(row["contractAmount"]) for row in rows), 2
+        "totalContractAmount": sum(row["contractAmount"] for row in rows),
+        "totalCost": sum(row["totalCost"] for row in rows),
+        "totalProfit": sum(row["grossProfit"] for row in ready) if ready else None,
+        "grossMargin": margin(
+            sum(r["amountWithoutTax"] for r in ready),
+            sum(r["totalCost"] for r in ready),
         ),
-        "totalCost": round(sum(_money(row["totalCost"]) for row in rows), 2),
-        "totalProfit": round(sum(_money(row["grossProfit"]) for row in rows), 2),
-        "totalReceivable": round(
-            sum(_money(row["receivableAmount"]) for row in rows), 2
-        ),
+        "pendingCount": len(rows) - len(ready),
+        "totalReceivable": sum(row["receivableAmount"] for row in rows),
         "count": len(rows),
     }
 
@@ -281,18 +227,18 @@ def get_settlement_statistics(
 @router.get("/settlements")
 def list_settlements(
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
-    return _rows(db)
+    return _rows(db, current_user)
 
 
 @router.get("/settlements/{settlement_id}")
 def get_settlement(
     settlement_id: int,
     db: Session = Depends(deps.get_db),
-    current_user=Depends(deps.get_current_user),
+    current_user=Depends(security.get_current_active_user),
 ):
-    for row in _rows(db):
+    for row in _rows(db, current_user, settlement_id):
         if row["id"] == settlement_id:
             return row
     raise HTTPException(status_code=404, detail="结算单不存在")

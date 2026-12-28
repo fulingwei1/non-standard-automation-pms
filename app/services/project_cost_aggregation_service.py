@@ -10,6 +10,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.project import Project, ProjectCost
 from app.models.project.financial import FinancialProjectCost
 from app.schemas.project import ProjectCostBreakdown, ProjectCostSummary
@@ -134,7 +135,7 @@ class ProjectCostAggregationService:
                 FinancialProjectCost.cost_type,
                 func.sum(FinancialProjectCost.amount).label("amount"),
             )
-            .filter(FinancialProjectCost.project_id.in_(project_ids))
+            .filter(additional_financial_filter(),FinancialProjectCost.project_id.in_(project_ids))
             .group_by(FinancialProjectCost.project_id, FinancialProjectCost.cost_type)
             .all()
         )

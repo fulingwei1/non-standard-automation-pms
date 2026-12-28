@@ -309,10 +309,10 @@ class RdCostResponse(TimestampSchema):
 class RdCostCalculateLaborRequest(BaseModel):
     """人工费用自动计算请求"""
     rd_project_id: int = Field(description="研发项目ID")
-    user_id: int = Field(description="人员ID")
+    user_id: Optional[int] = Field(None,gt=0,description="只看指定人员，留空为本研发项目全部人员")
     start_date: date = Field(description="开始日期")
     end_date: date = Field(description="结束日期")
-    hourly_rate: Optional[Decimal] = Field(default=None, description="时薪（如不提供则使用默认值）")
+    hourly_rate: Optional[Decimal] = Field(default=None,gt=0,max_digits=12,decimal_places=2,description="仅用于单人试算的模拟费率")
 
 
 class RdCostSummaryResponse(BaseModel):

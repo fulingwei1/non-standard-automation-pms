@@ -34,9 +34,12 @@ def calculate_timesheet_labor_summary(
     db: Session, timesheets: Iterable[Any]
 ) -> TimesheetLaborCostSummary:
     """Calculate labor hours and cost from timesheets using configured hourly rates."""
+    from app.services.payroll_cost.rules import RATE,money
     total_hours = Decimal("0")
     total_cost = Decimal("0")
     for timesheet in timesheets:
+        if getattr(timesheet,"status","APPROVED")!="APPROVED" or getattr(timesheet,"rd_project_id",None):
+            continue
         hours = Decimal(str(getattr(timesheet, "hours", 0) or 0))
         if hours == 0:
             continue
@@ -45,7 +48,9 @@ def calculate_timesheet_labor_summary(
         user_id = getattr(timesheet, "user_id", None)
         work_date = _get_work_date(timesheet)
         hourly_rate = _get_hourly_rate(db, user_id, work_date)
-        total_cost += hours * hourly_rate
+        kind=getattr(timesheet,"overtime_type","NORMAL")
+        if kind not in RATE:raise ValueError("工时类型尚待核实，暂不能按个人费率试算")
+        total_cost += money(hours * hourly_rate*RATE[kind])
 
     return TimesheetLaborCostSummary(total_hours=total_hours, total_cost=total_cost)
 

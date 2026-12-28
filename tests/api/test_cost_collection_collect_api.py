@@ -44,6 +44,7 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
     db_session.flush()
 
     project = Project(
+        tenant_id=admin.tenant_id,
         project_code=f"PJ-COLLECT-{suffix}",
         project_name="归集接口测试项目",
         customer_id=customer.id,
@@ -58,6 +59,7 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
     db_session.flush()
 
     purchase_order = PurchaseOrder(
+        tenant_id=admin.tenant_id,
         order_no=f"PO-COLLECT-{suffix}",
         supplier_id=vendor.id,
         project_id=project.id,

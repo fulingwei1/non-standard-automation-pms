@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core import security
-from app.models.project import ProjectCost
+from app.services.cost.project_allocation import split
+from sqlalchemy.exc import IntegrityError
+from decimal import InvalidOperation
 from app.models.user import User
 from app.schemas.budget import ProjectCostAllocationRequest
 from app.schemas.common import ResponseModel
@@ -28,69 +30,24 @@ def allocate_cost(
     project_id: int = Path(..., description="项目ID"),
     cost_id: int = Path(..., description="成本ID"),
     allocation_request: ProjectCostAllocationRequest,
-    current_user: User = Depends(security.require_permission("cost:read")),
+    current_user: User = Depends(security.require_permission("cost:manage")),
 ) -> Any:
     """
     分摊成本到多个机台或项目
     验证成本记录属于指定项目
     """
-    from app.services.cost.cost_allocation_service import CostAllocationService
-
-    # 验证成本记录存在且属于指定项目
-    cost = (
-        db.query(ProjectCost)
-        .filter(ProjectCost.id == cost_id, ProjectCost.project_id == project_id)
-        .first()
-    )
-    if not cost:
-        raise HTTPException(status_code=404, detail="成本记录不存在或不属于该项目")
-
     try:
-        if allocation_request.rule_id:
-            # 使用规则分摊
-            allocated_costs = CostAllocationService.allocate_cost_by_rule(
-                db, cost_id, allocation_request.rule_id, created_by=current_user.id
-            )
-        elif allocation_request.allocation_targets:
-            # 手工分摊
-            # 判断是分摊到机台还是项目
-            first_target = allocation_request.allocation_targets[0]
-            if "machine_id" in first_target:
-                # 分摊到机台
-                allocated_costs = CostAllocationService.allocate_cost_to_machines(
-                    db, cost_id, allocation_request.allocation_targets, created_by=current_user.id
-                )
-            elif "project_id" in first_target:
-                # 分摊到项目
-                allocated_costs = CostAllocationService.allocate_cost_to_projects(
-                    db, cost_id, allocation_request.allocation_targets, created_by=current_user.id
-                )
-            else:
-                raise HTTPException(
-                    status_code=400, detail="allocation_targets必须包含machine_id或project_id"
-                )
-        else:
-            raise HTTPException(status_code=400, detail="必须提供rule_id或allocation_targets")
-
+        parts,replayed=split(db,current_user,project_id,cost_id,allocation_request)
+        result=dict(allocated_count=len(parts),replayed=replayed,allocated_costs=[
+            dict(id=p.id,project_id=p.project_id,machine_id=p.machine_id,amount=float(p.amount)) for p in parts])
         db.commit()
-
-        return ResponseModel(
-            code=200,
-            message=f"成功分摊成本，创建{len(allocated_costs)}条分摊记录",
-            data={
-                "allocated_count": len(allocated_costs),
-                "allocated_costs": [
-                    {
-                        "id": cost.id,
-                        "project_id": cost.project_id,
-                        "machine_id": cost.machine_id,
-                        "amount": float(cost.amount),
-                    }
-                    for cost in allocated_costs
-                ],
-            },
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"分摊失败：{str(e)}")
+        return ResponseModel(code=200,message="已核对分摊记录",data=result)
+    except (ValueError,InvalidOperation) as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc) if isinstance(exc,ValueError) else "金额或权重无效") from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409,"原始费用已被分配，请刷新核对") from exc
+    except Exception:
+        db.rollback()
+        raise

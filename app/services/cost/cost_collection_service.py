@@ -56,6 +56,28 @@ class CostCollectionService:
         "LABOR_COST": ("TIMESHEET", "LABOR", "LABOR", PROJECT_COST_BASIS_ACTUAL),
     }
 
+    def __init__(self,db:Session|None=None):
+        self.db=db
+
+    def aggregate_cost_by_project(self,project_id):
+        from .ledger_totals import summary
+        return summary(self.db,project_id)
+
+    def collect_material_cost(self,project_id):
+        return self.aggregate_cost_by_project(project_id)["categories"].get("MATERIAL",Decimal(0))
+
+    def collect_labor_cost(self,project_id):
+        return self.aggregate_cost_by_project(project_id)["categories"].get("LABOR",Decimal(0))
+
+    @staticmethod
+    def calculate_total_cost(*amounts):
+        from app.services.payroll_cost.rules import dec,cents
+        return dec(sum(cents(a) for a in amounts))
+
+    def export_cost_report(self,project_id):
+        from .ledger_totals import csv_report
+        return csv_report(self.aggregate_cost_by_project(project_id))
+
     @staticmethod
     def _as_decimal(value: Any) -> Decimal:
         try:
@@ -262,12 +284,13 @@ class CostCollectionService:
 
     @staticmethod
     def normalize_project_cost_records(
-        db: Session, project_id: Optional[int] = None
+        db: Session, project_id: Optional[int] = None, project_scope=None
     ) -> Dict[str, Any]:
         """
         修复历史 project_costs 空口径字段，并按 ACTUAL/PLAN 口径重算项目实际成本。
         """
         query = db.query(ProjectCost)
+        if project_scope is not None:query=query.filter(ProjectCost.project_id.in_(project_scope))
         if project_id:
             query = query.filter(ProjectCost.project_id == project_id)
 
@@ -789,7 +812,7 @@ class CostCollectionService:
         """
         从生产工单归集人工/加工成本。
 
-        工单没有直接金额字段，按实际工时优先、标准工时兜底，并使用默认加工时薪估算。
+        无实际工时不生成实际费用。员工工时优先，避免相同作业两次计入。
         """
         from app.models.production.work_order import WorkOrder
 
@@ -809,10 +832,17 @@ class CostCollectionService:
                 )
             return None
 
-        hours = CostCollectionService._as_decimal(
-            work_order.actual_hours or work_order.standard_hours or 0
-        )
-
+        from app.services.payroll_cost.accrual import overlapping_work_order, _locked
+        day = cost_date or (work_order.actual_end_time.date() if work_order.actual_end_time else work_order.plan_end_date)
+        if day and day.strftime("%Y-%m") in _locked(db,work_order.tenant_id):
+            return None
+        if overlapping_work_order(db,work_order):
+            if existing_cost:
+                existing_cost.cost_basis="REPLACED"
+                db.flush()
+                CostCollectionService._recalculate_project_actual_cost(db,work_order.project_id)
+            return None
+        hours = CostCollectionService._as_decimal(work_order.actual_hours)
         if hours <= 0:
             if existing_cost:
                 db.delete(existing_cost)
@@ -877,6 +907,7 @@ class CostCollectionService:
                 cost_basis=CostCollectionService.COST_BASIS_ACTUAL,
                 source_module="PRODUCTION",
                 source_type="WORK_ORDER",
+                tenant_id=work_order.tenant_id,
                 source_id=work_order_id,
                 source_no=work_order.work_order_no,
                 amount=amount,
@@ -911,138 +942,16 @@ class CostCollectionService:
         end_date: Optional[date] = None,
         recalculate: bool = False,
     ) -> Dict[str, Any]:
-        """从已审批工时按项目+人员汇总人工成本。"""
-        from app.models.timesheet import Timesheet
-        from app.services.hourly_rate_service import HourlyRateService
-
-        project = db.query(Project).filter(Project.id == project_id).first()
-        if not project:
-            return {
-                "costs": [],
-                "total_amount": Decimal("0"),
-                "total_hours": Decimal("0"),
-            }
-
-        if recalculate:
-            existing_costs = (
-                db.query(ProjectCost)
-                .filter(
-                    ProjectCost.project_id == project_id,
-                    func.upper(ProjectCost.source_type) == "LABOR_COST",
-                )
-                .all()
-            )
-            for cost in existing_costs:
-                db.delete(cost)
-            db.flush()
-
-        query = db.query(Timesheet).filter(
-            Timesheet.project_id == project_id,
-            Timesheet.status.in_(CostCollectionService.TIMESHEET_COLLECTIBLE_STATUSES),
-        )
-        if start_date:
-            query = query.filter(Timesheet.work_date >= start_date)
-        if end_date:
-            query = query.filter(Timesheet.work_date <= end_date)
-
-        grouped: Dict[int, Dict[str, Any]] = {}
-        for timesheet in query.all():
-            hours = CostCollectionService._as_decimal(timesheet.hours)
-            if hours <= 0:
-                continue
-            user_data = grouped.setdefault(
-                timesheet.user_id,
-                {
-                    "user_id": timesheet.user_id,
-                    "user_name": timesheet.user_name,
-                    "hours": Decimal("0"),
-                    "latest_date": timesheet.work_date,
-                },
-            )
-            user_data["hours"] += hours
-            if timesheet.work_date and (
-                not user_data["latest_date"]
-                or timesheet.work_date > user_data["latest_date"]
-            ):
-                user_data["latest_date"] = timesheet.work_date
-
-        costs: List[ProjectCost] = []
-        total_amount = Decimal("0")
-        total_hours = Decimal("0")
-
-        for user_id, user_data in grouped.items():
-            work_date = end_date or user_data["latest_date"] or date.today()
-            hourly_rate = HourlyRateService.get_user_hourly_rate(db, user_id, work_date)
-            amount = (user_data["hours"] * hourly_rate).quantize(Decimal("0.01"))
-            total_amount += amount
-            total_hours += user_data["hours"]
-
-            existing_cost = None
-            if not recalculate:
-                existing_cost = CostCollectionService._find_source_cost(
-                    db, "LABOR_COST", user_id, project_id
-                )
-
-            if existing_cost:
-                cost = existing_cost
-                cost.project_id = project_id
-                cost.cost_type = "LABOR"
-                cost.cost_category = "LABOR"
-                cost.cost_basis = CostCollectionService.COST_BASIS_ACTUAL
-                cost.source_module = "TIMESHEET"
-                cost.source_type = "LABOR_COST"
-                cost.source_id = user_id
-                cost.source_no = f"LABOR-{user_id}"
-                cost.amount = amount
-                cost.tax_amount = Decimal("0")
-                cost.cost_date = work_date
-                cost.description = (
-                    f"人工成本：{user_data['user_name'] or user_id}，"
-                    f"工时：{user_data['hours']}小时"
-                )
-                if created_by is not None:
-                    cost.created_by = created_by
-            else:
-                cost = ProjectCost(
-                    project_id=project_id,
-                    cost_type="LABOR",
-                    cost_category="LABOR",
-                    cost_basis=CostCollectionService.COST_BASIS_ACTUAL,
-                    source_module="TIMESHEET",
-                    source_type="LABOR_COST",
-                    source_id=user_id,
-                    source_no=f"LABOR-{user_id}",
-                    amount=amount,
-                    tax_amount=Decimal("0"),
-                    cost_date=work_date,
-                    description=(
-                        f"人工成本：{user_data['user_name'] or user_id}，"
-                        f"工时：{user_data['hours']}小时"
-                    ),
-                    created_by=created_by,
-                )
-
-            db.add(cost)
-            costs.append(cost)
-            CostCollectionService._check_budget_alert(
-                db, project_id, trigger_source="TIMESHEET", source_id=user_id
-            )
-
-        if costs or recalculate:
-            db.flush()
-            CostCollectionService._recalculate_project_actual_cost(db, project_id)
-
-        return {
-            "costs": costs,
-            "total_amount": total_amount,
-            "total_hours": total_hours,
-        }
+        """按实际发生日和工时原单计算，不覆盖其他日期。"""
+        from app.services.payroll_cost.accrual import project_time
+        return project_time(db,project_id,created_by,start_date,end_date,recalculate)
 
     @staticmethod
     def collect_project_costs(
         db: Session,
         project_id: Optional[int] = None,
         created_by: Optional[int] = None,
+        project_scope=None,
     ) -> Dict[str, Any]:
         """批量扫描业务单据并归集到 project_costs。"""
         from app.models.material import BomHeader
@@ -1052,7 +961,7 @@ class CostCollectionService:
         results: List[Dict[str, Any]] = []
         collected_costs: List[ProjectCost] = []
         normalization = CostCollectionService.normalize_project_cost_records(
-            db, project_id=project_id
+            db, project_id=project_id,project_scope=project_scope
         )
 
         purchase_query = db.query(PurchaseOrder).filter(
@@ -1062,6 +971,7 @@ class CostCollectionService:
             ),
             PurchaseOrder.total_amount > 0,
         )
+        if project_scope is not None:purchase_query=purchase_query.filter(PurchaseOrder.project_id.in_(project_scope))
         if project_id:
             purchase_query = purchase_query.filter(
                 PurchaseOrder.project_id == project_id
@@ -1089,6 +999,7 @@ class CostCollectionService:
             BomHeader.project_id.isnot(None),
             BomHeader.status == "RELEASED",
         )
+        if project_scope is not None:bom_query=bom_query.filter(BomHeader.project_id.in_(project_scope))
         if project_id:
             bom_query = bom_query.filter(BomHeader.project_id == project_id)
 
@@ -1112,6 +1023,7 @@ class CostCollectionService:
             WorkOrder.project_id.isnot(None),
             WorkOrder.status.in_(CostCollectionService.WORK_ORDER_COLLECTIBLE_STATUSES),
         )
+        if project_scope is not None:work_order_query=work_order_query.filter(WorkOrder.project_id.in_(project_scope))
         if project_id:
             work_order_query = work_order_query.filter(
                 WorkOrder.project_id == project_id
@@ -1139,12 +1051,14 @@ class CostCollectionService:
             db.query(Timesheet.project_id)
             .filter(
                 Timesheet.project_id.isnot(None),
+                Timesheet.rd_project_id.is_(None),
                 Timesheet.status.in_(
                     CostCollectionService.TIMESHEET_COLLECTIBLE_STATUSES
                 ),
             )
             .distinct()
         )
+        if project_scope is not None:timesheet_projects_query=timesheet_projects_query.filter(Timesheet.project_id.in_(project_scope))
         if project_id:
             timesheet_projects_query = timesheet_projects_query.filter(
                 Timesheet.project_id == project_id
@@ -1176,6 +1090,7 @@ class CostCollectionService:
                 db, affected_project_id
             )
 
+        collected_costs = [x for x in collected_costs if x.cost_basis != "REPLACED"]
         total_amount = sum(float(cost.amount or 0) for cost in collected_costs)
         actual_amount = sum(
             float(cost.amount or 0)

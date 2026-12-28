@@ -35,7 +35,7 @@ def get_rd_cost_allocation_rules(
     """
     获取费用分摊规则列表
     """
-    query = db.query(RdCostAllocationRule)
+    query = db.query(RdCostAllocationRule).filter(RdCostAllocationRule.tenant_id==current_user.tenant_id)
 
     if is_active is not None:
         query = query.filter(RdCostAllocationRule.is_active == is_active)
@@ -63,59 +63,24 @@ def apply_cost_allocation(
     应用费用分摊规则
     根据分摊规则将共享费用分摊到多个研发项目
     """
-    from app.services.cost.cost_allocation_service import (
-        calculate_allocation_rates,
-        create_allocated_cost,
-        get_target_project_ids,
-        query_allocatable_costs,
-    )
-
-    # 验证分摊规则是否存在
-    rule = get_or_404(db, RdCostAllocationRule, rule_id, "分摊规则不存在")
-
-    if not rule.is_active:
-        raise HTTPException(status_code=400, detail="分摊规则未启用")
-
-    # 查询需要分摊的费用
-    costs = query_allocatable_costs(db, rule, cost_ids)
-
-    if not costs:
-        return ResponseModel(code=200, message="没有需要分摊的费用", data={"allocated_count": 0})
-
-    # 获取目标项目列表
-    target_project_ids = get_target_project_ids(db, rule)
-
-    if not target_project_ids:
-        return ResponseModel(code=400, message="没有可分摊的目标项目", data={"allocated_count": 0})
-
-    # 计算分摊比例
-    allocation_rates = calculate_allocation_rates(db, rule, target_project_ids)
-
-    # 应用分摊规则
-    allocated_count = 0
-
-    for cost in costs:
-        # 为每个目标项目创建分摊后的费用记录
-        for project_id, rate in allocation_rates.items():
-            create_allocated_cost(db, cost, project_id, rate, rule_id, generate_cost_no)
-
-        # 标记原费用为已分摊
-        cost.is_allocated = True
-        cost.allocation_rule_id = rule_id
-        db.add(cost)
-        allocated_count += 1
-
-    db.commit()
-
-    return ResponseModel(
-        code=200,
-        message=f"费用分摊成功，共分摊{allocated_count}条费用到{len(target_project_ids)}个项目",
-        data={
-            "allocated_count": allocated_count,
-            "target_projects": len(target_project_ids),
-            "allocation_rates": allocation_rates,
-        },
-    )
+    from app.core.auth import check_permission
+    from app.services.cost.cost_allocation_service import allocate_shared_rd
+    from sqlalchemy.exc import IntegrityError
+    if not current_user.tenant_id or not check_permission(current_user,"cost:manage",db):
+        raise HTTPException(403,"无权分配研发费用")
+    try:
+        result=allocate_shared_rd(db,current_user,rule_id,cost_ids,generate_cost_no)
+        db.commit()
+        return ResponseModel(code=200,message="已核对研发共享费用",data=result)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409,"该费用已经处理，请刷新核对原单") from exc
+    except Exception:
+        db.rollback()
+        raise
 
 
 @router.get("/{project_id}/timesheet-summary", response_model=ResponseModel)
@@ -132,32 +97,9 @@ def get_rd_project_timesheet_summary(
     """
     project = get_or_404(db, RdProject, project_id, "研发项目不存在")
 
-    # 查询关联的非标项目
-    linked_project_ids = []
-    if project.linked_project_id:
-        linked_project_ids.append(project.linked_project_id)
-
-    # 如果没有关联的非标项目，无法统计工时
-    if not linked_project_ids:
-        return ResponseModel(
-            code=200,
-            message="success",
-            data={
-                "rd_project_id": project_id,
-                "rd_project_name": project.project_name,
-                "total_hours": 0,
-                "total_participants": 0,
-                "by_user": [],
-                "by_date": {},
-                "note": "研发项目未关联非标项目，无法统计工时",
-            },
-        )
-
-    # 查询工时记录（从关联的非标项目）
-    query = db.query(Timesheet).filter(
-        Timesheet.project_id.in_(linked_project_ids), Timesheet.status == "APPROVED"
-    )
-
+    if project.tenant_id!=current_user.tenant_id or not current_user.tenant_id:
+        raise HTTPException(404,"研发项目不存在")
+    query=db.query(Timesheet).filter(Timesheet.tenant_id==current_user.tenant_id,Timesheet.rd_project_id==project.id,Timesheet.status=="APPROVED")
     if start_date:
         query = query.filter(Timesheet.work_date >= start_date)
     if end_date:
@@ -179,15 +121,15 @@ def get_rd_project_timesheet_summary(
         # 按用户统计
         user = db.query(User).filter(User.id == ts.user_id).first()
         user_name = user.real_name or user.username if user else f"用户{ts.user_id}"
-        if user_name not in by_user:
-            by_user[user_name] = {
+        if ts.user_id not in by_user:
+            by_user[ts.user_id] = {
                 "user_id": ts.user_id,
                 "user_name": user_name,
                 "total_hours": Decimal(0),
-                "days": 0,
+                "days": set(),
             }
-        by_user[user_name]["total_hours"] += hours
-        by_user[user_name]["days"] += 1
+        by_user[ts.user_id]["total_hours"] += hours
+        by_user[ts.user_id]["days"].add(ts.work_date)
 
         # 按日期统计
         date_str = ts.work_date.isoformat()
@@ -195,11 +137,8 @@ def get_rd_project_timesheet_summary(
             by_date[date_str] = Decimal(0)
         by_date[date_str] += hours
 
-    # 更新研发项目的总工时和参与人数
-    project.total_hours = total_hours
-    project.participant_count = len(participants)
-    db.add(project)
-    db.commit()
+    for summary in by_user.values():
+        summary["days"]=len(summary["days"])
 
     return ResponseModel(
         code=200,

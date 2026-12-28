@@ -74,58 +74,23 @@ class LaborCostService:
             project_id: 项目ID
             start_date: 开始日期（可选）
             end_date: 结束日期（可选）
-            recalculate: 是否重新计算（如果为True，会删除现有记录重新计算）
+            recalculate: 是否同时检查所选日期范围内失效的来源
 
         Returns:
             计算结果字典，包含创建的成本记录数量、总成本等
         """
-        from app.services.cost.labor_cost_utils import (
-            delete_existing_costs,
-            group_timesheets_by_user,
-            process_user_costs,
-            query_approved_timesheets,
-        )
-
-        project = db.query(Project).filter(Project.id == project_id).first()
-        if not project:
-            return {"success": False, "message": "项目不存在"}
-
-        # 查询已审批的工时记录
-        timesheets = query_approved_timesheets(db, project_id, start_date, end_date)
-
-        if not timesheets:
-            return {
-                "success": True,
-                "message": "没有已审批的工时记录",
-                "cost_count": 0,
-                "total_cost": 0,
-            }
-
-        # 如果重新计算，删除现有的工时成本记录
-        if recalculate:
-            delete_existing_costs(db, project, project_id)
-
-        # 按用户分组工时记录
-        user_costs = group_timesheets_by_user(timesheets)
-
-        # 处理用户成本
-        created_costs, total_cost = process_user_costs(
-            db, project, project_id, user_costs, end_date, recalculate
-        )
-
-        db.add(project)
-        db.commit()
-
-        return {
-            "success": True,
-            "message": f"成功计算{len(created_costs)}条人工成本记录",
-            "cost_count": len(created_costs),
-            "total_cost": float(total_cost),
-            "total_hours": float(
-                sum([user_data["total_hours"] for user_data in user_costs.values()])
-            ),
-            "user_count": len(user_costs),
-        }
+        from app.services.payroll_cost.accrual import project_time
+        if not db.query(Project).filter(Project.id==project_id).first():
+            return dict(success=False,message="项目不存在")
+        try:
+            result=project_time(db,project_id,start_date=start_date,end_date=end_date,recalculate=recalculate)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return dict(success=True,message="已按原始工时逐笔计算，已结月份不变",cost_count=len(result["costs"]),
+                    total_cost=float(result["total_amount"]),total_hours=float(result["total_hours"]),
+                    user_count=result["user_count"],fallback_count=len(result["fallback_ids"]),locked=result["locked"])
 
     @staticmethod
     def calculate_all_projects_labor_cost(
@@ -230,69 +195,17 @@ class LaborCostCalculationService:
         Returns:
             Dict: 计算结果统计
         """
-        from app.services.cost.labor_cost_utils import (
-            group_timesheets_by_user,
-            process_user_costs,
-            query_approved_timesheets,
-        )
-
-        # 使用公共日期范围工具计算月份边界
-        start_date, end_date = get_month_range_by_ym(year, month)
-
-        # 查询有工时记录的项目
-        project_ids = (
-            self.db.query(Timesheet.project_id)
-            .filter(
-                Timesheet.work_date >= start_date,
-                Timesheet.work_date <= end_date,
-                Timesheet.status == "APPROVED",
-            )
-            .distinct()
-            .all()
-        )
-
-        projects_processed = 0
-        total_cost = Decimal("0")
-        errors = []
-
-        for (project_id,) in project_ids:
-            if not project_id:
-                continue
-
-            try:
-                project = self.db.query(Project).filter(Project.id == project_id).first()
-                if not project:
-                    continue
-
-                # 查询该项目的工时
-                timesheets = query_approved_timesheets(self.db, project_id, start_date, end_date)
-                if not timesheets:
-                    continue
-
-                # 按用户分组
-                user_costs = group_timesheets_by_user(timesheets)
-
-                # 处理用户成本
-                _, project_cost = process_user_costs(
-                    self.db, project, project_id, user_costs, end_date, recalculate=False
-                )
-
-                total_cost += project_cost
-                projects_processed += 1
-
-            except Exception as e:
-                errors.append({"project_id": project_id, "error": str(e)})
-                logger.error(f"计算项目 {project_id} 人工成本失败: {str(e)}")
-
-        self.db.commit()
-
-        return {
-            "year": year,
-            "month": month,
-            "projects_processed": projects_processed,
-            "total_cost": float(total_cost),
-            "errors": errors,
-        }
+        from app.services.payroll_cost.accrual import project_time
+        start_date,end_date=get_month_range_by_ym(year,month)
+        ids=self.db.query(Timesheet.project_id).filter(Timesheet.work_date.between(start_date,end_date),
+            Timesheet.project_id.isnot(None), Timesheet.rd_project_id.is_(None), Timesheet.status=="APPROVED").distinct().all()
+        try:
+            total=sum((project_time(self.db,pid,start_date=start_date,end_date=end_date)["total_amount"] for pid, in ids),Decimal(0))
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return dict(year=year,month=month,projects_processed=len(ids),total_cost=float(total),errors=[])
 
 
 class PresaleExpense:

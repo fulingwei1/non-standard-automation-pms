@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.cost.cost_basis import additional_financial_filter
 from app.models.project import FinancialProjectCost, Project
 from app.models.timesheet import Timesheet
 from app.models.user import User
@@ -333,7 +334,7 @@ class CostOverrunAnalysisService:
 
         # 其他成本
         other_costs = self.db.query(func.sum(FinancialProjectCost.amount)).filter(
-            FinancialProjectCost.project_id == project_id
+            additional_financial_filter(),FinancialProjectCost.project_id == project_id
         ).scalar() or Decimal("0")
 
         return material_cost + labor_cost + outsourcing_cost + Decimal(str(other_costs))

@@ -54,68 +54,39 @@ class TestCalculateProjectLaborCost:
         assert result["success"] is False
         assert "项目不存在" in result["message"]
 
-    def test_no_approved_timesheets_returns_success_zero_cost(self):
+    def test_no_approved_timesheets_returns_success_zero_cost(self,db_session):
+        from app.models.project import Project
         from app.services.cost.labor_cost_service import LaborCostService
+        from uuid import uuid4
+        p=Project(project_code=uuid4().hex,project_name="未报工示例")
+        db_session.add(p)
+        db_session.commit()
+        result=LaborCostService.calculate_project_labor_cost(db_session,p.id)
+        assert result["success"] is True
+        assert result["cost_count"]==0
+        assert result["total_cost"]==0
 
-        db = _make_db()
-        project = _make_project()
-        db.query.return_value.filter.return_value.first.return_value = project
-
-        with patch(
-            "app.services.cost.labor_cost_service.LaborCostService.calculate_project_labor_cost"
-        ) as mock_calc:
-            # Directly test the logic by patching inner utils
-            pass
-
-        # Test through the actual function with mocked utils
-        with (
-            patch(
-                "app.services.labor_cost.utils.query_approved_timesheets", return_value=[]
-            ) as mock_query,
-            patch(
-                "app.services.labor_cost.utils.group_timesheets_by_user", return_value={}
-            ) as mock_group,
-            patch("app.services.labor_cost.utils.delete_existing_costs") as mock_delete,
-            patch(
-                "app.services.labor_cost.utils.process_user_costs", return_value=([], Decimal("0"))
-            ) as mock_process,
-        ):
-            result = LaborCostService.calculate_project_labor_cost(db, project_id=1)
-            # 无工时记录时应返回 cost_count=0
-            assert result["success"] is True
-            assert result["cost_count"] == 0
-
-    def test_with_timesheets_returns_cost_result(self):
+    def test_with_timesheets_returns_cost_result(self,db_session):
+        from app.models.project import Project
+        from app.models.timesheet import Timesheet
+        from app.models.user import User
+        from app.models.hourly_rate import HourlyRateConfig
         from app.services.cost.labor_cost_service import LaborCostService
-
-        db = _make_db()
-        project = _make_project()
-        db.query.return_value.filter.return_value.first.return_value = project
-
-        mock_timesheet = MagicMock()
-        mock_timesheet.user_id = 1
-        mock_timesheet.hours = Decimal("8")
-        mock_timesheet.work_date = date(2024, 1, 15)
-
-        with (
-            patch(
-                "app.services.labor_cost.utils.query_approved_timesheets",
-                return_value=[mock_timesheet],
-            ),
-            patch(
-                "app.services.labor_cost.utils.group_timesheets_by_user",
-                return_value={1: {"total_hours": Decimal("8"), "timesheets": [mock_timesheet]}},
-            ),
-            patch("app.services.labor_cost.utils.delete_existing_costs"),
-            patch(
-                "app.services.labor_cost.utils.process_user_costs",
-                return_value=([MagicMock()], Decimal("800")),
-            ),
-        ):
-            result = LaborCostService.calculate_project_labor_cost(db, project_id=1)
+        from uuid import uuid4
+        p=Project(project_code=uuid4().hex,project_name="人工归集示例")
+        u=User(username=uuid4().hex,password_hash="invalid")
+        db_session.add_all([p,u])
+        db_session.flush()
+        db_session.add(HourlyRateConfig(user_id=u.id,config_type="USER",hourly_rate=100,effective_date=date(2024,1,1),is_active=True))
+        for state in ("APPROVED","DRAFT"):
+            db_session.add(Timesheet(user_id=u.id,project_id=p.id,work_date=date(2024,1,15),hours=8,overtime_type="NORMAL",status=state))
+        db_session.commit()
+        for _ in range(2):
+            result=LaborCostService.calculate_project_labor_cost(db_session,p.id)
             assert result["success"] is True
-            assert result["cost_count"] == 1
-            assert result["total_cost"] == 800.0
+            assert result["cost_count"]==1
+            assert result["total_cost"]==800.0
+            assert p.actual_cost==800
 
 
 class TestCalculateAllProjectsLaborCost:

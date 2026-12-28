@@ -8,7 +8,12 @@ from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from sqlalchemy import func
+from app.models.project import Project,ProjectCost
+from app.services.cost.cost_basis import actual_project_cost_filter
+from app.services.cost.controls import visible
+from app.api.v1.endpoints.cost_ledger import authorize
+from app.core.auth import check_permission
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -26,25 +31,15 @@ def labor_cost_summary(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ) -> Any:
-    sql = text(
-        """
-        SELECT
-            p.id AS project_id,
-            p.project_name,
-            p.project_code,
-            COUNT(pc.id) AS record_count,
-            COALESCE(SUM(pc.amount), 0) AS total_labor_cost,
-            MIN(pc.cost_date) AS first_cost_date,
-            MAX(pc.cost_date) AS last_cost_date
-        FROM project_costs pc
-        JOIN projects p ON pc.project_id = p.id
-        WHERE LOWER(pc.cost_type) = 'labor'
-        GROUP BY p.id, p.project_name, p.project_code
-        ORDER BY total_labor_cost DESC, p.id ASC
-        """
-    )
-    rows = db.execute(sql).fetchall()
-
+    authorize(db,current_user)
+    ids=visible(db,current_user).with_entities(Project.id)
+    rows=(db.query(Project.id.label("project_id"),Project.project_name,Project.project_code,
+        func.count(ProjectCost.id).label("record_count"),func.sum(ProjectCost.amount).label("total_labor_cost"),
+        func.min(ProjectCost.cost_date).label("first_cost_date"),func.max(ProjectCost.cost_date).label("last_cost_date"))
+        .join(ProjectCost,ProjectCost.project_id==Project.id)
+        .filter(Project.id.in_(ids), ProjectCost.tenant_id==current_user.tenant_id,func.upper(ProjectCost.cost_type).in_(["LABOR","人工","人工成本","人工费"]),
+                actual_project_cost_filter()).group_by(Project.id,Project.project_name,Project.project_code)
+        .order_by(func.sum(ProjectCost.amount).desc(),Project.id).all())
     projects = []
     total_labor_cost = 0.0
     total_records = 0
@@ -90,11 +85,16 @@ def labor_cost_by_engineer(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ) -> Any:
+    if current_user.tenant_id:
+        authorize(db,current_user)
+        if not check_permission(current_user,"hr:read_sensitive",db):
+            return {"summary":{},"engineers":[],"restricted":True}
     rows = (
         db.query(WorkOrder, Worker, User)
         .join(Worker, WorkOrder.assigned_to == Worker.id)
         .outerjoin(User, Worker.user_id == User.id)
-        .filter(WorkOrder.project_id.isnot(None))
+        .filter(WorkOrder.project_id.isnot(None),WorkOrder.tenant_id==current_user.tenant_id,
+                WorkOrder.project_id.in_(visible(db,current_user).with_entities(Project.id)) if current_user.tenant_id else Worker.user_id==current_user.id)
         .all()
     )
 
@@ -224,35 +224,15 @@ def labor_cost_project_detail(
     current_user: User = Depends(deps.get_current_active_user),
     project_id: int,
 ) -> Any:
-    project_sql = text(
-        """
-        SELECT id, project_name, project_code
-        FROM projects
-        WHERE id = :project_id
-        """
-    )
-    project_row = db.execute(project_sql, {"project_id": project_id}).fetchone()
+    authorize(db,current_user)
+    project_row=visible(db,current_user).filter(Project.id==project_id).first()
     if not project_row:
-        return {"error": "项目不存在"}
-
-    detail_sql = text(
-        """
-        SELECT
-            pc.id,
-            pc.cost_date,
-            pc.amount,
-            pc.cost_category,
-            pc.source_type,
-            pc.source_no,
-            pc.description
-        FROM project_costs pc
-        WHERE pc.project_id = :project_id
-          AND LOWER(pc.cost_type) = 'labor'
-        ORDER BY pc.cost_date DESC, pc.id DESC
-        """
-    )
-    detail_rows = db.execute(detail_sql, {"project_id": project_id}).fetchall()
-
+        from fastapi import HTTPException
+        raise HTTPException(404,"项目不可见")
+    base=db.query(ProjectCost).filter(ProjectCost.project_id==project_id,
+        ProjectCost.tenant_id==current_user.tenant_id,actual_project_cost_filter(),func.upper(ProjectCost.cost_type).in_(["LABOR","人工","人工成本","人工费"]))
+    detail_rows=base.order_by(ProjectCost.cost_date.desc(),ProjectCost.id.desc()).all()
+    sensitive=check_permission(current_user,"hr:read_sensitive",db)
     details = []
     total_labor_cost = 0.0
     for row in detail_rows:
@@ -265,25 +245,14 @@ def labor_cost_project_detail(
                 "amount": round(amount, 2),
                 "cost_category": row.cost_category,
                 "source_type": row.source_type,
-                "source_no": row.source_no,
-                "description": row.description,
+                "source_no": row.source_no if sensitive else None,
+                "description": row.description if sensitive else "项目人工",
             }
         )
 
-    source_sql = text(
-        """
-        SELECT
-            COALESCE(pc.source_type, 'manual') AS source_type,
-            COUNT(pc.id) AS record_count,
-            COALESCE(SUM(pc.amount), 0) AS amount
-        FROM project_costs pc
-        WHERE pc.project_id = :project_id
-          AND LOWER(pc.cost_type) = 'labor'
-        GROUP BY COALESCE(pc.source_type, 'manual')
-        ORDER BY amount DESC
-        """
-    )
-    source_rows = db.execute(source_sql, {"project_id": project_id}).fetchall()
+    source_rows=base.with_entities(func.coalesce(ProjectCost.source_type,"manual").label("source_type"),
+        func.count(ProjectCost.id).label("record_count"),func.sum(ProjectCost.amount).label("amount")).group_by(
+        ProjectCost.source_type).order_by(func.sum(ProjectCost.amount).desc()).all()
     by_source = [
         {
             "source_type": row.source_type,

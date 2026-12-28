@@ -7,6 +7,7 @@
 
 from app.api.v1.core.project_crud_base import create_project_crud_router
 from app.models.project import ProjectCost
+from app.services.cost.cost_basis import sync_project_actual_cost
 from app.schemas.project import ProjectCostCreate, ProjectCostResponse, ProjectCostUpdate
 
 
@@ -28,4 +29,5 @@ router = create_project_crud_router(
     default_order_direction="desc",
     custom_filters={"cost_type": filter_by_cost_type},  # 支持 ?cost_type=LABOR 筛选
     read_with_project_access=True,
+    before_commit=sync_project_actual_cost,
 )

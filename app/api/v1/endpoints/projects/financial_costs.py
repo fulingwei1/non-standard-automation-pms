@@ -5,7 +5,7 @@
 /projects/{project_id} 动态路由之前注册。
 """
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from typing import Any, Optional
@@ -47,10 +47,16 @@ def list_financial_project_costs(
     cost_category: Optional[str] = Query(None, description="成本分类"),
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:read")),
 ) -> Any:
     """获取财务手工录入的项目成本。"""
-    query = db.query(FinancialProjectCost)
+    from app.services.cost.controls import visible
+    query=db.query(FinancialProjectCost).filter(FinancialProjectCost.tenant_id==current_user.tenant_id,FinancialProjectCost.source_type!="VOID_IMPORT",
+        FinancialProjectCost.project_id.in_(visible(db,current_user).with_entities(Project.id)))
+    from app.core.auth import check_permission
+    if not check_permission(current_user,"hr:read_sensitive",db):
+        query=query.filter(FinancialProjectCost.user_id.is_(None),FinancialProjectCost.hourly_rate.is_(None),
+            FinancialProjectCost.cost_type!="LABOR")
 
     if project_id:
         query = query.filter(FinancialProjectCost.project_id == project_id)
@@ -81,7 +87,7 @@ def list_financial_project_costs(
 
 @router.get("/financial-costs/template")
 def download_financial_cost_template(
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:read")),
 ):
     """下载财务项目成本上传模板。"""
     try:
@@ -114,33 +120,9 @@ def download_financial_cost_template(
             "hourly_rate",
             "source_no",
             "invoice_no",
+            "source_line",
         ]
     )
-    sheet.append(
-        [
-            1,
-            "PRJ-001",
-            "示例项目",
-            "TRAVEL",
-            "差旅费",
-            "交通费",
-            1000,
-            0,
-            "CNY",
-            date.today(),
-            date.today().strftime("%Y-%m"),
-            "示例说明",
-            "上海",
-            "张三",
-            "项目出差",
-            "",
-            "",
-            "",
-            "BX-001",
-            "FP-001",
-        ]
-    )
-
     output = BytesIO()
     workbook.save(output)
     output.seek(0)
@@ -152,103 +134,17 @@ def download_financial_cost_template(
     )
 
 
-def _parse_decimal(value: Any, default: Decimal = Decimal("0")) -> Decimal:
-    if value in (None, ""):
-        return default
-    return Decimal(str(value))
-
-
-def _parse_date(value: Any) -> date:
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str) and value.strip():
-        return datetime.strptime(value.strip(), "%Y-%m-%d").date()
-    raise ValueError("cost_date不能为空")
-
-
 @router.post("/financial-costs/upload", response_model=ResponseModel)
 async def upload_financial_project_costs(
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:create")),
 ) -> Any:
-    """上传财务项目成本 Excel。"""
-    try:
-        from openpyxl import load_workbook
-    except ImportError as exc:
-        raise HTTPException(status_code=500, detail="Excel上传依赖未安装") from exc
-
-    if not file.filename or not file.filename.lower().endswith((".xlsx", ".xlsm", ".xltx", ".xltm")):
-        raise HTTPException(status_code=400, detail="只支持 .xlsx/.xlsm Excel 文件")
-
-    workbook = load_workbook(BytesIO(await file.read()), data_only=True)
-    sheet = workbook.active
-    headers = [str(cell.value).strip() if cell.value is not None else "" for cell in sheet[1]]
-    required = {"project_id", "cost_type", "cost_category", "amount", "cost_date"}
-    missing = required - set(headers)
-    if missing:
-        raise HTTPException(status_code=400, detail=f"模板缺少字段: {', '.join(sorted(missing))}")
-
-    created = 0
-    errors = []
-    batch_no = f"FC-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-
-    for row_no, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
-        values = dict(zip(headers, row))
-        if not any(value not in (None, "") for value in values.values()):
-            continue
-        try:
-            project_id = int(values["project_id"])
-            project = db.query(Project).filter(Project.id == project_id).first()
-            if not project:
-                raise ValueError(f"项目不存在: {project_id}")
-
-            cost_date = _parse_date(values.get("cost_date"))
-            cost = FinancialProjectCost(
-                project_id=project_id,
-                project_code=values.get("project_code") or project.project_code,
-                project_name=values.get("project_name") or project.project_name,
-                cost_type=str(values.get("cost_type") or "").strip(),
-                cost_category=str(values.get("cost_category") or "").strip(),
-                cost_item=values.get("cost_item"),
-                amount=_parse_decimal(values.get("amount")),
-                tax_amount=_parse_decimal(values.get("tax_amount")),
-                currency=values.get("currency") or "CNY",
-                cost_date=cost_date,
-                cost_month=values.get("cost_month") or cost_date.strftime("%Y-%m"),
-                description=values.get("description"),
-                location=values.get("location"),
-                participants=values.get("participants"),
-                purpose=values.get("purpose"),
-                user_name=values.get("user_name"),
-                hours=_parse_decimal(values.get("hours"), default=Decimal("0"))
-                if values.get("hours") not in (None, "")
-                else None,
-                hourly_rate=_parse_decimal(values.get("hourly_rate"), default=Decimal("0"))
-                if values.get("hourly_rate") not in (None, "")
-                else None,
-                source_no=values.get("source_no"),
-                invoice_no=values.get("invoice_no"),
-                upload_batch_no=batch_no,
-                uploaded_by=current_user.id,
-            )
-            db.add(cost)
-            created += 1
-        except Exception as exc:  # noqa: BLE001 - 返回逐行导入错误给前端
-            errors.append({"row": row_no, "error": str(exc)})
-
-    if created:
-        db.commit()
-    else:
-        db.rollback()
-
-    return ResponseModel(
-        code=200 if not errors else 207,
-        message="上传完成" if not errors else "部分数据上传失败",
-        data={"created": created, "errors": errors, "upload_batch_no": batch_no},
-    )
+    from app.services.cost.importer import record
+    if not file.filename or not file.filename.lower().endswith((".xlsx",".xlsm")):
+        raise HTTPException(422,"请选择 Excel .xlsx 或 .xlsm 文件")
+    result=record(db,current_user,await file.read(10*1024*1024+1))
+    return ResponseModel(code=200,message="财务原单已核对",data=result)
 
 
 @router.delete("/financial-costs/{cost_id}", response_model=ResponseModel)
@@ -261,6 +157,19 @@ def delete_financial_project_cost(
     if not cost:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成本记录不存在")
 
-    db.delete(cost)
+    from app.services.cost.controls import require_project,check_delivery
+    from app.services.cost.cost_basis import sync_project_actual_cost
+    from app.models.project import ProjectCost
+    if cost.tenant_id!=current_user.tenant_id:raise HTTPException(404,"未找到本公司成本")
+    p=require_project(db,current_user,cost.project_id)
+    check_delivery(db,p)
+    if cost.source_type=="TIMESHEET" or cost.is_verified:raise HTTPException(409,"已核实或自动费用不能删除")
+    if cost.source_type=="POSTED_IMPORT":
+        record=db.query(ProjectCost).filter_by(source_type="FINANCIAL_IMPORT",source_id=cost.id,tenant_id=current_user.tenant_id).one()
+        record.cost_basis="CANCELLED"
+        cost.source_type="VOID_IMPORT"
+        sync_project_actual_cost(db,cost.project_id)
+    elif cost.source_type=="VOID_IMPORT":raise HTTPException(409,"该费用已经撤销")
+    else:db.delete(cost)
     db.commit()
     return ResponseModel(code=200, message="删除成功")

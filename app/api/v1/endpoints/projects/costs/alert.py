@@ -31,6 +31,8 @@ def check_project_budget_alert(
     手动检查项目预算执行情况并生成预警（含通知推送）
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         service = BudgetAlertService(db)
@@ -44,7 +46,8 @@ def check_project_budget_alert(
                 data={
                     "alert_id": alert.id,
                     "alert_no": alert.alert_no,
-                    "alert_level": alert.alert_level,
+                    "alert_level": (alert.alert_data or {}).get("alert_level",alert.alert_level),
+                    "severity":alert.alert_level,
                     "alert_title": alert.alert_title,
                     "alert_content": alert.alert_content,
                     "alert_data": alert.alert_data,
@@ -74,6 +77,8 @@ def get_project_budget_status(
     含：已发生成本/已承诺成本/预计总成本 vs 预算，分级预警，成本趋势预测
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         config = BudgetAlertConfig(
@@ -112,6 +117,8 @@ def batch_budget_monitor(
     支持指定项目列表或全量扫描活跃项目，返回各级预警统计和详情。
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         service = BudgetAlertService(db)
@@ -143,6 +150,8 @@ def check_all_projects_budget_alert(
     对每个超阈值项目创建预警记录并通知项目负责人/财务/PMO。
     """
     from app.services.budget_alert_service import BudgetAlertService
+    from app.services.cost.controls import require_project
+    require_project(db,current_user,project_id)
 
     try:
         service = BudgetAlertService(db)

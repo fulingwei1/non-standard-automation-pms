@@ -1,3 +1,4 @@
+import {usePermission} from "../hooks/usePermission";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -45,6 +46,9 @@ const getCostTypeName = (type) => type?.cost_type_name || type?.type_name || typ
 
 export default function RdCostEntry() {
   const { id } = useParams();
+  const {hasPermission}=usePermission();
+  const create=hasPermission("cost:create"),sensitive=hasPermission("hr:read_sensitive");
+  const [records,setRecords]=useState(0),[page,setPage]=useState(1);
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -66,9 +70,10 @@ export default function RdCostEntry() {
     if (id) {
       fetchProject();
       fetchCostTypes();
-      fetchCosts();
+      setPage(1);
     }
   }, [id]);
+  useEffect(()=>{if(id)fetchCosts()},[id,page]);
 
   const fetchProject = async () => {
     try {
@@ -97,13 +102,13 @@ export default function RdCostEntry() {
     try {
       const response = await rdProjectApi.getCosts({
         rd_project_id: id,
-        page_size: 100
+        page_size: 50,page
       });
       const data = response.data || response;
-      setCosts(data.items || data || []);
+      setCosts(data.items||[]);setRecords(data.total||0);
     } catch (err) {
       console.error("Failed to fetch costs:", err);
-      setCosts([]);
+      setCosts([]);setRecords(0);
     }
   };
 
@@ -152,14 +157,14 @@ export default function RdCostEntry() {
       setFormLoading(true);
       const response = await rdProjectApi.calculateLaborCost({
         rd_project_id: parseInt(id),
-        cost_date: formData.cost_date
+        start_date: formData.cost_date, end_date: formData.cost_date
       });
       const data = response.data?.data || response.data || response;
-      if (data.total_cost && data.total_cost > 0) {
+      if (Number(data.total_cost) > 0) {
         setFormData({
           ...formData,
           cost_amount: data.total_cost.toString(),
-          cost_description: `人工费用自动计算（${data.total_hours || 0}小时）`
+          cost_description: `本研发项目工时试算（${data.total_hours || 0}小时，默认费率 ${data.fallback_count||0} 条）`
         });
       } else {
         alert("该日期无工时数据，无法自动计算人工费用");
@@ -194,7 +199,7 @@ export default function RdCostEntry() {
   const selectedCostType = (costTypes || []).find(
     (t) => t.id === parseInt(formData.cost_type_id)
   );
-  const isLaborType = getCostTypeCode(selectedCostType) === "LABOR";
+  const isLaborType = selectedCostType?.category==="LABOR" || getCostTypeCode(selectedCostType) === "LABOR";
 
   return (
     <motion.div initial="hidden" animate="visible">
@@ -215,7 +220,7 @@ export default function RdCostEntry() {
             </p>
           </div>
         </div>
-        <Button onClick={() => setFormOpen(true)}>
+        <Button disabled={!create&&!sensitive} onClick={() => setFormOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           录入费用
         </Button>
@@ -239,7 +244,7 @@ export default function RdCostEntry() {
             </div>
             <div className="p-4 rounded-lg bg-white/[0.03]">
               <p className="text-sm text-slate-400 mb-1">费用记录数</p>
-              <p className="text-xl font-semibold text-white">{costs.length}</p>
+              <p className="text-xl font-semibold text-white">{records}</p>
             </div>
             <div className="p-4 rounded-lg bg-white/[0.03]">
               <p className="text-sm text-slate-400 mb-1">剩余预算</p>
@@ -276,7 +281,8 @@ export default function RdCostEntry() {
                         <Badge variant="outline" className="text-xs">
                           {getCostTypeName(costType)}
                         </Badge>
-                        {cost.cost_date &&
+                        <Badge variant="outline">{{APPROVED:"已核算",DRAFT:"待核",REPLACED:"已替换，不计入",CANCELLED:"已撤销"}[cost.status]||"待确认"}</Badge>
+                      {cost.cost_date &&
                       <Badge variant="secondary" className="text-xs">
                             {formatDate(cost.cost_date)}
                       </Badge>
@@ -312,7 +318,7 @@ export default function RdCostEntry() {
               <Button
               variant="outline"
               className="mt-4"
-              onClick={() => setFormOpen(true)}>
+              disabled={!create&&!sensitive} onClick={() => setFormOpen(true)}>
 
                 <Plus className="h-4 w-4 mr-2" />
                 录入第一条费用
@@ -323,6 +329,7 @@ export default function RdCostEntry() {
       </Card>
 
       {/* Entry Form Dialog */}
+      {records>50&&<div className="flex gap-2 items-center pt-4"><Button disabled={page<2} onClick={()=>setPage(page-1)}>上一页</Button>{page} / {Math.ceil(records/50)}<Button disabled={page*50>=records} onClick={()=>setPage(page+1)}>下一页</Button></div>}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -390,7 +397,7 @@ export default function RdCostEntry() {
                       required
                       className="flex-1" />
 
-                    {isLaborType &&
+                    {isLaborType&&sensitive &&
                     <Button
                       type="button"
                       variant="outline"
@@ -404,7 +411,7 @@ export default function RdCostEntry() {
                   </div>
                   {isLaborType &&
                   <p className="text-xs text-slate-500 mt-1">
-                      点击"自动计算"可根据该日期的工时数据自动计算人工费用
+                      仅试算当日已批研发工时。人工由月结统一写入，不可手工重复录入。
                   </p>
                   }
                 </div>
@@ -471,7 +478,7 @@ export default function RdCostEntry() {
 
                 取消
               </Button>
-              <Button type="submit" loading={formLoading}>
+              <Button type="submit" disabled={isLaborType||!create} loading={formLoading}>
                 <Save className="h-4 w-4 mr-2" />
                 保存
               </Button>

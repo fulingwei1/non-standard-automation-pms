@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.orm import Query
 
 from app.api.v1.endpoints.cost_endpoints import variance_analysis
 
@@ -62,7 +63,12 @@ class _NoProjectResult:
         return None
 
 
-class _NoProjectDb:
+class _ProjectScopeDb:
+    def query(self, model):
+        return Query(model)
+
+
+class _NoProjectDb(_ProjectScopeDb):
     def execute(self, *args, **kwargs):
         return _NoProjectResult()
 
@@ -75,7 +81,7 @@ class _RowsResult:
         return self._rows
 
 
-class _SummaryDb:
+class _SummaryDb(_ProjectScopeDb):
     def __init__(self):
         self.execute_count = 0
         self._results = [
@@ -120,7 +126,7 @@ def test_variance_detail_returns_404_for_missing_project():
     with pytest.raises(HTTPException) as exc:
         variance_analysis.variance_detail(
             db=_NoProjectDb(),
-            current_user=SimpleNamespace(id=1),
+            current_user=SimpleNamespace(id=1, is_superuser=True, username="test", tenant_id=1),
             project_id=999999,
         )
 
@@ -131,7 +137,7 @@ def test_variance_detail_returns_404_for_missing_project():
 def test_variance_summary_loads_cost_breakdowns_in_one_grouped_query():
     db = _SummaryDb()
 
-    result = variance_analysis.variance_summary(db=db, current_user=SimpleNamespace(id=1))
+    result = variance_analysis.variance_summary(db=db, current_user=SimpleNamespace(id=1, is_superuser=True, username="test", tenant_id=1))
 
     assert db.execute_count == 2
     assert result["projects"][0]["cost_breakdown"] == {"material": 600.0, "labor": 300.0}
