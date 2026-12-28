@@ -193,16 +193,20 @@ export default function AfterSalesCenter() {
                   ))}</tbody></Table>
               )}
             </CardContent></Card>
-            <Card><CardHeader><CardTitle>售后质保成本归集</CardTitle></CardHeader><CardContent>
-              {!warrantyCosts ? <div className="text-center py-8 text-gray-500">暂无成本数据</div> : (
-                <div className="grid grid-cols-2 gap-4">
+            <Card><CardHeader><CardTitle>售后费用 / 收入归集（不影响项目毛利）</CardTitle></CardHeader><CardContent>
+              {!warrantyCosts ? <div className="text-center py-8 text-gray-500">暂无台账数据</div> : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <div className="text-sm text-gray-500">质保内费用（计提核查）</div>
+                    <div className="text-sm text-gray-500">质保费用（期间费用）</div>
                     <div className="text-2xl font-semibold">{warrantyCosts.warranty_expense_total ?? 0}</div>
                   </div>
                   <div>
-                    <div className="text-sm text-gray-500">过保收费</div>
-                    <div className="text-2xl font-semibold">{warrantyCosts.billable_revenue_or_charge_total ?? 0}</div>
+                    <div className="text-sm text-gray-500">过保费用支出</div>
+                    <div className="text-2xl font-semibold">{warrantyCosts.after_sales_expense_total ?? 0}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-gray-500">过保服务费收入</div>
+                    <div className="text-2xl font-semibold">{warrantyCosts.after_sales_revenue_total ?? warrantyCosts.billable_revenue_or_charge_total ?? 0}</div>
                   </div>
                 </div>
               )}

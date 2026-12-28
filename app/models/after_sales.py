@@ -200,7 +200,12 @@ class AfterSalesSpareIssue(Base, TimestampMixin):
 
 
 class AfterSalesCostEntry(Base, TimestampMixin):
-    """售后质保成本台账（质保内费用 vs 过保收费，独立于生产成本）。"""
+    """
+    售后费用/收入独立台账。
+
+    会计口径：质保费用与过保支出是期间费用，过保 service_fee 是售后收入；
+    均不得写入 ProjectCost / 项目毛利。
+    """
 
     __tablename__ = "after_sales_cost_entries"
 
@@ -214,15 +219,27 @@ class AfterSalesCostEntry(Base, TimestampMixin):
         Integer, ForeignKey("service_tickets.id"), nullable=True, comment="关联服务工单 ID"
     )
 
+    entry_type = Column(
+        String(20),
+        nullable=False,
+        default="EXPENSE",
+        comment="分录类型：EXPENSE（费用）/ REVENUE（收入）",
+    )
+    expense_category = Column(
+        String(40),
+        nullable=False,
+        default="WARRANTY_EXPENSE",
+        comment="WARRANTY_EXPENSE / AFTER_SALES_EXPENSE / AFTER_SALES_REVENUE",
+    )
     cost_type = Column(
         String(30),
         nullable=False,
-        comment="成本类型：WARRANTY / AFTER_SALES_BILLABLE",
+        comment="口径：WARRANTY / AFTER_SALES_EXPENSE / AFTER_SALES_REVENUE",
     )
     cost_category = Column(
         String(50),
         nullable=False,
-        comment="成本分类：WARRANTY_PARTS/WARRANTY_TRAVEL/WARRANTY_LABOR/BILLABLE_*",
+        comment="明细分类：WARRANTY_PARTS/WARRANTY_TRAVEL/BILLABLE_*/AFTER_SALES_REVENUE",
     )
     amount = Column(Numeric(14, 2), nullable=False, default=0, comment="金额")
     is_warranty = Column(Boolean, default=True, comment="是否质保内")
@@ -238,9 +255,11 @@ class AfterSalesCostEntry(Base, TimestampMixin):
     __table_args__ = (
         Index("idx_asce_project", "project_id"),
         Index("idx_asce_type", "cost_type"),
+        Index("idx_asce_entry_type", "entry_type"),
+        Index("idx_asce_expense_category", "expense_category"),
         Index("idx_asce_category", "cost_category"),
         Index("idx_asce_source", "source_type", "source_id"),
-        {"comment": "售后质保成本台账"},
+        {"comment": "售后费用收入独立台账"},
     )
 
 

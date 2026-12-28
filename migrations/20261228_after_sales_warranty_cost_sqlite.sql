@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS after_sales_cost_entries (
     project_id INTEGER NOT NULL,
     field_service_id INTEGER,
     ticket_id INTEGER,
+    entry_type VARCHAR(20) NOT NULL DEFAULT 'EXPENSE',
+    expense_category VARCHAR(40) NOT NULL DEFAULT 'WARRANTY_EXPENSE',
     cost_type VARCHAR(30) NOT NULL,
     cost_category VARCHAR(50) NOT NULL,
     amount NUMERIC(14, 2) NOT NULL DEFAULT 0,
@@ -45,5 +47,7 @@ CREATE TABLE IF NOT EXISTS after_sales_cost_entries (
 
 CREATE INDEX IF NOT EXISTS idx_asce_project ON after_sales_cost_entries(project_id);
 CREATE INDEX IF NOT EXISTS idx_asce_type ON after_sales_cost_entries(cost_type);
+CREATE INDEX IF NOT EXISTS idx_asce_entry_type ON after_sales_cost_entries(entry_type);
+CREATE INDEX IF NOT EXISTS idx_asce_expense_category ON after_sales_cost_entries(expense_category);
 CREATE INDEX IF NOT EXISTS idx_asce_category ON after_sales_cost_entries(cost_category);
 CREATE INDEX IF NOT EXISTS idx_asce_source ON after_sales_cost_entries(source_type, source_id);

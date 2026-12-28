@@ -49,8 +49,10 @@ describe("AfterSalesCenter AS-07 contracts", () => {
       }
       if (url === "/after-sales/projects/42/warranty-costs") {
         return Promise.resolve({
-          warranty_expense_total: 0,
-          billable_revenue_or_charge_total: 0,
+          warranty_expense_total: 100,
+          after_sales_expense_total: 20,
+          after_sales_revenue_total: 500,
+          billable_revenue_or_charge_total: 500,
           by_category: {},
         });
       }
@@ -101,6 +103,7 @@ describe("AfterSalesCenter AS-07 contracts", () => {
 
     await userEvent.click(await screen.findByRole("tab", { name: "质保与成本" }));
     expect(await screen.findByText("质保内免费")).toBeInTheDocument();
+    expect(await screen.findByText("过保服务费收入")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith("/after-sales/projects/42/warranty");
     expect(api.get).toHaveBeenCalledWith("/after-sales/projects/42/warranty-costs");
 

@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS after_sales_cost_entries (
     project_id INT NOT NULL,
     field_service_id INT NULL,
     ticket_id INT NULL,
-    cost_type VARCHAR(30) NOT NULL COMMENT 'WARRANTY / AFTER_SALES_BILLABLE',
+    entry_type VARCHAR(20) NOT NULL DEFAULT 'EXPENSE' COMMENT 'EXPENSE/REVENUE',
+    expense_category VARCHAR(40) NOT NULL DEFAULT 'WARRANTY_EXPENSE' COMMENT 'WARRANTY_EXPENSE/AFTER_SALES_EXPENSE/AFTER_SALES_REVENUE',
+    cost_type VARCHAR(30) NOT NULL COMMENT 'WARRANTY / AFTER_SALES_EXPENSE / AFTER_SALES_REVENUE',
     cost_category VARCHAR(50) NOT NULL,
     amount DECIMAL(14, 2) NOT NULL DEFAULT 0,
     is_warranty TINYINT(1) DEFAULT 1,
@@ -42,6 +44,8 @@ CREATE TABLE IF NOT EXISTS after_sales_cost_entries (
     updated_at DATETIME NULL,
     INDEX idx_asce_project (project_id),
     INDEX idx_asce_type (cost_type),
+    INDEX idx_asce_entry_type (entry_type),
+    INDEX idx_asce_expense_category (expense_category),
     INDEX idx_asce_category (cost_category),
     INDEX idx_asce_source (source_type, source_id)
-) COMMENT='售后质保成本台账';
+) COMMENT='售后费用收入独立台账';

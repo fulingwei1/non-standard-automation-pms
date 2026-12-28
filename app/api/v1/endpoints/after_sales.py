@@ -49,6 +49,12 @@ from app.services.after_sales.warranty_calculator import (
     is_warranty_active,
 )
 from app.services.after_sales.warranty_cost_service import (
+    ENTRY_TYPE_EXPENSE,
+    ENTRY_TYPE_REVENUE,
+    EXPENSE_CATEGORY_AFTER_SALES,
+    EXPENSE_CATEGORY_WARRANTY,
+    FIELD_SERVICE_PARTS_ESTIMATE_SOURCE,
+    REVENUE_CATEGORY_AFTER_SALES,
     post_after_sales_cost,
     record_spare_issue_and_costs,
     summarize_warranty_costs,
@@ -119,6 +125,35 @@ def _ensure_after_sales_tables(db: Session) -> None:
             text(
                 "CREATE INDEX IF NOT EXISTS idx_asfs_dispatch_order "
                 "ON after_sales_field_services(dispatch_order_id)"
+            )
+        )
+    if inspector.has_table("after_sales_cost_entries"):
+        cost_columns = {
+            column["name"]
+            for column in inspector.get_columns("after_sales_cost_entries")
+        }
+        cost_optional_columns = {
+            "entry_type": "VARCHAR(20) DEFAULT 'EXPENSE'",
+            "expense_category": "VARCHAR(40) DEFAULT 'WARRANTY_EXPENSE'",
+        }
+        for column_name, column_definition in cost_optional_columns.items():
+            if column_name not in cost_columns:
+                db.execute(
+                    text(
+                        "ALTER TABLE after_sales_cost_entries "
+                        f"ADD COLUMN {column_name} {column_definition}"
+                    )
+                )
+        db.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS idx_asce_entry_type "
+                "ON after_sales_cost_entries(entry_type)"
+            )
+        )
+        db.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS idx_asce_expense_category "
+                "ON after_sales_cost_entries(expense_category)"
             )
         )
 
@@ -1070,6 +1105,7 @@ def issue_spare_part(
         "issue_id": ledger["issue"].id,
         "cost_entry_id": ledger["cost_entry"].id,
         "issued_amount": float(ledger["total_amount"]),
+        "voided_parts_estimates": ledger.get("voided_parts_estimates", 0),
     }
 
 
@@ -1176,7 +1212,10 @@ def create_field_service(
         priority=_query_default(priority) or "NORMAL",
     )
 
-    # 独立归集差旅/人工（服务费）到售后质保成本，不进生产成本
+    # 独立售后台账：费用进期间费用口径，过保服务费记收入；绝不写 ProjectCost
+    expense_category = (
+        EXPENSE_CATEGORY_WARRANTY if warranty_flag else EXPENSE_CATEGORY_AFTER_SALES
+    )
     if travel_cost_value > 0:
         post_after_sales_cost(
             db,
@@ -1193,40 +1232,48 @@ def create_field_service(
             field_service_id=s.id,
             ticket_id=ticket_id_value,
             created_by=current_user.id,
+            entry_type=ENTRY_TYPE_EXPENSE,
+            expense_category=expense_category,
         )
     if parts_cost_value > 0:
+        # 手工预估备件成本；若后续真实出库，将被 spare issue 替代（防重复）
         post_after_sales_cost(
             db,
             project_id=project_id,
             amount=parts_cost_value,
             cost_category="WARRANTY_PARTS" if warranty_flag else "BILLABLE_PARTS",
             is_warranty=warranty_flag,
-            source_type="after_sales_field_service_parts",
+            source_type=FIELD_SERVICE_PARTS_ESTIMATE_SOURCE,
             source_id=s.id,
             source_no=s.service_no,
-            description=f"售后服务备件成本 {s.service_no}",
+            description=f"售后服务备件预估 {s.service_no}",
             cost_date=planned_date,
             tenant_id=_tenant_id_of(current_user),
             field_service_id=s.id,
             ticket_id=ticket_id_value,
             created_by=current_user.id,
+            entry_type=ENTRY_TYPE_EXPENSE,
+            expense_category=expense_category,
         )
     if service_fee_value > 0:
+        # 过保服务费 = 售后收入，不计入成本合计
         post_after_sales_cost(
             db,
             project_id=project_id,
             amount=service_fee_value,
-            cost_category="BILLABLE_SERVICE",
+            cost_category="AFTER_SALES_REVENUE",
             is_warranty=False,
             source_type="after_sales_field_service_fee",
             source_id=s.id,
             source_no=s.service_no,
-            description=f"过保服务费 {s.service_no}",
+            description=f"过保服务费收入 {s.service_no}",
             cost_date=planned_date,
             tenant_id=_tenant_id_of(current_user),
             field_service_id=s.id,
             ticket_id=ticket_id_value,
             created_by=current_user.id,
+            entry_type=ENTRY_TYPE_REVENUE,
+            expense_category=REVENUE_CATEGORY_AFTER_SALES,
         )
 
     db.commit()

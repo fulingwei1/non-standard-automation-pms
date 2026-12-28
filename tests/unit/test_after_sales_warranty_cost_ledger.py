@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""售后备件领用与质保成本独立归集测试。"""
+"""售后备件领用与质保费用独立归集（会计口径）测试。"""
 
 from datetime import date
 from decimal import Decimal
@@ -9,6 +9,14 @@ from app.models.after_sales import AfterSalesCostEntry, AfterSalesFieldService, 
 from app.models.project import Customer, Project
 from app.models.project.financial import ProjectCost
 from app.models.user import User
+from app.services.after_sales.warranty_cost_service import (
+    ENTRY_TYPE_EXPENSE,
+    ENTRY_TYPE_REVENUE,
+    EXPENSE_CATEGORY_AFTER_SALES,
+    EXPENSE_CATEGORY_WARRANTY,
+    FIELD_SERVICE_PARTS_ESTIMATE_SOURCE,
+    REVENUE_CATEGORY_AFTER_SALES,
+)
 
 
 def _seed_project(db_session):
@@ -36,7 +44,7 @@ def _seed_project(db_session):
     return admin, project
 
 
-def test_spare_issue_posts_warranty_cost_not_material(db_session, monkeypatch):
+def test_spare_issue_posts_warranty_expense_not_project_cost(db_session, monkeypatch):
     admin, project = _seed_project(db_session)
     monkeypatch.setattr(after_sales, "_send_after_sales_notification", lambda *args, **kwargs: None)
 
@@ -84,25 +92,23 @@ def test_spare_issue_posts_warranty_cost_not_material(db_session, monkeypatch):
 
     issue = db_session.get(AfterSalesSpareIssue, result["issue_id"])
     cost_entry = db_session.get(AfterSalesCostEntry, result["cost_entry_id"])
-    project_cost = (
+    project_costs = (
         db_session.query(ProjectCost)
         .filter(
             ProjectCost.project_id == project.id,
             ProjectCost.source_module == "after_sales",
-            ProjectCost.source_type == "after_sales_spare_issue",
         )
-        .one()
+        .all()
     )
 
     assert issue.quantity == 2
-    assert cost_entry.cost_type == "WARRANTY"
+    assert cost_entry.entry_type == ENTRY_TYPE_EXPENSE
+    assert cost_entry.expense_category == EXPENSE_CATEGORY_WARRANTY
     assert cost_entry.cost_category == "WARRANTY_PARTS"
-    assert project_cost.cost_type == "WARRANTY"
-    assert project_cost.cost_category != "MATERIAL"
-    assert project_cost.amount == Decimal("200.00")
+    assert project_costs == []
 
 
-def test_out_of_warranty_field_service_posts_billable_costs(db_session, monkeypatch):
+def test_out_of_warranty_splits_expense_and_revenue(db_session, monkeypatch):
     admin, project = _seed_project(db_session)
     project.warranty_start_date = date(2024, 1, 1)
     project.warranty_end_date = date(2024, 12, 31)
@@ -124,23 +130,110 @@ def test_out_of_warranty_field_service_posts_billable_costs(db_session, monkeypa
     assert result["is_warranty"] is False
     assert result["charge_required"] is True
 
-    costs = (
+    entries = (
         db_session.query(AfterSalesCostEntry)
         .filter(AfterSalesCostEntry.project_id == project.id)
         .all()
     )
-    categories = {item.cost_category for item in costs}
-    assert "BILLABLE_TRAVEL" in categories
-    assert "BILLABLE_PARTS" in categories
-    assert "BILLABLE_SERVICE" in categories
+    by_category = {item.cost_category: item for item in entries}
+    assert "BILLABLE_TRAVEL" in by_category
+    assert "BILLABLE_PARTS" in by_category
+    assert "AFTER_SALES_REVENUE" in by_category
+    assert by_category["AFTER_SALES_REVENUE"].entry_type == ENTRY_TYPE_REVENUE
+    assert by_category["AFTER_SALES_REVENUE"].expense_category == REVENUE_CATEGORY_AFTER_SALES
+    assert by_category["BILLABLE_TRAVEL"].expense_category == EXPENSE_CATEGORY_AFTER_SALES
+
+    # service_fee 不得计入成本合计
+    summary = after_sales.get_warranty_costs(
+        project_id=project.id,
+        db=db_session,
+        current_user=admin,
+    )
+    assert summary["after_sales_expense_total"] == 200.0  # 80 travel + 120 parts
+    assert summary["after_sales_revenue_total"] == 500.0
+    assert summary["billable_revenue_or_charge_total"] == 500.0
+    assert summary["warranty_expense_total"] == 0.0
+    assert (
+        db_session.query(ProjectCost)
+        .filter(ProjectCost.project_id == project.id, ProjectCost.source_module == "after_sales")
+        .count()
+        == 0
+    )
+
+
+def test_spare_issue_supersedes_field_service_parts_estimate(db_session, monkeypatch):
+    """现场服务预估 parts_cost + 真实出库不得重复入账。"""
+    admin, project = _seed_project(db_session)
+    monkeypatch.setattr(after_sales, "_send_after_sales_notification", lambda *args, **kwargs: None)
+
+    created_part = after_sales.create_spare_part(
+        project_id=project.id,
+        part_no="COST-PART-DEDUP",
+        part_name="传感器",
+        part_spec="SEN-01",
+        quantity=10,
+        min_stock=1,
+        unit_price=Decimal("50.00"),
+        supplier="供应商B",
+        db=db_session,
+        current_user=admin,
+    )
+    fs = after_sales.create_field_service(
+        project_id=project.id,
+        service_type="REPAIR",
+        service_content="质保内换件",
+        planned_date=date(2026, 7, 4),
+        parts_cost=Decimal("150.00"),  # 预估
+        travel_cost=Decimal("0"),
+        service_fee=Decimal("0"),
+        db=db_session,
+        current_user=admin,
+    )
+
+    estimate = (
+        db_session.query(AfterSalesCostEntry)
+        .filter(
+            AfterSalesCostEntry.field_service_id == fs["id"],
+            AfterSalesCostEntry.source_type == FIELD_SERVICE_PARTS_ESTIMATE_SOURCE,
+        )
+        .one()
+    )
+    assert estimate.amount == Decimal("150.00")
+
+    issue_result = after_sales.issue_spare_part(
+        project_id=project.id,
+        part_id=created_part["id"],
+        quantity=2,
+        field_service_id=fs["id"],
+        db=db_session,
+        current_user=admin,
+    )
+    assert issue_result["voided_parts_estimates"] == 1
+
+    db_session.refresh(estimate)
+    assert estimate.amount == Decimal("0")
+    assert "superseded_by_spare_issue" in (estimate.description or "")
+
+    issue_entries = (
+        db_session.query(AfterSalesCostEntry)
+        .filter(
+            AfterSalesCostEntry.project_id == project.id,
+            AfterSalesCostEntry.source_type == "after_sales_spare_issue",
+            AfterSalesCostEntry.entry_type == ENTRY_TYPE_EXPENSE,
+        )
+        .all()
+    )
+    assert len(issue_entries) == 1
+    assert issue_entries[0].amount == Decimal("100.00")
 
     summary = after_sales.get_warranty_costs(
         project_id=project.id,
         db=db_session,
         current_user=admin,
     )
-    assert summary["billable_revenue_or_charge_total"] == 700.0
-    assert summary["warranty_expense_total"] == 0.0
+    # 仅真实出库 100，不含预估 150
+    assert summary["warranty_expense_total"] == 100.0
+    assert summary["expense_by_category"].get("WARRANTY_PARTS") == 100.0
 
 
 def test_create_warranty_uses_acceptance_window_and_dedupes(db_session, monkeypatch):
