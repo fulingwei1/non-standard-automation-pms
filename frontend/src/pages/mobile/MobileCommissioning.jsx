@@ -57,6 +57,9 @@ export default function MobileCommissioning() {
     severity: "medium",
     responsible_dept: "",
     photo_url: "",
+    module_id: "",
+    module_version_id: "",
+    mark_non_module: false,
   });
   const [expenseForm, setExpenseForm] = useState({
     expense_date: todayIsoDate(),
@@ -125,8 +128,20 @@ export default function MobileCommissioning() {
       await fieldCommissioningApi.loop.reportIssue(selectedTask.id, {
         ...issueForm,
         description: issueForm.description.trim(),
+        module_id: issueForm.module_id ? Number(issueForm.module_id) : undefined,
+        module_version_id: issueForm.module_version_id
+          ? Number(issueForm.module_version_id)
+          : undefined,
+        mark_non_module: Boolean(issueForm.mark_non_module),
       });
-      setIssueForm((p) => ({ ...p, description: "", photo_url: "" }));
+      setIssueForm((p) => ({
+        ...p,
+        description: "",
+        photo_url: "",
+        module_id: "",
+        module_version_id: "",
+        mark_non_module: false,
+      }));
       flash("问题已上报");
       await openTask(selectedTask.id);
     } catch (err) {

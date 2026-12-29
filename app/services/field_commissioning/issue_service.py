@@ -85,6 +85,12 @@ class FieldIssueService:
         task.progress_note = data.description.strip()
         self.db.commit()
         self.db.refresh(issue)
+        self._maybe_link_module(
+            source_type="FIELD_ISSUE",
+            source_id=issue.id,
+            data=data,
+            symptom=issue.description,
+        )
         return issue
 
     def escalate_to_ecn(
@@ -144,6 +150,21 @@ class FieldIssueService:
         self.db.commit()
         self.db.refresh(issue)
         self.db.refresh(ecn)
+        # 转 ECN：合并现场问题已有模块经验，避免重复计数
+        from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+
+        link_svc = ModuleIssueLinkService(self.db, self.tenant_id)
+        link_svc.merge_field_to_ecn(field_issue_id=issue.id, ecn_id=ecn.id)
+        if getattr(data, "module_id", None) or getattr(data, "mark_non_module", False):
+            link_svc.link_source(
+                source_type="ECN",
+                source_id=ecn.id,
+                module_id=getattr(data, "module_id", None),
+                module_version_id=getattr(data, "module_version_id", None),
+                mark_non_module=bool(getattr(data, "mark_non_module", False)),
+                symptom=issue.description,
+                severity=issue.severity,
+            )
         return issue, ecn
 
     def close_issue(
@@ -169,7 +190,32 @@ class FieldIssueService:
         self.db.refresh(issue)
         if knowledge:
             self.db.refresh(knowledge)
+        self._maybe_link_module(
+            source_type="FIELD_ISSUE",
+            source_id=issue.id,
+            data=data,
+            symptom=issue.description or issue.solution,
+        )
         return issue, knowledge
+
+    def _maybe_link_module(
+        self, *, source_type: str, source_id: int, data, symptom: Optional[str]
+    ) -> None:
+        module_id = getattr(data, "module_id", None)
+        mark_non_module = bool(getattr(data, "mark_non_module", False))
+        if not module_id and not mark_non_module:
+            return
+        from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+
+        ModuleIssueLinkService(self.db, self.tenant_id).link_source(
+            source_type=source_type,
+            source_id=source_id,
+            module_id=module_id,
+            module_version_id=getattr(data, "module_version_id", None),
+            mark_non_module=mark_non_module,
+            symptom=symptom,
+            severity=getattr(data, "severity", None),
+        )
 
     def search_knowledge(
         self,

@@ -438,8 +438,12 @@ def ai_quote_estimate(
         f"接口:{req[2] if req else ''}; 现场:{req[3] if req else ''}; 验收:{req[4] if req else ''}; "
         f"预算:{opp.budget_range or ''}; 成熟度:{opp.requirement_maturity or ''}"
     )
+    if current_user.tenant_id is None:
+        raise HTTPException(status_code=400, detail="缺少租户信息，拒绝跨租户检索标准模块")
     mods = db.execute(_t(
-        "SELECT module_name, category, ref_cost, description FROM ai_standard_modules ORDER BY source_count DESC LIMIT 30")).all()
+        "SELECT module_name, category, ref_cost, description FROM ai_standard_modules "
+        "WHERE tenant_id = :tenant_id ORDER BY source_count DESC LIMIT 30"
+    ), {"tenant_id": int(current_user.tenant_id)}).all()
     mod_txt = "\n".join(f"- {m[0]}（{m[1]}，参考成本¥{float(m[2] or 0):.0f}）：{m[3] or ''}" for m in mods) or "（模块库为空，请先在模块库执行AI挖掘）"
 
     prompt = (

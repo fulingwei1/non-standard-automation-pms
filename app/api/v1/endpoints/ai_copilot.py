@@ -39,15 +39,40 @@ def _search(db: Session, q: str, limit: int = 8):
         res.append({"type": "客户", "id": r[0], "title": r[1], "sub": r[2] or "", "path": f"/customers/{r[0]}"})
     for r in db.execute(text("SELECT id, project_name, status FROM projects WHERE project_name LIKE :k LIMIT :n"), {"k": kw, "n": limit}).all():
         res.append({"type": "项目", "id": r[0], "title": r[1], "sub": r[2], "path": f"/projects/{r[0]}"})
-    for r in db.execute(text("SELECT id, module_name, category FROM ai_standard_modules WHERE module_name LIKE :k OR description LIKE :k LIMIT :n"), {"k": kw, "n": limit}).all():
-        res.append({"type": "模块", "id": r[0], "title": r[1], "sub": r[2] or "", "path": "/engineering/module-library"})
+    return res
+
+
+def _search_modules(db: Session, q: str, tenant_id: int, limit: int = 8):
+    kw = f"%{q}%"
+    res = []
+    rows = db.execute(
+        text(
+            "SELECT id, module_name, category FROM ai_standard_modules "
+            "WHERE tenant_id = :tenant_id AND (module_name LIKE :k OR description LIKE :k) "
+            "LIMIT :n"
+        ),
+        {"k": kw, "n": limit, "tenant_id": tenant_id},
+    ).all()
+    for r in rows:
+        res.append(
+            {
+                "type": "模块",
+                "id": r[0],
+                "title": r[1],
+                "sub": r[2] or "",
+                "path": "/engineering/module-library",
+            }
+        )
     return res
 
 
 @router.get("/search", response_model=ResponseModel, summary="全局搜索")
 def search(q: str = Query(..., min_length=1), db: Session = Depends(deps.get_db),
            current_user: User = Depends(security.get_current_active_user)) -> Any:
-    return ResponseModel(code=200, message="ok", data={"results": _search(db, q)})
+    if current_user.tenant_id is None:
+        raise HTTPException(status_code=400, detail="缺少租户信息，拒绝跨租户检索标准模块")
+    results = _search(db, q) + _search_modules(db, q, int(current_user.tenant_id))
+    return ResponseModel(code=200, message="ok", data={"results": results})
 
 
 # ---- 1 全局命令栏（自然语言 → 导航/问答/搜索） ----

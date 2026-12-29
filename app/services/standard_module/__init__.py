@@ -1,0 +1,23 @@
+# -*- coding: utf-8 -*-
+"""标准模块库 2.0 服务包（Phase 1）。"""
+
+from app.services.standard_module.candidate_service import CandidateService
+from app.services.standard_module.cost_service import ModuleCostService
+from app.services.standard_module.extract_service import ModuleExtractService
+from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+from app.services.standard_module.module_service import StandardModuleService
+from app.services.standard_module.risk_service import ModuleRiskService
+from app.services.standard_module.tenant import require_tenant_id, tenant_filter_sql
+from app.services.standard_module.version_service import ModuleVersionService
+
+__all__ = [
+    "CandidateService",
+    "ModuleCostService",
+    "ModuleExtractService",
+    "ModuleIssueLinkService",
+    "ModuleRiskService",
+    "ModuleVersionService",
+    "StandardModuleService",
+    "require_tenant_id",
+    "tenant_filter_sql",
+]

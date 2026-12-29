@@ -658,6 +658,30 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "standard_module:read",
+        "perm_name": "查看标准模块库",
+        "module": "STANDARD_MODULE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "standard_module:write",
+        "perm_name": "维护标准模块库",
+        "module": "STANDARD_MODULE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "standard_module:review",
+        "perm_name": "评审标准模块版本",
+        "module": "STANDARD_MODULE",
+        "action": "APPROVE",
+    },
+    {
+        "perm_code": "standard_module:publish",
+        "perm_name": "发布标准模块版本",
+        "module": "STANDARD_MODULE",
+        "action": "PUBLISH",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -807,6 +831,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:update",
         "field_commissioning:manage",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
+        "standard_module:review",
+        "standard_module:publish",
         "margin_alert:read",
         "margin_alert:config",
         "margin_alert:request",
@@ -843,6 +871,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
+        "standard_module:review",
+        "standard_module:publish",
     ],
     "PMC": [
         "project:read",
@@ -857,6 +889,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance:view",
         "approval:view",
         "workbench:executive",
+        "standard_module:read",
+        "standard_module:write",
+        "standard_module:review",
+        "standard_module:publish",
     ],
     "VP": [
         "project:read",
@@ -874,6 +910,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "budget:approve",
         "approval:view",
         "workbench:executive",
+        "standard_module:read",
+        "standard_module:write",
+        "standard_module:review",
+        "standard_module:publish",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -923,6 +963,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
     ],
     # 机械工程师
     "ME": [
@@ -937,6 +979,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
     ],
     # 电气工程师
     "EE": [
@@ -951,6 +995,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
     ],
     # 软件工程师
     "SW": [
@@ -965,6 +1011,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "standard_module:read",
+        "standard_module:write",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
@@ -977,6 +1025,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "project:read",
         "approval:view",
         "workbench:executive",
+        "standard_module:read",
+        "standard_module:write",
+        "standard_module:review",
+        "standard_module:publish",
     ],
     # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [

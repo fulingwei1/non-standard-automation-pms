@@ -63,11 +63,16 @@ def ask(req: AskReq, db: Session = Depends(deps.get_db),
     q = req.question
     ctx_parts = []
     # 反向匹配：问题中提到的实体即命中（:q LIKE %name%）；同时对设备类型/行业做正向关键词匹配
-    P = {"q": q}
-    # 标准模块（问题含模块名，或设备/成本类问题时全列出Top）
-    for r in db.execute(text("SELECT module_name, description, ref_cost FROM ai_standard_modules "
-                             "WHERE :q LIKE '%'||module_name||'%' OR :q LIKE '%模块%' OR :q LIKE '%成本%' "
-                             "ORDER BY source_count DESC LIMIT 8"), P).all():
+    if current_user.tenant_id is None:
+        raise HTTPException(status_code=400, detail="缺少租户信息，拒绝跨租户检索标准模块")
+    P = {"q": q, "tenant_id": int(current_user.tenant_id)}
+    # 标准模块（问题含模块名，或设备/成本类问题时全列出Top）——必须带 tenant_id
+    for r in db.execute(text(
+        "SELECT module_name, description, ref_cost FROM ai_standard_modules "
+        "WHERE tenant_id = :tenant_id AND ("
+        " :q LIKE '%'||module_name||'%' OR :q LIKE '%模块%' OR :q LIKE '%成本%'"
+        ") ORDER BY source_count DESC LIMIT 8"
+    ), P).all():
         ctx_parts.append(f"[模块] {r[0]} {r[1] or ''} 参考成本¥{r[2] or 0}")
     # 商机（问题含商机名/设备类型）
     for r in db.execute(text("SELECT opp_name, stage, equipment_type FROM opportunities "

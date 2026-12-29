@@ -81,6 +81,10 @@ class IssueCreate(BaseModel):
     severity: str = Field(default="medium", pattern="^(low|medium|high|critical)$")
     machine_model: Optional[str] = None
     module_tag: Optional[str] = None
+    # Phase1：可选关联标准模块版本
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: bool = False
 
 
 class IssueClose(BaseModel):
@@ -88,6 +92,9 @@ class IssueClose(BaseModel):
     root_cause: Optional[str] = None
     solution: Optional[str] = None
     deposit_knowledge: bool = False
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: bool = False
 
 
 class IssueEcnRequest(BaseModel):
@@ -99,6 +106,9 @@ class IssueEcnRequest(BaseModel):
     priority: Optional[str] = "NORMAL"
     urgency: Optional[str] = "NORMAL"
     link_existing_ecn_id: Optional[int] = None
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: bool = False
 
 
 class TimeExpenseCreate(BaseModel):

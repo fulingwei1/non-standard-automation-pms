@@ -106,6 +106,32 @@ export function IssuePanel({
             value={issueForm.photo_url}
             onChange={(e) => setIssueForm((p) => ({ ...p, photo_url: e.target.value }))}
           />
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              placeholder="module_id"
+              value={issueForm.module_id || ""}
+              onChange={(e) => setIssueForm((p) => ({ ...p, module_id: e.target.value }))}
+            />
+            <Input
+              type="number"
+              placeholder="module_version_id"
+              value={issueForm.module_version_id || ""}
+              onChange={(e) =>
+                setIssueForm((p) => ({ ...p, module_version_id: e.target.value }))
+              }
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-500">
+            <input
+              type="checkbox"
+              checked={Boolean(issueForm.mark_non_module)}
+              onChange={(e) =>
+                setIssueForm((p) => ({ ...p, mark_non_module: e.target.checked }))
+              }
+            />
+            非模块/公共问题
+          </label>
           <Button className="w-full" onClick={onReport}>
             上报问题
           </Button>
