@@ -293,6 +293,13 @@ export const defaultNavGroups = [
         icon: "ClipboardList",
         permissionAny: ["acceptance:read", "installation_dispatch:read"],
         permissionLabel: "交付验收中心"
+      },
+      {
+        name: "FAT/SAT调试点检",
+        path: "/quality/fat-sat-checklist",
+        icon: "ClipboardCheck",
+        permission: "fat_sat_checklist:read",
+        permissionLabel: "FAT/SAT调试点检"
       }
     ]
   },

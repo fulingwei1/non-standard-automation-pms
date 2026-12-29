@@ -798,6 +798,13 @@ from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetAdjustment,
     EnterpriseBudgetAuditLog,
 from app.models.timesheet_cost_rd_bridge import LaborBurdenRate, TimesheetCostLedger  # noqa: E402,F401
+from app.models.fat_sat_checklist import (  # noqa: E402,F401
+    FatSatChecklistTemplate,
+    FatSatChecklistTemplateItem,
+    FatSatChecklistRun,
+    FatSatChecklistResult,
+    FatSatDefect,
+    FatSatRelease,
 
 __all__.extend(
     [
