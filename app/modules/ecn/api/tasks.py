@@ -350,11 +350,19 @@ def complete_ecn_task(
         )
 
         if pending_tasks == 0:
-            # 所有任务都已完成，更新ECN状态
-            ecn.status = "COMPLETED"
-            ecn.execution_end = datetime.now()
-            ecn.current_step = "COMPLETED"
-            db.add(ecn)
+            # 所有任务都已完成，更新ECN状态；核销清单未完成时保持执行中
+            from app.modules.ecn.services.execution_checklist_service import (
+                ExecutionChecklistService,
+            )
+
+            checklist_gate = ExecutionChecklistService(db).assert_cleared_or_legacy(
+                ecn.id
+            )
+            if not checklist_gate.get("blocking"):
+                ecn.status = "COMPLETED"
+                ecn.execution_end = datetime.now()
+                ecn.current_step = "COMPLETED"
+                db.add(ecn)
 
     db.add(task)
     db.commit()

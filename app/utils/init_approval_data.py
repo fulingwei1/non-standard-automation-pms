@@ -261,6 +261,20 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
         ],
     },
     {
+        "template_code": "TPL_FAT_GATE_OVERRIDE",
+        "template_name": "FAT发货特批放行",
+        "category": "QUALITY",
+        "entity_type": "FAT_GATE_OVERRIDE",
+        "description": "FAT核心指标未通过时的发货特批/带条件放行审批。",
+        "flows": [
+            {
+                "flow_name": "默认FAT特批放行审批",
+                "is_default": True,
+                "nodes": [_node("FAT_GATE_OVERRIDE_REVIEW", "项目总监/质量负责人审批", 1)],
+            }
+        ],
+    },
+    {
         "template_code": "TPL_DELIVERY_ORDER",
         "template_name": "发货单审批",
         "category": "BUSINESS",

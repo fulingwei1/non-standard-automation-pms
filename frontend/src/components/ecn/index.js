@@ -16,6 +16,7 @@ export { ECNApprovalFlow } from "./ECNApprovalFlow";
 export { ECNTaskBoard } from "./ECNTaskBoard";
 export { ECNImpactAnalysis } from "./ECNImpactAnalysis";
 export { ECNLinkedImpactPanel } from "./ECNLinkedImpactPanel";
+export { ECNAdvancedClosedLoopPanel } from "./ECNAdvancedClosedLoopPanel";
 export { ECNChangeLog } from "./ECNChangeLog";
 
 // 管理页面组件

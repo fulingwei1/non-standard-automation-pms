@@ -565,6 +565,10 @@ describe("frontend API route contracts", () => {
     mock.onPost("/api/v1/ecns/1/material-impact-analysis").reply(200, {});
     mock.onGet("/api/v1/ecns/1/execution-progress").reply(200, {});
     mock.onGet("/api/v1/ecns/1/stakeholders").reply(200, []);
+    mock.onGet("/api/v1/ecns/1/supplier-notices").reply(200, { items: [] });
+    mock.onGet("/api/v1/ecns/1/material-dispositions").reply(200, { items: [] });
+    mock.onGet("/api/v1/ecns/1/execution-checklist").reply(200, { items: [] });
+    mock.onGet("/api/v1/ecns/responsibility-dashboard").reply(200, {});
 
     await ecnApi.getDetail(1);
     await ecnApi.analyzeCostImpact(1);
@@ -573,6 +577,10 @@ describe("frontend API route contracts", () => {
     await ecnApi.analyzeMaterialImpact(1);
     await ecnApi.getExecutionProgress(1);
     await ecnApi.getStakeholders(1);
+    await ecnApi.listSupplierNotices(1);
+    await ecnApi.listMaterialDispositions(1);
+    await ecnApi.getExecutionChecklist(1);
+    await ecnApi.getResponsibilityDashboard({});
 
     expect(mock.history.get[0].url).toBe("/ecns/1");
     expect(mock.history.post[0].url).toBe("/ecns/1/cost-impact-analysis");

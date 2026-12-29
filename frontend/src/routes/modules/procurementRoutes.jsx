@@ -225,6 +225,14 @@ export function ProcurementRoutes() {
         }
       />
       <Route
+        path="/supply-chain/kit-readiness"
+        element={
+          <ProcurementProtectedRoute>
+            <LongLeadKitBoard />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
         path="/projects/:projectId/time-based-kit-rate"
         element={
           <ProcurementProtectedRoute>

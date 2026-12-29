@@ -18,6 +18,9 @@ const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
 const FatSatChecklist = lazyLoad(() => import("../../pages/FatSatChecklist"));
+const AcceptanceLossPrevention = lazyLoad(
+  () => import("../../pages/AcceptanceLossPrevention"),
+);
 const QualityMrbClaimBridge = lazyLoad(
   () => import("../../pages/QualityMrbClaimBridge"),
 );
@@ -126,6 +129,14 @@ export function QualityRoutes() {
           <QualityProtectedRoute>
             <AcceptanceCompliancePage />
           </QualityProtectedRoute>
+        }
+      />
+      <Route
+        path="/quality/acceptance-loss"
+        element={
+          <ModuleProtectedRoute permission="acceptance_loss:read">
+            <AcceptanceLossPrevention />
+          </ModuleProtectedRoute>
         }
       />
 

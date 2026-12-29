@@ -153,4 +153,37 @@ export const ecnApi = {
     api.post(`/ecns/variation-orders/${voId}/transition`, data || {}),
   listVoAuditLogs: (voId) =>
     api.get(`/ecns/variation-orders/${voId}/audit-logs`),
+  // 供应商换图签收
+  listSupplierNotices: (id) => api.get(`/ecns/${id}/supplier-notices`),
+  listPendingSupplierNotices: (params) =>
+    api.get("/ecns/supplier-notices/pending", { params }),
+  createSupplierNotice: (id, data) =>
+    api.post(`/ecns/${id}/supplier-notices`, data || {}),
+  autoGenerateSupplierNotices: (id, params) =>
+    api.post(`/ecns/${id}/supplier-notices/auto-generate`, null, { params }),
+  sendSupplierNotice: (noticeId, data) =>
+    api.post(`/ecns/supplier-notices/${noticeId}/send`, data || {}),
+  acknowledgeSupplierNotice: (noticeId, data) =>
+    api.post(`/ecns/supplier-notices/${noticeId}/acknowledge`, data || {}),
+  // 旧料处置
+  listMaterialDispositions: (id) =>
+    api.get(`/ecns/${id}/material-dispositions`),
+  updateMaterialDisposition: (id, materialId, data) =>
+    api.put(`/ecns/${id}/material/${materialId}/disposition`, data || {}),
+  // 共性缺陷横展
+  markCommonDefect: (id, data) =>
+    api.put(`/ecns/${id}/common-defect`, data || {}),
+  findExpandCandidates: (id, params) =>
+    api.get(`/ecns/${id}/horizontal-expand/candidates`, { params }),
+  batchCreateExpandEcns: (id, data) =>
+    api.post(`/ecns/${id}/horizontal-expand/batch-create`, data || {}),
+  // 落地执行核销
+  initExecutionChecklist: (id) =>
+    api.post(`/ecns/${id}/execution-checklist/init`),
+  getExecutionChecklist: (id) => api.get(`/ecns/${id}/execution-checklist`),
+  updateChecklistItem: (itemId, data) =>
+    api.put(`/ecns/execution-checklist/${itemId}`, data || {}),
+  // 责任复盘看板
+  getResponsibilityDashboard: (params) =>
+    api.get("/ecns/responsibility-dashboard", { params }),
 };
