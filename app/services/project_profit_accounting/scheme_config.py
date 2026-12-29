@@ -120,6 +120,8 @@ def set_default_scheme(
         "fiscal_year": year,
         "old_scheme": old_scheme,
         "new_scheme": scheme,
+        # 与 GET /allocation-scheme 字段对齐，便于前端直接读取
+        "default_scheme": scheme,
         "changed": old_scheme != scheme,
         "default_scheme_label": SCHEME_LABELS.get(scheme, scheme),
     }
