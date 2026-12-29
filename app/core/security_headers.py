@@ -232,8 +232,9 @@ def setup_security_headers(app: FastAPI) -> None:
     Args:
         app: FastAPI应用实例
     """
-    # 添加安全响应头中间件
-    # 注意：必须在CORS中间件之后添加，以确保CORS头不被覆盖
+    # 添加安全响应头中间件。
+    # 应在其他中间件之后添加，使其成为最外层，覆盖 401/429 等短路响应。
+    # 本中间件只追加安全头，不会覆盖 CORS 头。
     app.add_middleware(SecurityHeadersMiddleware)
 
 

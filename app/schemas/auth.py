@@ -8,9 +8,25 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.schemas.validators import validate_email, validate_phone
+
 from .common import TimestampSchema
 
 # 从 role.py 导入角色相关 Schema（保持向后兼容）
+
+
+def _validate_optional_email(value: Optional[str]) -> Optional[str]:
+    """空邮箱跳过，有值则校验格式。"""
+    if value is None or str(value).strip() == "":
+        return value
+    return validate_email(value)
+
+
+def _validate_optional_phone(value: Optional[str]) -> Optional[str]:
+    """空手机号跳过，有值则校验格式。"""
+    if value is None or str(value).strip() == "":
+        return value
+    return validate_phone(value)
 
 
 def validate_password_strength(password: str) -> str:
@@ -80,6 +96,16 @@ class UserCreate(BaseModel):
     def validate_create_password(cls, v: str) -> str:
         return validate_password_strength(v)
 
+    @field_validator("email")
+    @classmethod
+    def validate_create_email(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_email(v)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_create_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_phone(v)
+
 
 class UserUpdate(BaseModel):
     """更新用户"""
@@ -94,6 +120,16 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
     employee_id: Optional[int] = None
     role_ids: Optional[List[int]] = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_update_email(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_email(v)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_update_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_phone(v)
 
 
 class PasswordChange(BaseModel):
