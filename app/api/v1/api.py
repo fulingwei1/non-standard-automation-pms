@@ -1217,6 +1217,12 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[rd-prototype-ledger]: {e}") from e
 
+    # 设计评审门禁 + BOM 发布基线（独立模块，最小化共享改动）
+    from app.api.v1.endpoints.design_review_gate import router as design_review_gate_router
+    api_router.include_router(design_review_gate_router)
+    from app.api.v1.endpoints.bom_baseline import router as bom_baseline_router
+    api_router.include_router(bom_baseline_router)
+
     # ==================== 资源辅助模块 ====================
     try:
         from app.api.v1.endpoints.margin_prediction import router as margin_prediction_router
