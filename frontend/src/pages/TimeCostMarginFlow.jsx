@@ -57,7 +57,7 @@ const FLOW_NODES = [
     bgColor: "bg-blue-500/20",
     borderColor: "border-blue-500/50",
     description: "工程师填报项目工时",
-    link: "/workstation?tab=timesheet",
+    link: "/timesheet",
   },
   {
     id: "cost",
@@ -487,7 +487,7 @@ export default function TimeCostMarginFlow({ embedded = false }) {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  onClick={() => navigate(`/workstation?tab=timesheet&project_id=${selectedProjectId}`)}
+                  onClick={() => navigate(`/timesheet?project_id=${selectedProjectId}`)}
                 >
                   <ExternalLink className="h-4 w-4 mr-2" />
                   填报工时

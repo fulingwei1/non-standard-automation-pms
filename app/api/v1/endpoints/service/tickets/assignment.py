@@ -11,9 +11,17 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.core import security
 from app.models.service import ServiceTicketCcUser
-from app.models.service.enums import ServiceTicketStatusEnum
+from app.models.service.enums import (
+    ServiceTicketStatusEnum,
+    normalized_service_ticket_status_value,
+    validate_service_ticket_transition,
+)
 from app.models.user import User
 from app.schemas.service import ServiceTicketAssign, ServiceTicketResponse
+from app.services.after_sales.ticket_workflow import (
+    append_ticket_timeline,
+    apply_ticket_audit_timestamps,
+)
 
 from ..access import ensure_project_ids_access_or_raise, ensure_service_ticket_access_or_raise
 
@@ -111,25 +119,45 @@ def assign_service_ticket(
             if not db.query(User).filter(User.id == user_id).first():
                 raise HTTPException(status_code=404, detail=f"抄送人员不存在 (ID: {user_id})")
 
+    current_status = normalized_service_ticket_status_value(ticket.status)
+    if current_status == ServiceTicketStatusEnum.CLOSED.value:
+        raise HTTPException(status_code=400, detail="已结案工单不能再次派工")
+
+    # 派工目标状态：待受理 → ASSIGNED；已派工/处理中仅更新处理人；客户确认后重新处理 → IN_PROGRESS
+    if current_status == ServiceTicketStatusEnum.PENDING.value:
+        target_status = ServiceTicketStatusEnum.ASSIGNED.value
+    elif current_status == ServiceTicketStatusEnum.RESOLVED.value:
+        target_status = ServiceTicketStatusEnum.IN_PROGRESS.value
+    elif current_status in {
+        ServiceTicketStatusEnum.ASSIGNED.value,
+        ServiceTicketStatusEnum.IN_PROGRESS.value,
+    }:
+        target_status = current_status
+    else:
+        target_status = ServiceTicketStatusEnum.ASSIGNED.value
+
+    if target_status != current_status:
+        is_allowed, error_message = validate_service_ticket_transition(
+            current_status, target_status
+        )
+        if not is_allowed:
+            raise HTTPException(status_code=400, detail=error_message)
+
     ticket.assigned_to_id = assign_in.assignee_id
     ticket.assigned_to_name = assignee.real_name or assignee.username
     ticket.assigned_time = datetime.now()
-    ticket.status = ServiceTicketStatusEnum.IN_PROGRESS.value
+    old_status = current_status
+    ticket.status = target_status
+    apply_ticket_audit_timestamps(
+        ticket, old_status=old_status, new_status=target_status
+    )
 
-    # 记录响应时间（首次分配时）
-    if not ticket.response_time:
-        ticket.response_time = datetime.now()
-
-    # 更新时间线
-    if not ticket.timeline:
-        ticket.timeline = []
-    ticket.timeline.append(
-        {
-            "type": "ASSIGNED",
-            "timestamp": datetime.now().isoformat(),
-            "user": current_user.real_name or current_user.username,
-            "description": f"工单已分配给 {assignee.real_name or assignee.username}",
-        }
+    append_ticket_timeline(
+        ticket,
+        event_type="ASSIGNED",
+        user_name=current_user.real_name or current_user.username,
+        description=f"工单已派工给 {assignee.real_name or assignee.username}",
+        extra={"assignee_id": assignee.id, "status": target_status},
     )
 
     # 更新抄送人员

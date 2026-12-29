@@ -31,7 +31,7 @@ def read_workstations(
     *,
     db: Session = Depends(deps.get_db),
     workshop_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取工位列表
@@ -75,7 +75,7 @@ def create_workstation(
     db: Session = Depends(deps.get_db),
     workshop_id: int,
     workstation_in: WorkstationCreate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:manage")),
 ) -> Any:
     """
     创建工位
@@ -122,7 +122,7 @@ def get_workstation_status(
     *,
     db: Session = Depends(deps.get_db),
     workstation_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取工位状态（空闲/工作中）

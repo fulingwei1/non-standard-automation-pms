@@ -441,13 +441,17 @@ class CollectionPriorityService:
                 "low": {"count": 0, "amount": 0},
             },
             "overdue_aging": {
+                "not_due": {"count": 0, "amount": 0},
                 "0-30": {"count": 0, "amount": 0},
-                "31-60": {"count": 0, "amount": 0},
-                "61-90": {"count": 0, "amount": 0},
-                "90+": {"count": 0, "amount": 0},
+                "31-90": {"count": 0, "amount": 0},
+                "91-180": {"count": 0, "amount": 0},
+                "181-365": {"count": 0, "amount": 0},
+                "over_1y": {"count": 0, "amount": 0},
             },
             "top_priority_items": [],
         }
+
+        from app.services.sales.aging_service import classify_aging_bucket
 
         for item in items:
             # 按紧急程度统计
@@ -460,15 +464,8 @@ class CollectionPriorityService:
             summary["by_risk"][risk_key]["count"] += 1
             summary["by_risk"][risk_key]["amount"] += item.unpaid_amount
 
-            # 按账龄统计
-            if item.overdue_days > 90:
-                aging_key = "90+"
-            elif item.overdue_days > 60:
-                aging_key = "61-90"
-            elif item.overdue_days > 30:
-                aging_key = "31-60"
-            else:
-                aging_key = "0-30"
+            # 按账龄统计（未逾期单独计入 not_due，不并入 0-30）
+            aging_key = classify_aging_bucket(item.overdue_days)
             summary["overdue_aging"][aging_key]["count"] += 1
             summary["overdue_aging"][aging_key]["amount"] += item.unpaid_amount
 

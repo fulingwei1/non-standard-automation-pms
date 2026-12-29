@@ -535,6 +535,33 @@ def build_contract_from_quote(
 
     if version.quote_id != quote.id:
         raise HTTPException(status_code=400, detail="报价版本与报价单不一致")
+
+    # 幂等：同一报价版本只允许一份合同，重复调用返回既有合同
+    existing_for_version = (
+        db.query(Contract)
+        .filter(Contract.quote_id == version.id)
+        .order_by(Contract.id.asc())
+        .first()
+    )
+    if existing_for_version:
+        if quote.status == "APPROVED":
+            quote.status = "ACCEPTED"
+            db.add(quote)
+            db.commit()
+        deliverables = (
+            db.query(ContractDeliverable)
+            .filter(ContractDeliverable.contract_id == existing_for_version.id)
+            .all()
+        )
+        logger.info(
+            "报价版本 %s 已有合同 %s，幂等返回既有合同",
+            version.id,
+            existing_for_version.contract_code,
+        )
+        return ContractResponse(
+            **_build_contract_response_dict(existing_for_version, deliverables)
+        )
+
     # G3 验证
     items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == version.id).all()
     if not skip_g3_validation:
@@ -594,6 +621,11 @@ def build_contract_from_quote(
     )
     db.add(contract)
     db.flush()
+
+    # 报价状态回写：已转合同则标记为 ACCEPTED，避免上下游状态孤岛
+    if quote.status in ("APPROVED", "ACCEPTED"):
+        quote.status = "ACCEPTED"
+        db.add(quote)
 
     log_contract_operation(
         db,

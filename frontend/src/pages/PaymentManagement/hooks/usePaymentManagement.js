@@ -81,12 +81,12 @@ export function usePaymentManagement() {
     const loadAgingData = useCallback(async () => {
         try {
             const response = await receivableApi.getAging({});
-            setAgingData(response.data || {
-                current: { count: 0, amount: 0 },
-                days_1_30: { count: 0, amount: 0 },
-                days_31_60: { count: 0, amount: 0 },
-                days_61_90: { count: 0, amount: 0 },
-                days_over_90: { count: 0, amount: 0 }
+            // ResponseModel: { code, message, data: { total_unpaid, aging_buckets } }
+            const payload = response.data?.data || response.data || {};
+            setAgingData({
+                total_unpaid: payload.total_unpaid || 0,
+                aging_buckets: payload.aging_buckets || {},
+                ...payload.aging_buckets,
             });
         } catch (error) {
             console.error("加载账龄数据失败:", error);

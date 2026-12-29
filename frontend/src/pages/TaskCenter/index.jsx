@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/layout';
 import { ApiIntegrationError } from '../../components/ui';
 import { staggerContainer } from '../../lib/animations';
 import { getProjectContextFilters } from '../../lib/projectContext';
+import { parseStoredUser } from '../../utils/parseStoredUser';
 
 // Hooks
 import { useTaskData, useTaskFilters } from './hooks';
@@ -25,7 +26,7 @@ export default function TaskCenter() {
     const [searchParams] = useSearchParams();
     const projectContextFilters = getProjectContextFilters(searchParams);
     // 获取当前用户信息
-    const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const currentUser = parseStoredUser();
     const role = currentUser?.role || 'admin';
 
     // 使用自定义 Hooks
