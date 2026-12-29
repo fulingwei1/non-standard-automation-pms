@@ -368,6 +368,7 @@ export const defaultNavGroups = [
         icon: "Calculator",
         permission: "equipment_calibration:read",
         permissionLabel: "设备校准与研发折旧分摊"
+      { name: "ITGC与集团合并", path: "/finance/itgc-group-consolidation", icon: "Shield", permission: "finance:report:read", permissionLabel: "ITGC与集团合并" },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

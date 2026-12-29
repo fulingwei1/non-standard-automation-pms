@@ -32,6 +32,8 @@ const ProjectProfitAccounting = lazyLoad(
   () => import("../../pages/ProjectProfitAccounting"),
 const DistributorTradeControlPage = lazyLoad(
   () => import("../../pages/DistributorTradeControlPage")
+const ItgcGroupConsolidationPage = lazyLoad(
+  () => import("../../pages/ItgcGroupConsolidationPage")
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -89,6 +91,10 @@ export function FinanceRoutes() {
           <EquipmentCalibrationDepreciation />,
           "equipment_calibration:read",
           "设备校准与研发折旧分摊",
+        path="/finance/itgc-group-consolidation"
+          <ItgcGroupConsolidationPage />,
+          "finance:report:read",
+          "ITGC与集团合并"
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
