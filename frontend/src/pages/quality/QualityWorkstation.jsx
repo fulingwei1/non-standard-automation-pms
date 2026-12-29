@@ -4,6 +4,11 @@
  */
 import { useState, useEffect } from "react";
 import { qualityApi } from "../../services/api/quality";
+import {
+  mapInspectionTask,
+  mapQualityAlertIssue,
+  mapQualityWorkstationStats,
+} from "../../utils/qualityStatsMapper";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -48,8 +53,8 @@ function StatsCards({ stats }) {
     },
     {
       title: "合格率",
-      value: (stats.passRate || 98) + "%",
-      subtitle: "环比 " + (stats.passRateTrend || "+0.5%"),
+      value: `${Number(stats.passRate ?? 0)}%`,
+      subtitle: stats.passRateTrend ? `环比 ${stats.passRateTrend}` : "环比 --",
       icon: TrendingUp,
       color: "text-emerald-400",
       bgColor: "bg-emerald-400/10",
@@ -121,7 +126,7 @@ function InspectionTasksCard({ tasks, viewAllPath }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm font-medium text-text-primary truncate">
-                      {task.inspectionNo}
+                      {task.inspection_no || task.inspectionNo}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded text-xs ${
@@ -186,21 +191,25 @@ function QualityIssuesCard({ issues, viewAllPath }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm font-medium text-text-primary truncate">
-                      {issue.issueNo}
+                      {issue.issueNo || issue.alert_id}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded text-xs ${
-                        issue.level === "critical"
+                        (issue.alert_level === "CRITICAL" || issue.level === "critical")
                           ? "bg-red-500/20 text-red-400"
-                          : issue.level === "major"
+                          : (issue.alert_level === "WARNING" || issue.level === "major")
                           ? "bg-amber-500/20 text-amber-400"
                           : "bg-blue-500/20 text-blue-400"
                       }`}
                     >
-                      {issue.level === "critical" ? "严重" : issue.level === "major" ? "主要" : "次要"}
+                      {issue.alert_level === "CRITICAL" || issue.level === "critical"
+                        ? "严重"
+                        : issue.alert_level === "WARNING" || issue.level === "major"
+                        ? "主要"
+                        : "次要"}
                     </span>
                   </div>
-                  <p className="text-xs text-text-muted truncate">{issue.description}</p>
+                  <p className="text-xs text-text-muted truncate">{issue.message || issue.description}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-text-muted">{issue.daysOpen} 天未关闭</p>
@@ -222,6 +231,7 @@ function QuickActions() {
     { name: "记录问题", icon: AlertCircle, path: "/quality/issues/new", color: "from-amber-500 to-orange-600" },
     { name: "验收管理", icon: Award, path: "/quality/acceptance", color: "from-violet-500 to-purple-600" },
     { name: "质量报表", icon: TrendingUp, path: "/quality/reports", color: "from-emerald-500 to-teal-600" },
+    { name: "隔离MRB索赔", icon: Shield, path: "/quality/mrb-claim-bridge", color: "from-rose-500 to-red-600" },
   ];
 
   return (
@@ -321,20 +331,15 @@ export default function QualityWorkstation() {
           qualityApi.alerts.list({ status: 'open' }),
         ]);
         const statsData = statsRes.data || statsRes;
-        setStats({
-          pendingInspection: statsData.pendingInspection ?? 0,
-          todayInspection: statsData.todayInspection ?? 0,
-          openIssues: statsData.openIssues ?? 0,
-          criticalIssues: statsData.criticalIssues ?? 0,
-          pendingAcceptance: statsData.pendingAcceptance ?? 0,
-          weekAcceptance: statsData.weekAcceptance ?? 0,
-          passRate: statsData.passRate ?? 0,
-          passRateTrend: statsData.passRateTrend ?? "",
-        });
+        setStats(mapQualityWorkstationStats(statsData));
         const inspectionItems = inspectionRes.data?.items || inspectionRes.data?.items || inspectionRes.data || [];
-        setInspectionTasks(Array.isArray(inspectionItems) ? inspectionItems : []);
+        setInspectionTasks(
+          Array.isArray(inspectionItems) ? inspectionItems.map(mapInspectionTask) : [],
+        );
         const alertItems = alertsRes.data?.items || alertsRes.data?.items || alertsRes.data || [];
-        setQualityIssues(Array.isArray(alertItems) ? alertItems : []);
+        setQualityIssues(
+          Array.isArray(alertItems) ? alertItems.map(mapQualityAlertIssue) : [],
+        );
         // acceptanceTasks - use inspection list with acceptance type if available
         setAcceptanceTasks([]);
       } catch (err) {

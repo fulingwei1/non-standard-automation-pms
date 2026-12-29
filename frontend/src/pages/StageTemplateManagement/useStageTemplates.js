@@ -128,7 +128,7 @@ export default function useStageTemplates() {
   };
 
   const handleViewClick = (template) => {
-    navigate(`/system/stage-templates/${template.id}/edit`);
+    navigate(`/stage-templates/${template.id}/edit`);
   };
 
   const handleFormChange = (field, value) => {

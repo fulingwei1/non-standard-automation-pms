@@ -157,22 +157,25 @@ class CostService:
         }
 
     def get_project_profit_analysis(self, project_id: int) -> Dict[str, Any]:
-        """项目利润分析"""
+        """项目利润分析（统一不含税收入 + 终验前 COGS + 净利润）。"""
+        from app.services.project_profit_accounting import calculate_project_profit
+
         project = self.get_project(project_id)
         if not project:
             return {"error": "项目不存在"}
 
         revenue_detail = self.get_project_revenue_detail(project_id)
-        contract_amount = revenue_detail["contract_amount"]
         received_amount = revenue_detail["received_amount"]
         invoiced_amount = revenue_detail["invoiced_amount"]
 
-        actual_cost = float(project.actual_cost or 0)
+        unified = calculate_project_profit(self.db, project_id, project.tenant_id)
+        if unified.get("error"):
+            return unified
 
-        gross_profit = contract_amount - actual_cost
-        profit_margin = (
-            (gross_profit / contract_amount * 100) if contract_amount > 0 else 0
-        )
+        contract_amount = float(unified["revenue_ex_tax"])
+        actual_cost = float(unified["cogs_amount"])
+        gross_profit = float(unified["gross_profit"])
+        profit_margin = float(unified["gross_margin_rate"])
 
         breakdown = self.get_cost_breakdown(project_id)
         cost_breakdown = []
@@ -191,11 +194,21 @@ class CostService:
             "project_code": project.project_code,
             "project_name": project.project_name,
             "contract_amount": contract_amount,
+            "revenue_ex_tax": contract_amount,
+            "revenue_basis": unified["revenue_basis"],
+            "tax_rate": unified["tax_rate"],
             "received_amount": received_amount,
             "invoiced_amount": invoiced_amount,
             "actual_cost": actual_cost,
+            "cogs_amount": actual_cost,
             "gross_profit": round(gross_profit, 2),
             "profit_margin": round(profit_margin, 2),
+            "gross_margin_rate": round(profit_margin, 2),
+            "net_profit": round(unified["net_profit"], 2),
+            "net_margin_rate": round(unified["net_margin_rate"], 2),
+            "final_acceptance_cutoff_date": unified.get(
+                "final_acceptance_cutoff_date"
+            ),
             "cost_breakdown": cost_breakdown,
         }
 

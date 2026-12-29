@@ -14,6 +14,7 @@ const StockAlerts = lazyLoad(() => import("../../pages/warehouse/StockAlerts"));
 const StockCount = lazyLoad(() => import("../../pages/warehouse/StockCount"));
 const LocationManagement = lazyLoad(() => import("../../pages/warehouse/LocationManagement"));
 const TimeBasedKitRateBoard = lazyLoad(() => import("../../pages/TimeBasedKitRateBoard"));
+const CrossProjectTransfer = lazyLoad(() => import("../../pages/CrossProjectTransfer"));
 
 export function WarehouseRoutes() {
   return (
@@ -24,6 +25,16 @@ export function WarehouseRoutes() {
         element={
           <WarehouseProtectedRoute>
             <WarehouseWorkstation />
+          </WarehouseProtectedRoute>
+        }
+      />
+
+      {/* 跨项目调拨与退料冲回 */}
+      <Route
+        path="/cross-project-transfers"
+        element={
+          <WarehouseProtectedRoute>
+            <CrossProjectTransfer />
           </WarehouseProtectedRoute>
         }
       />

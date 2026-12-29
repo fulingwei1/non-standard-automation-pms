@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core import security
+from app.models.stage_instance import NodeTask, ProjectNodeInstance
 from app.models.user import User
 from app.schemas.common import MessageResponse
 from app.schemas.stage_template import (
@@ -24,8 +25,28 @@ from app.schemas.stage_template import (
     ReorderTasksRequest,
 )
 from app.services.node_task_service import NodeTaskService
+from app.utils.permission_helpers import check_project_access_or_raise
 
 router = APIRouter()
+
+
+def _ensure_node_project_access(db: Session, current_user: User, node_instance_id: int) -> None:
+    node = (
+        db.query(ProjectNodeInstance)
+        .filter(ProjectNodeInstance.id == node_instance_id)
+        .first()
+    )
+    if not node:
+        raise HTTPException(status_code=404, detail="节点不存在")
+    check_project_access_or_raise(db, current_user, node.project_id)
+
+
+def _ensure_task_access(db: Session, current_user: User, task: NodeTask) -> None:
+    if current_user.is_superuser:
+        return
+    if task.assignee_id == current_user.id:
+        return
+    _ensure_node_project_access(db, current_user, task.node_instance_id)
 
 
 # ==================== 任务 CRUD ====================
@@ -38,6 +59,7 @@ def create_task(
     current_user: User = Depends(security.require_permission("task_center:create")),
 ) -> Any:
     """创建子任务"""
+    _ensure_node_project_access(db, current_user, task_in.node_instance_id)
     service = NodeTaskService(db)
     try:
         task = service.create_task(
@@ -84,6 +106,10 @@ def get_user_tasks(
     current_user: User = Depends(security.require_permission("task_center:read")),
 ) -> Any:
     """获取用户的任务列表（跨节点）"""
+    if user_id != current_user.id and not current_user.is_superuser:
+        raise HTTPException(status_code=403, detail="仅可查看本人任务")
+    if project_id:
+        check_project_access_or_raise(db, current_user, project_id)
     service = NodeTaskService(db)
     return service.get_user_tasks(user_id, project_id, status)
 
@@ -99,6 +125,7 @@ def get_task(
     task = service.get_task(task_id)
     if not task:
         raise HTTPException(status_code=404, detail="任务不存在")
+    _ensure_task_access(db, current_user, task)
     return task
 
 
@@ -111,6 +138,10 @@ def update_task(
 ) -> Any:
     """更新任务"""
     service = NodeTaskService(db)
+    existing = service.get_task(task_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _ensure_task_access(db, current_user, existing)
     task = service.update_task(task_id, **task_in.model_dump(exclude_unset=True))
     if not task:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -126,6 +157,10 @@ def delete_task(
 ) -> Any:
     """删除任务"""
     service = NodeTaskService(db)
+    existing = service.get_task(task_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _ensure_task_access(db, current_user, existing)
     success = service.delete_task(task_id)
     if not success:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -145,6 +180,7 @@ def list_node_tasks(
     current_user: User = Depends(security.require_permission("task_center:read")),
 ) -> Any:
     """获取节点的任务列表"""
+    _ensure_node_project_access(db, current_user, node_instance_id)
     service = NodeTaskService(db)
     return service.list_tasks(node_instance_id, status, assignee_id)
 
@@ -156,6 +192,7 @@ def get_node_task_progress(
     current_user: User = Depends(security.require_permission("task_center:read")),
 ) -> Any:
     """获取节点任务进度"""
+    _ensure_node_project_access(db, current_user, node_instance_id)
     service = NodeTaskService(db)
     return service.get_node_task_progress(node_instance_id)
 

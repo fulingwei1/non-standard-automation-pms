@@ -1,0 +1,18 @@
+# -*- coding: utf-8 -*-
+"""FAT/SAT 点检模块常量。"""
+
+CHECKLIST_TYPES = ("FAT", "SAT")
+
+ITEM_GROUPS = {
+    "SAFETY_INTERLOCK": "安全互锁",
+    "MECHANICAL_PRECISION": "机械精度",
+    "ELECTRICAL_IO": "电气绝缘/IO",
+    "SOFTWARE_CT_OEE": "软件节拍/良率(CT/OEE)",
+    "BURN_IN_STABILITY": "连续烤机稳定性",
+    "OTHER": "其他",
+}
+
+RESULT_STATUS = ("PENDING", "PASS", "FAIL", "NA")
+RUN_STATUS = ("DRAFT", "IN_PROGRESS", "PENDING_RELEASE", "RELEASED", "BLOCKED")
+DEFECT_STATUS = ("OPEN", "IN_PROGRESS", "CLOSED")
+RELEASE_STATUS = ("PENDING", "INTERNAL_SIGNED", "RELEASED")

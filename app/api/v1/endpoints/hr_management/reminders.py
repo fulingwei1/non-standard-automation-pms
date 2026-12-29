@@ -75,7 +75,7 @@ def handle_contract_reminder(
     action: str = Query(..., description="处理动作: renew, terminate, extend, ignore"),
     remark: Optional[str] = None,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:update")),
 ) -> Dict[str, Any]:
     """处理合同到期提醒"""
     reminder = db.query(ContractReminder).filter(ContractReminder.id == reminder_id).first()
@@ -96,7 +96,7 @@ def handle_contract_reminder(
 @router.post("/contract-reminders/generate")
 def generate_contract_reminders(
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:update")),
 ) -> Dict[str, Any]:
     """
     生成合同到期提醒（手动触发，也可由定时任务调用）

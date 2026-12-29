@@ -180,6 +180,22 @@ def create_purchase_order(
     if not supplier:
         raise HTTPException(status_code=404, detail="供应商不存在")
 
+    # AVL / 资质硬拦截（北交所内控：未准入禁下 PO）
+    tenant_id = getattr(current_user, "tenant_id", None) or getattr(supplier, "tenant_id", None)
+    if tenant_id is not None:
+        from app.services.supplier_onboarding.constants import SupplierOnboardingError
+        from app.services.supplier_onboarding.po_guard import assert_supplier_po_allowed
+
+        try:
+            assert_supplier_po_allowed(
+                db, tenant_id=int(tenant_id), vendor_id=supplier.id
+            )
+        except SupplierOnboardingError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail={"message": exc.message, "error_code": exc.error_code},
+            ) from exc
+
     items_payload = payload.get("items") or []
     if not items_payload:
         status_code = 422 if payload.get("order_no") else 400

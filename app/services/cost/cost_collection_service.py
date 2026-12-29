@@ -214,6 +214,54 @@ class CostCollectionService:
         return rate if rate > 0 else None
 
     @staticmethod
+    def _route_post_acceptance_if_needed(
+        db: Session,
+        *,
+        project_id: Optional[int],
+        cost_date: Optional[date],
+        cost_type: str,
+        amount: Decimal,
+        tax_amount: Optional[Decimal] = None,
+        cost_category: Optional[str] = None,
+        source_module: Optional[str] = None,
+        source_type: Optional[str] = None,
+        source_id: Optional[int] = None,
+        source_no: Optional[str] = None,
+        description: Optional[str] = None,
+        created_by: Optional[int] = None,
+        existing_cost: Optional[ProjectCost] = None,
+    ) -> bool:
+        """
+        终验截止日后归集支出写入期间费用表，绝不混入主营业务成本。
+        返回 True 表示已切入期间费用（调用方应停止写入 project_costs）。
+        """
+        if not project_id:
+            return False
+        try:
+            from app.services.project_profit_accounting import redirect_or_keep_project_cost
+        except Exception:
+            return False
+        result = redirect_or_keep_project_cost(
+            db,
+            project_id=project_id,
+            cost_date=cost_date,
+            cost_type=cost_type,
+            amount=amount,
+            tax_amount=tax_amount,
+            cost_category=cost_category,
+            source_module=source_module,
+            source_type=source_type,
+            source_id=source_id,
+            source_no=source_no,
+            description=description,
+            created_by=created_by,
+            existing_cost=existing_cost,
+        )
+        if result.get("routed") and project_id:
+            CostCollectionService._recalculate_project_actual_cost(db, project_id)
+        return bool(result.get("routed"))
+
+    @staticmethod
     def _recalculate_project_actual_cost(db: Session, project_id: int) -> None:
         project = db.query(Project).filter(Project.id == project_id).first()
         if not project:
@@ -389,6 +437,25 @@ class CostCollectionService:
             db, order, cost_date
         )
 
+        description = f"采购订单：{order.order_title or order.order_no}"
+        if CostCollectionService._route_post_acceptance_if_needed(
+            db,
+            project_id=order.project_id,
+            cost_date=effective_cost_date,
+            cost_type="MATERIAL",
+            amount=amount,
+            tax_amount=tax_amount,
+            cost_category="PURCHASE",
+            source_module="PURCHASE",
+            source_type="PURCHASE_ORDER",
+            source_id=order_id,
+            source_no=order.order_no,
+            description=description,
+            created_by=created_by,
+            existing_cost=existing_cost,
+        ):
+            return None
+
         if existing_cost:
             # 更新现有成本记录
             existing_cost.project_id = order.project_id or existing_cost.project_id
@@ -401,9 +468,7 @@ class CostCollectionService:
             existing_cost.amount = amount
             existing_cost.tax_amount = tax_amount
             existing_cost.cost_date = effective_cost_date
-            existing_cost.description = (
-                f"采购订单：{order.order_title or order.order_no}"
-            )
+            existing_cost.description = description
             if created_by is not None:
                 existing_cost.created_by = created_by
             db.add(existing_cost)
@@ -432,7 +497,7 @@ class CostCollectionService:
             amount=amount,
             tax_amount=tax_amount,
             cost_date=effective_cost_date,
-            description=f"采购订单：{order.order_title or order.order_no}",
+            description=description,
             created_by=created_by,
         )
         db.add(cost)
@@ -877,6 +942,27 @@ class CostCollectionService:
             or work_order.plan_end_date
             or date.today()
         )
+        description = (
+            f"生产工单：{work_order.task_name or work_order.work_order_no}，"
+            f"工时：{hours}小时"
+        )
+        if CostCollectionService._route_post_acceptance_if_needed(
+            db,
+            project_id=work_order.project_id,
+            cost_date=effective_date,
+            cost_type=cost_type,
+            amount=amount,
+            tax_amount=Decimal("0"),
+            cost_category=task_type,
+            source_module="PRODUCTION",
+            source_type="WORK_ORDER",
+            source_id=work_order_id,
+            source_no=work_order.work_order_no,
+            description=description,
+            created_by=created_by,
+            existing_cost=existing_cost,
+        ):
+            return None
 
         if existing_cost:
             cost = existing_cost

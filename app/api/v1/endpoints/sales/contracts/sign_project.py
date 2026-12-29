@@ -208,6 +208,9 @@ def create_contract_project(
         if project.contract_id and project.contract_id != contract.id:
             raise HTTPException(status_code=400, detail="项目已关联其他合同")
 
+        from app.services.status_handlers.contract_handler import resolve_contract_delivery_date
+
+        planned_end_date = resolve_contract_delivery_date(contract, quote_version)
         project.contract_id = contract.id
         project.customer_id = project.customer_id or contract.customer_id
         project.contract_no = project.contract_no or contract.contract_code
@@ -216,6 +219,7 @@ def create_contract_project(
         )
         project.contract_amount = project.contract_amount or contract.contract_amount
         project.contract_date = project.contract_date or contract.signing_date
+        project.planned_end_date = project.planned_end_date or planned_end_date
         project.budget_amount = (
             project.budget_amount
             or (quote_version.cost_total if quote_version and quote_version.cost_total is not None else None)
@@ -229,6 +233,13 @@ def create_contract_project(
         )
         project.industry = project.industry or (customer.industry if customer else None)
         project.salesperson_id = project.salesperson_id or salesperson_id
+        # 对齐签约自动立项：尚处早期阶段时推进到 S3/ST08
+        stage_rank = {f"S{i}": i for i in range(1, 10)}
+        if stage_rank.get(project.stage or "S1", 1) < 3:
+            project.stage = "S3"
+            project.status = "ST08"
+        elif project.stage == "S3" and not project.status:
+            project.status = "ST08"
         contract.project_id = project.id
         bind_presale_context_to_project(db, project)
         db.commit()
@@ -263,7 +274,14 @@ def create_contract_project(
 
     # P0-2: 使用事务保护确保数据一致性
     try:
-        # 创建项目
+        from app.services.status_handlers.contract_handler import resolve_contract_delivery_date
+        from app.utils.project_utils import init_project_stages
+
+        planned_end_date = (
+            project_request.planned_end_date
+            or resolve_contract_delivery_date(contract, quote_version)
+        )
+        # 创建项目（与签约自动立项对齐：S3/ST08 + 双向回链）
         project = Project(
             project_code=project_request.project_code,
             project_name=project_request.project_name,
@@ -279,7 +297,7 @@ def create_contract_project(
             contract_date=contract.signing_date,
             pm_id=project_request.pm_id,
             planned_start_date=project_request.planned_start_date,
-            planned_end_date=project_request.planned_end_date,
+            planned_end_date=planned_end_date,
             lead_id=lead_id,
             opportunity_id=contract.opportunity_id,
             contract_id=contract.id,
@@ -287,6 +305,9 @@ def create_contract_project(
             product_category=opportunity.equipment_type if opportunity else None,
             industry=customer.industry if customer else None,
             salesperson_id=salesperson_id,
+            stage="S3",
+            status="ST08",
+            health="H1",
         )
 
         # 填充客户信息
@@ -301,6 +322,7 @@ def create_contract_project(
         # 关联合同和项目
         contract.project_id = project.id
         bind_presale_context_to_project(db, project)
+        init_project_stages(db, project.id)
         db.commit()
 
         logger.info(f"合同 {contract_id} 成功创建项目 {project.id}")

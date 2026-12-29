@@ -16,6 +16,9 @@ const WorkshopManagement = lazyLoad(() => import("../../pages/WorkshopManagement
 const WorkerManagement = lazyLoad(() => import("../../pages/WorkerManagement"));
 const OutsourcingOrderList = lazyLoad(() => import("../../pages/OutsourcingOrderList"));
 const OutsourcingOrderDetail = lazyLoad(() => import("../../pages/OutsourcingOrderDetail"));
+const OutsourcingClosedLoopWorkbench = lazyLoad(() =>
+  import("../../pages/OutsourcingClosedLoopWorkbench"),
+);
 const AcceptanceOrderList = lazyLoad(() => import("../../pages/AcceptanceOrderList"));
 const AcceptanceExecution = lazyLoad(() => import("../../pages/AcceptanceExecution"));
 const AcceptanceTemplateManagement = lazyLoad(() => import("../../pages/AcceptanceTemplateManagement"));
@@ -30,6 +33,9 @@ const ExceptionCenter = lazyLoad(() => import("../../pages/ExceptionCenter"));
 const ProductionExecutionCenter = lazyLoad(() => import("../../pages/ProductionExecutionCenter"));
 const AssemblyCenter = lazyLoad(() => import("../../pages/AssemblyCenter"));
 const FieldResourceCenter = lazyLoad(() => import("../../pages/FieldResourceCenter"));
+const WorkshopMaterialCostBridge = lazyLoad(
+  () => import("../../pages/WorkshopMaterialCostBridge"),
+);
 
 export function ProductionRoutes() {
   return (
@@ -66,6 +72,10 @@ export function ProductionRoutes() {
         path="/outsourcing-orders/:id"
         element={<OutsourcingOrderDetail />}
       />
+      <Route
+        path="/outsourcing-closed-loop"
+        element={<OutsourcingClosedLoopWorkbench />}
+      />
       <Route path="/acceptance-orders" element={<AcceptanceOrderList />} />
       <Route
         path="/acceptance-orders/:id/execute"
@@ -94,6 +104,10 @@ export function ProductionRoutes() {
         element={<ScheduleOptimization />}
       />
       <Route path="/production/capacity-analysis" element={<CapacityAnalysis />} />
+      <Route
+        path="/production/workshop-material-cost"
+        element={<WorkshopMaterialCostBridge />}
+      />
     </>
   );
 }
