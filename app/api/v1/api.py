@@ -1355,6 +1355,12 @@ def create_api_router() -> APIRouter:
     )
     api_router.include_router(cross_project_transfer_bridge_router)
 
+    # 工程师产能负荷与防冲突排程闭环
+    from app.api.v1.endpoints.capacity_load_loop import (
+        router as capacity_load_loop_router,
+    )
+    api_router.include_router(capacity_load_loop_router)
+
     # 质量 MRB 与索赔桥接
     from app.api.v1.endpoints.quality_mrb_claim_bridge import (
         router as quality_mrb_claim_bridge_router,
