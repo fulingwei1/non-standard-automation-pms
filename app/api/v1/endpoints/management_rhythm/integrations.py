@@ -57,10 +57,10 @@ def get_financial_metrics(
     if end_date:
         cost_query = cost_query.filter(ProjectCost.cost_date <= end_date)
 
-    # 查询成本总额
+    # 查询成本总额（保留原字段兼容）
     total_cost = float(cost_query.scalar() or 0)
 
-    # 查询收入（已收款金额）
+    # 查询收入（已收款金额，兼容旧字段）
     revenue_query = db.query(
         func.coalesce(func.sum(ProjectPaymentPlan.actual_amount), 0)
     ).filter(ProjectPaymentPlan.status.in_(["PARTIAL", "COMPLETED"]))
@@ -72,9 +72,6 @@ def get_financial_metrics(
         revenue_query = revenue_query.filter(ProjectPaymentPlan.actual_date <= end_date)
     total_revenue = float(revenue_query.scalar() or 0)
 
-    # 计算利润
-    profit = total_revenue - total_cost
-
     # 查询预算总额（已批准的预算）
     budget_total = (
         db.query(func.coalesce(func.sum(ProjectBudget.total_amount), 0))
@@ -83,17 +80,25 @@ def get_financial_metrics(
         or 0
     )
 
-    # 计算毛利率和净利润率
-    gross_margin_rate = (profit / total_revenue * 100) if total_revenue > 0 else 0.0
-    net_profit_rate = gross_margin_rate  # 简化处理，实际需考虑其他费用
+    # 统一财务口径：不含税收入 + 终验前 COGS 毛利 / 全口径净利润
+    from app.services.project_profit_accounting import company_financial_metrics
 
-    # 现金流（收入 - 成本）
-    cash_flow = profit
+    unified = company_financial_metrics(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        start_date=start_date,
+        end_date=end_date,
+    )
+    gross_margin_rate = float(unified.get("gross_margin_rate") or 0)
+    net_profit_rate = float(unified.get("net_profit_rate") or 0)
+    profit = float(unified.get("profit") or (total_revenue - total_cost))
+    cash_flow = float(unified.get("cash_flow") or profit)
 
     metrics = {
-        "revenue": total_revenue,
-        "cost": total_cost,
+        "revenue": float(unified.get("revenue") or total_revenue),
+        "cost": float(unified.get("cost") or total_cost),
         "profit": profit,
+        "net_profit": float(unified.get("net_profit") or profit),
         "cash_flow": cash_flow,
         "gross_margin_rate": round(gross_margin_rate, 2),
         "net_profit_rate": round(net_profit_rate, 2),

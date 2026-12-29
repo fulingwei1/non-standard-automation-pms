@@ -31,13 +31,17 @@ def require_project(db, user, pid):
 
 
 def check_delivery(db, project):
+    from sqlalchemy import or_
+
     final = (
         db.query(AcceptanceOrder.id)
         .filter(
             AcceptanceOrder.project_id == project.id,
             AcceptanceOrder.acceptance_type == "FINAL",
-            AcceptanceOrder.status == "COMPLETED",
-            AcceptanceOrder.overall_result == "PASSED",
+            or_(
+                AcceptanceOrder.status.in_(["COMPLETED", "PASSED"]),
+                AcceptanceOrder.overall_result == "PASSED",
+            ),
         )
         .first()
     )

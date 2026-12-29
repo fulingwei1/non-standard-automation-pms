@@ -55,8 +55,18 @@ def _round(value: Any, digits: int = 2) -> float:
     return round(_to_float(value), digits)
 
 
-def _project_margin(project: Project) -> float:
+def _project_margin(project: Project, db: Optional[Session] = None) -> float:
+    """统一口径：不含税收入 − 终验前 COGS。无 db 时回退到含税粗算。"""
+    if db is not None:
+        from app.services.project_profit_accounting import calculate_gross_margin
+
+        result = calculate_gross_margin(db, project.id, project.tenant_id)
+        if not result.get("error"):
+            return _round(result.get("gross_margin_rate") or 0)
     contract_amount = _to_float(project.contract_amount)
+    # 无合同时按默认 13% 折算未税，避免与统一口径打架
+    if contract_amount > 0:
+        contract_amount = contract_amount / 1.13
     actual_cost = _to_float(project.actual_cost)
     if contract_amount <= 0:
         return 0.0
@@ -82,18 +92,38 @@ def _load_projects(db: Session, limit: int = 50) -> List[Project]:
     return list(query.all())
 
 
-def _project_payload(project: Project) -> Dict[str, Any]:
-    gross_margin = _project_margin(project)
+def _project_payload(project: Project, db: Optional[Session] = None) -> Dict[str, Any]:
+    gross_margin = _project_margin(project, db)
+    revenue_ex_tax = _to_float(project.contract_amount)
+    revenue_basis = "GROSS_DERIVED"
+    tax_rate = 13.0
+    net_margin = gross_margin
+    if db is not None:
+        from app.services.project_profit_accounting import calculate_project_profit
+
+        unified = calculate_project_profit(db, project.id, project.tenant_id)
+        if not unified.get("error"):
+            revenue_ex_tax = _to_float(unified["revenue_ex_tax"])
+            revenue_basis = unified["revenue_basis"]
+            tax_rate = _to_float(unified["tax_rate"])
+            gross_margin = _round(unified["gross_margin_rate"])
+            net_margin = _round(unified["net_margin_rate"])
+    elif revenue_ex_tax > 0:
+        revenue_ex_tax = _round(revenue_ex_tax / 1.13)
     return {
         "project_id": project.id,
         "project_name": project.project_name,
         "project_code": project.project_code,
         "product_category": project.product_category or "未分类",
         "industry": project.industry or "",
-        "contract_amount": _round(project.contract_amount),
+        "contract_amount": _round(revenue_ex_tax),
+        "revenue_ex_tax": _round(revenue_ex_tax),
+        "revenue_basis": revenue_basis,
+        "tax_rate": tax_rate,
         "actual_cost": _round(project.actual_cost),
         "budget_amount": _round(project.budget_amount),
         "gross_margin": gross_margin,
+        "net_margin": net_margin,
         "stage": project.stage,
     }
 
@@ -168,7 +198,7 @@ def get_historical_margins(
 ) -> Dict[str, Any]:
     """Return historical margin data in the shape consumed by MarginPrediction."""
     del current_user
-    projects = [_project_payload(project) for project in _load_projects(db, limit)]
+    projects = [_project_payload(project, db) for project in _load_projects(db, limit)]
     return {
         "historical_summary": _summarize_margins(projects),
         "projects": projects,
@@ -281,7 +311,7 @@ def predict_margin(
                 if (project.product_category or "") == product_category
             ]
         similar_projects = sorted(
-            [_project_payload(project) for project in project_rows],
+            [_project_payload(project, db) for project in project_rows],
             key=lambda item: abs(item["contract_amount"] - contract),
         )[:5]
     except Exception:
@@ -331,14 +361,14 @@ def get_margin_variance(
     rows = []
     for project in _load_projects(db, limit):
         planned_margin = _planned_margin(project)
-        actual_margin = _project_margin(project)
+        actual_margin = _project_margin(project, db)
         actual_cost = _to_float(project.actual_cost)
         budget_amount = _to_float(project.budget_amount)
         variance_amount = actual_cost - budget_amount
         variance_pct = variance_amount / budget_amount * 100 if budget_amount > 0 else 0
         rows.append(
             {
-                **_project_payload(project),
+                **_project_payload(project, db),
                 "planned_margin": planned_margin,
                 "actual_margin": actual_margin,
                 "margin_gap": _round(actual_margin - planned_margin),
