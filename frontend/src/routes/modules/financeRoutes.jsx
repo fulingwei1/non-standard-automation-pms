@@ -20,6 +20,9 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const FixedAssetLifecyclePage = lazyLoad(
+  () => import("../../pages/FixedAssetLifecyclePage")
+);
 const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
 const MarginCostRedlineDashboard = lazyLoad(
   () => import("../../pages/MarginCostRedlineDashboard")
@@ -72,6 +75,14 @@ export function FinanceRoutes() {
         )}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/fixed-asset-lifecycle"
+        element={protect(
+          <FixedAssetLifecyclePage />,
+          "fixed_asset_lifecycle:read",
+          "固定资产全生命周期"
+        )}
+      />
       <Route
         path="/finance/ap-three-way-match"
         element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}

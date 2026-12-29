@@ -202,6 +202,31 @@ API_PERMISSIONS = [
         "module": "FINANCE",
         "action": "DELETE",
     },
+    # 固定资产全生命周期（北交所 IPO 内控收口）
+    {
+        "perm_code": "fixed_asset_lifecycle:read",
+        "perm_name": "查看固定资产全生命周期",
+        "module": "FIXED_ASSET_LIFECYCLE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "fixed_asset_lifecycle:write",
+        "perm_name": "维护固定资产全生命周期",
+        "module": "FIXED_ASSET_LIFECYCLE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "fixed_asset_lifecycle:approve",
+        "perm_name": "审批固定资产/样机转换",
+        "module": "FIXED_ASSET_LIFECYCLE",
+        "action": "APPROVE",
+    },
+    {
+        "perm_code": "fixed_asset_lifecycle:export",
+        "perm_name": "导出固定资产审计底稿",
+        "module": "FIXED_ASSET_LIFECYCLE",
+        "action": "EXPORT",
+    },
     # 成本管理权限
     {"perm_code": "cost:read", "perm_name": "查看成本", "module": "COST", "action": "READ"},
     # IPO 审计证据包（只读聚合）
@@ -512,6 +537,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "sales_expense_compliance:read",
         "sales_expense_compliance:approve",
         "sales_expense_compliance:export",
+        "fixed_asset_lifecycle:read",
+        "fixed_asset_lifecycle:write",
+        "fixed_asset_lifecycle:approve",
+        "fixed_asset_lifecycle:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -530,6 +559,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "sales_expense_compliance:read",
         "sales_expense_compliance:approve",
         "sales_expense_compliance:export",
+        "fixed_asset_lifecycle:read",
+        "fixed_asset_lifecycle:write",
+        "fixed_asset_lifecycle:approve",
+        "fixed_asset_lifecycle:export",
     ],
 }
 

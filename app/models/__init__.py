@@ -911,6 +911,16 @@ from app.models.itgc_group_consolidation import (  # noqa: E402,F401
     GroupConsolidationElimination,
     FinancialReportChecklist,
 )
+from app.models.fixed_asset_lifecycle import (  # noqa: E402,F401
+    FixedAssetPolicy,
+    FixedAsset,
+    FixedAssetDepreciationRun,
+    FixedAssetDepreciationLine,
+    FixedAssetInventory,
+    FixedAssetInventoryLine,
+    FixedAssetDisposal,
+    PrototypeAssetConversion,
+)
 
 __all__.extend(
     [
@@ -996,6 +1006,14 @@ __all__.extend(
         "FxBankReconciliation",
         "GroupConsolidationElimination",
         "FinancialReportChecklist",
+        "FixedAssetPolicy",
+        "FixedAsset",
+        "FixedAssetDepreciationRun",
+        "FixedAssetDepreciationLine",
+        "FixedAssetInventory",
+        "FixedAssetInventoryLine",
+        "FixedAssetDisposal",
+        "PrototypeAssetConversion",
     ]
 )
 
