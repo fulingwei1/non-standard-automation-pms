@@ -1004,6 +1004,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[after-sales]: {e}") from e
 
+    # ==================== 质保边界与售后备件盈利 ====================
+    try:
+        from app.api.v1.endpoints.warranty_spare_parts import (
+            router as warranty_spare_parts_router,
+        )
+        api_router.include_router(warranty_spare_parts_router)
+        print("✓ 质保边界与售后备件盈利模块加载成功")
+    except Exception as e:
+        print(f"✗ 质保边界与售后备件盈利模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[warranty-spare-parts]: {e}") from e
+
     # ==================== SLA ====================
     try:
         from app.api.v1.endpoints.sla import router as sla_router

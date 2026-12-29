@@ -857,6 +857,13 @@ from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     DepreciationAllocation,
     DepreciationAllocationLine,
     )
+from app.models.warranty_spare_profit import (  # noqa: E402,F401
+    EquipmentWarrantyLedger,
+    AfterSalesPaidQuote,
+    AfterSalesPaidQuoteLine,
+    MachineWearPart,
+    WearPartRepurchaseReminder,
+    )
 from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
     ProjectMaterialHolding,
     CrossProjectTransferOrder,
@@ -1053,6 +1060,11 @@ __all__.extend(
         "EquipmentMachineHour",
         "DepreciationAllocation",
         "DepreciationAllocationLine",
+        "EquipmentWarrantyLedger",
+        "AfterSalesPaidQuote",
+        "AfterSalesPaidQuoteLine",
+        "MachineWearPart",
+        "WearPartRepurchaseReminder",
         "ProjectMaterialHolding",
         "CrossProjectTransferOrder",
         "CrossProjectReturnOrder",

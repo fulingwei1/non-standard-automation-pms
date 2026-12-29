@@ -264,6 +264,12 @@ export const ROLE_NAV_CONFIGS = {
       items: [
         { name: "售后工作台", path: "/workstation/service", icon: "LayoutDashboard" },
         { name: "服务工单", path: "/service/tickets", icon: "Headset" },
+        {
+          name: "质保备件盈利",
+          path: "/service/warranty-spare-parts",
+          icon: "ShieldCheck",
+          permission: "warranty_spare:read",
+        },
         { name: "ITR 管理", path: "/itr", icon: "Wrench" },
         { name: "知识库", path: "/knowledge-base", icon: "BookOpen" },
       ],

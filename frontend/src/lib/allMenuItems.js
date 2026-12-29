@@ -575,6 +575,12 @@ export const allMenuGroups = [
         icon: "FileText",
       },
       {
+        id: "warranty-spare-parts",
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
+      },
+      {
         id: "service-records",
         name: "服务记录",
         path: "/service-records",
