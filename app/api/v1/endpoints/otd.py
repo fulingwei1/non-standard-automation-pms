@@ -27,32 +27,39 @@ router = APIRouter(prefix="/otd", tags=["OTD项目交付智能体"])
 
 
 def _require_pmo_or_admin(current_user: User) -> None:
-    """权限门禁：仅 PMO/管理员可手动触发扫描。读取类端点不限制。
-
-    解析用户角色：User.roles 是 UserRole 关系（lazy dynamic），
-    每个 UserRole.role.role_code 才是真正的角色编码。
-    无角色配置时放行（开发环境友好）。
-    """
+    """权限门禁：仅 PMO/管理员可手动触发扫描。Fail-Closed：无角色默认拒绝。"""
     if getattr(current_user, "is_superuser", False):
         return
+
+    # 优先按权限码（避免硬编码角色名提权）
+    try:
+        if security.check_permission(current_user, "otd:manage"):
+            return
+        if security.check_permission(current_user, "pmo:manage"):
+            return
+    except Exception:
+        pass
 
     role_codes: set = set()
     roles = getattr(current_user, "roles", None)
     if roles is not None:
         try:
-            for ur in roles:
-                # ur 是 UserRole，role_code 在 ur.role 上
-                code = getattr(getattr(ur, "role", None), "role_code", None)
-                if code:
-                    role_codes.add(code)
+            role_iter = roles.all() if hasattr(roles, "all") else roles
+            for ur in role_iter:
+                role = getattr(ur, "role", ur)
+                code = getattr(role, "role_code", None)
+                is_system = bool(getattr(role, "is_system", False))
+                # 仅认可系统预置角色编码
+                if code and is_system:
+                    role_codes.add(str(code).upper())
         except Exception:
             pass
 
-    # 无角色配置时放行（兼容开发环境/未配角色的用户）
+    # Fail-Closed：无角色或无系统预置 PMO/ADMIN 角色则拒绝
     if not role_codes:
-        return
+        raise HTTPException(status_code=403, detail="仅 PMO/管理员可执行此操作")
 
-    allowed = role_codes & {"ADMIN", "PMO", "SUPER_ADMIN", "pmo", "admin"}
+    allowed = role_codes & {"ADMIN", "PMO", "SUPER_ADMIN"}
     if not allowed:
         raise HTTPException(status_code=403, detail="仅 PMO/管理员可执行此操作")
 

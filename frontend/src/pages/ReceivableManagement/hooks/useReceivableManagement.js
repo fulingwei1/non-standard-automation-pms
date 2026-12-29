@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { receivableApi, paymentApi } from "../../../services/api";
+import { receivableApi, invoiceApi } from "../../../services/api";
 import { paymentStatusConfig } from "../constants";
 
 /**
@@ -96,12 +96,10 @@ export function useReceivableManagement() {
   const handleReceivePayment = useCallback(async () => {
     if (!selectedReceivable) return;
     try {
-      await paymentApi.create({
-        invoice_id: selectedReceivable.id,
+      // 按发票登记回款：走 invoice receive-payment；同步合同已回款
+      await invoiceApi.receivePayment(selectedReceivable.id, {
         paid_amount: paymentData.paid_amount,
         paid_date: paymentData.paid_date,
-        payment_method: paymentData.payment_method || undefined,
-        bank_account: paymentData.bank_account || undefined,
         remark: paymentData.remark || undefined,
       });
       setShowPaymentDialog(false);

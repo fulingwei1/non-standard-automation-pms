@@ -470,6 +470,28 @@ describe('Sales API', () => {
       expect(response.status).toBe(200);
     });
 
+    it('create() - 应该以 JSON body 登记回款', async () => {
+      const payload = {
+        contract_id: 12,
+        amount: '1000.00',
+        payment_date: '2026-06-01',
+        payment_method: 'BANK',
+      };
+      mock.onPost('/api/v1/sales/payments/records').reply(200, {
+        success: true,
+        code: 200,
+        message: '回款登记成功',
+      });
+
+      const response = await paymentApi.create(payload);
+
+      expect(response.status).toBe(200);
+      expect(mock.history.post).toHaveLength(1);
+      expect(JSON.parse(mock.history.post[0].data)).toEqual(payload);
+      // 不得再走 query params + null body
+      expect(mock.history.post[0].params).toBeFalsy();
+    });
+
     it('getReminders() - 应该获取付款提醒', async () => {
       mock.onGet('/api/v1/sales/payments/reminders').reply(200, {
         success: true,

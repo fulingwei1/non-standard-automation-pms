@@ -42,6 +42,12 @@ class WorkOrderCreate(BaseModel):
     priority: str = Field(default="NORMAL", description="优先级")
     work_content: Optional[str] = Field(default=None, description="工作内容")
     remark: Optional[str] = Field(default=None, description="备注")
+    special_approval_no: Optional[str] = Field(
+        default=None, description="终验后特批/返工审批单号"
+    )
+    exception_reason: Optional[str] = Field(
+        default=None, description="终验后建单例外原因"
+    )
 
 
 class WorkOrderUpdate(BaseModel):
@@ -127,6 +133,8 @@ class WorkOrderResponse(TimestampSchema):
     progress: int
     work_content: Optional[str] = None
     remark: Optional[str] = None
+    special_approval_no: Optional[str] = None
+    exception_reason: Optional[str] = None
 
 
 class WorkOrderListResponse(PaginatedResponse):

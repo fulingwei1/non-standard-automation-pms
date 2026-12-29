@@ -12,6 +12,7 @@ import { usePerformanceData } from "../hooks/usePerformanceData";
 import { OverviewTab } from "../components/performance/OverviewTab";
 import { HistoryTab } from "../components/performance/HistoryTab";
 import { DetailsTab } from "../components/performance/DetailsTab";
+import { parseStoredUser } from "../utils/parseStoredUser";
 
 // Fallback mock data
 const mockMonthlyHistory = [];
@@ -79,10 +80,11 @@ const MyPerformance = () => {
   usePerformanceData(fallbackData);
 
   // 获取当前用户信息
-  const rawUser = JSON.parse(
-    localStorage.getItem("user") ||
-      '{"name":"用户","department":"未知部门","position":"未知职位"}',
-  );
+  const rawUser = parseStoredUser({
+    name: "用户",
+    department: "未知部门",
+    position: "未知职位",
+  });
   const displayName =
     rawUser.real_name ||
     rawUser.username ||

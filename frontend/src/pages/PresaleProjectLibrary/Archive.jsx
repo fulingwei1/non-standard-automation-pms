@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Search, ChevronRight, ExternalLink, Plus } from "lucide-react";
 import { projectLibrary as api } from "../../services/projectLibrary";
 import { Feedback, money, Pager, useRecords, explain } from "./shared";
+import { asArray } from "../../utils/safeArray";
 
 function Section({ title, rows, children }) {
   return (
@@ -73,7 +74,7 @@ function CaseLink({ project, onLinked }) {
           {error}
         </p>
       )}
-      {request.data?.items.map((row) => (
+      {(request.data?.items ?? []).map((row) => (
         <div key={row.id} className="pl-record">
           <div className="pl-row pl-between">
             <b>
@@ -110,7 +111,8 @@ function Dossier({ id, onAdd, selected, canPrice, canReadCost, checking }) {
       </div>
     );
   const { project, bom, solutions, cases, purchases, documents, issues } = data;
-  const rest = bom.filter((row) => !selected.has(row.id));
+  const bomRows = asArray(bom);
+  const rest = bomRows.filter((row) => !selected.has(row.id));
   return (
     <div className="pl-card">
       <div className="pl-row pl-between">
@@ -195,7 +197,7 @@ function Dossier({ id, onAdd, selected, canPrice, canReadCost, checking }) {
             </button>
           )}
         </div>
-        {bom.map((row) => (
+        {bomRows.map((row) => (
           <div key={row.id} className="pl-record pl-row pl-between">
             <div>
               <b>
@@ -234,7 +236,7 @@ function Dossier({ id, onAdd, selected, canPrice, canReadCost, checking }) {
         ))}
       </Section>
       <Section title="工程案例" rows={cases}>
-        {cases.map((c) => (
+        {asArray(cases).map((c) => (
           <div key={c.id} className="pl-record">
             <b>{c.name}</b>
             <p>{c.summary}</p>
@@ -258,7 +260,7 @@ function Dossier({ id, onAdd, selected, canPrice, canReadCost, checking }) {
         />
       )}
       <Section title="已审核方案" rows={solutions}>
-        {solutions.map((s) => (
+        {asArray(solutions).map((s) => (
           <div className="pl-record" key={s.id}>
             <b>{s.name}</b> {s.number} · {s.version}
             <p>{s.overview}</p>
@@ -402,7 +404,7 @@ export default function Archive({
         )}
         <Feedback request={request} />
         <div className="pl-projects">
-          {data?.items.map((p) => (
+          {(data?.items ?? []).map((p) => (
             <button
               className="pl-choice"
               key={p.id}

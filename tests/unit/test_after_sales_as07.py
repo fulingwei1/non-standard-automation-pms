@@ -82,6 +82,7 @@ def test_after_sales_support_ticket_create_writes_central_service_ticket(
     assert result["source"] == "service_ticket"
     assert ticket.project_id == project.id
     assert ticket.customer_id == project.customer_id
-    assert ticket.problem_type == "TECHNICAL"
+    # TECHNICAL 属于历史别名，创建时映射到标准故障分类 OTHER
+    assert ticket.problem_type == "OTHER"
     assert ticket.problem_desc == "不能再写 after_sales_support_tickets 影子表"
     assert ticket.urgency == "HIGH"

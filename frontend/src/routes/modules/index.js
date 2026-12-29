@@ -13,3 +13,5 @@ export { WarehouseRoutes } from "./warehouseRoutes";
 export { QualityRoutes } from "./qualityRoutes";
 export { OTDRoutes } from "./otdRoutes";
 export { RdTaxLedgerRoutes } from "./rdTaxLedgerRoutes";
+export { ContractSealGuardRoutes } from "./contractSealGuardRoutes";
+export { ShippedGoodsAuditRoutes } from "./shippedGoodsAuditRoutes";

@@ -179,6 +179,9 @@ class Settings(BaseSettings):
             return [item.strip() for item in value.split(",") if item.strip()]
         return v
 
+    # 验收合规：跨期延迟上传阈值（天），超过则打 CUTOFF_RISK_WARNING
+    ACCEPTANCE_CUTOFF_DELAY_DAYS: int = 7
+
     # 文件上传配置
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024  # 10MB

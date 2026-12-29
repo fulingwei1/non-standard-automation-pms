@@ -88,15 +88,12 @@ export function useTaskData(filters = {}) {
     const updateTaskStatus = useCallback(async (taskId, newStatus) => {
         try {
             const taskIdNum = parseInt(taskId);
-            const backendStatus = statusMapToBackend[newStatus];
 
             if (newStatus === 'completed') {
                 await taskCenterApi.completeTask(taskIdNum);
             } else {
-                await taskCenterApi.updateTask(taskIdNum, {
-                    status: backendStatus,
-                    progress: newStatus === 'completed' ? 100 : undefined
-                });
+                const progress = newStatus === 'in_progress' ? 1 : 0;
+                await taskCenterApi.updateProgress(taskIdNum, { progress });
             }
 
             // 刷新任务列表

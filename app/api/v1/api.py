@@ -203,8 +203,12 @@ def create_api_router() -> APIRouter:
     try:
         from app.api.v1.endpoints import customers
         from app.api.v1.endpoints.suppliers import router as suppliers_router
+        from app.api.v1.endpoints.supplier_onboarding import (
+            router as supplier_onboarding_router,
+        )
         api_router.include_router(customers.router, prefix="/customers", tags=["customers"])
         api_router.include_router(suppliers_router, prefix="/suppliers", tags=["suppliers"])
+        api_router.include_router(supplier_onboarding_router)
         print("✓ 客户供应商模块加载成功")
     except Exception as e:
         print(f"✗ 客户供应商模块加载失败: {e}")
@@ -1135,6 +1139,21 @@ def create_api_router() -> APIRouter:
     # 2026-07-04 PRE-15: 该路由整域为演示/硬编码实现且前端零消费，停止挂载。
     # 真实移动端生产任务入口使用 /mobile/*，售前移动助手需做实时 AI/语音/估价能力后再重新设计。
 
+    # ==================== 车间移动端辅助 ====================
+    try:
+        from app.api.v1.endpoints.mobile_workshop import router as mobile_workshop_router
+
+        api_router.include_router(
+            mobile_workshop_router,
+            prefix="/mobile-workshop",
+            tags=["mobile-workshop"],
+        )
+        print("✓ 车间移动端辅助模块加载成功")
+    except Exception as e:
+        print(f"✗ 车间移动端辅助模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[mobile-workshop]: {e}") from e
+
     # ==================== 项目贡献 ====================
     try:
         from app.api.v1.endpoints.project_contributions import router as project_contributions_router
@@ -1171,8 +1190,241 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
+    from app.api.v1.endpoints.ap_three_way_match import router as ap_three_way_match_router
+    api_router.include_router(ap_three_way_match_router)
+    from app.api.v1.endpoints.acceptance_compliance import (
+        router as acceptance_compliance_router,
+    )
+    api_router.include_router(acceptance_compliance_router)
+
+    # ==================== 研发样机与报废台账 ====================
+    try:
+        from app.api.v1.endpoints.rd_prototype import router as rd_prototype_router
+        api_router.include_router(rd_prototype_router)
+        print("✓ 研发样机与报废台账模块加载成功")
+    except Exception as e:
+        print(f"✗ 研发样机与报废台账模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[rd-prototype-ledger]: {e}") from e
+
+
+    # ==================== 集成：26 个 PR 新增模块路由 ====================
+    # 长交期齐套红绿灯
+    try:
+        from app.api.v1.endpoints.long_lead_kit import router as long_lead_kit_router
+        api_router.include_router(long_lead_kit_router, tags=["long-lead-kit"])
+        print("✓ 长交期齐套红绿灯模块加载成功")
+    except Exception as e:
+        print(f"✗ 长交期齐套红绿灯模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[long-lead-kit]: {e}") from e
+
+    # 毛利成本红线看板
+    try:
+        from app.api.v1.endpoints.margin_cost_redline import (
+            router as margin_cost_redline_router,
+        )
+        api_router.include_router(margin_cost_redline_router)
+        print("✓ 毛利成本红线模块加载成功")
+    except Exception as e:
+        print(f"✗ 毛利成本红线模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[margin-cost-redline]: {e}") from e
+
+    # IPO 审计证据包
+    try:
+        from app.api.v1.endpoints.ipo_audit_pack import router as ipo_audit_pack_router
+        api_router.include_router(ipo_audit_pack_router, tags=["ipo-audit-pack"])
+        print("✓ IPO审计证据包模块加载成功")
+    except Exception as e:
+        print(f"✗ IPO审计证据包模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[ipo-audit-pack]: {e}") from e
+
+    # 设计评审门禁 + BOM 发布基线
+    from app.api.v1.endpoints.design_review_gate import router as design_review_gate_router
+    api_router.include_router(design_review_gate_router)
+    from app.api.v1.endpoints.bom_baseline import router as bom_baseline_router
+    api_router.include_router(bom_baseline_router)
+
+    # 供应商绩效与 IPO 核查
+    try:
+        from app.api.v1.endpoints.supplier_performance import (
+            router as supplier_performance_router,
+        )
+        api_router.include_router(
+            supplier_performance_router, tags=["supplier-performance"]
+        )
+        print("✓ 供应商绩效与IPO核查模块加载成功")
+    except Exception as e:
+        print(f"✗ 供应商绩效与IPO核查模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[supplier-performance]: {e}") from e
+
+    # 库存账龄减值
+    from app.api.v1.endpoints.inventory_aging_impairment import (
+        router as inventory_aging_impairment_router,
+    )
+    api_router.include_router(inventory_aging_impairment_router)
+
+    # 应收账龄计提
+    from app.api.v1.endpoints.credit_aging_provision import (
+        router as credit_aging_provision_router,
+    )
+    api_router.include_router(credit_aging_provision_router)
+
+    # 企业预算
+    from app.api.v1.endpoints.enterprise_budget import router as enterprise_budget_router
+    api_router.include_router(enterprise_budget_router)
+
+    # 工时成本研发桥接
+    from app.api.v1.endpoints.timesheet_cost_rd_bridge import (
+        router as timesheet_cost_rd_bridge_router,
+    )
+    api_router.include_router(timesheet_cost_rd_bridge_router)
+
+    # FAT/SAT 标准化调试点检
+    try:
+        from app.api.v1.endpoints.fat_sat_checklist import router as fat_sat_checklist_router
+        api_router.include_router(fat_sat_checklist_router)
+        print("✓ FAT/SAT调试点检模块加载成功")
+    except Exception as e:
+        print(f"✗ FAT/SAT调试点检模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[fat-sat-checklist]: {e}") from e
+
+    # 设备校准与折旧分摊
+    from app.api.v1.endpoints.equipment_calibration_depreciation import (
+        router as equipment_calibration_depreciation_router,
+    )
+    api_router.include_router(equipment_calibration_depreciation_router)
+
+    # 跨项目调拨桥接
+    from app.api.v1.endpoints.cross_project_transfer_bridge import (
+        router as cross_project_transfer_bridge_router,
+    )
+    api_router.include_router(cross_project_transfer_bridge_router)
+
+    # 质量 MRB 与索赔桥接
+    from app.api.v1.endpoints.quality_mrb_claim_bridge import (
+        router as quality_mrb_claim_bridge_router,
+    )
+    api_router.include_router(quality_mrb_claim_bridge_router)
+
+    # 研发税务辅助账
     from app.api.v1.endpoints.rd_tax_ledger import router as rd_tax_ledger_router
     api_router.include_router(rd_tax_ledger_router)
+
+    # 销售费用合规审查
+    try:
+        from app.api.v1.endpoints.sales_expense_compliance import (
+            router as sales_expense_compliance_router,
+        )
+        api_router.include_router(
+            sales_expense_compliance_router, tags=["sales-expense-compliance"]
+        )
+        print("✓ 销售费用合规审查模块加载成功")
+    except Exception as e:
+        print(f"✗ 销售费用合规审查模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[sales-expense-compliance]: {e}") from e
+
+    # 合同用印门禁
+    from app.api.v1.endpoints.contract_seal_guard import router as contract_seal_guard_router
+    api_router.include_router(contract_seal_guard_router)
+
+    # 采购比价公允性
+    try:
+        from app.api.v1.endpoints.procurement_price_fairness import (
+            router as procurement_price_fairness_router,
+        )
+        api_router.include_router(
+            procurement_price_fairness_router, tags=["procurement-price-fairness"]
+        )
+        print("✓ 采购比价公允性模块加载成功")
+    except Exception as e:
+        print(f"✗ 采购比价公允性模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[procurement-price-fairness]: {e}") from e
+
+    # 期间关账
+    from app.api.v1.endpoints.period_closing import router as period_closing_router
+    api_router.include_router(period_closing_router)
+
+    # 发出商品审计
+    try:
+        from app.api.v1.endpoints.shipped_goods_audit import (
+            router as shipped_goods_audit_router,
+        )
+        api_router.include_router(shipped_goods_audit_router)
+        print("✓ 发出商品审计模块加载成功")
+    except Exception as e:
+        print(f"✗ 发出商品审计模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[shipped-goods-audit]: {e}") from e
+
+    # 车间物料成本桥接
+    from app.api.v1.endpoints.workshop_material_cost_bridge import (
+        router as workshop_material_cost_bridge_router,
+    )
+    api_router.include_router(workshop_material_cost_bridge_router)
+
+    # 项目利润核算
+    from app.api.v1.endpoints.project_profit_accounting import (
+        router as project_profit_accounting_router,
+    )
+    api_router.include_router(project_profit_accounting_router)
+
+    # 研发成本硬隔离
+    try:
+        from app.api.v1.endpoints.rd_cost_isolation import router as rd_cost_isolation_router
+        api_router.include_router(rd_cost_isolation_router)
+        print("✓ 研发成本硬隔离模块加载成功")
+    except Exception as e:
+        print(f"✗ 研发成本硬隔离模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[rd-cost-isolation]: {e}") from e
+
+    # 经销商/贸易 IPO 内控
+    try:
+        from app.api.v1.endpoints.distributor_trade_control import (
+            router as distributor_trade_control_router,
+        )
+        api_router.include_router(
+            distributor_trade_control_router,
+            prefix="/distributor-trade-control",
+            tags=["distributor-trade-control"],
+        )
+        print("✓ 经销商/贸易IPO内控模块加载成功")
+    except Exception as e:
+        print(f"✗ 经销商/贸易IPO内控模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[distributor-trade-control]: {e}") from e
+
+    # ITGC 与集团合并
+    from app.api.v1.endpoints.itgc_group_consolidation import (
+        router as itgc_group_consolidation_router,
+    )
+    api_router.include_router(itgc_group_consolidation_router)
+
+    # 固定资产全生命周期
+    try:
+        from app.api.v1.endpoints.fixed_asset_lifecycle import (
+            router as fixed_asset_lifecycle_router,
+        )
+        api_router.include_router(fixed_asset_lifecycle_router)
+        print("✓ 固定资产全生命周期模块加载成功")
+    except Exception as e:
+        print(f"✗ 固定资产全生命周期模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[fixed-asset-lifecycle]: {e}") from e
+
+    # 关联方及关联交易管控
+    from app.api.v1.endpoints.related_party_control import (
+        router as related_party_control_router,
+    )
+    api_router.include_router(related_party_control_router)
+
 
     # ==================== 资源辅助模块 ====================
     try:
@@ -1302,6 +1554,18 @@ def create_api_router() -> APIRouter:
         print(f"✗ 报表模块加载失败：{e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[report]: {e}") from e
+
+    # ==================== SOD 不相容岗位分离与权限复核 ====================
+    try:
+        from app.api.v1.endpoints.sod_access_review import router as sod_access_review_router
+
+        api_router.include_router(sod_access_review_router, tags=["sod-access-review"])
+        print("✓ SOD权限复核模块加载成功")
+    except Exception as e:
+        print(f"✗ SOD权限复核模块加载失败：{e}")
+        router_load_failures.append(f"sod-access-review: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[sod-access-review]: {e}") from e
 
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:
