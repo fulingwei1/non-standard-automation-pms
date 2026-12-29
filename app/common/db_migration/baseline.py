@@ -153,12 +153,14 @@ def ensure_admin_account(
     username: Optional[str] = None,
     password: Optional[str] = None,
     tenant_id: Optional[int] = None,
+    force_password_change: bool = False,
 ) -> tuple[str, bool]:
     """
     幂等确保管理员账号。
 
-    - 已存在用户：不覆盖密码（除非显式传入 ADMIN_PASSWORD 且 --force-admin-password）
+    - 已存在用户：不覆盖密码（除非显式传入 ADMIN_PASSWORD 且 FORCE_ADMIN_PASSWORD）
     - 新用户：使用环境变量或默认开发口令
+    - force_password_change / 默认弱口令：标记 must_change_password（不破坏已有测试默认 False）
     """
     from app.core import security
     from app.models.organization import Employee
@@ -167,6 +169,24 @@ def ensure_admin_account(
     username = username or os.getenv("ADMIN_USERNAME", "admin")
     password = password or os.getenv("ADMIN_PASSWORD", "admin123")
     force_password = os.getenv("FORCE_ADMIN_PASSWORD", "").lower() in {"1", "true", "yes"}
+    env_force_change = os.getenv("FORCE_PASSWORD_CHANGE", "").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    weak_defaults = {"admin", "admin123", "password", "123456", "12345678"}
+    # 开发/测试默认 False，避免破坏既有断言；生产可用 --force-password-change
+    # 或 FORCE_PASSWORD_CHANGE=1；非 DEBUG 且仍用弱默认口令时自动标示。
+    debug_mode = os.getenv("DEBUG", "").lower() in {"1", "true", "yes"}
+    should_force_change = bool(
+        force_password_change
+        or env_force_change
+        or (not debug_mode and password.lower() in weak_defaults)
+    )
+    if password.lower() in weak_defaults and not should_force_change:
+        logger.warning(
+            "管理员使用弱默认口令；生产请加 --force-password-change 或更换强密码"
+        )
 
     admin_role = db.query(Role).filter(Role.role_code == "ADMIN").first()
     if not admin_role:
@@ -200,6 +220,7 @@ def ensure_admin_account(
             is_active=True,
             is_superuser=True,
             auth_type="password",
+            must_change_password=should_force_change,
         )
         db.add(user)
         db.flush()
@@ -208,6 +229,11 @@ def ensure_admin_account(
         user.password_hash = security.get_password_hash(password)
         user.is_superuser = True
         user.is_active = True
+        if should_force_change:
+            user.must_change_password = True
+    elif force_password_change or env_force_change:
+        # 不改密码，仅标示下次登录强制改密
+        user.must_change_password = True
 
     mapping = (
         db.query(UserRole)
@@ -226,6 +252,7 @@ def run_production_baseline(
     tenant_code: str = "DEFAULT",
     admin_username: Optional[str] = None,
     admin_password: Optional[str] = None,
+    force_password_change: bool = False,
 ) -> BaselineReport:
     """按序幂等初始化生产基线数据。"""
     report = BaselineReport()
@@ -244,6 +271,7 @@ def run_production_baseline(
         username=admin_username,
         password=admin_password,
         tenant_id=tenant.id,
+        force_password_change=force_password_change,
     )
     report.admin_username = username
     report.admin_created = admin_created

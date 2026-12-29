@@ -20,6 +20,10 @@ import { authApi } from "../../services/api";
 
 export default function SecuritySection() {
   const navigate = useNavigate();
+  const forcePasswordChange =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).get("forcePasswordChange") === "1" ||
+      localStorage.getItem("must_change_password") === "1");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -46,8 +50,8 @@ export default function SecuritySection() {
       return;
     }
 
-    if (passwords.new?.length < 6) {
-      setError("新密码长度至少6位");
+    if (passwords.new?.length < 8) {
+      setError("新密码长度至少8位，且需包含大小写字母与数字");
       return;
     }
 
@@ -71,6 +75,16 @@ export default function SecuritySection() {
 
       if (response.code === 200) {
         setSuccess(response.message || "密码修改成功，请重新登录");
+        localStorage.removeItem("must_change_password");
+        try {
+          const stored = JSON.parse(localStorage.getItem("user") || "{}");
+          if (stored && typeof stored === "object") {
+            stored.must_change_password = false;
+            localStorage.setItem("user", JSON.stringify(stored));
+          }
+        } catch {
+          // ignore malformed user cache
+        }
         // 清空表单
         setPasswords({
           current: "",
@@ -98,6 +112,11 @@ export default function SecuritySection() {
 
   return (
     <div className="space-y-6">
+      {forcePasswordChange && (
+        <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-200 text-sm">
+          系统要求您立即修改密码后才能继续使用。请设置至少 8 位且包含大小写字母与数字的新密码。
+        </div>
+      )}
       {/* Change Password */}
       <Card className="bg-surface-1/50">
         <CardHeader>
@@ -105,7 +124,11 @@ export default function SecuritySection() {
             <Key className="w-5 h-5" />
             修改密码
           </CardTitle>
-          <CardDescription>定期更换密码可以提高账户安全性</CardDescription>
+          <CardDescription>
+            {forcePasswordChange
+              ? "首次登录或密码重置后必须修改密码"
+              : "定期更换密码可以提高账户安全性"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (

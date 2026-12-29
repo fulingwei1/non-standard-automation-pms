@@ -40,6 +40,9 @@ class Token(BaseModel):
     access_token: str = Field(description="访问令牌")
     token_type: str = Field(default="bearer", description="令牌类型")
     expires_in: int = Field(description="过期时间(秒)")
+    must_change_password: bool = Field(
+        default=False, description="是否必须修改密码（首次登录/重置后）"
+    )
 
 
 class TokenData(BaseModel):

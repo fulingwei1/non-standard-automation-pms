@@ -289,6 +289,9 @@ def login(
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             "refresh_expires_in": 7 * 24 * 3600,  # 7天
+            "must_change_password": bool(
+                user_dict.get("must_change_password") or False
+            ),
         }
     finally:
         # 确保在函数退出时回滚任何未提交的更改
@@ -553,8 +556,10 @@ def change_password(
             status_code=status.HTTP_400_BAD_REQUEST, detail="原密码错误"
         )
 
-    # 更新密码
+    # 更新密码并清除强制改密标记
     db_user.password_hash = security.get_password_hash(password_data.new_password)
+    if hasattr(db_user, "must_change_password"):
+        db_user.must_change_password = False
     db.add(db_user)
     db.commit()
 
