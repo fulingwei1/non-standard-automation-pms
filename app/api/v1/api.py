@@ -1135,6 +1135,21 @@ def create_api_router() -> APIRouter:
     # 2026-07-04 PRE-15: 该路由整域为演示/硬编码实现且前端零消费，停止挂载。
     # 真实移动端生产任务入口使用 /mobile/*，售前移动助手需做实时 AI/语音/估价能力后再重新设计。
 
+    # ==================== 车间移动端辅助 ====================
+    try:
+        from app.api.v1.endpoints.mobile_workshop import router as mobile_workshop_router
+
+        api_router.include_router(
+            mobile_workshop_router,
+            prefix="/mobile-workshop",
+            tags=["mobile-workshop"],
+        )
+        print("✓ 车间移动端辅助模块加载成功")
+    except Exception as e:
+        print(f"✗ 车间移动端辅助模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[mobile-workshop]: {e}") from e
+
     # ==================== 项目贡献 ====================
     try:
         from app.api.v1.endpoints.project_contributions import router as project_contributions_router

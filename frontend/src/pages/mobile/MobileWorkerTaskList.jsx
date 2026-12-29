@@ -23,15 +23,15 @@ import {
 "../../components/ui/select";
 import { cn } from "../../lib/utils";
 import { productionApi } from "../../services/api";
+import { unwrapApiData } from "./mobileScanHelpers";
 
 const statusConfigs = {
   PENDING: { label: "待派工", color: "bg-slate-500" },
   ASSIGNED: { label: "待开工", color: "bg-blue-500" },
   STARTED: { label: "已开始", color: "bg-amber-500" },
-  IN_PROGRESS: { label: "进行中", color: "bg-amber-500" },
   PAUSED: { label: "已暂停", color: "bg-purple-500" },
   COMPLETED: { label: "已完成", color: "bg-emerald-500" },
-  CANCELLED: { label: "已取消", color: "bg-gray-500" }
+  CANCELLED: { label: "已取消", color: "bg-gray-500" },
 };
 
 export default function MobileWorkerTaskList() {
@@ -49,15 +49,15 @@ export default function MobileWorkerTaskList() {
       setLoading(true);
       const params = { page: 1, page_size: 100 };
       const res = await productionApi.workOrders.list(params);
-      const allOrders = res.data?.items || res.data?.items || res.data || [];
+      const data = unwrapApiData(res);
+      const allOrders = data?.items || data || [];
 
-      // 筛选已派工的任务
+      // 筛选已派工的任务（后端状态机使用 STARTED/PAUSED，无 IN_PROGRESS）
       const myTasks = (allOrders || []).filter(
         (order) =>
-        order.status === "ASSIGNED" ||
-        order.status === "STARTED" ||
-        order.status === "IN_PROGRESS" ||
-        order.status === "PAUSED"
+          order.status === "ASSIGNED" ||
+          order.status === "STARTED" ||
+          order.status === "PAUSED",
       );
 
       if (filterStatus) {
@@ -79,7 +79,7 @@ export default function MobileWorkerTaskList() {
     total: tasks?.length,
     assigned: (tasks || []).filter((t) => t.status === "ASSIGNED").length,
     inProgress: (tasks || []).filter(
-      (t) => t.status === "STARTED" || t.status === "IN_PROGRESS"
+      (t) => t.status === "STARTED" || t.status === "PAUSED",
     ).length,
     completed: (tasks || []).filter((t) => t.status === "COMPLETED").length
   };
@@ -157,7 +157,6 @@ export default function MobileWorkerTaskList() {
             <SelectItem value="all">全部状态</SelectItem>
             <SelectItem value="ASSIGNED">待开工</SelectItem>
             <SelectItem value="STARTED">已开始</SelectItem>
-            <SelectItem value="IN_PROGRESS">进行中</SelectItem>
             <SelectItem value="PAUSED">已暂停</SelectItem>
             <SelectItem value="COMPLETED">已完成</SelectItem>
           </SelectContent>
@@ -238,37 +237,48 @@ export default function MobileWorkerTaskList() {
                     开工
             </Button>
             }
-                {(task.status === "STARTED" ||
-            task.status === "IN_PROGRESS" ||
-            task.status === "PAUSED") &&
-            <>
+                {(task.status === "STARTED" || task.status === "PAUSED") && (
+                  <>
                     <Button
-                size="sm"
-                variant="outline"
-                className="flex-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(
-                    `/mobile/progress-report?workOrderId=${task.id}`
-                  );
-                }}>
-
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(
+                          `/mobile/material-requisition?workOrderId=${task.id}`,
+                        );
+                      }}
+                    >
+                      领料
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(
+                          `/mobile/progress-report?workOrderId=${task.id}`,
+                        );
+                      }}
+                    >
                       报进度
                     </Button>
                     <Button
-                size="sm"
-                className="flex-1 bg-emerald-500 hover:bg-emerald-600"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(
-                    `/mobile/complete-report?workOrderId=${task.id}`
-                  );
-                }}>
-
+                      size="sm"
+                      className="flex-1 bg-emerald-500 hover:bg-emerald-600"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(
+                          `/mobile/complete-report?workOrderId=${task.id}`,
+                        );
+                      }}
+                    >
                       完工
                     </Button>
-            </>
-            }
+                  </>
+                )}
               </div>
         </div>
         )
