@@ -138,12 +138,23 @@ def view(db, user, ticket_id):
         result["prefill"] = ticket.description or ""
         return result
     data = dict(flow.data)
+    from . import config_tiers as tier_svc
+
+    if tier_svc.table_ready(db) and member:
+        tier_svc.ensure_legacy_tier(db, flow)
+        data["config_tiers"] = tier_svc.comparison_view(
+            db, flow, include_cost=can_cost
+        )
     if not member:
         data = {
             key: data[key]
-            for key in ("estimate", "review", "contract", "sales")
+            for key in ("estimate", "review", "contract", "sales", "config_tiers")
             if key in data
         }
+        if "config_tiers" in data:
+            data["config_tiers"] = tier_svc.comparison_view(
+                db, flow, include_cost=False
+            )
     if not can_cost:
         for key in (
             "estimate",
@@ -155,6 +166,10 @@ def view(db, user, ticket_id):
             "signature",
         ):
             data.pop(key, None)
+        if "config_tiers" in data:
+            data["config_tiers"] = tier_svc.comparison_view(
+                db, flow, include_cost=False
+            )
         if (
             perms["review"]
             and flow.status in ("REVIEW", "ENGINEERED")

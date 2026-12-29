@@ -15,6 +15,7 @@ import { Feedback, Pager, explain } from "../PresaleProjectLibrary/shared";
 import { actions, states, Navigation, Lookup, useFlowQuery } from "./common";
 import Intake, { PlanningNotice } from "./Intake";
 import { PlanCost, Recommendations, TechnicalReview } from "./Planning";
+import { TierCompare } from "./TierCompare";
 import { Commercial, KnowledgeReturn } from "./Commerce";
 import "../PresaleProjectLibrary/library.css";
 import "./lifecycle.css";
@@ -452,21 +453,40 @@ function Workspace({ ticket, leave }) {
         return <Recommendations {...ctx} />;
       case "PLANNED":
         return (
-          <PlanCost
-            {...ctx}
-            preview={(data, callback) => run("preview", data, callback)}
-          />
+          <>
+            <TierCompare {...ctx} />
+            <PlanCost
+              {...ctx}
+              preview={(data, callback) => run("preview", data, callback)}
+            />
+          </>
         );
       case "COSTED":
+        return (
+          <>
+            <TierCompare {...ctx} />
+            <TechnicalReview {...ctx} />
+          </>
+        );
       case "REVIEW":
       case "ENGINEERED":
-        return <TechnicalReview {...ctx} />;
+        return (
+          <>
+            <TierCompare {...ctx} />
+            <TechnicalReview {...ctx} />
+          </>
+        );
       case "QUOTED":
       case "QUOTE_REVIEW":
       case "CONTRACT":
       case "CONTRACT_REVIEW":
       case "SIGNED":
-        return <Commercial {...ctx} />;
+        return (
+          <>
+            <TierCompare {...ctx} />
+            <Commercial {...ctx} />
+          </>
+        );
       case "HANDED_OVER":
       case "CLOSED":
         return <KnowledgeReturn {...ctx} />;
