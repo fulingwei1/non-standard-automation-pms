@@ -318,6 +318,14 @@ API_PERMISSIONS = [
         "perm_code": "sales_expense_compliance:export",
         "perm_name": "导出销售费用IPO核查底稿",
         "action": "EXPORT",
+    # 发出商品审计（IPO 监盘/函证）
+        "perm_code": "shipped_goods_audit:read",
+        "perm_name": "查看发出商品审计",
+        "module": "SHIPPED_GOODS_AUDIT",
+        "perm_code": "shipped_goods_audit:write",
+        "perm_name": "编辑发出商品审计",
+        "perm_code": "shipped_goods_audit:approve",
+        "perm_name": "审批盘点差异",
     },
 ]
 

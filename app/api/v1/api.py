@@ -1452,6 +1452,14 @@ def create_api_router() -> APIRouter:
             raise RuntimeError(
                 f"关键模块加载失败[sales-expense-compliance]: {e}"
             ) from e
+    # ==================== 发出商品审计 ====================
+        from app.api.v1.endpoints.shipped_goods_audit import (
+            router as shipped_goods_audit_router,
+
+        api_router.include_router(shipped_goods_audit_router)
+        print("✓ 发出商品审计模块加载成功")
+        print(f"✗ 发出商品审计模块加载失败：{e}")
+            raise RuntimeError(f"关键模块加载失败[shipped-goods-audit]: {e}") from e
 
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:

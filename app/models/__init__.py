@@ -857,6 +857,17 @@ from app.models.procurement_price_fairness import (  # noqa: E402,F401
     PpfAuditLog,
 from app.models.period_closing import AccountingPeriod, PeriodClosingChecklistItem, PeriodClosingAuditLog, GlVoucher, GlVoucherLine, PeriodAdjustmentEntry  # noqa: E402,F401
 
+# 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
+from app.models.shipped_goods_audit import (  # noqa: E402,F401
+    ShippedGoodsLedger,
+    ConfirmationCampaign,
+    ConfirmationLetter,
+    SgaStockCountTask,
+    SgaStockCountLine,
+    SgaStockCountVariance,
+    SgaStockCountApprovalLog,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
