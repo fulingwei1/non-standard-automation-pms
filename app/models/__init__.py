@@ -1041,6 +1041,7 @@ from app.models.project_profit_accounting import (  # noqa: E402,F401
     ProjectProfitSnapshot,
 
     )
+from app.models.project_post_mortem import ProjectPostMortem  # noqa: E402,F401
 # 北交所 IPO 研发成本硬隔离（ZG-088/145/146/160/161）
 from app.models.rd_cost_isolation import (  # noqa: E402,F401
     RdBoundaryInterceptLog,
@@ -1187,6 +1188,7 @@ __all__.extend(
         "AllocationSchemeAuditLog",
         "CommonPeriodExpensePool",
         "ProjectProfitSnapshot",
+        "ProjectPostMortem",
         "ItgcChangeRequest",
         "ItgcBackupDrill",
         "ItgcPrivilegedOp",

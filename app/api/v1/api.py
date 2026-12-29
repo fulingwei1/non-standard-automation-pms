@@ -1468,6 +1468,12 @@ def create_api_router() -> APIRouter:
     )
     api_router.include_router(project_profit_accounting_router)
 
+    # 毛利瀑布穿透与终验复盘
+    from app.api.v1.endpoints.margin_waterfall import (
+        router as margin_waterfall_router,
+    )
+    api_router.include_router(margin_waterfall_router)
+
     # 研发成本硬隔离
     try:
         from app.api.v1.endpoints.rd_cost_isolation import router as rd_cost_isolation_router

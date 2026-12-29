@@ -377,6 +377,12 @@ export const PERMISSIONS = {
     INVOICE_READ: 'finance:invoice:read',
     INVOICE_CREATE: 'finance:invoice:create',
     REPORT_READ: 'finance:report:read',
+    MARGIN_WATERFALL_READ: 'finance:margin_waterfall:read',
+  },
+  POST_MORTEM: {
+    READ: 'project:post_mortem:read',
+    WRITE: 'project:post_mortem:write',
+    APPROVE: 'project:post_mortem:approve',
   },
 
   // 付款管理
