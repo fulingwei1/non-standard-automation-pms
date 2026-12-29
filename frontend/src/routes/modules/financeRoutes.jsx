@@ -41,6 +41,9 @@ const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
 const ProjectProfitAccounting = lazyLoad(
   () => import("../../pages/ProjectProfitAccounting")
 );
+const MarginWaterfall = lazyLoad(
+  () => import("../../pages/MarginWaterfall")
+);
 const DistributorTradeControlPage = lazyLoad(
   () => import("../../pages/DistributorTradeControlPage")
 );
@@ -156,6 +159,14 @@ export function FinanceRoutes() {
           <ProjectProfitAccounting />,
           "finance:report:read",
           "项目利润统一口径"
+        )}
+      />
+      <Route
+        path="/finance/margin-waterfall"
+        element={protect(
+          <MarginWaterfall />,
+          "finance:margin_waterfall:read",
+          "毛利瀑布穿透与终验复盘"
         )}
       />
       <Route

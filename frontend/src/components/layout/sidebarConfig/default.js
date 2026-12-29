@@ -499,6 +499,7 @@ export const defaultNavGroups = [
       { name: "财务凭证导出", path: "/finance/voucher-export", icon: "FileText", permission: "finance_voucher:read", permissionLabel: "财务凭证导出" },
       { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
       { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
+      { name: "毛利瀑布穿透", path: "/finance/margin-waterfall", icon: "TrendingDown", permission: "finance:margin_waterfall:read", permissionLabel: "毛利瀑布穿透与终验复盘" },
       {
         name: "经销商/贸易IPO内控",
         path: "/finance/distributor-trade-control",

@@ -31,6 +31,7 @@ export const MODULE_PERMISSIONS = {
     'finance:receivable:read',
     'finance:invoice:read',
     'finance:report:read',
+    'finance:margin_waterfall:read',
     'payment:approve',
     'cost:accounting:read',
     'settlement:read',
