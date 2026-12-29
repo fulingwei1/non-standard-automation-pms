@@ -37,6 +37,8 @@ import ProjectCostFilter from "../components/project/ProjectCostFilter";
 import ProjectCostDetailDialog from "../components/project/ProjectCostDetailDialog";
 import { toast } from "sonner";
 import * as XLSX from 'xlsx';
+import { extractItems } from "../utils/responseFormatter";
+import { asArray } from "../utils/safeArray";
 
 // Stagger animation
 const staggerContainer = {
@@ -246,8 +248,7 @@ export default function ProjectListWithCost() {
 
       const response = await projectApi.list(params);
       const data = response.data || response;
-      const projectList = data.items || data || [];
-      setProjects(projectList);
+      setProjects(extractItems(data?.data ?? data));
     } catch (err) {
       console.error("Failed to fetch projects:", err);
       toast.error("获取项目列表失败: " + (err.response?.data?.detail || err.message));
@@ -268,7 +269,7 @@ export default function ProjectListWithCost() {
           const response = await projectApi.recommendTemplates({
             limit: 5,
           });
-          setRecommendedTemplates(response.data?.recommendations || []);
+          setRecommendedTemplates(asArray(response.data?.recommendations));
         } catch (err) {
           console.error("Failed to load recommended templates:", err);
           setRecommendedTemplates([]);

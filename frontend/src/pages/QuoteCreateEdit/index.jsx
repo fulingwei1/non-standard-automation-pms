@@ -379,6 +379,35 @@ export default function QuoteCreateEdit() {
     setTimeout(calculateTotals, 0);
   };
 
+  const handleApplyCalibrationItems = (draftItems) => {
+    if (!Array.isArray(draftItems) || draftItems.length === 0) {
+      return;
+    }
+    const mapped = draftItems.map((item) => {
+      const qty = Number(item.qty || 1);
+      const unitPrice = Number(item.unit_price || 0);
+      const cost = Number(item.cost || item.total_cost || 0);
+      return {
+        ...DEFAULT_ITEM,
+        ...item,
+        qty,
+        unit_price: unitPrice,
+        cost,
+        total_cost: cost,
+        amount: qty * unitPrice,
+        cost_amount: qty * cost,
+        material_cost: Number(item.material_cost || (item.cost_category === "material" ? cost : 0)),
+        labor_cost: Number(
+          item.labor_cost ||
+            (["rd_labor", "assembly_debug"].includes(item.cost_category) ? cost : 0),
+        ),
+        overhead_cost: Number(item.overhead_cost || 0),
+      };
+    });
+    setItems(mapped);
+    setTimeout(calculateTotals, 0);
+  };
+
   const costStructure = {
     material: (items || []).reduce(
       (sum, item) => sum + Number(item.qty || 0) * Number(item.material_cost || 0),
@@ -482,7 +511,10 @@ export default function QuoteCreateEdit() {
           selectedOpportunity={selectedOpportunity}
           currentPrice={versionData.total_price}
           currentCost={versionData.cost_total}
+          items={items}
+          quoteId={isEdit ? Number(id) : undefined}
           onApplyPrice={handleApplyAiPrice}
+          onApplyCalibrationItems={handleApplyCalibrationItems}
           onClose={() => setShowAiPanel(false)}
         />
       )}

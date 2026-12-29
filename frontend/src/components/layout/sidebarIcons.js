@@ -58,6 +58,8 @@ import {
   Coins,
   FileSignature,
   ShieldCheck,
+  Cpu,
+  Recycle,
 } from "lucide-react";
 
 // Icon mapping
@@ -117,4 +119,6 @@ export const iconMap = {
   Coins,
   FileSignature,
   ShieldCheck,
+  Cpu,
+  Recycle,
 };

@@ -13,6 +13,7 @@ from .cost_record import EcnCostRecord
 from .log import EcnLog
 from .material_impact import EcnExecutionProgress, EcnMaterialDisposition, EcnStakeholder
 from .responsibility_template import EcnResponsibility, EcnSolutionTemplate
+from .linked_impact import EcnCustomerVisa, EcnLinkedImpactAssessment
 
 __all__ = [
     "EcnType",
@@ -32,4 +33,6 @@ __all__ = [
     "EcnMaterialDisposition",
     "EcnExecutionProgress",
     "EcnStakeholder",
+    "EcnLinkedImpactAssessment",
+    "EcnCustomerVisa",
 ]

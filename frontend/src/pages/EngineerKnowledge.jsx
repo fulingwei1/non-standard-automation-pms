@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Card, Table, Button, Modal, Form, Input, Select, Tag, Space, message, Statistic, Row, Col, Rate } from 'antd';
 import { BulbOutlined, FileTextOutlined, CodeOutlined, PlusOutlined, CheckOutlined, CloseOutlined, StarOutlined } from '@ant-design/icons';
 import api from '../services/api';
+import { asArray } from '../utils/safeArray';
+import { parseStoredUser } from '../utils/parseStoredUser';
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -23,7 +25,7 @@ const EngineerKnowledge = () => {
   });
   const [form] = Form.useForm();
   const [reuseForm] = Form.useForm();
-  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUser = parseStoredUser();
 
   // 获取知识贡献列表
   const fetchContributions = async () => {
@@ -33,8 +35,8 @@ const EngineerKnowledge = () => {
         params: filters
       });
       if (response.data.code === 200) {
-        setContributions(response.data.data.items);
-        setTotal(response.data.data.total);
+        setContributions(asArray(response.data.data?.items));
+        setTotal(response.data.data?.total || 0);
       }
     } catch (error) {
       console.error('获取知识贡献列表失败:', error);
@@ -50,7 +52,7 @@ const EngineerKnowledge = () => {
         params: { limit: 10 }
       });
       if (response.data.code === 200) {
-        setRankings(response.data.data);
+        setRankings(asArray(response.data.data));
       }
     } catch (error) {
       console.error('获取排行榜失败:', error);

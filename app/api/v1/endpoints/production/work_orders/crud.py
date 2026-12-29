@@ -27,7 +27,7 @@ def read_work_orders(
     status: Optional[str] = Query(None, description="状态筛选"),
     priority: Optional[str] = Query(None, description="优先级筛选"),
     assigned_to: Optional[int] = Query(None, description="指派给筛选"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取工单列表（分页+筛选）
@@ -48,7 +48,7 @@ def create_work_order(
     *,
     db: Session = Depends(deps.get_db),
     order_in: WorkOrderCreate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:manage")),
 ) -> Any:
     """
     创建工单
@@ -62,7 +62,7 @@ def read_work_order(
     *,
     db: Session = Depends(deps.get_db),
     order_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取工单详情
@@ -77,7 +77,7 @@ def update_work_order(
     db: Session = Depends(deps.get_db),
     order_id: int,
     order_in: WorkOrderUpdate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:manage")),
 ) -> Any:
     """
     更新工单

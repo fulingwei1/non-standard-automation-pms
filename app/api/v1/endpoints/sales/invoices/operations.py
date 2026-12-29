@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
@@ -22,6 +21,13 @@ from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
 from app.schemas.common import ResponseModel
 from app.schemas.sales import InvoiceIssueRequest
+from app.services.sales.ar_reconciliation import (
+    ArValidationError,
+    apply_payment_to_invoice,
+    money as _money,
+    sync_contract_from_invoices,
+    sync_payment_plan_from_invoice,
+)
 from app.services.sales.invoice_operation_audit import (
     invoice_audit_value,
     log_invoice_operation,
@@ -36,10 +42,6 @@ router = APIRouter()
 
 RED_CREDIT_INVOICE_TYPE = "RED_CREDIT"
 REVERSED_PAYMENT_STATUS = "REVERSED"
-
-
-def _money(value: Any) -> Decimal:
-    return Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _append_remark(invoice: Invoice, line: str) -> None:
@@ -186,41 +188,41 @@ def receive_payment(
     paid_amount: str = Query(..., description="收款金额"),
     paid_date: date = Query(..., description="收款日期"),
     remark: Optional[str] = Query(None, description="备注"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:update")),
 ) -> Any:
     """
-    记录发票收款
+    记录发票收款（超额硬拦截，同步合同已回款与收款计划）
     """
     invoice = get_or_404(db, Invoice, invoice_id, detail="发票不存在")
+    old_value = invoice_audit_value(invoice)
 
-    if invoice.status != "ISSUED":
-        raise HTTPException(status_code=400, detail="只有已开票的发票才能记录收款")
+    try:
+        note = f"收款备注: {remark}" if remark else None
+        invoice = apply_payment_to_invoice(
+            db, invoice, paid_amount, paid_date, remark=note
+        )
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    # 更新收款信息
-    current_paid = invoice.paid_amount or Decimal("0")
-    paid_amount_decimal = Decimal(str(paid_amount))
-    new_paid = current_paid + paid_amount_decimal
-    invoice.paid_amount = new_paid
-    invoice.paid_date = paid_date
-
-    # 更新收款状态
-    total = invoice.total_amount or invoice.amount or Decimal("0")
-    if new_paid >= total:
-        invoice.payment_status = "PAID"
-    elif new_paid > Decimal("0"):
-        invoice.payment_status = "PARTIAL"
-    else:
-        invoice.payment_status = "PENDING"
-
-    if remark:
-        invoice.remark = (invoice.remark or "") + f"\n收款备注: {remark}"
-
+    log_invoice_operation(
+        db,
+        invoice,
+        SalesOperationType.STATUS_CHANGE,
+        current_user,
+        old_value=old_value,
+        new_value=invoice_audit_value(invoice),
+        operation_desc="记录发票收款",
+        remark=remark,
+    )
     db.commit()
 
     return ResponseModel(
         code=200,
         message="收款记录成功",
-        data={"paid_amount": float(new_paid), "payment_status": invoice.payment_status},
+        data={
+            "paid_amount": float(_money(invoice.paid_amount)),
+            "payment_status": invoice.payment_status,
+        },
     )
 
 
@@ -230,7 +232,14 @@ def _void_invoice_logic(
     reason: Optional[str],
     current_user: User,
 ) -> ResponseModel:
-    invoice = get_or_404(db, Invoice, invoice_id, detail="发票不存在")
+    invoice = (
+        db.query(Invoice)
+        .filter(Invoice.id == invoice_id)
+        .with_for_update()
+        .first()
+    )
+    if not invoice:
+        raise HTTPException(status_code=404, detail="发票不存在")
 
     # 只有已开票或已审批的发票才能作废
     if invoice.status not in [
@@ -239,8 +248,13 @@ def _void_invoice_logic(
     ]:
         raise HTTPException(status_code=400, detail="只有已开票或已审批的发票才能作废")
 
+    # 已作废则拒绝重复红冲（并发二次进入）
+    if invoice.status == InvoiceStatusEnum.CANCELLED.value:
+        raise HTTPException(status_code=400, detail="发票已作废，不能重复红冲")
+
     old_value = invoice_audit_value(invoice)
     red_invoice = None
+    contract_id = invoice.contract_id
     if invoice.status == InvoiceStatusEnum.ISSUED.value:
         red_invoice = _create_red_credit_invoice(db, invoice, reason)
         log_invoice_operation(
@@ -269,6 +283,10 @@ def _void_invoice_logic(
         operation_desc="作废发票",
         remark=reason,
     )
+    # 红冲后回写合同已回款 / 收款计划
+    sync_payment_plan_from_invoice(db, invoice)
+    if contract_id:
+        sync_contract_from_invoices(db, contract_id)
     db.commit()
 
     if red_invoice:

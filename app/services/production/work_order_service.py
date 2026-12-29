@@ -224,6 +224,12 @@ class WorkOrderService:
             progress=order.progress or 0,
             work_content=order.work_content,
             remark=order.remark,
+            special_approval_no=self._optional_str(
+                getattr(order, "special_approval_no", None)
+            ),
+            exception_reason=self._optional_str(
+                getattr(order, "exception_reason", None)
+            ),
             created_at=order.created_at,
             updated_at=order.updated_at,
         )
@@ -279,8 +285,20 @@ class WorkOrderService:
                 )
 
         # 验证关联实体
+        project = None
         if order_in.project_id:
-            get_or_404(self.db, Project, order_in.project_id, "项目不存在")
+            project = get_or_404(self.db, Project, order_in.project_id, "项目不存在")
+            from app.services.project_final_acceptance_guard import (
+                assert_can_create_work_order,
+            )
+
+            assert_can_create_work_order(
+                self.db,
+                project,
+                task_type=getattr(order_in, "task_type", None),
+                special_approval_no=getattr(order_in, "special_approval_no", None),
+                exception_reason=getattr(order_in, "exception_reason", None),
+            )
         if order_in.machine_id:
             get_or_404(self.db, Machine, order_in.machine_id, "机台不存在")
         if order_in.production_plan_id:

@@ -93,8 +93,8 @@ export function useBomAssemblyAttrs() {
     try {
       setLoading(true);
       const res = await assemblyKitApi.getBomAssemblyAttrs(selectedBom);
-      const attrs = res.data || res || [];
-      setAssemblyAttrs(attrs);
+      const attrs = res.data?.data || res.data || [];
+      setAssemblyAttrs(Array.isArray(attrs) ? attrs : []);
 
       // 初始化编辑状态
       const initialEdits = {};
@@ -169,21 +169,23 @@ export function useBomAssemblyAttrs() {
       setLoading(true);
       // 先获取推荐结果预览
       const previewRes = await assemblyKitApi.getRecommendations(selectedBom);
-      console.log("推荐结果预览:", previewRes.data);
+      const previewData = previewRes.data?.data || previewRes.data || {};
+      console.log("推荐结果预览:", previewData);
 
       // 询问用户是否应用推荐
       if (
         await confirmAction(
-          `智能推荐完成，共推荐 ${previewRes.data?.total || 0} 项。是否应用推荐结果？`
+          `智能推荐完成，共推荐 ${previewData.total || 0} 项。是否应用推荐结果？`
         )
       ) {
         const res = await assemblyKitApi.smartRecommend(selectedBom, {
           bom_id: parseInt(selectedBom),
           overwrite,
         });
-        console.log(res.message || "智能推荐完成");
-        if (res.data?.recommendation_stats) {
-          const stats = res.data.recommendation_stats;
+        const recommendData = res.data?.data || res.data || {};
+        console.log(res.data?.message || res.message || "智能推荐完成");
+        if (recommendData.recommendation_stats) {
+          const stats = recommendData.recommendation_stats;
           const statsText = Object.entries(stats)
             .filter(([_, count]) => count > 0)
             .map(([source, count]) => {

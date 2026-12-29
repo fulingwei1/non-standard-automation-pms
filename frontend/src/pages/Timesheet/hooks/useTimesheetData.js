@@ -76,7 +76,7 @@ export function useTimesheetData() {
     // 提交审批
     const submitForApproval = useCallback(async (ids) => {
         try {
-            await timesheetApi.submitForApproval(ids);
+            await timesheetApi.submit({ timesheet_ids: ids });
             await loadTimesheets();
             return { success: true };
         } catch (err) {

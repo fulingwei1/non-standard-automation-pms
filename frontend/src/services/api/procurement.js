@@ -52,7 +52,8 @@ export const purchaseApi = {
     list: (params) => api.get("/purchase-orders/requests", { params }),
     get: (id) => api.get(`/purchase-orders/requests/${id}`),
     create: (data) => api.post("/purchase-orders/requests", data),
-    update: (id, data) => api.put(`/purchase-orders/requests/${id}`, data),
+    update: () =>
+      Promise.reject(new Error("采购申请暂不支持直接更新，请重新创建后提交")),
     submit: (id) => api.put(`/purchase-orders/requests/${id}/submit`),
     approve: (id, data) =>
       api.put(`/purchase-orders/requests/${id}/approve`, null, { params: data }),
@@ -155,6 +156,45 @@ export const outsourcingApi = {
     create: (orderId, data) =>
       api.post("/outsourcing-payments", { ...data, order_id: orderId }),
     update: (id, data) => api.put(`/outsourcing-payments/${id}`, data),
+  },
+};
+
+const CLOSED_LOOP_PREFIX = "/outsourcing-closed-loop";
+
+/**
+ * 外协闭环工作台 API
+ */
+export const outsourcingClosedLoopApi = {
+  issues: {
+    list: (params) => api.get(`${CLOSED_LOOP_PREFIX}/issues`, { params }),
+    get: (id) => api.get(`${CLOSED_LOOP_PREFIX}/issues/${id}`),
+    create: (data) => api.post(`${CLOSED_LOOP_PREFIX}/issues`, data),
+    update: (id, data) => api.put(`${CLOSED_LOOP_PREFIX}/issues/${id}`, data),
+    confirm: (id) => api.post(`${CLOSED_LOOP_PREFIX}/issues/${id}/issue`),
+    wipLedger: (params) =>
+      api.get(`${CLOSED_LOOP_PREFIX}/issues/wip-ledger`, { params }),
+  },
+  qcInbounds: {
+    list: (params) => api.get(`${CLOSED_LOOP_PREFIX}/qc-inbounds`, { params }),
+    get: (id) => api.get(`${CLOSED_LOOP_PREFIX}/qc-inbounds/${id}`),
+    create: (data) => api.post(`${CLOSED_LOOP_PREFIX}/qc-inbounds`, data),
+    update: (id, data) =>
+      api.put(`${CLOSED_LOOP_PREFIX}/qc-inbounds/${id}`, data),
+    confirm: (id) => api.post(`${CLOSED_LOOP_PREFIX}/qc-inbounds/${id}/confirm`),
+  },
+  reconciliations: {
+    list: (params) =>
+      api.get(`${CLOSED_LOOP_PREFIX}/reconciliations`, { params }),
+    get: (id) => api.get(`${CLOSED_LOOP_PREFIX}/reconciliations/${id}`),
+    create: (data) => api.post(`${CLOSED_LOOP_PREFIX}/reconciliations`, data),
+    generate: (data) =>
+      api.post(`${CLOSED_LOOP_PREFIX}/reconciliations/generate`, data),
+    confirm: (id) =>
+      api.post(`${CLOSED_LOOP_PREFIX}/reconciliations/${id}/confirm`),
+    exportCsv: (id) =>
+      api.get(`${CLOSED_LOOP_PREFIX}/reconciliations/${id}/export.csv`, {
+        responseType: "blob",
+      }),
   },
 };
 

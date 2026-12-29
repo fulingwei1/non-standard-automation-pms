@@ -15,6 +15,7 @@ const PermissionManagement = lazyLoad(() => import("../../pages/PermissionManage
 const SchedulerMonitoringDashboard = lazyLoad(() => import("../../pages/SchedulerMonitoringDashboard"));
 const SchedulerConfigManagement = lazyLoad(() => import("../../pages/SchedulerConfigManagement"));
 const AuditLogs = lazyLoad(() => import("../../pages/AuditLogs"));
+const SodAccessReviewPage = lazyLoad(() => import("../../pages/SodAccessReviewPage"));
 const DataImportExport = lazyLoad(() => import("../../pages/DataImportExport"));
 const HourlyRateManagement = lazyLoad(() => import("../../pages/HourlyRateManagement"));
 const HRManagement = lazyLoad(() => import("../../pages/HRManagement"));
@@ -67,6 +68,8 @@ const RdProjectDocuments = lazyLoad(() => import("../../pages/RdProjectDocuments
 const RdCostEntry = lazyLoad(() => import("../../pages/RdCostEntry"));
 const RdCostSummary = lazyLoad(() => import("../../pages/RdCostSummary"));
 const RdCostReports = lazyLoad(() => import("../../pages/RdCostReports"));
+const RdPrototypeLedger = lazyLoad(() => import("../../pages/RdPrototypeLedger"));
+const RdScrapDisposalLedger = lazyLoad(() => import("../../pages/RdScrapDisposalLedger"));
 const TagManagement = lazyLoad(() => import("../../pages/TagManagement"));
 const EmployeeProfileList = lazyLoad(() => import("../../pages/EmployeeProfileList"));
 const EmployeeProfileDetail = lazyLoad(() => import("../../pages/EmployeeProfileDetail"));
@@ -81,6 +84,7 @@ const MobileMaterialRequisition = lazyLoad(() => import("../../pages/mobile/Mobi
 const MobileScanShortage = lazyLoad(() => import("../../pages/mobile/MobileScanShortage"));
 const MobileShortageReport = lazyLoad(() => import("../../pages/mobile/MobileShortageReport"));
 const MobileMyShortageReports = lazyLoad(() => import("../../pages/mobile/MobileMyShortageReports"));
+const MobileFieldAcceptance = lazyLoad(() => import("../../pages/mobile/MobileFieldAcceptance"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
@@ -200,6 +204,14 @@ export function SystemRoutes() {
       <Route path="/rd-cost-entry" element={<RdCostEntry />} />
       <Route path="/rd-cost-summary" element={<RdCostSummary />} />
       <Route path="/rd-cost-reports" element={<RdCostReports />} />
+      <Route
+        path="/rd-prototype-ledger"
+        element={protect(<RdPrototypeLedger />, "rd_prototype:read", "研发样机台账")}
+      />
+      <Route
+        path="/rd-scrap-disposal-ledger"
+        element={protect(<RdScrapDisposalLedger />, "rd_prototype:read", "研发报废处置")}
+      />
       <Route path="/rd-cost" element={<Navigate to="/rd-cost-summary" replace />} />
 
       {/* AI Staff Matching */}
@@ -266,6 +278,10 @@ export function SystemRoutes() {
       />
       <Route path="/scheduler-config" element={protect(<SchedulerConfigManagement />, "system:scheduler:read", "定时任务配置")} />
       <Route path="/audit-logs" element={protect(<AuditLogs />, "AUDIT_VIEW", "审计日志")} />
+      <Route
+        path="/system/sod-access-review"
+        element={protect(<SodAccessReviewPage />, "sod:read", "SOD权限复核")}
+      />
       <Route path="/data-import-export" element={protect(<DataImportExport />, "system:data:manage", "数据导入导出")} />
       <Route path="/hourly-rates" element={protect(<HourlyRateManagement />, "hr:update", "工时费率")} />
       <Route path="/hr-management" element={protect(<HRManagement />, "hr:read", "人事管理")} />
@@ -320,6 +336,10 @@ export function SystemRoutes() {
       <Route
         path="/mobile/my-shortage-reports"
         element={<MobileMyShortageReports />}
+      />
+      <Route
+        path="/mobile/field-acceptance"
+        element={<MobileFieldAcceptance />}
       />
 
       {/* Debug Routes */}
