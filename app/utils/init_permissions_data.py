@@ -307,6 +307,16 @@ API_PERMISSIONS = [
         "action": "EDIT",
         "perm_code": "equipment_calibration:export",
         "perm_name": "导出折旧分摊底稿",
+    # 销售费用合规审查（IPO）
+        "perm_code": "sales_expense_compliance:read",
+        "perm_name": "查看销售费用合规",
+        "module": "SALES_EXPENSE_COMPLIANCE",
+        "perm_code": "sales_expense_compliance:write",
+        "perm_name": "录入销售费用合规单据",
+        "perm_code": "sales_expense_compliance:approve",
+        "perm_name": "审批销售费用合规单据",
+        "perm_code": "sales_expense_compliance:export",
+        "perm_name": "导出销售费用IPO核查底稿",
         "action": "EXPORT",
     },
 ]
@@ -379,6 +389,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "approval:template:view",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:write",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
     "pm": [
         "project:read",
@@ -411,6 +425,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:write",
     ],
     # 工程师 - 项目和任务查看权限
     "ENGINEER": [
@@ -485,6 +501,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "equipment_calibration:read",
         "equipment_calibration:write",
         "equipment_calibration:export",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -500,6 +519,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "equipment_calibration:read",
         "equipment_calibration:write",
         "equipment_calibration:export",
+        "sales_expense_compliance:read",
+        "sales_expense_compliance:approve",
+        "sales_expense_compliance:export",
     ],
 }
 

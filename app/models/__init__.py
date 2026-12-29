@@ -833,6 +833,11 @@ from app.models.rd_tax_ledger import (  # noqa: E402,F401
     RdTaxPersonnelHours,
     RdTaxIpAsset,
     RdTaxExpenseEntry,
+from app.models.sales_expense_compliance import (  # noqa: E402,F401
+    SalesExpenseClaim,
+    SalesExpenseRedlineHit,
+    SalesExpenseAuditLog,
+    SalesExpenseComplianceRule,
 )
 
 __all__.extend(
@@ -884,6 +889,10 @@ __all__.extend(
         "RdTaxPersonnelHours",
         "RdTaxIpAsset",
         "RdTaxExpenseEntry",
+        "SalesExpenseClaim",
+        "SalesExpenseRedlineHit",
+        "SalesExpenseAuditLog",
+        "SalesExpenseComplianceRule",
     ]
 )
 

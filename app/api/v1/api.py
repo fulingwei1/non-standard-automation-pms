@@ -1419,6 +1419,17 @@ def create_api_router() -> APIRouter:
         print("✓ IPO审计证据包模块加载成功")
         print(f"✗ IPO审计证据包模块加载失败：{e}")
             raise RuntimeError(f"关键模块加载失败[ipo-audit-pack]: {e}") from e
+    # ==================== 销售费用合规审查（IPO） ====================
+        from app.api.v1.endpoints.sales_expense_compliance import (
+            router as sales_expense_compliance_router,
+        )
+        api_router.include_router(
+            sales_expense_compliance_router, tags=["sales-expense-compliance"]
+        print("✓ 销售费用合规审查模块加载成功")
+        print(f"✗ 销售费用合规审查模块加载失败：{e}")
+            raise RuntimeError(
+                f"关键模块加载失败[sales-expense-compliance]: {e}"
+            ) from e
 
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:

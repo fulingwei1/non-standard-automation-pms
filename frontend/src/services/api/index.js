@@ -57,6 +57,8 @@ export const salesAutomationApi = {
   getReportSchedules: () => api.get("/sales/reports/schedules"),
 };
 
+export { salesExpenseComplianceApi } from "./salesExpenseCompliance.js";
+
 // 需求提取与工程师推荐 API
 export const requirementExtractionApi = {
   extractRequirements: (projectId) =>

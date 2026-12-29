@@ -80,6 +80,13 @@ export const defaultNavGroups = [
         permissionLabel: "客户信用与应收账龄"
       },
       { name: "发票管理", path: "/invoices", icon: "Receipt", permission: "finance:invoice:read", permissionLabel: "发票管理" },
+      {
+        name: "销售费用与合规审查",
+        path: "/sales/expense-compliance",
+        icon: "ShieldAlert",
+        permission: "sales_expense_compliance:read",
+        permissionLabel: "销售费用与合规审查"
+      },
       // 团队管理层
       {
         name: "销售团队",

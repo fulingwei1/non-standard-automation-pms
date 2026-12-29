@@ -60,6 +60,7 @@ import {
   FileSignature,
   Cpu,
   Recycle,
+  ShieldAlert
 } from "lucide-react";
 
 // Icon mapping
@@ -121,4 +122,5 @@ export const iconMap = {
   FileSignature,
   Cpu,
   Recycle,
+  ShieldAlert
 };
