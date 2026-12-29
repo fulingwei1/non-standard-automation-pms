@@ -132,8 +132,18 @@ def test_gross_ignores_post_acceptance_and_net_includes_it():
     ), patch(
         "app.services.project_profit_accounting.profit.list_ledger",
         return_value=[],
+    ), patch(
+        "app.services.project_profit_accounting.scheme_config.get_default_scheme",
+        return_value="STANDARD_SCIENTIFIC",
+    ), patch(
+        "app.services.project_profit_accounting.dual_allocation.allocate_common_pools",
+        return_value={"by_project": {1: {}}, "methods": {}},
     ):
-        db.query.return_value.filter.return_value.first.return_value = project
+        q = MagicMock()
+        db.query.return_value = q
+        q.filter.return_value = q
+        q.first.return_value = project
+        q.all.return_value = [project]
         rev.return_value = SimpleNamespace(
             revenue_ex_tax=Decimal("1000000"),
             revenue_basis=REVENUE_BASIS_CONTRACT_NET,

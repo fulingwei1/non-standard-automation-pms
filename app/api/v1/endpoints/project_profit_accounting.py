@@ -16,6 +16,8 @@ from app.models.user import User
 from app.schemas.project_profit_accounting import (
     AccrueProvisionRequest,
     AllocationCreate,
+    AllocationSchemeUpdate,
+    CommonPoolUpsert,
     PostAcceptanceExpenseCreate,
     ProvisionRateUpsert,
     ReverseProvisionRequest,
@@ -50,12 +52,22 @@ def _project(db: Session, user: User, project_id: int) -> Project:
 @router.get("/projects/{project_id}/profit")
 def get_project_profit(
     project_id: int,
+    allocation_scheme: Optional[str] = Query(
+        None, description="STANDARD_SCIENTIFIC / SIMPLE_REVENUE"
+    ),
+    allocation_period: Optional[str] = Query(None, description="公共池所属期"),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """单项目收入—COGS—毛利—终验后费用—期间费用—净利润瀑布。"""
     _project(db, current_user, project_id)
-    result = ppa.calculate_project_profit(db, project_id, current_user.tenant_id)
+    result = ppa.calculate_project_profit(
+        db,
+        project_id,
+        current_user.tenant_id,
+        allocation_scheme=allocation_scheme,
+        allocation_period=allocation_period,
+    )
     if result.get("error"):
         raise HTTPException(404, result["error"])
     return result
@@ -64,6 +76,8 @@ def get_project_profit(
 @router.get("/company/summary")
 def company_summary(
     limit: int = Query(100, ge=1, le=500),
+    allocation_scheme: Optional[str] = Query(None),
+    allocation_period: Optional[str] = Query(None),
     pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.get_current_active_user),
@@ -71,7 +85,13 @@ def company_summary(
     """全公司项目利润汇总。"""
     tenant_id = _require_tenant(current_user)
     del pagination  # 列表在服务内按 limit 截断；保留依赖以统一分页约定
-    return ppa.batch_project_profits(db, tenant_id, limit=limit)
+    return ppa.batch_project_profits(
+        db,
+        tenant_id,
+        limit=limit,
+        allocation_scheme=allocation_scheme,
+        allocation_period=allocation_period,
+    )
 
 
 @router.get("/projects/{project_id}/warranty-ledger")
@@ -286,4 +306,130 @@ def ipo_export(
         content=content,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/allocation-scheme")
+def get_allocation_scheme(
+    fiscal_year: Optional[int] = Query(None),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    tenant_id = _require_tenant(current_user)
+    return ppa.get_scheme_setting(db, tenant_id, fiscal_year)
+
+
+@router.put("/allocation-scheme")
+def put_allocation_scheme(
+    body: AllocationSchemeUpdate,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    tenant_id = _require_tenant(current_user)
+    try:
+        result = ppa.set_default_scheme(
+            db,
+            tenant_id=tenant_id,
+            new_scheme=body.default_scheme,
+            changed_by=current_user.id,
+            change_reason=body.change_reason,
+            fiscal_year=body.fiscal_year,
+            remark=body.remark,
+        )
+        db.commit()
+        return result
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/allocation-scheme/audits")
+def allocation_scheme_audits(
+    fiscal_year: Optional[int] = Query(None),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    tenant_id = _require_tenant(current_user)
+    return {"items": ppa.list_scheme_audits(db, tenant_id, fiscal_year)}
+
+
+@router.put("/common-pools")
+def put_common_pool(
+    body: CommonPoolUpsert,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    tenant_id = _require_tenant(current_user)
+    try:
+        row = ppa.upsert_common_pool(
+            db,
+            tenant_id=tenant_id,
+            period=body.period,
+            expense_class=body.expense_class,
+            amount=body.amount,
+            description=body.description,
+            created_by=current_user.id,
+        )
+        db.commit()
+        return {
+            "id": row.id,
+            "period": row.period,
+            "expense_class": row.expense_class,
+            "amount": float(row.amount),
+        }
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/allocation-comparison")
+def allocation_comparison(
+    project_id: Optional[int] = Query(None),
+    period: Optional[str] = Query(None),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    """双口径并行试算与差异对照。"""
+    tenant_id = _require_tenant(current_user)
+    if project_id is not None:
+        _project(db, current_user, project_id)
+    try:
+        return ppa.compare_allocation_schemes(
+            db,
+            tenant_id=tenant_id,
+            project_id=project_id,
+            period=period,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/allocation-comparison/export")
+def allocation_comparison_export(
+    project_id: Optional[int] = Query(None),
+    period: Optional[str] = Query(None),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.get_current_active_user),
+) -> Response:
+    """导出双口径分摊对比与差异说明 CSV 底稿。"""
+    tenant_id = _require_tenant(current_user)
+    if project_id is not None:
+        _project(db, current_user, project_id)
+    comparison = ppa.compare_allocation_schemes(
+        db,
+        tenant_id=tenant_id,
+        project_id=project_id,
+        period=period,
+        limit=limit,
+    )
+    content = ppa.export_comparison_csv(comparison)
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="allocation-comparison.csv"'
+        },
     )

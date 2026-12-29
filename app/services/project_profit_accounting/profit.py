@@ -40,12 +40,27 @@ def calculate_project_profit(
     db: Session,
     project_id: int,
     tenant_id: Optional[int] = None,
+    allocation_scheme: Optional[str] = None,
+    allocation_period: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     项目毛利润 = 不含税确认收入 − 终验前主营业务成本（COGS）
     项目净利润 = 毛利润 − 终验后售后/质保费用 − 预计负债净计提
                  − 销售费用 − 分摊期间费用 − 税金及附加
+
+    allocation_scheme 可切换 STANDARD_SCIENTIFIC / SIMPLE_REVENUE；
+    为空时使用租户年度默认口径。
     """
+    from app.services.project_profit_accounting.constants import (
+        EXPENSE_CLASS_ADMIN,
+        EXPENSE_CLASS_FINANCE,
+        SCHEME_LABELS,
+    )
+    from app.services.project_profit_accounting.dual_allocation import (
+        allocate_common_pools,
+    )
+    from app.services.project_profit_accounting.scheme_config import get_default_scheme
+
     query = db.query(Project).filter(Project.id == project_id)
     if tenant_id is not None:
         query = query.filter(Project.tenant_id == tenant_id)
@@ -59,13 +74,40 @@ def calculate_project_profit(
     alloc = summarize_allocations(db, project.id, project.tenant_id)
     provision = provision_net_impact(db, project.id, project.tenant_id)
 
+    scheme = allocation_scheme
+    if not scheme and project.tenant_id is not None:
+        scheme = get_default_scheme(db, project.tenant_id)
+    common_sales = ZERO
+    common_admin = ZERO
+    common_finance = ZERO
+    scheme_methods = {}
+    if scheme and project.tenant_id is not None:
+        peer_projects = (
+            db.query(Project).filter(Project.tenant_id == project.tenant_id).all()
+        )
+        common = allocate_common_pools(
+            db,
+            tenant_id=project.tenant_id,
+            projects=peer_projects,
+            scheme=scheme,
+            period=allocation_period,
+        )
+        mine = common["by_project"].get(project.id, {})
+        common_sales = money(mine.get("sales_allocated", 0))
+        common_admin = money(mine.get("admin_allocated", 0))
+        common_finance = money(mine.get("finance_allocated", 0))
+        scheme_methods = common.get("methods") or {}
+
     revenue_ex_tax = money(revenue.revenue_ex_tax)
     cogs = money(cost_split["cogs_amount"])
     post_acceptance = money(cost_split["post_acceptance_amount"])
     selling_from_costs = money(cost_split["selling_expense_amount"])
-    selling_allocated = money(alloc["selling_allocated"])
+    selling_allocated = money(alloc["selling_allocated"]) + common_sales
     selling_total = selling_from_costs + selling_allocated
-    period_allocated = money(alloc["period_allocated"])
+    # 直归 ADMIN/RD/FINANCE + 公共池 ADMIN/FINANCE
+    period_allocated = (
+        money(alloc["period_allocated"]) + common_admin + common_finance
+    )
     tax_surcharge = money(alloc["tax_surcharge"])
     warranty_net = money(provision["net_expense"])
 
@@ -128,10 +170,28 @@ def calculate_project_profit(
         "selling_expense": float(selling_total),
         "selling_expense_detail": {
             "from_financial_costs": float(selling_from_costs),
+            "from_direct_allocations": float(alloc["selling_allocated"]),
+            "from_common_pool": float(common_sales),
             "from_allocations": float(selling_allocated),
         },
         "allocated_period_expense": float(period_allocated),
-        "allocated_by_class": alloc["by_class"],
+        "allocated_by_class": {
+            **alloc["by_class"],
+            EXPENSE_CLASS_ADMIN: float(
+                money(alloc["by_class"].get(EXPENSE_CLASS_ADMIN, 0)) + common_admin
+            ),
+            EXPENSE_CLASS_FINANCE: float(
+                money(alloc["by_class"].get(EXPENSE_CLASS_FINANCE, 0)) + common_finance
+            ),
+        },
+        "common_pool_allocation": {
+            "sales": float(common_sales),
+            "admin": float(common_admin),
+            "finance": float(common_finance),
+        },
+        "allocation_scheme": scheme,
+        "allocation_scheme_label": SCHEME_LABELS.get(scheme or "", scheme),
+        "allocation_methods": scheme_methods,
         "tax_surcharge": float(tax_surcharge),
         "net_profit": float(net_profit),
         "net_margin_rate": float(net_margin_rate),
@@ -185,6 +245,8 @@ def batch_project_profits(
     tenant_id: int,
     project_ids: Optional[List[int]] = None,
     limit: int = 100,
+    allocation_scheme: Optional[str] = None,
+    allocation_period: Optional[str] = None,
 ) -> Dict[str, Any]:
     query = db.query(Project).filter(Project.tenant_id == tenant_id)
     if project_ids:
@@ -196,7 +258,13 @@ def batch_project_profits(
     total_gross = ZERO
     total_net = ZERO
     for project in projects:
-        row = calculate_project_profit(db, project.id, tenant_id)
+        row = calculate_project_profit(
+            db,
+            project.id,
+            tenant_id,
+            allocation_scheme=allocation_scheme,
+            allocation_period=allocation_period,
+        )
         if row.get("error"):
             continue
         items.append(
@@ -213,6 +281,7 @@ def batch_project_profits(
                 "post_acceptance_expense": row["post_acceptance_expense"],
                 "net_profit": row["net_profit"],
                 "net_margin_rate": row["net_margin_rate"],
+                "allocation_scheme": row.get("allocation_scheme"),
                 "final_acceptance_cutoff_date": row["final_acceptance_cutoff_date"],
             }
         )

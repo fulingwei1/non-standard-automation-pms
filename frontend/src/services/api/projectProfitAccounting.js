@@ -3,7 +3,8 @@ import { api } from "./client";
 const BASE = "/project-profit-accounting";
 
 export const projectProfitAccountingApi = {
-  getProjectProfit: (projectId) => api.get(`${BASE}/projects/${projectId}/profit`),
+  getProjectProfit: (projectId, params) =>
+    api.get(`${BASE}/projects/${projectId}/profit`, { params }),
   companySummary: (params) => api.get(`${BASE}/company/summary`, { params }),
   warrantyLedger: (projectId) =>
     api.get(`${BASE}/projects/${projectId}/warranty-ledger`),
@@ -18,4 +19,16 @@ export const projectProfitAccountingApi = {
   createSnapshot: (projectId) =>
     api.post(`${BASE}/projects/${projectId}/snapshot`),
   ipoExportUrl: (projectId) => `${BASE}/projects/${projectId}/ipo-export`,
+  getAllocationScheme: (params) =>
+    api.get(`${BASE}/allocation-scheme`, { params }),
+  putAllocationScheme: (data) => api.put(`${BASE}/allocation-scheme`, data),
+  listSchemeAudits: (params) =>
+    api.get(`${BASE}/allocation-scheme/audits`, { params }),
+  upsertCommonPool: (data) => api.put(`${BASE}/common-pools`, data),
+  allocationComparison: (params) =>
+    api.get(`${BASE}/allocation-comparison`, { params }),
+  allocationComparisonExportUrl: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return `${BASE}/allocation-comparison/export${qs ? `?${qs}` : ""}`;
+  },
 };

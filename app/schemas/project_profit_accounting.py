@@ -66,3 +66,17 @@ class ProjectProfitResponse(BaseModel):
     waterfall: List[Dict[str, Any]] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AllocationSchemeUpdate(BaseModel):
+    default_scheme: str
+    change_reason: str
+    fiscal_year: Optional[int] = None
+    remark: Optional[str] = None
+
+
+class CommonPoolUpsert(BaseModel):
+    period: str
+    expense_class: str
+    amount: Decimal = Field(..., ge=0)
+    description: Optional[str] = None

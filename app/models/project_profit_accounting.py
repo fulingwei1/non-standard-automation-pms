@@ -180,6 +180,76 @@ class ProjectPeriodExpenseAllocation(Base, TimestampMixin):
     )
 
 
+class AllocationSchemeSetting(Base, TimestampMixin):
+    """租户年度默认三费分摊口径。"""
+
+    __tablename__ = "allocation_scheme_settings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    fiscal_year = Column(Integer, nullable=False, comment="会计年度")
+    default_scheme = Column(
+        String(40),
+        nullable=False,
+        default="STANDARD_SCIENTIFIC",
+        comment="STANDARD_SCIENTIFIC / SIMPLE_REVENUE",
+    )
+    updated_by = Column(Integer, ForeignKey("users.id"), comment="最近变更人")
+    remark = Column(String(500), comment="备注")
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "fiscal_year", name="uq_allocation_scheme_tenant_year"),
+        Index("ix_allocation_scheme_tenant", "tenant_id"),
+        {"comment": "租户三费分摊默认口径"},
+    )
+
+
+class AllocationSchemeAuditLog(Base, TimestampMixin):
+    """分摊口径变更审计（IPO 会计政策一贯性）。"""
+
+    __tablename__ = "allocation_scheme_audit_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    fiscal_year = Column(Integer, nullable=False, comment="会计年度")
+    old_scheme = Column(String(40), nullable=True, comment="旧口径")
+    new_scheme = Column(String(40), nullable=False, comment="新口径")
+    change_reason = Column(Text, nullable=False, comment="变更原因")
+    changed_by = Column(Integer, ForeignKey("users.id"), nullable=False, comment="变更人")
+    changed_at = Column(Date, nullable=False, comment="变更日期")
+
+    __table_args__ = (
+        Index("ix_allocation_scheme_audit_tenant", "tenant_id", "fiscal_year"),
+        {"comment": "三费分摊口径变更审计日志"},
+    )
+
+
+class CommonPeriodExpensePool(Base, TimestampMixin):
+    """当期公共三费池（待按方案分摊到项目）。"""
+
+    __tablename__ = "common_period_expense_pools"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    period = Column(String(7), nullable=False, comment="所属期 YYYY-MM 或 YYYY")
+    expense_class = Column(
+        String(30),
+        nullable=False,
+        comment="SELLING/ADMIN/FINANCE",
+    )
+    amount = Column(Numeric(14, 2), nullable=False, default=0, comment="公共池金额")
+    description = Column(Text, comment="说明")
+    created_by = Column(Integer, ForeignKey("users.id"), comment="创建人")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "period", "expense_class", name="uq_common_expense_pool"
+        ),
+        Index("ix_common_expense_pool_tenant", "tenant_id", "period"),
+        {"comment": "公共销售/管理/财务费用池"},
+    )
+
+
 class ProjectProfitSnapshot(Base, TimestampMixin):
     """项目利润瀑布快照（IPO 核对底稿用）。"""
 

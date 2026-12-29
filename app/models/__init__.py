@@ -702,6 +702,9 @@ from app.models.project_profit_accounting import (  # noqa: E402,F401
     WarrantyProvisionLedger,
     ProjectPostAcceptanceExpense,
     ProjectPeriodExpenseAllocation,
+    AllocationSchemeSetting,
+    AllocationSchemeAuditLog,
+    CommonPeriodExpensePool,
     ProjectProfitSnapshot,
 )
 
@@ -717,6 +720,9 @@ __all__.extend(
         "WarrantyProvisionLedger",
         "ProjectPostAcceptanceExpense",
         "ProjectPeriodExpenseAllocation",
+        "AllocationSchemeSetting",
+        "AllocationSchemeAuditLog",
+        "CommonPeriodExpensePool",
         "ProjectProfitSnapshot",
     ]
 )

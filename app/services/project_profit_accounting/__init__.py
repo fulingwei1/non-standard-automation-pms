@@ -15,6 +15,12 @@ from app.services.project_profit_accounting.cutoff import (
     is_post_acceptance,
     resolve_final_acceptance_cutoff,
 )
+from app.services.project_profit_accounting.dual_allocation import (
+    allocate_common_pools,
+    compare_allocation_schemes,
+    export_comparison_csv,
+    upsert_common_pool,
+)
 from app.services.project_profit_accounting.profit import (
     batch_project_profits,
     calculate_gross_margin,
@@ -24,6 +30,12 @@ from app.services.project_profit_accounting.profit import (
     save_snapshot,
 )
 from app.services.project_profit_accounting.revenue import resolve_revenue_ex_tax
+from app.services.project_profit_accounting.scheme_config import (
+    get_default_scheme,
+    get_scheme_setting,
+    list_scheme_audits,
+    set_default_scheme,
+)
 from app.services.project_profit_accounting.warranty import (
     accrue_on_final_acceptance,
     current_balance,
@@ -37,16 +49,22 @@ from app.services.project_profit_accounting.warranty import (
 __all__ = [
     "add_allocation",
     "accrue_on_final_acceptance",
+    "allocate_common_pools",
     "batch_project_profits",
     "calculate_gross_margin",
     "calculate_net_margin",
     "calculate_project_profit",
     "company_financial_metrics",
+    "compare_allocation_schemes",
     "current_balance",
+    "export_comparison_csv",
+    "get_default_scheme",
     "get_provision_rate",
+    "get_scheme_setting",
     "is_post_acceptance",
     "list_allocations",
     "list_ledger",
+    "list_scheme_audits",
     "offset_with_expense",
     "record_post_acceptance_expense",
     "redirect_or_keep_project_cost",
@@ -54,7 +72,9 @@ __all__ = [
     "resolve_revenue_ex_tax",
     "reverse_remaining",
     "save_snapshot",
+    "set_default_scheme",
     "should_route_to_period_expense",
     "summarize_allocations",
+    "upsert_common_pool",
     "upsert_provision_rate",
 ]
