@@ -45,6 +45,11 @@ def main() -> int:
     parser.add_argument("--tenant-code", default="DEFAULT", help="默认租户编码")
     parser.add_argument("--admin-username", default=None, help="管理员用户名")
     parser.add_argument("--admin-password", default=None, help="新管理员密码（仅新建时）")
+    parser.add_argument(
+        "--force-password-change",
+        action="store_true",
+        help="标记管理员 must_change_password（首次登录强制改密）",
+    )
     parser.add_argument("--json", action="store_true", help="以 JSON 输出报告")
     args = parser.parse_args()
 
@@ -73,6 +78,7 @@ def main() -> int:
             tenant_code=args.tenant_code,
             admin_username=args.admin_username,
             admin_password=args.admin_password,
+            force_password_change=args.force_password_change,
         )
 
     payload = report.to_dict()
