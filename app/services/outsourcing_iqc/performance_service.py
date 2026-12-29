@@ -82,6 +82,19 @@ def resolve_period(
     return start, end
 
 
+def _receipt_actual_date(track: OutsourcingMachiningTrack) -> Optional[date]:
+    """优先取入库节点 completed_at，避免补录日期被当成实际交期。"""
+    received = track.current_stage == C.STAGE_RECEIVED or track.status == C.TRACK_CLOSED
+    if not received:
+        return None
+    for log in track.stage_logs or []:
+        if log.stage_code == C.STAGE_RECEIVED and log.completed_at:
+            return log.completed_at.date()
+    if track.updated_at:
+        return track.updated_at.date()
+    return date.today()
+
+
 def compute_overall(
     *,
     otd_rate: Decimal,
@@ -145,13 +158,11 @@ class PerformanceService:
             )
         on_time = 0
         late = 0
+        tracked_order_ids = set()
         for track in tracks.all():
-            # 已入库：用关闭时 updated_at 日期近似实际交付；否则用今天
-            if track.status == C.TRACK_CLOSED and track.updated_at:
-                actual = track.updated_at.date()
-            elif track.current_stage == C.STAGE_RECEIVED:
-                actual = (track.updated_at or _utcnow()).date()
-            else:
+            tracked_order_ids.add(track.order_id)
+            actual = _receipt_actual_date(track)
+            if actual is None:
                 # 未完成：若已过承诺日计延误
                 if date.today() > track.promised_date:
                     late += 1
@@ -161,39 +172,40 @@ class PerformanceService:
             else:
                 late += 1
 
-        # 无追踪时回落到外协订单
-        if on_time + late == 0:
-            orders = (
-                self.db.query(OutsourcingOrder)
-                .filter(
-                    OutsourcingOrder.vendor_id == vendor_id,
-                    OutsourcingOrder.required_date >= start,
-                    OutsourcingOrder.required_date <= end,
-                    OutsourcingOrder.status.in_(
-                        ["APPROVED", "IN_PROGRESS", "COMPLETED", "RECEIVED"]
-                    ),
+        # 未建追踪的外协单与追踪批次一并计入，避免漏计
+        orders = (
+            self.db.query(OutsourcingOrder)
+            .filter(
+                OutsourcingOrder.vendor_id == vendor_id,
+                OutsourcingOrder.required_date >= start,
+                OutsourcingOrder.required_date <= end,
+                OutsourcingOrder.status.in_(
+                    ["APPROVED", "IN_PROGRESS", "COMPLETED", "RECEIVED"]
+                ),
+            )
+        )
+        if tenant_id is not None:
+            orders = orders.filter(
+                or_(
+                    OutsourcingOrder.tenant_id == tenant_id,
+                    OutsourcingOrder.tenant_id.is_(None),
                 )
             )
-            if tenant_id is not None:
-                orders = orders.filter(
-                    or_(
-                        OutsourcingOrder.tenant_id == tenant_id,
-                        OutsourcingOrder.tenant_id.is_(None),
-                    )
-                )
-            for order in orders.all():
-                due = order.required_date or order.estimated_date
-                if not due:
-                    continue
-                actual = order.actual_date
-                if actual is None:
-                    if date.today() > due:
-                        late += 1
-                    continue
-                if actual <= due:
-                    on_time += 1
-                else:
+        if tracked_order_ids:
+            orders = orders.filter(OutsourcingOrder.id.notin_(tracked_order_ids))
+        for order in orders.all():
+            due = order.required_date or order.estimated_date
+            if not due:
+                continue
+            actual = order.actual_date
+            if actual is None:
+                if date.today() > due:
                     late += 1
+                continue
+            if actual <= due:
+                on_time += 1
+            else:
+                late += 1
 
         total = on_time + late
         return {
@@ -388,7 +400,8 @@ class PerformanceService:
         if tid is not None:
             query = query.filter(OutsourcingVendorPerfScore.tenant_id == tid)
         rows = query.order_by(
-            OutsourcingVendorPerfScore.rank_no.asc().nullslast(),
+            OutsourcingVendorPerfScore.rank_no.is_(None).asc(),
+            OutsourcingVendorPerfScore.rank_no.asc(),
             OutsourcingVendorPerfScore.overall_score.desc(),
         ).all()
         vendor_ids = [r.vendor_id for r in rows]

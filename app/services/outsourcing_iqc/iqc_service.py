@@ -35,6 +35,19 @@ def _money(value) -> Decimal:
     return Decimal(str(value)).quantize(Decimal("0.01"))
 
 
+def _derive_inspect_result(
+    inspect_qty: Decimal, qualified: Decimal, rejected: Decimal
+) -> str:
+    """由已校验数量推导检验结论，避免显式 PASS 掩盖不合格。"""
+    if rejected <= 0 and qualified >= inspect_qty:
+        return C.RESULT_PASS
+    if rejected >= inspect_qty:
+        return C.RESULT_FAIL
+    if rejected > 0:
+        return C.RESULT_PARTIAL
+    return C.RESULT_PENDING
+
+
 class IqcService:
     """IQC 检验与处置服务。"""
 
@@ -56,18 +69,13 @@ class IqcService:
         if qualified + rejected > inspect_qty:
             raise HTTPException(422, "合格数+不合格数不能超过检验数量")
 
-        result = (getattr(data, "inspect_result", None) or "").upper()
-        if not result or result == C.RESULT_PENDING:
-            if rejected <= 0 and qualified >= inspect_qty:
-                result = C.RESULT_PASS
-            elif rejected >= inspect_qty:
-                result = C.RESULT_FAIL
-            elif rejected > 0:
-                result = C.RESULT_PARTIAL
-            else:
-                result = C.RESULT_PENDING
-        if result not in C.IQC_RESULTS:
-            raise HTTPException(422, f"无效检验结论: {result}")
+        derived = _derive_inspect_result(inspect_qty, qualified, rejected)
+        explicit = (getattr(data, "inspect_result", None) or "").upper()
+        if explicit and explicit not in C.IQC_RESULTS:
+            raise HTTPException(422, f"无效检验结论: {explicit}")
+        if explicit and explicit != C.RESULT_PENDING and explicit != derived:
+            raise HTTPException(422, "检验结论与合格/不合格数量不一致")
+        result = derived
 
         defect = getattr(data, "defect_category", None)
         if rejected > 0 and defect and defect not in C.DEFECT_CATEGORIES:

@@ -392,3 +392,127 @@ def test_list_tracks_pagination(db_session):
     data = svc.list_tracks(user, pagination, keyword="板金")
     assert data["total"] >= 1
     assert len(data["items"]) >= 1
+
+
+def test_explicit_pass_rejected_when_quantities_fail(db_session):
+    user = _user()
+    vendor, project, order = _seed(db_session)
+    iqc = IqcService(db_session)
+    with pytest.raises(HTTPException) as exc:
+        iqc.create_inspection(
+            IqcInspectionCreate(
+                order_id=order.id,
+                project_id=project.id,
+                vendor_id=vendor.id,
+                inspect_qty=Decimal("10"),
+                qualified_qty=Decimal("0"),
+                rejected_qty=Decimal("10"),
+                defect_category=C.DEFECT_DIMENSION,
+                inspect_result=C.RESULT_PASS,
+            ),
+            user,
+        )
+    assert exc.value.status_code == 422
+
+
+def test_otd_uses_received_completed_at(db_session):
+    user = _user()
+    promised = date.today()
+    vendor, project, order = _seed(db_session)
+    order.required_date = promised
+    db_session.commit()
+    stage = StageService(db_session)
+    track = stage.create_track(
+        MachiningTrackCreate(
+            order_id=order.id,
+            project_id=project.id,
+            vendor_id=vendor.id,
+            promised_date=promised,
+        ),
+        user,
+    )
+    from datetime import datetime as dt
+
+    for stage_code in C.MACHINING_STAGES[1:-1]:
+        stage.advance_stage(track.id, user, target_stage=stage_code)
+    # 实际在承诺日入库，两天后才补录
+    received_at = dt.combine(promised, dt.min.time())
+    stage.advance_stage(
+        track.id,
+        user,
+        target_stage=C.STAGE_RECEIVED,
+        completed_at=received_at,
+    )
+    # 模拟补录把 track.updated_at 推到承诺日之后
+    refreshed = stage.get_track(track.id, user)
+    refreshed.updated_at = dt.combine(promised + timedelta(days=2), dt.min.time())
+    db_session.commit()
+
+    period_key = date.today().strftime("%Y-%m")
+    rows = PerformanceService(db_session).evaluate_all(
+        user, period_type="MONTH", period_key=period_key
+    )
+    mine = next(r for r in rows if r["vendor_id"] == vendor.id)
+    assert mine["otd_rate"] == 100.0
+
+
+def test_otd_includes_untracked_overdue_order(db_session):
+    user = _user()
+    vendor, project, order = _seed(db_session)
+    promised = date.today()
+    order.required_date = promised
+    db_session.commit()
+    stage = StageService(db_session)
+    track = stage.create_track(
+        MachiningTrackCreate(
+            order_id=order.id,
+            project_id=project.id,
+            vendor_id=vendor.id,
+            promised_date=promised,
+        ),
+        user,
+    )
+    for stage_code in C.MACHINING_STAGES[1:]:
+        stage.advance_stage(track.id, user, target_stage=stage_code)
+
+    overdue = OutsourcingOrder(
+        tenant_id=user.tenant_id,
+        order_no=_uid("OS"),
+        vendor_id=vendor.id,
+        project_id=project.id,
+        order_type="MACHINING",
+        order_title="未追踪逾期单",
+        order_date=date.today(),
+        required_date=promised - timedelta(days=2)
+        if promised.day > 2
+        else date.today().replace(day=1),
+        total_amount=Decimal("100"),
+        status="APPROVED",
+    )
+    # 保证 required_date 落在当月且已逾期
+    overdue.required_date = date.today() - timedelta(days=1)
+    if overdue.required_date.month != date.today().month:
+        pytest.skip("月初跨月，跳过未追踪逾期单窗口")
+    db_session.add(overdue)
+    db_session.commit()
+
+    period_key = date.today().strftime("%Y-%m")
+    rows = PerformanceService(db_session).evaluate_all(
+        user, period_type="MONTH", period_key=period_key
+    )
+    mine = next(r for r in rows if r["vendor_id"] == vendor.id)
+    assert mine["total_batches"] == 2
+    assert mine["otd_rate"] == 50.0
+
+
+def test_leaderboard_order_without_nulls_last(db_session):
+    user = _user()
+    vendor, _project, _order = _seed(db_session)
+    period_key = date.today().strftime("%Y-%m")
+    PerformanceService(db_session).evaluate_all(
+        user, period_type="MONTH", period_key=period_key
+    )
+    board = PerformanceService(db_session).leaderboard(
+        user, period_type="MONTH", period_key=period_key
+    )
+    assert any(row["vendor_id"] == vendor.id for row in board)
