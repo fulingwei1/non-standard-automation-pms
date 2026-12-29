@@ -190,10 +190,18 @@ def restore_baseline_snapshot(engine: Engine, snapshot_path: Optional[str] = Non
 
 
 def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = None) -> None:
-    """删除共享测试库中的全部行，并重置自增序列（用于需要空库的 unit 用例）。"""
+    """删除共享测试库中的全部行，并重置自增序列（用于需要空库的 unit 用例）。
+
+    只清理引擎中真实存在的表：Base.metadata 可能含未落库的遗留/别名表
+    （例如 suppliers），对其 DELETE 会在 setup 阶段炸出大量 ERROR。
+    """
+    from sqlalchemy import inspect as sa_inspect
+
     from app.models.base import Base
 
+    existing = set(sa_inspect(engine).get_table_names())
     names = list(table_names) if table_names is not None else list(Base.metadata.tables.keys())
+    names = [n for n in names if n in existing]
     if not names:
         return
 
@@ -201,10 +209,11 @@ def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = N
         conn.execute(text("PRAGMA foreign_keys=OFF"))
         for name in reversed(names):
             conn.execute(text(f'DELETE FROM "{name}"'))
-        try:
-            conn.execute(text("DELETE FROM sqlite_sequence"))
-        except Exception:
-            pass
+        if "sqlite_sequence" in existing:
+            try:
+                conn.execute(text("DELETE FROM sqlite_sequence"))
+            except Exception:
+                pass
         conn.execute(text("PRAGMA foreign_keys=ON"))
 
 
