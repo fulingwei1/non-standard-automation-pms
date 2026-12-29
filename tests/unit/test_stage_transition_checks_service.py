@@ -156,13 +156,20 @@ class TestCheckS8ToS9Transition:
         from app.models.acceptance import AcceptanceOrder
         from app.services.stage_transition_checks import check_s8_to_s9_transition
 
-        # 创建终验收
+        # 创建终验收，并先满足签署证据前置，再断言收款计划缺失
+        from datetime import datetime
+
         order = AcceptanceOrder(
             order_no="AO-002",  # Required field
             project_id=1,
             acceptance_type="FINAL",
             status="COMPLETED",
             overall_result="PASSED",
+            customer_signed_file_path="/tmp/signed-final.pdf",
+            evidence_type="FINAL_REPORT",
+            seal_type="CUSTOMER_OFFICIAL",
+            customer_signed_at=datetime(2026, 6, 1, 10, 0, 0),
+            is_officially_completed=True,
         )
         db_session.add(order)
         db_session.flush()

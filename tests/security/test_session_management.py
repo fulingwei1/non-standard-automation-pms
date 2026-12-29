@@ -80,10 +80,11 @@ class TestSessionManagement:
     def test_logout_invalidation(self, client, auth_headers):
         """测试登出后token失效"""
         # 登出
-        response = client.post("/api/auth/logout", headers=auth_headers)
+        response = client.post("/api/v1/auth/logout", headers=auth_headers)
+        assert response.status_code == 200
 
         # 使用旧token访问
-        response = client.get("/api/projects", headers=auth_headers)
+        response = client.get("/api/v1/auth/me", headers=auth_headers)
 
         # 应该无法访问
         assert response.status_code == 401

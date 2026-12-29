@@ -206,13 +206,20 @@ class TestWriteSummarySheet:
         ws = MagicMock()
         ws.max_row = 4
         # columns iteration
-        col1 = MagicMock()
         cell1 = MagicMock()
+        cell1.column = 1
         cell1.column_letter = "A"
         cell1.value = "Test"
-        col1.__iter__ = MagicMock(return_value=iter([cell1]))
-        ws.columns = [col1]
-        ws.__getitem__ = MagicMock(return_value=[MagicMock()])
+        ws.columns = [(cell1,)]
+        title_cell = MagicMock()
+        header_cell = MagicMock()
+
+        def _getitem(key):
+            if key in ("A1", "A2"):
+                return title_cell
+            return [header_cell]
+
+        ws.__getitem__.side_effect = _getitem
 
         data = {
             "period": "2025-06",
@@ -247,13 +254,20 @@ class TestWriteDetailSheet:
 
         ws = MagicMock()
         ws.max_row = 3
-        col1 = MagicMock()
         c = MagicMock()
+        c.column = 1
         c.column_letter = "A"
         c.value = "data"
-        col1.__iter__ = MagicMock(return_value=iter([c]))
-        ws.columns = [col1]
-        ws.__getitem__ = MagicMock(return_value=[MagicMock()])
+        ws.columns = [(c,)]
+        title_cell = MagicMock()
+        header_cell = MagicMock()
+
+        def _getitem(key):
+            if key in ("A1", "A2"):
+                return title_cell
+            return [header_cell]
+
+        ws.__getitem__.side_effect = _getitem
 
         data = {"period": "2025-06", "detail": [{"user_name": "张三", "hours": 8}]}
         ReportExcelService._write_detail_sheet(ws, data)

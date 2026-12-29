@@ -191,7 +191,10 @@ class TestCapacityForecasting:
 
         y_mean = sum(values) / len(values)
         ss_tot = sum((y - y_mean) ** 2 for y in values)
-        ss_res = sum((values[i] - (slope * i + intercept)) ** 2 for i in range(len(values)))
+        # 线性模型按 1-based 序号拟合：y = 10 * x
+        ss_res = sum(
+            (values[i] - (slope * (i + 1) + intercept)) ** 2 for i in range(len(values))
+        )
 
         r_squared = 1 - (ss_res / ss_tot) if ss_tot > 0 else 0
         assert r_squared > 0.99, "R² should be close to 1 for perfect fit"

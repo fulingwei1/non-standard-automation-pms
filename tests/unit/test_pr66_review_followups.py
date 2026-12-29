@@ -220,7 +220,21 @@ class TestCommerceQuoteVersionNull:
             patch.object(commerce, "opportunity_for"),
             patch.object(commerce, "solution_for", return_value=SimpleNamespace(id=2, solution_no="S1", version="1")),
             patch.object(commerce, "recheck_price", return_value=MagicMock(model_dump=lambda: {})),
-            patch.object(commerce, "margin_policy", return_value={"level": "ok"}),
+            patch.object(
+                commerce,
+                "_require_or_request_margin_gate",
+                return_value=(
+                    {
+                        "level": "normal",
+                        "gross_margin": "50.00",
+                        "alert_level": "INFO",
+                        "minimum": "10",
+                        "warning": "20",
+                    },
+                    None,
+                    False,
+                ),
+            ),
             patch.object(commerce.costed_quote, "SaveRequest", return_value=MagicMock()),
             patch.object(commerce.costed_quote, "save_draft", return_value={"id": 9, "number": "Q1"}),
             patch.object(

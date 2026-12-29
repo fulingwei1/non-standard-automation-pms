@@ -55,10 +55,23 @@ class TestBOMAttributesServiceBusinessLogic:
             from app.services.bom_attributes.bom_attributes_service import BomAttributesService
 
             mock_db = MagicMock()
+            bom = MagicMock()
+            mock_db.query.return_value.filter.return_value.first.side_effect = [bom, None]
             service = BomAttributesService(mock_db)
 
-            result = service.batch_set_assembly_attrs([1, 2, 3], {"attr": "value"})
+            item = MagicMock()
+            item.bom_id = 1
+            item.bom_item_id = 10
+            item.model_dump.return_value = {
+                "bom_id": 1,
+                "bom_item_id": 10,
+                "assembly_stage": "ASM",
+            }
 
-            assert result is not None
+            result = service.batch_set_assembly_attrs(1, [item])
+
+            assert result == {"created": 1, "updated": 0}
+            mock_db.add.assert_called()
+            mock_db.commit.assert_called()
         except ImportError:
             pytest.skip("Module not found")

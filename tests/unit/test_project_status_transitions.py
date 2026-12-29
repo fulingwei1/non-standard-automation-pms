@@ -237,20 +237,20 @@ class TestProjectStatusHistory:
             db_session.commit()
             time.sleep(0.01)  # 确保时间戳不同
 
-            # 验证排序
-            histories = (
-                db_session.query(ProjectStatusLog)
-                .filter(ProjectStatusLog.project_id == project.id)
-                .order_by(ProjectStatusLog.changed_at)
-                .all()
-            )
+        # 验证排序
+        histories = (
+            db_session.query(ProjectStatusLog)
+            .filter(ProjectStatusLog.project_id == project.id)
+            .order_by(ProjectStatusLog.changed_at)
+            .all()
+        )
 
-            assert len(histories) == 4
-            for i in range(len(histories) - 1):
-                assert histories[i].changed_at <= histories[i + 1].changed_at
+        assert len(histories) == 4
+        for i in range(len(histories) - 1):
+            assert histories[i].changed_at <= histories[i + 1].changed_at
 
-                # 清理
-                for h in histories:
-                    db_session.delete(h)
-                    db_session.delete(project)
-                    db_session.commit()
+        # 清理
+        for h in histories:
+            db_session.delete(h)
+        db_session.delete(project)
+        db_session.commit()

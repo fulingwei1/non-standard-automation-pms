@@ -76,7 +76,6 @@ class TestCustomerCRUD:
 
         assert response.status_code in [200, 201], response.text
 
-    @pytest.mark.skip(reason="GET /customers/{id} 单个查询接口未实现")
     def test_get_customer_by_id(self, client: TestClient, admin_token: str):
         """测试根据 ID 获取客户"""
         if not admin_token:
@@ -100,8 +99,9 @@ class TestCustomerCRUD:
         response = client.get(f"{settings.API_V1_PREFIX}/customers/{customer_id}", headers=headers)
 
         assert response.status_code == 200
-        data = response.json()
-        assert data["id"] == customer_id
+        payload = response.json()
+        customer = payload.get("data", payload)
+        assert customer["id"] == customer_id
 
     def test_get_customer_not_found(self, client: TestClient, admin_token: str):
         """测试获取不存在的客户"""
@@ -175,7 +175,13 @@ class TestCustomerProjects:
             f"{settings.API_V1_PREFIX}/customers/{customer_id}/projects", headers=headers
         )
 
-        assert response.status_code == 200
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert "items" in payload
+        for item in payload["items"]:
+            assert "id" in item
+            assert "project_code" in item
+            assert "project_name" in item
 
 
 class TestCustomer360:
