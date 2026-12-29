@@ -846,7 +846,6 @@ from app.models.contract_seal_guard import (  # noqa: E402,F401
     CsgSealUsageLog,
     CsgEvidenceFile,
     CsgAuditEvent,
-)
 
 # 采购三方比价门禁与历史价格公允性（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.procurement_price_fairness import (  # noqa: E402,F401
@@ -856,7 +855,7 @@ from app.models.procurement_price_fairness import (  # noqa: E402,F401
     PpfHistoryPrice,
     PpfApproval,
     PpfAuditLog,
-)
+from app.models.period_closing import AccountingPeriod, PeriodClosingChecklistItem, PeriodClosingAuditLog, GlVoucher, GlVoucherLine, PeriodAdjustmentEntry  # noqa: E402,F401
 
 __all__.extend(
     [

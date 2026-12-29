@@ -27,6 +27,7 @@ const MarginCostRedlineDashboard = lazyLoad(
 const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEvidenceCenter"));
 const InventoryAgingImpairment = lazyLoad(
   () => import("../../pages/InventoryAgingImpairment")
+const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -53,6 +54,10 @@ export function FinanceRoutes() {
       <Route
         path="/finance/cost-center"
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
+      />
+      <Route
+        path="/period-closing"
+        element={protect(<PeriodClosing />, "period_closing:read", "月度财务关账")}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
       <Route
