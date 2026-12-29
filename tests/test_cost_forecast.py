@@ -86,11 +86,20 @@ def test_project(db: Session, test_user: User) -> Project:
 @pytest.fixture
 def test_project_with_costs(db: Session, test_project: Project, test_user: User) -> Project:
     """创建带有成本数据的测试项目"""
-    # 创建6个月的成本数据
-    base_date = date.today() - timedelta(days=180)
+    # 创建连续 6 个自然月的成本数据，避免 30 天步进落到同一个月
+    today = date.today()
+    months = []
+    year, month = today.year, today.month
+    for _ in range(6):
+        months.append((year, month))
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    months.reverse()
 
-    for i in range(6):
-        month_date = base_date + timedelta(days=30 * i)
+    for i, (year, month) in enumerate(months):
+        month_date = date(year, month, 15)
         cost_month = month_date.strftime("%Y-%m")
 
         # 项目成本（逐月递增）
