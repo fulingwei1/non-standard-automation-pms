@@ -5,6 +5,7 @@ Team 2: 物料全流程跟踪系统
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
@@ -26,7 +27,8 @@ class TestStockCountService:
     def setup_test_data(self, db: Session, test_tenant):
         """准备测试数据"""
         # 创建物料分类
-        category = MaterialCategory(category_code="TEST-CAT", category_name="测试分类", level=1)
+        suffix = uuid4().hex[:8]
+        category = MaterialCategory(category_code=f"CAT-{suffix}", category_name="测试分类", level=1)
         db.add(category)
         db.flush()
 
@@ -34,7 +36,7 @@ class TestStockCountService:
         materials = []
         for i in range(5):
             material = Material(
-                material_code=f"TEST-MAT-{i+1:03d}",
+                material_code=f"MAT-{suffix}-{i+1:03d}",
                 material_name=f"测试物料{chr(65+i)}",
                 category_id=category.id,
                 unit="件",
