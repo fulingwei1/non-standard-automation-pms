@@ -3,6 +3,7 @@ import { Card, Table, Select, Input, Tag, Space, Button, Tabs } from 'antd';
 import { SearchOutlined, FilterOutlined, TrophyOutlined } from '@ant-design/icons';
 import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
+import { asArray } from '../utils/safeArray';
 
 const { Option } = Select;
 const EngineerPerformanceRanking = () => {
@@ -32,8 +33,8 @@ const EngineerPerformanceRanking = () => {
 
       const response = await api.get('/api/v1/engineer-performance/ranking', { params });
       if (response.data.code === 200) {
-        setRankings(response.data.data.items);
-        setTotal(response.data.data.total);
+        setRankings(asArray(response.data.data?.items));
+        setTotal(response.data.data?.total || 0);
       }
     } catch (error) {
       console.error('获取排名失败:', error);
@@ -207,8 +208,8 @@ const EngineerPerformanceRanking = () => {
 
   // 过滤后的数据（用于搜索）
   const filteredRankings = searchText
-    ? (rankings || []).filter(r => r.user_name?.includes(searchText) || r.department_name?.includes(searchText))
-    : rankings;
+    ? asArray(rankings).filter(r => r.user_name?.includes(searchText) || r.department_name?.includes(searchText))
+    : asArray(rankings);
 
   return (
     <div className="p-6">

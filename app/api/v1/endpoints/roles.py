@@ -428,11 +428,25 @@ def create_role(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("role:create")),
 ) -> Any:
+    from app.services.role_management.service import RESERVED_ROLE_CODES
+    from app.services.sod_access_review.guard import SodGuardService
+
+    role_code = (role_in.role_code or "").strip()
+    if role_code in RESERVED_ROLE_CODES or role_code.upper() in RESERVED_ROLE_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"角色编码 '{role_code}' 为系统保留，禁止创建",
+        )
     exists = db.query(Role).filter(Role.role_code == role_in.role_code).first()
     if exists:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="角色编码已存在")
     if role_in.permission_ids:
         _require_role_assign_permission(current_user, db)
+        SodGuardService(db).assert_no_conflict_for_permissions(
+            permission_ids=role_in.permission_ids,
+            tenant_id=current_user.tenant_id,
+            actor=current_user,
+        )
 
     payload = role_in.model_dump(exclude={"permission_ids"}, exclude_unset=True)
     if not _can_access_all_roles(current_user):
@@ -492,13 +506,29 @@ def update_role(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("role:update")),
 ) -> Any:
+    from app.services.role_management.service import RESERVED_ROLE_CODES
+    from app.services.sod_access_review.guard import SodGuardService
+
     role = _ensure_role_writable(db, role_id, current_user)
     payload = role_in.model_dump(exclude={"permission_ids"}, exclude_unset=True)
     permissions_changed = role_in.permission_ids is not None
     if permissions_changed:
         _require_role_assign_permission(current_user, db)
+        SodGuardService(db).assert_no_conflict_for_permissions(
+            permission_ids=role_in.permission_ids or [],
+            tenant_id=role.tenant_id or current_user.tenant_id,
+            actor=current_user,
+            role_id=role.id,
+        )
     affected_user_ids = _role_user_ids(db, role_id) if permissions_changed else []
     if "role_code" in payload:
+        new_code = (payload["role_code"] or "").strip()
+        if new_code in RESERVED_ROLE_CODES or new_code.upper() in RESERVED_ROLE_CODES:
+            if not getattr(role, "is_system", False):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"角色编码 '{new_code}' 为系统保留，禁止使用",
+                )
         exists = (
             db.query(Role)
             .filter(Role.role_code == payload["role_code"], Role.id != role_id)
@@ -575,7 +605,17 @@ def update_role_permissions(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("role:assign")),
 ) -> Any:
+    from app.services.sod_access_review.guard import SodGuardService
+
     role = _ensure_role_writable(db, role_id, current_user)
+    permission_ids = payload.get("permission_ids") or []
+    SodGuardService(db).assert_no_conflict_for_permissions(
+        permission_ids=permission_ids,
+        tenant_id=role.tenant_id or current_user.tenant_id,
+        actor=current_user,
+        role_id=role.id,
+        exemption_reason=(payload.get("sod_exemption_reason") if isinstance(payload, dict) else None),
+    )
     affected_user_ids = _role_user_ids(db, role_id)
     permission_ids = payload.get("permission_ids") or []
     _replace_role_permissions(db, role_id, permission_ids, current_user)

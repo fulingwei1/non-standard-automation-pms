@@ -19,6 +19,11 @@ import {
   BarChart3,
 } from "lucide-react";
 
+function toFixedSafe(value, digits = 1) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(digits) : (0).toFixed(digits);
+}
+
 const HEALTH_CONFIG = {
   healthy: { label: "健康", color: "bg-green-500", textColor: "text-green-700", bgLight: "bg-green-50" },
   warning: { label: "预警", color: "bg-yellow-500", textColor: "text-yellow-700", bgLight: "bg-yellow-50" },
@@ -79,8 +84,11 @@ export default function ProfitAnalysisCard({ projectId }) {
   }
 
   const healthCfg = HEALTH_CONFIG[data.health] || HEALTH_CONFIG.warning;
-  const marginPositive = data.current_margin_rate >= 0;
-  const forecastPositive = data.forecast_margin_rate >= 0;
+  const currentMarginRate = Number(data.current_margin_rate);
+  const forecastMarginRate = Number(data.forecast_margin_rate);
+  const marginGap = Number(data.margin_gap);
+  const marginPositive = Number.isFinite(currentMarginRate) && currentMarginRate >= 0;
+  const forecastPositive = Number.isFinite(forecastMarginRate) && forecastMarginRate >= 0;
 
   return (
     <Card className="overflow-hidden">
@@ -111,7 +119,7 @@ export default function ProfitAnalysisCard({ projectId }) {
                 <TrendingDown className="h-4 w-4 text-red-600" />
               )}
               <span className={`text-xl font-bold ${marginPositive ? "text-green-700" : "text-red-700"}`}>
-                {data.current_margin_rate.toFixed(1)}%
+                {toFixedSafe(data.current_margin_rate)}%
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -129,7 +137,7 @@ export default function ProfitAnalysisCard({ projectId }) {
                 <TrendingDown className="h-4 w-4 text-red-600" />
               )}
               <span className={`text-xl font-bold ${forecastPositive ? "text-blue-700" : "text-red-700"}`}>
-                {data.forecast_margin_rate.toFixed(1)}%
+                {toFixedSafe(data.forecast_margin_rate)}%
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -142,13 +150,13 @@ export default function ProfitAnalysisCard({ projectId }) {
         <div>
           <div className="flex justify-between text-xs text-gray-500 mb-1">
             <span>当前 vs 目标毛利率 ({data.target_margin_rate}%)</span>
-            <span className={data.margin_gap >= 0 ? "text-green-600" : "text-red-600"}>
-              {data.margin_gap >= 0 ? "+" : ""}{data.margin_gap.toFixed(1)}pp
+            <span className={Number.isFinite(marginGap) && marginGap >= 0 ? "text-green-600" : "text-red-600"}>
+              {Number.isFinite(marginGap) && marginGap >= 0 ? "+" : ""}{toFixedSafe(data.margin_gap)}pp
             </span>
           </div>
           <div className="relative">
             <Progress
-              value={Math.min(Math.max(data.current_margin_rate / data.target_margin_rate * 100, 0), 150)}
+              value={Math.min(Math.max((Number(data.current_margin_rate) || 0) / (Number(data.target_margin_rate) || 1) * 100, 0), 150)}
               className="h-2"
             />
             {/* 目标线标记 */}
@@ -247,7 +255,7 @@ export default function ProfitAnalysisCard({ projectId }) {
                   >
                     {data.quote_variance.overall_variance > 0 ? "+" : ""}
                     {formatCurrency(data.quote_variance.overall_variance)}
-                    ({data.quote_variance.overall_variance_pct.toFixed(1)}%)
+                    ({toFixedSafe(data.quote_variance.overall_variance_pct)}%)
                   </span>
                 </div>
                 {data.quote_variance.top_variances?.length > 0 && (

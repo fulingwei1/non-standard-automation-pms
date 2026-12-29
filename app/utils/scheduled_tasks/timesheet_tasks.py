@@ -11,40 +11,18 @@ from app.dependencies import get_db_session
 logger = logging.getLogger(__name__)
 
 
-def _active_tenant_ids(db):
-    """启用中的租户 ID 列表，供后台汇总按公司隔离处理。"""
-    from app.models.tenant import Tenant, TenantStatus
-
-    active = TenantStatus.ACTIVE.value
-    return [
-        row[0]
-        for row in db.query(Tenant.id)
-        .filter(Tenant.status.in_((active, active.lower())))
-        .order_by(Tenant.id)
-    ]
-
-
 def _aggregate_for_tenants(db, year, month):
     """按租户循环执行月度工时汇总，显式设置租户上下文。"""
-    from app.core.middleware.tenant_middleware import (
-        set_current_tenant_id,
-        set_current_user_is_superuser,
-    )
     from app.services.timesheet.timesheet_aggregation_service import (
         TimesheetAggregationService,
     )
+    from app.utils.scheduled_tasks.base import iter_active_tenants
 
     results = []
-    for tenant_id in _active_tenant_ids(db):
-        set_current_tenant_id(tenant_id)
-        set_current_user_is_superuser(False)
-        try:
-            service = TimesheetAggregationService(db)
-            result = service.aggregate_monthly_timesheet(year, month)
-            results.append({"tenant_id": tenant_id, **(result or {})})
-        finally:
-            set_current_tenant_id(None)
-            set_current_user_is_superuser(None)
+    for tenant_id in iter_active_tenants(db):
+        service = TimesheetAggregationService(db)
+        result = service.aggregate_monthly_timesheet(year, month)
+        results.append({"tenant_id": tenant_id, **(result or {})})
     return {
         "message": f"已按 {len(results)} 个租户完成汇总",
         "tenant_count": len(results),

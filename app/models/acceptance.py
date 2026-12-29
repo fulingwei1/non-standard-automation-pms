@@ -150,6 +150,21 @@ class AcceptanceOrder(Base, TimestampMixin):
     report_file_path = Column(String(500), comment="验收报告文件路径")
     customer_signed_file_path = Column(String(500), comment="客户签署的验收单文件路径")
 
+    # 客户签署证据结构化字段（收入确认防跨期 / 审计证据链）
+    evidence_type = Column(
+        String(50),
+        comment="证据类型：FINAL_REPORT/RECEIPT/EMAIL_CONFIRMATION/SYSTEM_SCREENSHOT等",
+    )
+    seal_type = Column(
+        String(50),
+        comment="盖章类型：CUSTOMER_OFFICIAL/ACCEPTANCE_SPECIAL/AUTHORIZED_SIGNATURE等",
+    )
+    pending_signed_document = Column(
+        Boolean,
+        default=False,
+        comment="是否待补客户签署件（终验审批通过但证据未齐备）",
+    )
+
     # 正式完成标记
     is_officially_completed = Column(
         Boolean, default=False, comment="是否正式完成（已上传客户签署文件）"
@@ -166,6 +181,9 @@ class AcceptanceOrder(Base, TimestampMixin):
     issues = relationship("AcceptanceIssue", back_populates="order", lazy="dynamic")
     signatures = relationship("AcceptanceSignature", back_populates="order", lazy="dynamic")
     reports = relationship("AcceptanceReport", back_populates="order", lazy="dynamic")
+    evidence_audit_logs = relationship(
+        "AcceptanceEvidenceAuditLog", back_populates="order", lazy="dynamic"
+    )
 
     __table_args__ = (
         Index("idx_order_project", "project_id"),
@@ -367,3 +385,30 @@ class AcceptanceReport(Base, TimestampMixin):
 
     def __repr__(self):
         return f"<AcceptanceReport {self.report_no}>"
+
+
+class AcceptanceEvidenceAuditLog(Base, TimestampMixin):
+    """验收签署证据变更审计日志"""
+
+    __tablename__ = "acceptance_evidence_audit_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
+    order_id = Column(
+        Integer, ForeignKey("acceptance_orders.id"), nullable=False, comment="验收单ID"
+    )
+    operator_id = Column(Integer, ForeignKey("users.id"), nullable=True, comment="操作人")
+    action = Column(String(50), nullable=False, comment="操作类型")
+    evidence_type = Column(String(50), comment="证据类型")
+    seal_type = Column(String(50), comment="盖章类型")
+    customer_signed_at = Column(DateTime, comment="客户签署日期")
+    file_path = Column(String(500), comment="附件路径")
+    detail = Column(Text, comment="变更说明")
+
+    order = relationship("AcceptanceOrder", back_populates="evidence_audit_logs")
+
+    __table_args__ = (
+        Index("idx_evidence_audit_order", "order_id"),
+        Index("idx_evidence_audit_operator", "operator_id"),
+        {"comment": "验收签署证据审计日志"},
+    )

@@ -29,6 +29,10 @@ vi.mock("../../../pages/quality/AcceptanceList", () => ({
   default: () => <div>验收列表</div>,
 }));
 
+vi.mock("../../../pages/QualityMrbClaimBridge", () => ({
+  default: () => <div>质检隔离MRB索赔联动</div>,
+}));
+
 describe("QualityRoutes issue detail compatibility", () => {
   it("mounts issue detail on the cross-module /issues/:id deep link", async () => {
     render(
@@ -58,5 +62,15 @@ describe("QualityRoutes issue detail compatibility", () => {
     );
 
     expect(await screen.findByText("验收列表")).toBeInTheDocument();
+  });
+
+  it("mounts the quality MRB claim bridge page", async () => {
+    render(
+      <MemoryRouter initialEntries={["/quality/mrb-claim-bridge"]}>
+        <Routes>{QualityRoutes()}</Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("质检隔离MRB索赔联动")).toBeInTheDocument();
   });
 });

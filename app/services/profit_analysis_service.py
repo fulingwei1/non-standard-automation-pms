@@ -60,11 +60,15 @@ class ProfitAnalysisService:
                 self.db, getattr(project, "project_level", None)
             )
 
-        contract_amount = float(project.contract_amount or 0)
+        # 统一财务口径：不含税收入 − 终验前 COGS
+        from app.services.project_profit_accounting import calculate_project_profit
+
+        unified = calculate_project_profit(self.db, project_id, project.tenant_id)
+        contract_amount = float(unified.get("revenue_ex_tax") or 0)
         budget_amount = float(project.budget_amount or 0)
 
-        # 已发生成本（聚合 project_costs + financial_project_costs）
-        actual_cost = self._get_actual_cost(project_id)
+        # 已发生成本：毛利口径仅取终验前主营业务成本
+        actual_cost = float(unified.get("cogs_amount") or 0)
 
         # 预算剩余 = 预算总额 - 已发生成本（如果有预算的话）
         if budget_amount > 0:
@@ -103,18 +107,31 @@ class ProfitAnalysisService:
             "project_code": project.project_code,
             "project_name": project.project_name,
             "contract_amount": round(contract_amount, 2),
+            "revenue_ex_tax": round(contract_amount, 2),
+            "revenue_basis": unified.get("revenue_basis"),
+            "tax_rate": unified.get("tax_rate"),
             "budget_amount": round(budget_amount, 2),
             "actual_cost": round(actual_cost, 2),
+            "cogs_amount": round(actual_cost, 2),
             "remaining_cost": round(remaining_cost, 2),
             "forecast_total_cost": round(forecast_total_cost, 2),
             "current_margin": round(current_margin, 2),
             "current_margin_rate": round(current_margin_rate, 2),
+            "gross_profit": round(unified.get("gross_profit", current_margin), 2),
+            "gross_margin_rate": round(
+                unified.get("gross_margin_rate", current_margin_rate), 2
+            ),
+            "net_profit": round(unified.get("net_profit", 0), 2),
+            "net_margin_rate": round(unified.get("net_margin_rate", 0), 2),
             "forecast_margin": round(forecast_margin, 2),
             "forecast_margin_rate": round(forecast_margin_rate, 2),
             "target_margin_rate": target_margin,
             "margin_gap": round(margin_gap, 2),
             "forecast_gap": round(forecast_gap, 2),
             "health": health,
+            "final_acceptance_cutoff_date": unified.get(
+                "final_acceptance_cutoff_date"
+            ),
         }
 
     def batch_margin_analysis(
@@ -747,21 +764,22 @@ class ProfitAnalysisService:
         self, project_id: int, include_forecast: bool = True
     ) -> Dict[str, Any]:
         """
-        计算项目利润：
-        - 实际利润 = 合同金额 - 实际成本
-        - 预计利润 = 合同金额 - (实际成本 + 剩余预算)
+        计算项目利润（统一不含税收入 + 终验前 COGS 口径）。
         """
+        from app.services.project_profit_accounting import calculate_project_profit
+
         project = self.db.query(Project).filter(Project.id == project_id).first()
         if not project:
             return {"error": "项目不存在"}
 
-        contract_amount = float(project.contract_amount or 0)
-        actual_cost = self._get_actual_cost(project_id)
+        unified = calculate_project_profit(self.db, project_id, project.tenant_id)
+        if unified.get("error"):
+            return unified
 
-        # 实际利润
-        actual_profit = contract_amount - actual_cost
+        contract_amount = float(unified["revenue_ex_tax"])
+        actual_cost = float(unified["cogs_amount"])
+        actual_profit = float(unified["gross_profit"])
 
-        # 预计利润
         budget_amount = float(project.budget_amount or 0)
         remaining_cost = max(budget_amount - actual_cost, 0) if budget_amount > 0 else 0
         forecast_cost = actual_cost + remaining_cost
@@ -770,8 +788,16 @@ class ProfitAnalysisService:
         return {
             "project_id": project_id,
             "contract_amount": round(contract_amount, 2),
+            "revenue_ex_tax": round(contract_amount, 2),
+            "revenue_basis": unified["revenue_basis"],
+            "tax_rate": unified["tax_rate"],
             "actual_cost": round(actual_cost, 2),
+            "cogs_amount": round(actual_cost, 2),
             "actual_profit": round(actual_profit, 2),
+            "gross_profit": round(actual_profit, 2),
+            "gross_margin_rate": round(unified["gross_margin_rate"], 2),
+            "net_profit": round(unified["net_profit"], 2),
+            "net_margin_rate": round(unified["net_margin_rate"], 2),
             "forecast_cost": round(forecast_cost, 2),
             "forecast_profit": round(forecast_profit, 2),
             "remaining_cost": round(remaining_cost, 2),
@@ -785,18 +811,23 @@ class ProfitAnalysisService:
         self, project_id: int, use_forecast: bool = False
     ) -> Dict[str, Any]:
         """
-        计算毛利率：
-        - 毛利率 = 毛利 / 合同金额 * 100%
+        计算毛利率（统一不含税收入 + 终验前 COGS）。
         """
+        from app.services.project_profit_accounting import calculate_project_profit
+
         project = self.db.query(Project).filter(Project.id == project_id).first()
         if not project:
             return {"error": "项目不存在"}
 
-        contract_amount = float(project.contract_amount or 0)
+        unified = calculate_project_profit(self.db, project_id, project.tenant_id)
+        if unified.get("error"):
+            return unified
+
+        contract_amount = float(unified["revenue_ex_tax"])
         if contract_amount <= 0:
             return {"error": "合同金额无效"}
 
-        actual_cost = self._get_actual_cost(project_id)
+        actual_cost = float(unified["cogs_amount"])
 
         if use_forecast:
             budget_amount = float(project.budget_amount or 0)
@@ -804,18 +835,25 @@ class ProfitAnalysisService:
                 max(budget_amount - actual_cost, 0) if budget_amount > 0 else 0
             )
             total_cost = actual_cost + remaining_cost
+            profit = contract_amount - total_cost
+            margin_rate = (profit / contract_amount * 100) if contract_amount > 0 else 0
         else:
             total_cost = actual_cost
-
-        profit = contract_amount - total_cost
-        margin_rate = (profit / contract_amount * 100) if contract_amount > 0 else 0
+            profit = float(unified["gross_profit"])
+            margin_rate = float(unified["gross_margin_rate"])
 
         return {
             "project_id": project_id,
             "contract_amount": round(contract_amount, 2),
+            "revenue_ex_tax": round(contract_amount, 2),
+            "revenue_basis": unified["revenue_basis"],
+            "tax_rate": unified["tax_rate"],
             "total_cost": round(total_cost, 2),
+            "cogs_amount": round(actual_cost, 2),
             "profit": round(profit, 2),
             "gross_margin_rate": round(margin_rate, 2),
+            "net_profit": round(unified["net_profit"], 2),
+            "net_margin_rate": round(unified["net_margin_rate"], 2),
             "is_forecast": use_forecast,
         }
 

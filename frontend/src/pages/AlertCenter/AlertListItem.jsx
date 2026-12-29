@@ -29,7 +29,7 @@ export default function AlertListItem({
 }) {
   const levelConfig = getAlertLevelConfig(alert.alert_level);
   const statusConfig = getAlertStatusConfig(alert.status);
-  const typeConfig = getAlertTypeConfig(alert.alert_type);
+  const typeConfig = getAlertTypeConfig(alert.target_type || alert.alert_type);
   const availableActions = getAvailableActions(alert);
 
   return (
@@ -52,7 +52,7 @@ export default function AlertListItem({
                 <div className="flex items-center gap-3 mb-2">
                   <div className={`w-3 h-3 rounded-full ${levelConfig.color}`} />
                   <h4 className="text-lg font-semibold text-white">
-                    {alert.title || '未命名预警'}
+                    {alert.alert_title || alert.title || '未命名预警'}
                   </h4>
                   <Badge className={levelConfig.color}>
                     {levelConfig.label}
@@ -74,16 +74,18 @@ export default function AlertListItem({
                   <div>
                     <span className="text-slate-400">触发时间:</span>
                     <span className="text-white">
-                      {alert.triggered_at ? new Date(alert.triggered_at).toLocaleString() : '-'}
+                      {alert.created_at || alert.triggered_at
+                        ? new Date(alert.created_at || alert.triggered_at).toLocaleString()
+                        : '-'}
                     </span>
                   </div>
                 </div>
 
-                {alert.description &&
+                {(alert.alert_content || alert.description) &&
                 <div className="mb-3">
                     <p className="text-sm text-slate-300 mb-1">描述:</p>
                     <p className="text-sm text-white line-clamp-2">
-                      {alert.description}
+                      {alert.alert_content || alert.description}
                     </p>
                 </div>
                 }
