@@ -75,6 +75,12 @@ export const allMenuGroups = [
         path: "/project/management-center?tab=planning",
         icon: "GitBranch",
       },
+      {
+        id: "capacity-load-workbench",
+        name: "工程师产能负荷工作台",
+        path: "/resources/capacity-load",
+        icon: "Activity",
+      },
       { id: "project-tasks", name: "任务中心", path: "/project/management-center?tab=tasks", icon: "ListTodo" },
       { id: "project-cost", name: "成本毛利", path: "/project/management-center?tab=cost", icon: "CreditCard" },
       {

@@ -317,6 +317,20 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
         ],
     },
     {
+        "template_code": "CAPACITY_STAFFING_APPROVAL",
+        "template_name": "产能借调与外包补位审批",
+        "category": "HR",
+        "entity_type": "CAPACITY_STAFFING",
+        "description": "跨项目借调或外部技术外包补位审批，通过后回写资源分配。",
+        "flows": [
+            {
+                "flow_name": "默认产能调配审批",
+                "is_default": True,
+                "nodes": [_node("CAPACITY_STAFFING_REVIEW", "产能调配审批", 1)],
+            }
+        ],
+    },
+    {
         "template_code": "PROJECT_STAGE_OVERRIDE",
         "template_name": "项目阶段门特批",
         "category": "PROJECT",
