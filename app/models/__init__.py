@@ -838,6 +838,14 @@ from app.models.sales_expense_compliance import (  # noqa: E402,F401
     SalesExpenseRedlineHit,
     SalesExpenseAuditLog,
     SalesExpenseComplianceRule,
+from app.models.contract_seal_guard import (  # noqa: E402,F401
+    CsgSealAsset,
+    CsgContractCase,
+    CsgCountersignNode,
+    CsgSealApplication,
+    CsgSealUsageLog,
+    CsgEvidenceFile,
+    CsgAuditEvent,
 )
 
 __all__.extend(

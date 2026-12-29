@@ -1272,6 +1272,8 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cross_project_transfer_bridge_router)
     from app.api.v1.endpoints.rd_tax_ledger import router as rd_tax_ledger_router
     api_router.include_router(rd_tax_ledger_router)
+    from app.api.v1.endpoints.contract_seal_guard import router as contract_seal_guard_router
+    api_router.include_router(contract_seal_guard_router)
 
     # ==================== 资源辅助模块 ====================
     try:
