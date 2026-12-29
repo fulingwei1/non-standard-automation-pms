@@ -509,6 +509,12 @@ __all__ = [
     "RdPrototypeStatusLog",
     "RdPrototypeMovement",
     "RdScrapDisposal",
+    # Distributor / Trade IPO control (ZG-069/075/076/084)
+    "Distributor",
+    "DistributorSellthroughReport",
+    "DistributorRebate",
+    "SparePartSalesOrder",
+    "TradeBusinessTransaction",
     # Project Review
     "ProjectReview",
     "ProjectLesson",

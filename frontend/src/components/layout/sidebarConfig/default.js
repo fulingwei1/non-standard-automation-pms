@@ -379,6 +379,13 @@ export const defaultNavGroups = [
         permissionLabel: "IPO审计证据中心"
       },
       { name: "多币种", path: "/multi-currency", icon: "Coins", permission: "finance:read", permissionLabel: "多币种管理" }
+      { name: "多币种", path: "/multi-currency", icon: "Coins", permission: "finance:read", permissionLabel: "多币种管理" },
+        name: "经销商/贸易IPO内控",
+        path: "/finance/distributor-trade-control",
+        icon: "ShieldCheck",
+        permission: "distributor_trade:read",
+        permissionLabel: "经销商/贸易IPO内控"
+      }
     ],
     roles: ["finance", "accounting", "财务", "会计", "admin", "super_admin"]
   },

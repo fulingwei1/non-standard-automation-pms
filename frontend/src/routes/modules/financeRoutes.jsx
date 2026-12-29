@@ -30,6 +30,8 @@ const InventoryAgingImpairment = lazyLoad(
 const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
 const ProjectProfitAccounting = lazyLoad(
   () => import("../../pages/ProjectProfitAccounting"),
+const DistributorTradeControlPage = lazyLoad(
+  () => import("../../pages/DistributorTradeControlPage")
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -107,6 +109,12 @@ export function FinanceRoutes() {
       <Route
         path="/ipo-audit-evidence"
         element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
+        path="/finance/distributor-trade-control"
+        element={protect(
+          <DistributorTradeControlPage />,
+          "distributor_trade:read",
+          "经销商/贸易IPO内控"
+        )}
       />
     </>
   );
