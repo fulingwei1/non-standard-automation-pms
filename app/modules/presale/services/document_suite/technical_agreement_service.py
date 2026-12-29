@@ -51,10 +51,13 @@ def _opportunity(db: Session, tenant_id: int, opportunity_id: int) -> Opportunit
     return opp
 
 
-def _latest_freeze(db: Session, opportunity_id: int) -> Optional[RequirementFreeze]:
+def _latest_freeze(
+    db: Session, tenant_id: int, opportunity_id: int
+) -> Optional[RequirementFreeze]:
     return (
         db.query(RequirementFreeze)
         .filter(
+            RequirementFreeze.tenant_id == tenant_id,
             RequirementFreeze.source_type == "OPPORTUNITY",
             RequirementFreeze.source_id == opportunity_id,
         )
@@ -85,10 +88,15 @@ def _ticket_and_flow(
     return ticket, flow
 
 
-def _requirements_payload(db: Session, opportunity_id: int) -> List[Dict[str, Any]]:
+def _requirements_payload(
+    db: Session, tenant_id: int, opportunity_id: int
+) -> List[Dict[str, Any]]:
     rows = (
         db.query(OpportunityRequirement)
-        .filter(OpportunityRequirement.opportunity_id == opportunity_id)
+        .filter(
+            OpportunityRequirement.opportunity_id == opportunity_id,
+            OpportunityRequirement.tenant_id == tenant_id,
+        )
         .all()
     )
     return [
@@ -137,9 +145,9 @@ def collect_agreement_upstream(
 ) -> Dict[str, Any]:
     """收集技术协议上游快照（需求冻结 + 方案）。"""
     opp = _opportunity(db, tenant_id, opportunity_id)
-    freeze = _latest_freeze(db, opportunity_id)
+    freeze = _latest_freeze(db, tenant_id, opportunity_id)
     ticket, flow = _ticket_and_flow(db, tenant_id, opportunity_id)
-    requirements = _requirements_payload(db, opportunity_id)
+    requirements = _requirements_payload(db, tenant_id, opportunity_id)
     plan = (flow.data or {}).get("plan") if flow else {}
     proposal_id = flow.solution_id if flow else None
     solution_version = str(flow.revision) if flow else None

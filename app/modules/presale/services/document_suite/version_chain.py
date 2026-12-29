@@ -73,10 +73,13 @@ def _doc_status(
     }
 
 
-def _latest_freeze(db: Session, opportunity_id: int) -> Optional[RequirementFreeze]:
+def _latest_freeze(
+    db: Session, tenant_id: int, opportunity_id: int
+) -> Optional[RequirementFreeze]:
     return (
         db.query(RequirementFreeze)
         .filter(
+            RequirementFreeze.tenant_id == tenant_id,
             RequirementFreeze.source_type == "OPPORTUNITY",
             RequirementFreeze.source_id == opportunity_id,
         )
@@ -112,12 +115,13 @@ def current_upstream_hashes(db: Session, tenant_id: int, opportunity_id: int) ->
 
     quote = (
         db.query(Quote)
-        .filter(Quote.opportunity_id == opportunity_id)
+        .filter(
+            Quote.opportunity_id == opportunity_id,
+            Quote.tenant_id == tenant_id,
+        )
         .order_by(Quote.id.desc())
         .first()
     )
-    if quote and getattr(quote, "tenant_id", None) not in (None, tenant_id):
-        quote = None
     ticket, flow = _flow_bundle(db, tenant_id, opportunity_id)
     selected_tier = flow.selected_tier if flow else None
     quote_version_id = None
@@ -311,7 +315,11 @@ def regenerate_from_upstream(
         if quote_id:
             quote = (
                 db.query(Quote)
-                .filter(Quote.id == quote_id, Quote.opportunity_id == opportunity_id)
+                .filter(
+                    Quote.id == quote_id,
+                    Quote.opportunity_id == opportunity_id,
+                    Quote.tenant_id == tenant_id,
+                )
                 .first()
             )
         if not quote:
@@ -341,16 +349,17 @@ def get_document_suite(db: Session, user, opportunity_id: int) -> Dict[str, Any]
     # 先跑失步检测，保证状态新鲜
     mark_downstream_out_of_sync(db, user, opportunity_id)
 
-    freeze = _latest_freeze(db, opportunity_id)
+    freeze = _latest_freeze(db, tenant_id, opportunity_id)
     ticket, flow = _flow_bundle(db, tenant_id, opportunity_id)
     quote = (
         db.query(Quote)
-        .filter(Quote.opportunity_id == opportunity_id)
+        .filter(
+            Quote.opportunity_id == opportunity_id,
+            Quote.tenant_id == tenant_id,
+        )
         .order_by(Quote.id.desc())
         .first()
     )
-    if quote and getattr(quote, "tenant_id", None) not in (None, tenant_id):
-        quote = None
 
     agreement = (
         db.query(PresaleTechnicalAgreement)

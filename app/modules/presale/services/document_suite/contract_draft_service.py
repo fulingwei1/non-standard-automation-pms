@@ -54,29 +54,51 @@ def _opportunity(db: Session, tenant_id: int, opportunity_id: int) -> Opportunit
 
 
 def _quote_for_tenant(db: Session, tenant_id: int, quote_id: int) -> Quote:
-    quote = db.query(Quote).filter(Quote.id == quote_id).first()
+    quote = (
+        db.query(Quote)
+        .filter(Quote.id == quote_id, Quote.tenant_id == tenant_id)
+        .first()
+    )
     if not quote:
-        raise HTTPException(404, "报价单不存在")
-    if getattr(quote, "tenant_id", None) not in (None, tenant_id):
         raise HTTPException(404, "报价单不存在")
     return quote
 
 
-def _resolve_quote_version(db: Session, quote: Quote, quote_version_id: Optional[int]):
+def _resolve_quote_version(
+    db: Session,
+    tenant_id: int,
+    quote: Quote,
+    quote_version_id: Optional[int],
+):
     if quote_version_id:
-        version = db.query(QuoteVersion).filter(QuoteVersion.id == quote_version_id).first()
+        version = (
+            db.query(QuoteVersion)
+            .filter(
+                QuoteVersion.id == quote_version_id,
+                QuoteVersion.tenant_id == tenant_id,
+            )
+            .first()
+        )
         if not version or version.quote_id != quote.id:
             raise HTTPException(404, "报价版本不存在")
         return version
     if quote.current_version_id:
         version = (
-            db.query(QuoteVersion).filter(QuoteVersion.id == quote.current_version_id).first()
+            db.query(QuoteVersion)
+            .filter(
+                QuoteVersion.id == quote.current_version_id,
+                QuoteVersion.tenant_id == tenant_id,
+            )
+            .first()
         )
         if version:
             return version
     version = (
         db.query(QuoteVersion)
-        .filter(QuoteVersion.quote_id == quote.id)
+        .filter(
+            QuoteVersion.quote_id == quote.id,
+            QuoteVersion.tenant_id == tenant_id,
+        )
         .order_by(QuoteVersion.created_at.desc())
         .first()
     )
@@ -119,23 +141,38 @@ def _latest_agreement_any(
     )
 
 
-def _template_sections(db: Session, template_id: Optional[int]) -> list:
+def _template_sections(
+    db: Session, tenant_id: int, template_id: Optional[int]
+) -> list:
     if not template_id:
         return []
-    template = db.query(ContractTemplate).filter(ContractTemplate.id == template_id).first()
+    template = (
+        db.query(ContractTemplate)
+        .filter(
+            ContractTemplate.id == template_id,
+            ContractTemplate.tenant_id == tenant_id,
+        )
+        .first()
+    )
     if not template:
         raise HTTPException(404, "合同模板不存在")
     version = None
     if template.current_version_id:
         version = (
             db.query(ContractTemplateVersion)
-            .filter(ContractTemplateVersion.id == template.current_version_id)
+            .filter(
+                ContractTemplateVersion.id == template.current_version_id,
+                ContractTemplateVersion.tenant_id == tenant_id,
+            )
             .first()
         )
     if not version:
         version = (
             db.query(ContractTemplateVersion)
-            .filter(ContractTemplateVersion.template_id == template.id)
+            .filter(
+                ContractTemplateVersion.template_id == template.id,
+                ContractTemplateVersion.tenant_id == tenant_id,
+            )
             .order_by(ContractTemplateVersion.id.desc())
             .first()
         )
@@ -164,8 +201,17 @@ def _selected_tier(db: Session, tenant_id: int, opportunity_id: int) -> Optional
     return flow.selected_tier if flow else None
 
 
-def _line_items(db: Session, version: QuoteVersion) -> List[Dict[str, Any]]:
-    items = db.query(QuoteItem).filter(QuoteItem.quote_version_id == version.id).all()
+def _line_items(
+    db: Session, tenant_id: int, version: QuoteVersion
+) -> List[Dict[str, Any]]:
+    items = (
+        db.query(QuoteItem)
+        .filter(
+            QuoteItem.quote_version_id == version.id,
+            QuoteItem.tenant_id == tenant_id,
+        )
+        .all()
+    )
     rows = []
     for item in items:
         rows.append(
@@ -233,7 +279,7 @@ def generate_contract_draft(
     if quote.status not in ("APPROVED", "ACCEPTED"):
         raise HTTPException(400, "仅已批准/已接受的报价可拟定商务合同")
 
-    version = _resolve_quote_version(db, quote, quote_version_id)
+    version = _resolve_quote_version(db, tenant_id, quote, quote_version_id)
     agreement = _latest_agreement_any(db, tenant_id, opportunity_id)
     selected_tier = _selected_tier(db, tenant_id, opportunity_id)
     total = version.amount_with_tax or version.total_price or Decimal("0")
@@ -289,14 +335,14 @@ def generate_contract_draft(
         quote_code=quote.quote_code,
         total_amount=Decimal(str(total)),
         tax_rate=Decimal(str(tax_rate)),
-        line_items=_line_items(db, version),
+        line_items=_line_items(db, tenant_id, version),
         lead_days=getattr(version, "lead_days", None),
         technical_agreement_id=agreement.id if agreement else None,
         technical_agreement_version=agreement.version_no if agreement else None,
         payment_plan=plan,
         warranty_months=warranty_months,
         penalty_ratio=Decimal(str(penalty_ratio)),
-        template_sections=_template_sections(db, contract_template_id),
+        template_sections=_template_sections(db, tenant_id, contract_template_id),
     )
 
     _supersede_active_drafts(db, tenant_id, opportunity_id)
