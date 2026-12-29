@@ -1270,6 +1270,8 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.cross_project_transfer_bridge import (
         router as cross_project_transfer_bridge_router,
     api_router.include_router(cross_project_transfer_bridge_router)
+    from app.api.v1.endpoints.rd_tax_ledger import router as rd_tax_ledger_router
+    api_router.include_router(rd_tax_ledger_router)
 
     # ==================== 资源辅助模块 ====================
     try:

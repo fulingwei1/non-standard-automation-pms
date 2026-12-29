@@ -825,6 +825,16 @@ from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     SupplierQualityClaim,
     QualityCostEntry,
 
+# 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
+from app.models.rd_tax_ledger import (  # noqa: E402,F401
+    RdTaxConfig,
+    RdTaxProject,
+    RdTaxMilestoneReview,
+    RdTaxPersonnelHours,
+    RdTaxIpAsset,
+    RdTaxExpenseEntry,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -868,6 +878,12 @@ __all__.extend(
         "CrossProjectTransferOrder",
         "CrossProjectReturnOrder",
         "CrossProjectTransferAudit",
+        "RdTaxConfig",
+        "RdTaxProject",
+        "RdTaxMilestoneReview",
+        "RdTaxPersonnelHours",
+        "RdTaxIpAsset",
+        "RdTaxExpenseEntry",
     ]
 )
 
