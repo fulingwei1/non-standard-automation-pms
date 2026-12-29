@@ -3,9 +3,10 @@
 北交所 IPO 研发成本硬隔离 API（ZG-088/145/146/160/161）
 """
 
+from datetime import date
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,16 @@ from app.core import security
 from app.models.rd_cost_isolation import RdProjectClassification
 from app.models.user import User
 from app.schemas.rd_cost_isolation import (
+    AttendanceConsistencyReport,
+    AttendanceCrossCheckRequest,
+    AttendanceCrossCheckResult,
+    AttendanceExceptionAction,
+    AttendanceExceptionCreate,
+    AttendanceExceptionResponse,
+    AttendanceImportRequest,
+    AttendanceImportResult,
+    AttendanceMonthlyKpi,
+    AttendanceRecordResponse,
     BoundaryRuleCreate,
     BoundaryRuleResponse,
     ComplianceDashboard,
@@ -48,6 +59,45 @@ router = APIRouter(
 def _svc(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("rd_project:read")),
+) -> RdCostIsolationService:
+    return RdCostIsolationService(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+    )
+
+
+def _attendance_read_svc(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(
+        security.require_permission("rd_cost_isolation:attendance:read")
+    ),
+) -> RdCostIsolationService:
+    return RdCostIsolationService(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+    )
+
+
+def _attendance_write_svc(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(
+        security.require_permission("rd_cost_isolation:attendance:write")
+    ),
+) -> RdCostIsolationService:
+    return RdCostIsolationService(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+    )
+
+
+def _attendance_approve_svc(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(
+        security.require_permission("rd_cost_isolation:attendance:approve_exception")
+    ),
 ) -> RdCostIsolationService:
     return RdCostIsolationService(
         db=db,
@@ -267,3 +317,149 @@ def export_csv(svc: RdCostIsolationService = Depends(_svc)) -> Any:
             "Content-Disposition": "attachment; filename=rd_cost_isolation_audit.csv"
         },
     )
+
+
+# ---------- 考勤台账 / 交叉硬校验 / IPO 核对表 ----------
+@router.post("/attendance/import", response_model=AttendanceImportResult)
+def import_attendance(
+    payload: AttendanceImportRequest,
+    svc: RdCostIsolationService = Depends(_attendance_write_svc),
+) -> Any:
+    return svc.upsert_attendance_records(payload.items, source=payload.source)
+
+
+@router.post("/attendance/import-csv", response_model=AttendanceImportResult)
+async def import_attendance_csv(
+    file: UploadFile = File(...),
+    svc: RdCostIsolationService = Depends(_attendance_write_svc),
+) -> Any:
+    raw = (await file.read()).decode("utf-8-sig")
+    return svc.import_attendance_csv(raw)
+
+
+@router.get("/attendance", response_model=List[AttendanceRecordResponse])
+def list_attendance(
+    user_id: Optional[int] = Query(None),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    department_id: Optional[int] = Query(None),
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    return svc.list_attendance(
+        user_id=user_id,
+        start_date=start_date,
+        end_date=end_date,
+        department_id=department_id,
+    )
+
+
+@router.post("/attendance/cross-check", response_model=AttendanceCrossCheckResult)
+def cross_check_attendance(
+    payload: AttendanceCrossCheckRequest,
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    return svc.validate_timesheet_attendance(
+        user_id=payload.user_id,
+        work_date=payload.work_date,
+        hours=payload.hours,
+        exclude_timesheet_id=payload.exclude_timesheet_id,
+    )
+
+
+@router.post(
+    "/attendance/exceptions",
+    response_model=AttendanceExceptionResponse,
+)
+def create_attendance_exception(
+    payload: AttendanceExceptionCreate,
+    svc: RdCostIsolationService = Depends(_attendance_write_svc),
+) -> Any:
+    return svc.create_attendance_exception(payload)
+
+
+@router.get(
+    "/attendance/exceptions",
+    response_model=List[AttendanceExceptionResponse],
+)
+def list_attendance_exceptions(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    return svc.list_attendance_exceptions(status_filter)
+
+
+@router.post(
+    "/attendance/exceptions/{exception_id}/approve",
+    response_model=AttendanceExceptionResponse,
+)
+def approve_attendance_exception(
+    exception_id: int,
+    payload: AttendanceExceptionAction,
+    svc: RdCostIsolationService = Depends(_attendance_approve_svc),
+) -> Any:
+    return svc.approve_attendance_exception(exception_id, payload)
+
+
+@router.post(
+    "/attendance/exceptions/{exception_id}/reject",
+    response_model=AttendanceExceptionResponse,
+)
+def reject_attendance_exception(
+    exception_id: int,
+    payload: AttendanceExceptionAction,
+    svc: RdCostIsolationService = Depends(_attendance_approve_svc),
+) -> Any:
+    return svc.reject_attendance_exception(exception_id, payload)
+
+
+@router.get(
+    "/attendance/consistency-report",
+    response_model=AttendanceConsistencyReport,
+)
+def attendance_consistency_report(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    department_id: Optional[int] = Query(None),
+    rd_project_id: Optional[int] = Query(None),
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    return svc.build_consistency_report(
+        year=year,
+        month=month,
+        department_id=department_id,
+        rd_project_id=rd_project_id,
+    )
+
+
+@router.get("/attendance/consistency-report/export")
+def export_attendance_consistency_csv(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    department_id: Optional[int] = Query(None),
+    rd_project_id: Optional[int] = Query(None),
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    content = svc.export_consistency_csv(
+        year=year,
+        month=month,
+        department_id=department_id,
+        rd_project_id=rd_project_id,
+    )
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=ipo_attendance_timesheet_{year}{month:02d}.csv"
+            )
+        },
+    )
+
+
+@router.get("/attendance/monthly-kpi", response_model=AttendanceMonthlyKpi)
+def attendance_monthly_kpi(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    svc: RdCostIsolationService = Depends(_attendance_read_svc),
+) -> Any:
+    return svc.get_attendance_monthly_kpi(year, month)

@@ -37,7 +37,10 @@ def _delay_reasons(db: Session, project: Project) -> List[Dict[str, Any]]:
 
         rows = (
             db.query(Issue)
-            .filter(Issue.project_id == project.id)
+            .filter(
+                Issue.tenant_id == project.tenant_id,
+                Issue.project_id == project.id,
+            )
             .order_by(Issue.id.desc())
             .limit(20)
             .all()
@@ -62,7 +65,10 @@ def _delay_reasons(db: Session, project: Project) -> List[Dict[str, Any]]:
 
             late = (
                 db.query(ProjectMilestone)
-                .filter(ProjectMilestone.project_id == project.id)
+                .filter(
+                    ProjectMilestone.tenant_id == project.tenant_id,
+                    ProjectMilestone.project_id == project.id,
+                )
                 .all()
             )
             for ms in late:

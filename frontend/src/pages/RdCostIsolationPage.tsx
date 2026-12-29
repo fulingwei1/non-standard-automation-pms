@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   FileSearch,
   Wallet,
+  Clock,
 } from "lucide-react";
 import { PageHeader } from "../components/layout";
 import { fadeIn, staggerContainer } from "../lib/animations";
@@ -22,8 +23,9 @@ import {
   ComplianceDashboard,
   rdCostIsolationApi,
 } from "../services/api/rdCostIsolation";
+import AttendanceCrossCheckPanel from "./RdCostIsolation/AttendanceCrossCheckPanel";
 
-type TabKey = "dashboard" | "intercept" | "timesheet" | "expense";
+type TabKey = "dashboard" | "intercept" | "timesheet" | "expense" | "attendance";
 
 function MetricCard({
   label,
@@ -126,6 +128,7 @@ export default function RdCostIsolationPage() {
     { key: "intercept", label: "越界拦截", icon: AlertTriangle },
     { key: "timesheet", label: "工时清洗", icon: FileSearch },
     { key: "expense", label: "差旅重分类", icon: Wallet },
+    { key: "attendance", label: "考勤交叉核验", icon: Clock },
   ];
 
   return (
@@ -340,6 +343,12 @@ export default function RdCostIsolationPage() {
                   ) : null}
                 </tbody>
               </table>
+            </motion.div>
+          ) : null}
+
+          {tab === "attendance" ? (
+            <motion.div variants={fadeIn}>
+              <AttendanceCrossCheckPanel onError={setError} />
             </motion.div>
           ) : null}
         </motion.div>

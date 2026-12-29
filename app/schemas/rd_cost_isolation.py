@@ -281,3 +281,145 @@ class AuditExportPayload(BaseModel):
     timesheet_checks: List[Dict[str, Any]]
     expense_reclassifications: List[Dict[str, Any]]
     classifications: List[Dict[str, Any]]
+
+
+# ---------- 考勤-工时交叉硬校验 ----------
+class AttendanceImportItem(BaseModel):
+    user_id: int
+    attendance_date: date
+    employee_name: Optional[str] = None
+    department_id: Optional[int] = None
+    clock_in_at: Optional[datetime] = None
+    clock_out_at: Optional[datetime] = None
+    effective_work_hours: Decimal = Field(default=Decimal("8"), ge=0)
+    overtime_hours: Decimal = Field(default=Decimal("0"), ge=0)
+    status: str = Field(
+        default="NORMAL",
+        description="NORMAL|LEAVE|HALF_LEAVE|ABSENT|BUSINESS_TRIP|OVERTIME",
+    )
+    notes: Optional[str] = None
+
+
+class AttendanceImportRequest(BaseModel):
+    items: List[AttendanceImportItem]
+    source: str = Field(default="MANUAL", description="MANUAL|CSV_IMPORT|FEISHU_SYNC")
+
+
+class AttendanceImportResult(BaseModel):
+    created: int = 0
+    updated: int = 0
+    total: int = 0
+
+
+class AttendanceRecordResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tenant_id: int
+    user_id: int
+    attendance_date: date
+    employee_name: Optional[str] = None
+    department_id: Optional[int] = None
+    clock_in_at: Optional[datetime] = None
+    clock_out_at: Optional[datetime] = None
+    effective_work_hours: Decimal
+    overtime_hours: Decimal
+    status: str
+    source: str
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class AttendanceCrossCheckRequest(BaseModel):
+    user_id: int
+    work_date: date
+    hours: Decimal = Field(..., ge=0)
+    exclude_timesheet_id: Optional[int] = None
+
+
+class AttendanceCrossCheckResult(BaseModel):
+    allowed: bool
+    blocked: bool
+    severity: Optional[str] = None
+    rule_code: Optional[str] = None
+    message: str
+    attendance_status: Optional[str] = None
+    rd_hours: Optional[Decimal] = None
+    effective_cap: Optional[Decimal] = None
+    exception_id: Optional[int] = None
+
+
+class AttendanceExceptionCreate(BaseModel):
+    user_id: int
+    attendance_date: date
+    reason: str
+    exception_type: str = Field(
+        default="OTHER",
+        description="ON_SITE|FORGOT_CLOCK|BUSINESS_TRIP|OTHER",
+    )
+    timesheet_ref: Optional[str] = None
+    rd_project_id: Optional[int] = None
+    requested_hours: Optional[Decimal] = Field(default=None, ge=0)
+
+
+class AttendanceExceptionAction(BaseModel):
+    approval_notes: Optional[str] = None
+
+
+class AttendanceExceptionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tenant_id: int
+    user_id: int
+    attendance_date: date
+    timesheet_ref: Optional[str] = None
+    rd_project_id: Optional[int] = None
+    exception_type: str
+    reason: str
+    requested_hours: Optional[Decimal] = None
+    status: str
+    requested_by: int
+    approved_by: Optional[int] = None
+    approved_at: Optional[datetime] = None
+    approval_notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class AttendanceConsistencyRow(BaseModel):
+    user_id: int
+    employee_name: Optional[str] = None
+    department_id: Optional[int] = None
+    attendance_date: date
+    attendance_status: Optional[str] = None
+    attendance_hours: Decimal
+    rd_hours: Decimal
+    diff_hours: Decimal
+    anomaly_reasons: List[str] = Field(default_factory=list)
+    has_approved_exception: bool = False
+
+
+class AttendanceConsistencyReport(BaseModel):
+    year: int
+    month: int
+    department_id: Optional[int] = None
+    rd_project_id: Optional[int] = None
+    attendance_hours_total: Decimal
+    rd_hours_total: Decimal
+    diff_hours_total: Decimal
+    anomaly_count: int
+    exception_count: int
+    exception_approval_rate: float
+    rows: List[AttendanceConsistencyRow]
+
+
+class AttendanceMonthlyKpi(BaseModel):
+    year: int
+    month: int
+    checked_count: int
+    pass_count: int
+    pass_rate: float
+    anomaly_count: int
+    blocked_rule_hint: str
+    pending_exception_count: int
+    exception_approval_rate: float
