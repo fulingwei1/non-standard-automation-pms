@@ -21,6 +21,7 @@ export function useBOMManagement() {
     const [selectedBom, setSelectedBom] = useState(null);
     const [bomItems, setBomItems] = useState([]);
     const [versions, setVersions] = useState([]);
+    const [purchaseImpacts, setPurchaseImpacts] = useState([]);
 
     // Filters
     const [searchKeyword, setSearchKeyword] = useState('');
@@ -83,14 +84,17 @@ export function useBOMManagement() {
 
     const fetchBOMDetail = useCallback(async (bomId) => {
         try {
-            const [bomRes, itemsRes, versionsRes] = await Promise.all([
+            const [bomRes, itemsRes, versionsRes, impactRes] = await Promise.all([
                 bomApi.get(bomId),
                 bomApi.getItems(bomId),
                 bomApi.getVersions(bomId),
+                bomApi.getPurchaseImpacts(bomId).catch(() => ({ data: { items: [] } })),
             ]);
             setSelectedBom(bomRes.data || bomRes);
             setBomItems(itemsRes.data || itemsRes || []);
             setVersions(versionsRes.data || versionsRes || []);
+            const impactPayload = impactRes.data?.data || impactRes.data || {};
+            setPurchaseImpacts(impactPayload.items || []);
             setShowBomDetail(true);
         } catch (error) {
             console.error('Failed to fetch BOM detail:', error);
@@ -209,6 +213,7 @@ export function useBOMManagement() {
         setSelectedBom,
         bomItems,
         versions,
+        purchaseImpacts,
         // filters
         searchKeyword,
         setSearchKeyword,

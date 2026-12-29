@@ -314,4 +314,11 @@ class BomResponse(TimestampSchema):
     approved_at: Optional[str] = None
     created_by: Optional[int] = None
     remark: Optional[str] = None
+    # F06 唯一生效版本链路
+    effective_at: Optional[str] = None
+    superseded_by_id: Optional[int] = None
+    superseded_at: Optional[str] = None
+    replaced_from_id: Optional[int] = None
+    is_unique_active: Optional[bool] = None
+    purchase_impact_count: Optional[int] = None
     items: List[BomItemResponse] = []

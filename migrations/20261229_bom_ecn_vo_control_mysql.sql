@@ -1,0 +1,103 @@
+-- F06 BOM 唯一生效版本 + F05 ECN 客户追加费用 VO（MySQL）
+
+ALTER TABLE bom_headers
+    ADD COLUMN effective_at DATETIME NULL COMMENT '生效时间' AFTER status,
+    ADD COLUMN superseded_by_id INT NULL COMMENT '被哪一版取代' AFTER effective_at,
+    ADD COLUMN superseded_at DATETIME NULL COMMENT '作废时间' AFTER superseded_by_id,
+    ADD COLUMN replaced_from_id INT NULL COMMENT '由哪一版换版而来' AFTER superseded_at;
+
+CREATE INDEX idx_bom_status ON bom_headers (status);
+CREATE INDEX idx_bom_superseded_by ON bom_headers (superseded_by_id);
+
+CREATE TABLE IF NOT EXISTS bom_change_purchase_impacts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL COMMENT '租户ID',
+    project_id INT NULL COMMENT '项目ID',
+    old_bom_id INT NOT NULL COMMENT '旧版BOM',
+    new_bom_id INT NOT NULL COMMENT '新版BOM',
+    bom_no VARCHAR(50) NULL COMMENT 'BOM编号',
+    old_version VARCHAR(20) NULL COMMENT '旧版本号',
+    new_version VARCHAR(20) NULL COMMENT '新版本号',
+    purchase_order_id INT NULL COMMENT '受影响采购单',
+    purchase_order_no VARCHAR(50) NULL COMMENT '采购单号',
+    purchase_order_item_id INT NULL COMMENT '采购明细行',
+    supplier_id INT NULL COMMENT '供应商ID',
+    material_id INT NULL COMMENT '物料ID',
+    material_code VARCHAR(50) NULL COMMENT '物料编码',
+    material_name VARCHAR(200) NULL COMMENT '物料名称',
+    impact_action VARCHAR(40) NOT NULL COMMENT '处置建议',
+    change_type VARCHAR(20) NULL COMMENT '变更类型',
+    ordered_qty DECIMAL(10, 4) DEFAULT 0 COMMENT '已订购数量',
+    received_qty DECIMAL(10, 4) DEFAULT 0 COMMENT '已入库数量',
+    open_qty DECIMAL(10, 4) DEFAULT 0 COMMENT '在途未入库数量',
+    old_quantity DECIMAL(10, 4) NULL COMMENT '旧BOM需求数量',
+    new_quantity DECIMAL(10, 4) NULL COMMENT '新BOM需求数量',
+    potential_obsolete_qty DECIMAL(10, 4) DEFAULT 0 COMMENT '潜在呆滞数量',
+    potential_obsolete_amount DECIMAL(14, 2) DEFAULT 0 COMMENT '潜在呆滞金额',
+    status VARCHAR(20) DEFAULT 'OPEN' COMMENT '处理状态',
+    detail TEXT NULL COMMENT '明细说明',
+    notified_at DATETIME NULL COMMENT '通知发送时间',
+    resolved_at DATETIME NULL COMMENT '关闭时间',
+    resolved_by INT NULL COMMENT '关闭人',
+    created_by INT NULL COMMENT '创建人',
+    remark TEXT NULL COMMENT '备注',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_bcpi_new_bom (new_bom_id),
+    INDEX idx_bcpi_old_bom (old_bom_id),
+    INDEX idx_bcpi_project (project_id),
+    INDEX idx_bcpi_po (purchase_order_id),
+    INDEX idx_bcpi_status (status),
+    CONSTRAINT fk_bcpi_old_bom FOREIGN KEY (old_bom_id) REFERENCES bom_headers(id),
+    CONSTRAINT fk_bcpi_new_bom FOREIGN KEY (new_bom_id) REFERENCES bom_headers(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='BOM换版影响在途采购处理清单';
+
+CREATE TABLE IF NOT EXISTS ecn_variation_orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL COMMENT '租户ID',
+    ecn_id INT NOT NULL COMMENT 'ECN ID',
+    assessment_id INT NULL COMMENT '关联影响评估ID',
+    project_id INT NULL COMMENT '项目ID',
+    contract_id INT NULL COMMENT '合同ID',
+    vo_no VARCHAR(50) NOT NULL COMMENT 'VO编号',
+    status VARCHAR(40) DEFAULT 'DRAFT' COMMENT 'VO状态',
+    responsibility VARCHAR(40) NULL COMMENT '责任归属',
+    material_delta_amount DECIMAL(14, 2) DEFAULT 0 COMMENT '材料增量',
+    labor_delta_amount DECIMAL(14, 2) DEFAULT 0 COMMENT '工时增量',
+    obsolete_loss_amount DECIMAL(14, 2) DEFAULT 0 COMMENT '呆滞料损失',
+    suggested_vo_amount DECIMAL(14, 2) DEFAULT 0 COMMENT '建议追加报价',
+    schedule_delay_days INT DEFAULT 0 COMMENT '交期顺延天数',
+    critical_path_days INT DEFAULT 0 COMMENT '关键路径影响天数',
+    estimated_new_delivery_date DATE NULL COMMENT '预计新交付日',
+    contract_delay_warning TINYINT(1) DEFAULT 0 COMMENT '是否触发合同延期预警',
+    customer_contact VARCHAR(100) NULL COMMENT '客户对接人',
+    customer_signed_at DATETIME NULL COMMENT '客户签字确认时间',
+    rejection_reason TEXT NULL COMMENT '客户拒付原因',
+    contract_amendment_id INT NULL COMMENT '合同增补记录ID',
+    contract_amount_before DECIMAL(14, 2) NULL COMMENT '回写前合同金额',
+    contract_amount_after DECIMAL(14, 2) NULL COMMENT '回写后合同金额',
+    margin_baseline_before DECIMAL(8, 4) NULL COMMENT '回写前毛利基线',
+    margin_baseline_after DECIMAL(8, 4) NULL COMMENT '回写后毛利基线',
+    created_by INT NULL COMMENT '创建人',
+    remark TEXT NULL COMMENT '备注',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ecn_vo_no (vo_no),
+    INDEX idx_ecn_vo_ecn (ecn_id),
+    INDEX idx_ecn_vo_project (project_id),
+    INDEX idx_ecn_vo_status (status),
+    CONSTRAINT fk_ecn_vo_ecn FOREIGN KEY (ecn_id) REFERENCES ecn(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ECN客户追加费用单(VO)';
+
+CREATE TABLE IF NOT EXISTS ecn_vo_audit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    vo_id INT NOT NULL COMMENT 'VO ID',
+    action VARCHAR(40) NOT NULL COMMENT '动作',
+    from_status VARCHAR(40) NULL COMMENT '原状态',
+    to_status VARCHAR(40) NULL COMMENT '新状态',
+    actor_id INT NULL COMMENT '操作人',
+    detail TEXT NULL COMMENT '明细JSON/文本',
+    created_at DATETIME NOT NULL COMMENT '记录时间',
+    INDEX idx_ecn_vo_audit_vo (vo_id),
+    CONSTRAINT fk_ecn_vo_audit_vo FOREIGN KEY (vo_id) REFERENCES ecn_variation_orders(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ECN VO审计轨迹';

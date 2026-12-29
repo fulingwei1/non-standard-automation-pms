@@ -131,6 +131,16 @@ class EcnLinkedImpactService:
         milestone_impacts, critical = build_milestone_impacts(
             self.db, ecn.project_id, delay_days
         )
+        # F05: 交期影响补齐预计新交付日与合同延期预警
+        estimated_new_delivery_date = None
+        if project and getattr(project, "planned_end_date", None) and delay_days:
+            from datetime import timedelta
+
+            estimated_new_delivery_date = (
+                project.planned_end_date + timedelta(days=delay_days)
+            ).isoformat()
+        elif project and getattr(project, "planned_end_date", None):
+            estimated_new_delivery_date = project.planned_end_date.isoformat()
         cost_th = to_decimal(
             cost_threshold if cost_threshold is not None else DEFAULT_COST_THRESHOLD
         )
@@ -147,6 +157,16 @@ class EcnLinkedImpactService:
             claimable_to_customer=claimable,
             has_signed_visa=visa_ops.has_signed_visa(self.db, ecn_id),
         )
+        contract_delay_warning = bool(
+            delay_days > 0 and (critical or delay_days >= sched_th)
+        )
+        critical_path_days = delay_days if critical else 0
+        # 规范化责任归属到 F05 四类
+        from app.modules.ecn.services.variation_order_service import (
+            _normalize_responsibility,
+        )
+
+        responsibility = _normalize_responsibility(responsibility, claimable=claimable)
         summary = (
             f"变更来源[{CHANGE_ORIGIN_LABELS.get(origin, origin)}]；"
             f"净成本变化 ¥{to_float(net):.2f}（新增¥{to_float(added):.2f}/"
@@ -170,7 +190,10 @@ class EcnLinkedImpactService:
             "schedule": {
                 "schedule_impact_days": delay_days,
                 "critical_path_affected": critical,
+                "critical_path_days": critical_path_days,
                 "affected_milestones": milestone_impacts,
+                "estimated_new_delivery_date": estimated_new_delivery_date,
+                "contract_delay_warning": contract_delay_warning,
             },
             "obsolete": {
                 "item_count": len(obsolete_items),
@@ -298,7 +321,22 @@ class EcnLinkedImpactService:
             "schedule": {
                 "schedule_impact_days": row.schedule_impact_days or 0,
                 "critical_path_affected": bool(row.critical_path_affected),
+                "critical_path_days": (row.full_report or {})
+                .get("schedule", {})
+                .get("critical_path_days", row.schedule_impact_days or 0)
+                if isinstance(row.full_report, dict)
+                else (row.schedule_impact_days or 0 if row.critical_path_affected else 0),
                 "affected_milestones": row.affected_milestones or [],
+                "estimated_new_delivery_date": (row.full_report or {})
+                .get("schedule", {})
+                .get("estimated_new_delivery_date")
+                if isinstance(row.full_report, dict)
+                else None,
+                "contract_delay_warning": bool(
+                    (row.full_report or {}).get("schedule", {}).get("contract_delay_warning")
+                )
+                if isinstance(row.full_report, dict)
+                else False,
             },
             "obsolete": {
                 "item_count": row.obsolete_item_count or 0,

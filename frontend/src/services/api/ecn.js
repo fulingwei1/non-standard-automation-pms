@@ -144,4 +144,13 @@ export const ecnApi = {
     api.post(`/ecns/${id}/customer-visas`, data || {}),
   updateCustomerVisa: (visaId, data) =>
     api.put(`/ecns/customer-visas/${visaId}`, data || {}),
+  // F05: 客户追加费用单（VO）
+  listVariationOrders: (id) => api.get(`/ecns/${id}/variation-orders`),
+  createVariationOrder: (id, data) =>
+    api.post(`/ecns/${id}/variation-orders`, data || {}),
+  getVariationOrder: (voId) => api.get(`/ecns/variation-orders/${voId}`),
+  transitionVariationOrder: (voId, data) =>
+    api.post(`/ecns/variation-orders/${voId}/transition`, data || {}),
+  listVoAuditLogs: (voId) =>
+    api.get(`/ecns/variation-orders/${voId}/audit-logs`),
 };

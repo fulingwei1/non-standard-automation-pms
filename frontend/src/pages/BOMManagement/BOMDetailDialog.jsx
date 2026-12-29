@@ -25,7 +25,7 @@ import {
     TableRow,
 } from '../../components/ui/table';
 import { formatCurrency, formatDate } from '../../lib/utils';
-import { statusConfigs } from './constants';
+import { purchaseImpactActionLabels, statusConfigs } from './constants';
 
 /**
  * BOMDetailDialog — tabbed dialog showing BOM items, version history, and basic info.
@@ -36,6 +36,7 @@ export default function BOMDetailDialog({
     selectedBom,
     bomItems,
     versions,
+    purchaseImpacts = [],
     onImport,
     onExport,
     onRelease,
@@ -56,6 +57,10 @@ export default function BOMDetailDialog({
                             <TabsList>
                                 <TabsTrigger value="items">BOM明细</TabsTrigger>
                                 <TabsTrigger value="versions">版本历史</TabsTrigger>
+                                <TabsTrigger value="impacts">
+                                    换版影响采购
+                                    {purchaseImpacts.length > 0 ? ` (${purchaseImpacts.length})` : ''}
+                                </TabsTrigger>
                                 <TabsTrigger value="info">基本信息</TabsTrigger>
                             </TabsList>
 
@@ -157,8 +162,11 @@ export default function BOMDetailDialog({
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center gap-3">
                                                         <Badge>{version.version}</Badge>
-                                                        {version.is_latest && (
-                                                            <Badge className="bg-emerald-500">最新</Badge>
+                                                        {(version.is_unique_active || (version.is_latest && ['RELEASED', 'ACTIVE'].includes(version.status))) && (
+                                                            <Badge className="bg-emerald-600">唯一有效</Badge>
+                                                        )}
+                                                        {version.status === 'OBSOLETE' && (
+                                                            <Badge className="bg-red-600">已作废</Badge>
                                                         )}
                                                         <Badge
                                                             className={statusConfigs[version.status]?.color}
@@ -184,6 +192,40 @@ export default function BOMDetailDialog({
                                         </Card>
                                     ))}
                                 </div>
+                            </TabsContent>
+
+                            {/* ── Purchase impacts tab ──────────────────────── */}
+                            <TabsContent value="impacts" className="space-y-4">
+                                {(purchaseImpacts || []).length === 0 ? (
+                                    <div className="text-sm text-slate-400 py-6 text-center">
+                                        暂无换版影响在途采购记录
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {(purchaseImpacts || []).map((item) => (
+                                            <Card key={item.id}>
+                                                <CardContent className="pt-4 text-sm space-y-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="font-medium">
+                                                            {item.material_code} · {item.material_name}
+                                                        </div>
+                                                        <Badge className="bg-amber-600">
+                                                            {purchaseImpactActionLabels[item.impact_action]
+                                                                || item.impact_action}
+                                                        </Badge>
+                                                    </div>
+                                                    <div className="text-slate-500">
+                                                        采购单 {item.purchase_order_no || '-'} · 在途{' '}
+                                                        {item.open_qty} · {item.old_version} → {item.new_version}
+                                                    </div>
+                                                    {item.detail && (
+                                                        <div className="text-slate-600">{item.detail}</div>
+                                                    )}
+                                                </CardContent>
+                                            </Card>
+                                        ))}
+                                    </div>
+                                )}
                             </TabsContent>
 
                             {/* ── Info tab ──────────────────────────────────── */}

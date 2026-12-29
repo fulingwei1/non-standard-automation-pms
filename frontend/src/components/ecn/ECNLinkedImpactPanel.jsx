@@ -35,6 +35,21 @@ const CHANGE_ORIGINS = [
   { value: "FIELD_REWORK", label: "现场调试返工" },
 ];
 
+const RESPONSIBILITIES = [
+  { value: "CUSTOMER_REQUEST", label: "客户需求变更" },
+  { value: "DESIGN_ERROR", label: "内部设计失误" },
+  { value: "SUPPLIER_CHANGE", label: "供应链替代" },
+  { value: "SITE_CONDITION", label: "现场条件变化" },
+];
+
+const VO_STATUS_LABELS = {
+  DRAFT: "草稿",
+  INTERNAL_REVIEW: "内部审核",
+  PENDING_CUSTOMER: "待客户确认",
+  CUSTOMER_SIGNED: "客户已签字",
+  CUSTOMER_REJECTED_ABSORBED: "客户拒付内部消化",
+};
+
 function money(value) {
   const n = Number(value || 0);
   return `¥${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -87,9 +102,11 @@ function downloadAssessmentCsv(report) {
 export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
   const [assessment, setAssessment] = useState(null);
   const [visas, setVisas] = useState([]);
+  const [vos, setVos] = useState([]);
   const [loading, setLoading] = useState(false);
   const [assessing, setAssessing] = useState(false);
   const [changeOrigin, setChangeOrigin] = useState("CUSTOMER_REQUIREMENT");
+  const [responsibility, setResponsibility] = useState("CUSTOMER_REQUEST");
   const [reworkHours, setReworkHours] = useState("");
   const [scheduleDays, setScheduleDays] = useState("");
   const [visaAmount, setVisaAmount] = useState("");
@@ -99,13 +116,16 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     if (!ecn?.id) return;
     setLoading(true);
     try {
-      const [impactRes, visaRes] = await Promise.all([
+      const [impactRes, visaRes, voRes] = await Promise.all([
         ecnApi.getLinkedImpact(ecn.id),
         ecnApi.listCustomerVisas(ecn.id),
+        ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } })),
       ]);
       setAssessment(impactRes.data?.data || impactRes.data || null);
       const visaPayload = visaRes.data?.data || visaRes.data || {};
       setVisas(visaPayload.items || []);
+      const voPayload = voRes.data?.data || voRes.data || {};
+      setVos(voPayload.items || []);
     } catch (error) {
       console.error("Failed to load linked impact:", error);
     } finally {
@@ -119,14 +139,17 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     (async () => {
       setLoading(true);
       try {
-        const [impactRes, visaRes] = await Promise.all([
+        const [impactRes, visaRes, voRes] = await Promise.all([
           ecnApi.getLinkedImpact(ecn.id),
           ecnApi.listCustomerVisas(ecn.id),
+          ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } })),
         ]);
         if (cancelled) return;
         setAssessment(impactRes.data?.data || impactRes.data || null);
         const visaPayload = visaRes.data?.data || visaRes.data || {};
         setVisas(visaPayload.items || []);
+        const voPayload = voRes.data?.data || voRes.data || {};
+        setVos(voPayload.items || []);
       } catch (error) {
         if (!cancelled) console.error("Failed to load linked impact:", error);
       } finally {
@@ -144,7 +167,8 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     try {
       const payload = {
         change_origin: changeOrigin,
-        claimable_to_customer: changeOrigin === "CUSTOMER_REQUIREMENT",
+        responsibility_party: responsibility,
+        claimable_to_customer: responsibility === "CUSTOMER_REQUEST",
         persist: true,
       };
       if (reworkHours !== "") payload.rework_hours = Number(reworkHours);
@@ -202,9 +226,35 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     }
   };
 
+  const handleCreateVo = async () => {
+    try {
+      await ecnApi.createVariationOrder(ecn.id, {
+        responsibility,
+        customer_contact: visaContact || undefined,
+      });
+      toast.success("客户追加费用单(VO)已生成");
+      await loadData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || error.message || "生成VO失败");
+    }
+  };
+
+  const handleVoTransition = async (voId, status) => {
+    try {
+      await ecnApi.transitionVariationOrder(voId, { status });
+      toast.success(`VO 已流转至 ${VO_STATUS_LABELS[status] || status}`);
+      await loadData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || error.message || "VO流转失败");
+    }
+  };
+
   const cost = assessment?.cost || {};
   const schedule = assessment?.schedule || {};
   const obsolete = assessment?.obsolete || {};
+  const canCreateVo =
+    (assessment?.claimable_to_customer || responsibility === "CUSTOMER_REQUEST") &&
+    Number(cost.net_cost_change || 0) > 0;
 
   return (
     <div className="space-y-4">
@@ -227,7 +277,7 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <label className="text-xs text-slate-500 mb-1 block">变更来源</label>
               <Select value={changeOrigin} onValueChange={setChangeOrigin}>
@@ -236,6 +286,21 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
                 </SelectTrigger>
                 <SelectContent>
                   {CHANGE_ORIGINS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs text-slate-500 mb-1 block">责任归属</label>
+              <Select value={responsibility} onValueChange={setResponsibility}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择责任归属" />
+                </SelectTrigger>
+                <SelectContent>
+                  {RESPONSIBILITIES.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
                     </SelectItem>
@@ -308,7 +373,18 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
                 <div>
                   关键路径:{" "}
                   {schedule.critical_path_affected ? (
-                    <Badge className="bg-orange-500">受影响</Badge>
+                    <Badge className="bg-orange-500">
+                      受影响 {schedule.critical_path_days || schedule.schedule_impact_days || 0} 天
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline">否</Badge>
+                  )}
+                </div>
+                <div>预计新交付日: {schedule.estimated_new_delivery_date || "-"}</div>
+                <div>
+                  合同延期预警:{" "}
+                  {schedule.contract_delay_warning ? (
+                    <Badge className="bg-red-500">是</Badge>
                   ) : (
                     <Badge variant="outline">否</Badge>
                   )}
@@ -387,6 +463,94 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
                     <Badge variant="outline">
                       {item.disposition_suggestion_label || item.disposition_suggestion}
                     </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileSignature className="w-4 h-4" />
+            客户追加费用单（VO）
+          </CardTitle>
+          <Button size="sm" onClick={handleCreateVo} disabled={!canCreateVo}>
+            一键发起 VO
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!canCreateVo && (
+            <div className="text-xs text-slate-500">
+              仅当责任为客户原因且成本增额 &gt; 0 时可生成 VO
+            </div>
+          )}
+          {(vos || []).length === 0 ? (
+            <div className="text-sm text-slate-400">暂无 VO 记录</div>
+          ) : (
+            <div className="space-y-2">
+              {vos.map((vo) => (
+                <div key={vo.id} className="rounded border p-3 text-sm space-y-2">
+                  <div className="flex justify-between gap-2">
+                    <div>
+                      <div className="font-medium">{vo.vo_no}</div>
+                      <div className="text-slate-500">
+                        建议追加 {money(vo.suggested_vo_amount)} · 顺延{" "}
+                        {vo.schedule_delay_days || 0} 天
+                      </div>
+                    </div>
+                    <Badge variant="outline">
+                      {VO_STATUS_LABELS[vo.status] || vo.status}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {vo.status === "DRAFT" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleVoTransition(vo.id, "INTERNAL_REVIEW")}
+                      >
+                        提交内部审核
+                      </Button>
+                    )}
+                    {vo.status === "INTERNAL_REVIEW" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleVoTransition(vo.id, "PENDING_CUSTOMER")}
+                      >
+                        送客户确认
+                      </Button>
+                    )}
+                    {vo.status === "PENDING_CUSTOMER" && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => handleVoTransition(vo.id, "CUSTOMER_SIGNED")}
+                        >
+                          客户已签字
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            handleVoTransition(vo.id, "CUSTOMER_REJECTED_ABSORBED")
+                          }
+                        >
+                          客户拒付内部消化
+                        </Button>
+                      </>
+                    )}
+                    {vo.status === "CUSTOMER_SIGNED" && (
+                      <div className="text-xs text-emerald-700">
+                        合同金额已回写 {money(vo.contract_amount_after)}
+                        {vo.margin_baseline_after != null
+                          ? ` · 毛利基线 ${Number(vo.margin_baseline_after).toFixed(2)}%`
+                          : ""}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

@@ -16,6 +16,11 @@ from app.services.ipo_entry_gates.bom import (
     assert_bom_release_allowed,
     assert_bom_reference_baseline,
 )
+from app.services.bom_version_control.gates import (
+    assert_bom_active_for_procurement,
+    assert_bom_active_for_requisition,
+    assert_purchase_order_bom_active,
+)
 from app.services.ipo_entry_gates.cost import (
     assert_rd_cost_posting_allowed,
 )
@@ -34,6 +39,9 @@ __all__ = [
     "assert_bom_release_allowed",
     "assert_bom_mutation_allowed",
     "assert_bom_reference_baseline",
+    "assert_bom_active_for_procurement",
+    "assert_bom_active_for_requisition",
+    "assert_purchase_order_bom_active",
     "assert_rd_cost_posting_allowed",
     "assert_final_acceptance_evidence",
     "assert_acceptance_timeline_dates",

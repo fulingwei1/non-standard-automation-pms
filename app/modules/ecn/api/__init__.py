@@ -34,6 +34,7 @@ from . import (
     statistics,
     tasks,
     types,
+    variation_order,
 )
 
 # 聚合所有子路由（保持原有路由路径）
@@ -85,3 +86,6 @@ router.include_router(cost_impact.router, tags=["ecn-cost-impact"])
 
 # ECN成本/交期/呆滞料联动影响评估 + 客户签证
 router.include_router(linked_impact.router, tags=["ecn-linked-impact"])
+
+# 客户追加费用单（Variation Order / VO）
+router.include_router(variation_order.router, tags=["ecn-variation-order"])

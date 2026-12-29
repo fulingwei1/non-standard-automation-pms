@@ -69,8 +69,11 @@ export default function BOMTable({
                                     <TableCell>{bom.machine_name || '-'}</TableCell>
                                     <TableCell>
                                         <Badge variant="outline">{bom.version}</Badge>
-                                        {bom.is_latest && (
-                                            <Badge className="ml-2 bg-emerald-500">最新</Badge>
+                                        {(bom.is_unique_active || (bom.is_latest && ['RELEASED', 'ACTIVE'].includes(bom.status))) && (
+                                            <Badge className="ml-2 bg-emerald-600">唯一有效</Badge>
+                                        )}
+                                        {bom.status === 'OBSOLETE' && (
+                                            <Badge className="ml-2 bg-red-600">已作废</Badge>
                                         )}
                                     </TableCell>
                                     <TableCell>

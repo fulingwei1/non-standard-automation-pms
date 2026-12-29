@@ -11,6 +11,7 @@ from .bom_export import router as bom_export_router
 from .bom_generate import router as bom_generate_router
 from .bom_import import router as bom_import_router
 from .bom_items import router as bom_items_router
+from .bom_purchase_impacts import router as bom_purchase_impacts_router
 from .bom_release import router as bom_release_router
 from .bom_templates import router as bom_templates_router
 from .bom_versions import router as bom_versions_router
@@ -24,6 +25,7 @@ router = APIRouter()
 router.include_router(machine_bom_router, prefix="/machines/{machine_id}")  # /machines/{machine_id}/
 router.include_router(bom_items_router)  # /{bom_id}/items, /items/{item_id}
 router.include_router(bom_release_router)  # /{bom_id}/release
+router.include_router(bom_purchase_impacts_router)  # /{bom_id}/purchase-impacts
 router.include_router(bom_versions_router)  # /{bom_id}/versions
 router.include_router(bom_export_router)  # /{bom_id}/export
 router.include_router(bom_generate_router)  # /{bom_id}/generate-pr
