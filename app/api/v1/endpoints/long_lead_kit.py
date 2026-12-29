@@ -49,7 +49,7 @@ def _service(db: Session, user: User) -> LongLeadKitService:
 @router.get("/config", response_model=ResponseModel, summary="获取长交期齐套配置")
 def get_config(
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     config = svc.get_or_create_config(_tenant_id(current_user))
@@ -64,12 +64,14 @@ def get_config(
 def update_config(
     body: LongLeadKitConfigUpdate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:order:update")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:config")),
 ) -> Any:
     svc = _service(db, current_user)
     config = svc.update_config(
         lead_time_threshold_days=body.lead_time_threshold_days,
         buffer_days=body.buffer_days,
+        t14_warning_days=body.t14_warning_days,
+        t7_critical_days=body.t7_critical_days,
         assembly_stage_code=body.assembly_stage_code,
         user_id=current_user.id,
         tenant_id=_tenant_id(current_user),
@@ -85,7 +87,7 @@ def update_config(
 def mark_material(
     body: LongLeadMaterialMarkRequest,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("material:update")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:write")),
 ) -> Any:
     svc = _service(db, current_user)
     mark = svc.upsert_material_mark(
@@ -112,7 +114,7 @@ def get_board(
     min_delay_days: Optional[int] = Query(None, ge=0),
     persist: bool = Query(False, description="是否持久化快照"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     data = svc.evaluate_board(
@@ -135,7 +137,7 @@ def get_project_traffic_light(
     project_id: int,
     persist: bool = Query(True, description="是否持久化快照"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     data = svc.evaluate_project(
@@ -158,7 +160,7 @@ def list_bottlenecks(
     min_delay_days: Optional[int] = Query(None, ge=0),
     refresh: bool = Query(False, description="先刷新看板再查询持久化清单"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     tid = _tenant_id(current_user)
@@ -221,7 +223,7 @@ def create_expedite_log(
     item_id: int,
     body: ExpediteLogCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:order:update")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:write")),
 ) -> Any:
     svc = _service(db, current_user)
     log = svc.add_expedite_log(
@@ -249,7 +251,7 @@ def create_expedite_log(
 def list_expedite_logs(
     item_id: int,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     logs = svc.list_expedite_logs(item_id, tenant_id=_tenant_id(current_user))
@@ -269,7 +271,7 @@ def list_promise_histories(
     item_id: Optional[int] = Query(None),
     supplier_id: Optional[int] = Query(None),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> Any:
     svc = _service(db, current_user)
     rows = svc.list_promise_histories(
@@ -293,7 +295,7 @@ def create_alternative(
     item_id: int,
     body: AlternativePlanCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:order:update")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:write")),
 ) -> Any:
     svc = _service(db, current_user)
     plan = svc.add_alternative_plan(
@@ -325,7 +327,7 @@ def export_expedite_csv(
     min_delay_days: Optional[int] = Query(None, ge=0),
     refresh: bool = Query(True),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("purchase:read")),
+    current_user: User = Depends(security.require_permission("long_lead_kit:read")),
 ) -> StreamingResponse:
     svc = _service(db, current_user)
     tid = _tenant_id(current_user)

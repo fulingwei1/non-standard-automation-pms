@@ -391,6 +391,42 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "cashflow_risk:read",
+        "perm_name": "查看回款风控与资金占用",
+        "module": "FINANCE",
+        "action": "READ",
+    },
+    {
+        "perm_code": "cashflow_risk:calculate",
+        "perm_name": "测算资金占用与净毛利",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:config",
+        "perm_name": "配置回款风控参数",
+        "module": "FINANCE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "cashflow_risk:collect",
+        "perm_name": "登记催收跟进",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:special_ship_request",
+        "perm_name": "申请带欠款特批发货",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:special_ship_approve",
+        "perm_name": "审批带欠款特批发货",
+        "module": "FINANCE",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "hr:read",
         "perm_name": "查看HR数据",
         "module": "HR",
@@ -500,6 +536,97 @@ API_PERMISSIONS = [
         "perm_name": "管理 PIP 改进计划",
         "module": "PERFORMANCE",
         "action": "EDIT",
+    },
+    # ECN 核心与进阶闭环权限
+    {
+        "perm_code": "ecn:read",
+        "perm_name": "查看ECN",
+        "module": "ECN",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "ecn:create",
+        "perm_name": "创建ECN",
+        "module": "ECN",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "ecn:update",
+        "perm_name": "编辑ECN",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:submit",
+        "perm_name": "提交ECN",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:approve",
+        "perm_name": "审批ECN",
+        "module": "ECN",
+        "action": "APPROVE",
+    },
+    {
+        "perm_code": "ecn:cancel",
+        "perm_name": "取消ECN",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:execute",
+        "perm_name": "执行ECN",
+        "module": "ECN",
+        "action": "EXECUTE",
+    },
+    {
+        "perm_code": "ecn:supplier_notice:read",
+        "perm_name": "查看供应商换图签收",
+        "module": "ECN",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "ecn:supplier_notice:write",
+        "perm_name": "维护供应商换图签收",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:disposition:write",
+        "perm_name": "维护旧料处置单",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:expand:read",
+        "perm_name": "查看共性缺陷横展",
+        "module": "ECN",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "ecn:expand:write",
+        "perm_name": "发起共性缺陷横展",
+        "module": "ECN",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "ecn:checklist:read",
+        "perm_name": "查看执行核销清单",
+        "module": "ECN",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "ecn:checklist:write",
+        "perm_name": "维护执行核销清单",
+        "module": "ECN",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "ecn:dashboard:read",
+        "perm_name": "查看责任复盘看板",
+        "module": "ECN",
+        "action": "VIEW",
     },
     {
         "perm_code": "sod:read",
@@ -682,6 +809,36 @@ API_PERMISSIONS = [
         "action": "PUBLISH",
     },
     {
+        "perm_code": "acceptance_loss:read",
+        "perm_name": "查看验收止损台账/预警",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "acceptance_loss:create",
+        "perm_name": "创建窝工单/催签记录/技术协议指标",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "acceptance_loss:update",
+        "perm_name": "更新窝工确认/预警处理/条款配置",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "UPDATE",
+    },
+    {
+        "perm_code": "acceptance_loss:manage",
+        "perm_name": "管理租户止损阈值与FAT硬门禁",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "MANAGE",
+    },
+    {
+        "perm_code": "acceptance_loss:approve",
+        "perm_name": "特批放行/超期驻场VO确认",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -698,6 +855,30 @@ API_PERMISSIONS = [
         "perm_name": "导出折旧分摊底稿",
         "module": "EQUIPMENT_CALIBRATION",
         "action": "EXPORT",
+    },
+    {
+        "perm_code": "warranty_spare:read",
+        "perm_name": "查看质保台账与售后备件工作台",
+        "module": "WARRANTY_SPARE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "warranty_spare:write",
+        "perm_name": "维护设备质保与易损件清单",
+        "module": "WARRANTY_SPARE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "warranty_spare:quote",
+        "perm_name": "有偿售后/备件报价与收款",
+        "module": "WARRANTY_SPARE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "warranty_spare:dashboard",
+        "perm_name": "查看售后盈亏与质保看板",
+        "module": "WARRANTY_SPARE",
+        "action": "VIEW",
     },
     {
         "perm_code": "sales_expense_compliance:read",
@@ -835,10 +1016,21 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
         "margin_alert:read",
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:config",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
+        "cashflow_risk:special_ship_approve",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -875,6 +1067,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     "PMC": [
         "project:read",
@@ -914,6 +1111,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -936,6 +1138,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:approve",
     ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
@@ -949,6 +1155,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:approve",
     ],
     # 工程师 - 项目和任务查看权限
     "ENGINEER": [
@@ -965,6 +1175,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 机械工程师
     "ME": [
@@ -981,6 +1194,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 电气工程师
     "EE": [
@@ -997,6 +1213,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 软件工程师
     "SW": [
@@ -1013,6 +1232,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
@@ -1029,6 +1251,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [
@@ -1079,6 +1306,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance_voucher:read",
         "finance_voucher:config",
         "finance_voucher:export",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -1096,6 +1327,12 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance_voucher:read",
         "finance_voucher:config",
         "finance_voucher:export",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:config",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
+        "cashflow_risk:special_ship_approve",
     ],
     # 采购专员 - 采购执行入口
     "PU": [

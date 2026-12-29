@@ -19,6 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.ecn.core import Ecn
+from app.models.ecn.cost_record import EcnCostRecord
 from app.models.ecn.impact import EcnAffectedMaterial, EcnAffectedOrder
 from app.models.ecn.material_impact import (
     EcnExecutionProgress,
@@ -26,6 +27,13 @@ from app.models.ecn.material_impact import (
     EcnStakeholder,
 )
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem
+from app.modules.ecn.services.disposition_pnl import (
+    VALID_DISPOSITIONS,
+    calculate_net_pnl,
+    map_disposition_to_cost_type,
+    normalize_disposition,
+    resolve_cost_bucket,
+)
 from app.services.notification.channels.base import NotificationPriority, NotificationRequest
 from app.services.notification.unified_notification_service import NotificationService
 
@@ -720,6 +728,73 @@ class EcnMaterialImpactService:
 
     # ==================== 5. 物料处置工作流 ====================
 
+    def _sync_disposition_cost_record(
+        self,
+        *,
+        ecn: Ecn,
+        record: EcnMaterialDisposition,
+        code: str,
+        qty: Decimal,
+        price: Decimal,
+        net_pnl: Decimal,
+        cost_bucket: str,
+        disposition_reason: Optional[str],
+        current_user_id: Optional[int],
+    ) -> None:
+        """同一处置单只维护一条成本记录；改判为零损益时删除旧记录。"""
+        key = f"DISPOSITION:{record.id}"
+        rows = (
+            self.db.query(EcnCostRecord)
+            .filter(
+                EcnCostRecord.ecn_id == ecn.id,
+                EcnCostRecord.material_id == record.material_id,
+                EcnCostRecord.cost_category.like("DISPOSITION:%"),
+            )
+            .all()
+        )
+        keep = next((row for row in rows if row.cost_category == key), None)
+        if keep is None and rows:
+            keep = rows[0]
+        for row in rows:
+            if keep is None or row.id != keep.id:
+                self.db.delete(row)
+
+        if net_pnl == 0:
+            if keep is not None:
+                self.db.delete(keep)
+            return
+
+        recorder = current_user_id or (keep.recorded_by if keep is not None else None)
+        if recorder is None:
+            return
+
+        description = (
+            f"旧料处置 {code}，费用口径 {cost_bucket}"
+            + (f"；{disposition_reason}" if disposition_reason else "")
+        )
+        if keep is None:
+            keep = EcnCostRecord(
+                tenant_id=ecn.tenant_id,
+                ecn_id=ecn.id,
+                project_id=ecn.project_id,
+                recorded_by=recorder,
+            )
+            self.db.add(keep)
+
+        keep.cost_type = map_disposition_to_cost_type(code)
+        keep.cost_category = key
+        keep.cost_bucket = cost_bucket
+        keep.estimated_amount = net_pnl
+        keep.actual_amount = net_pnl
+        keep.material_id = record.material_id
+        keep.material_code = record.material_code
+        keep.material_name = record.material_name
+        keep.quantity = qty
+        keep.unit_price = price
+        keep.description = description
+        keep.recorded_by = recorder
+        keep.approval_status = "APPROVED"
+
     def update_material_disposition(
         self,
         ecn_id: int,
@@ -729,11 +804,20 @@ class EcnMaterialImpactService:
         disposition_cost: Decimal = Decimal("0"),
         remark: Optional[str] = None,
         current_user_id: Optional[int] = None,
+        residual_value: Decimal = Decimal("0"),
+        rework_cost: Decimal = Decimal("0"),
+        return_credit: Decimal = Decimal("0"),
+        wip_quantity: Optional[Decimal] = None,
+        stock_quantity: Optional[Decimal] = None,
+        transfer_project_id: Optional[int] = None,
+        unit_price: Optional[Decimal] = None,
     ) -> Dict[str, Any]:
-        """更新物料处置决策"""
-        self._get_ecn_or_raise(ecn_id)
+        """更新物料处置决策（含净损益与终验费用切分）。"""
+        ecn = self._get_ecn_or_raise(ecn_id)
+        code = normalize_disposition(disposition)
+        if code not in VALID_DISPOSITIONS:
+            raise ValueError(f"无效处置方式: {disposition}")
 
-        # 查找处置记录（优先按affected_material_id匹配，再按material_id）
         record = (
             self.db.query(EcnMaterialDisposition)
             .filter(
@@ -742,31 +826,58 @@ class EcnMaterialImpactService:
             )
             .first()
         )
-
         if not record:
             raise ValueError(f"未找到ECN {ecn_id}中物料ID {material_id}的处置记录")
 
-        # 更新处置决策
-        record.disposition = disposition
+        if unit_price is not None:
+            record.unit_price = unit_price
+        if wip_quantity is not None:
+            record.wip_quantity = wip_quantity
+        if stock_quantity is not None:
+            record.stock_quantity = stock_quantity
+        if transfer_project_id is not None:
+            record.transfer_project_id = transfer_project_id
+        if code == "TRANSFER_PROJECT" and not record.transfer_project_id:
+            raise ValueError("跨项目挪用必须指定 transfer_project_id")
+
+        qty = Decimal(str(record.affected_quantity or 0))
+        if record.wip_quantity or record.stock_quantity:
+            qty = Decimal(str(record.wip_quantity or 0)) + Decimal(
+                str(record.stock_quantity or 0)
+            )
+
+        residual = Decimal(str(residual_value or 0))
+        rework = Decimal(str(rework_cost or 0))
+        credit = Decimal(str(return_credit or 0))
+        disp_cost = Decimal(str(disposition_cost or 0))
+        price = Decimal(str(record.unit_price or 0))
+
+        net_pnl = calculate_net_pnl(
+            disposition=code,
+            quantity=qty,
+            unit_price=price,
+            residual_value=residual,
+            rework_cost=rework,
+            return_credit=credit,
+            disposition_cost=disp_cost,
+        )
+        cost_bucket = resolve_cost_bucket(self.db, ecn.project_id)
+
+        record.disposition = code
         record.disposition_reason = disposition_reason
-        record.disposition_cost = disposition_cost
+        record.disposition_cost = disp_cost
+        record.residual_value = residual
+        record.rework_cost = rework
+        record.return_credit = credit
+        record.net_pnl = net_pnl
+        record.actual_loss = net_pnl if net_pnl >= 0 else abs(net_pnl)
+        record.cost_bucket = cost_bucket
         record.decided_by = current_user_id
         record.decided_at = datetime.now()
         record.status = "DECIDED"
         if remark:
             record.remark = remark
 
-        # 计算实际损失
-        if disposition == "SCRAP":
-            record.actual_loss = record.potential_loss or Decimal("0")
-        elif disposition == "REWORK":
-            record.actual_loss = disposition_cost
-        elif disposition == "RETURN":
-            record.actual_loss = disposition_cost  # 退货可能有运费等
-        else:  # CONTINUE_USE
-            record.actual_loss = Decimal("0")
-
-        # 同步更新受影响物料的处理状态
         if record.affected_material_id:
             am = (
                 self.db.query(EcnAffectedMaterial)
@@ -777,42 +888,82 @@ class EcnMaterialImpactService:
                 am.status = "PROCESSING"
                 am.processed_at = datetime.now()
 
-        # 更新执行进度
-        self._update_disposition_phase_progress(ecn_id)
+        # 归集到 ECN 成本与项目核算口径：同一处置单只保留一条成本记录
+        self._sync_disposition_cost_record(
+            ecn=ecn,
+            record=record,
+            code=code,
+            qty=qty,
+            price=price,
+            net_pnl=net_pnl,
+            cost_bucket=cost_bucket,
+            disposition_reason=disposition_reason,
+            current_user_id=current_user_id,
+        )
 
+        self._update_disposition_phase_progress(ecn_id)
         self.db.commit()
 
-        # 触发通知
         try:
             self.notify_stakeholders(
                 ecn_id=ecn_id,
                 notification_type="DISPOSITION_UPDATE",
-                message=f"物料 {record.material_code} 处置方案已确定为：{disposition}",
+                message=f"物料 {record.material_code} 处置方案已确定为：{code}",
                 priority="NORMAL",
                 current_user_id=current_user_id,
             )
         except Exception as e:
             logger.warning(f"处置通知发送失败: {e}")
 
+        return self._serialize_disposition(record)
+
+    def _serialize_disposition(self, record: EcnMaterialDisposition) -> Dict[str, Any]:
         return {
             "id": record.id,
             "ecn_id": record.ecn_id,
+            "material_id": record.material_id,
             "material_code": record.material_code,
             "material_name": record.material_name,
             "specification": record.specification,
             "material_status": record.material_status,
             "affected_quantity": record.affected_quantity,
+            "wip_quantity": record.wip_quantity,
+            "stock_quantity": record.stock_quantity,
+            "unit_price": record.unit_price,
             "potential_loss": record.potential_loss,
             "disposition": record.disposition,
             "disposition_reason": record.disposition_reason,
             "disposition_cost": record.disposition_cost,
+            "residual_value": record.residual_value,
+            "rework_cost": record.rework_cost,
+            "return_credit": record.return_credit,
+            "net_pnl": record.net_pnl,
             "actual_loss": record.actual_loss,
+            "cost_bucket": record.cost_bucket,
+            "transfer_project_id": record.transfer_project_id,
             "status": record.status,
             "decided_by": record.decided_by,
             "decided_at": record.decided_at,
             "completed_at": record.completed_at,
             "purchase_order_no": record.purchase_order_no,
             "supplier_name": record.supplier_name,
+        }
+
+    def list_dispositions(self, ecn_id: int) -> Dict[str, Any]:
+        self._get_ecn_or_raise(ecn_id)
+        rows = (
+            self.db.query(EcnMaterialDisposition)
+            .filter(EcnMaterialDisposition.ecn_id == ecn_id)
+            .order_by(EcnMaterialDisposition.id.asc())
+            .all()
+        )
+        items = [self._serialize_disposition(r) for r in rows]
+        total_net = sum((Decimal(str(i.get("net_pnl") or 0)) for i in items), Decimal("0"))
+        return {
+            "ecn_id": ecn_id,
+            "items": items,
+            "total_net_pnl": total_net,
+            "count": len(items),
         }
 
     def _update_disposition_phase_progress(self, ecn_id: int):

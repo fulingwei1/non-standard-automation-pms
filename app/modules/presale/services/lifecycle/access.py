@@ -127,6 +127,10 @@ def flow_permissions(db, user, ticket, flow, member):
     perms.update(
         owner=owner,
         member=member,
+        rfq_request=owner and allowed(db, user, "presale:rfq:request"),
+        rfq_read=member and allowed(db, user, "presale:rfq:read"),
+        rfq_apply=owner and allowed(db, user, "presale:rfq:apply"),
+        solution_compare=member and allowed(db, user, "presale:solution:compare"),
         review=member and perms["review"] and bom_enabled,
         bom_enabled=bom_enabled,
         intake=owner

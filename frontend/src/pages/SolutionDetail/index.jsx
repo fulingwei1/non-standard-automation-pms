@@ -15,6 +15,7 @@ import {
     SolutionCostTab,
     SolutionDeliverablesTab,
     SolutionHistoryTab,
+    SolutionComparePanel,
 } from "./components";
 
 function appendContextParam(params, key, value) {
@@ -208,6 +209,7 @@ export default function SolutionDetail() {
                     />
                 )}
                 {activeTab === "history" && <SolutionHistoryTab solution={solution} />}
+                {activeTab === "compare" && <SolutionComparePanel solution={solution} />}
             </motion.div>
         </motion.div>
     );

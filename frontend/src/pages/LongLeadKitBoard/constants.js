@@ -19,6 +19,20 @@ export const TRAFFIC_LIGHTS = {
   },
 };
 
+export const COUNTDOWN_ALERTS = {
+  T14: { cn: "T-14 黄灯", className: "bg-amber-50 text-amber-800 border-amber-200" },
+  T7: { cn: "T-7 红灯", className: "bg-red-50 text-red-800 border-red-200" },
+  NONE: { cn: "-", className: "text-slate-400" },
+};
+
+export const LOCK_STATUSES = {
+  PENDING: "待锁",
+  LOCKED: "已锁货",
+  ORDERED: "已下单",
+  ARRIVED: "已到货",
+  DELAYED: "延误",
+};
+
 export function formatPct(rate) {
   if (rate === null || rate === undefined || rate === "") return "-";
   const n = Number(rate);

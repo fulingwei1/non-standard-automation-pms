@@ -106,6 +106,16 @@ class PpfRfq(Base, TimestampMixin):
     created_by = Column(Integer, ForeignKey("users.id"), comment="创建人")
     awarded_by = Column(Integer, ForeignKey("users.id"), comment="定标人")
     awarded_at = Column(DateTime, comment="定标时间")
+    # 售前核价联动（可选）
+    presale_ticket_id = Column(
+        Integer, ForeignKey("presale_support_ticket.id"), comment="售前工单ID"
+    )
+    presale_solution_id = Column(
+        Integer, ForeignKey("presale_solution.id"), comment="售前方案ID"
+    )
+    cost_line_key = Column(String(120), comment="核价行稳定键")
+    source_type = Column(String(30), comment="来源类型 PRESALE/PURCHASE")
+    quote_valid_until = Column(Date, comment="定标报价有效期")
 
     quotes = relationship(
         "PpfQuote",
@@ -119,6 +129,8 @@ class PpfRfq(Base, TimestampMixin):
         Index("idx_ppf_rfq_tenant_status", "tenant_id", "status"),
         Index("idx_ppf_rfq_material", "material_code"),
         Index("idx_ppf_rfq_project", "project_id"),
+        Index("idx_ppf_rfq_presale_ticket", "tenant_id", "presale_ticket_id"),
+        Index("idx_ppf_rfq_cost_line", "tenant_id", "cost_line_key"),
         {"comment": "采购询比价单"},
     )
 
@@ -147,6 +159,7 @@ class PpfQuote(Base, TimestampMixin):
     brand_model = Column(String(200), comment="品牌型号")
     is_valid = Column(Boolean, nullable=False, default=True, comment="是否有效报价")
     quoted_at = Column(Date, comment="报价日期")
+    valid_until = Column(Date, comment="报价有效期")
     remark = Column(Text, comment="备注")
 
     rfq = relationship("PpfRfq", back_populates="quotes")

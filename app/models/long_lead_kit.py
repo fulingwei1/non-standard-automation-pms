@@ -31,10 +31,16 @@ class LongLeadKitConfig(Base, TimestampMixin):
     id = Column(Integer, primary_key=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
     lead_time_threshold_days = Column(
-        Integer, nullable=False, default=21, comment="长交期判定阈值(天)"
+        Integer, nullable=False, default=30, comment="长交期判定阈值(天)"
     )
     buffer_days = Column(
         Integer, nullable=False, default=5, comment="交期缓冲不足阈值(天)"
+    )
+    t14_warning_days = Column(
+        Integer, nullable=False, default=14, comment="开工前黄灯倒排天数(T-14)"
+    )
+    t7_critical_days = Column(
+        Integer, nullable=False, default=7, comment="开工前红灯倒排天数(T-7)"
     )
     assembly_stage_code = Column(
         String(20), nullable=False, default="S5", comment="装配节点阶段编码"
@@ -292,4 +298,121 @@ class LongLeadAlternativePlan(Base, TimestampMixin):
         Index("idx_llk_alt_project", "project_id"),
         Index("idx_llk_alt_tenant", "tenant_id"),
         {"comment": "长交期替代料方案"},
+    )
+
+
+class LongLeadEarlyLock(Base, TimestampMixin):
+    """长交期关键件提前请购/锁货记录（可在整机 BOM 冻结前发起）"""
+
+    __tablename__ = "long_lead_early_locks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
+    lock_no = Column(String(50), nullable=False, comment="锁货单号")
+    project_id = Column(
+        Integer, ForeignKey("projects.id"), nullable=False, comment="项目ID"
+    )
+    workstation_code = Column(String(50), comment="工站/装配节点编码")
+    material_id = Column(
+        Integer, ForeignKey("materials.id"), nullable=False, comment="物料ID"
+    )
+    material_code = Column(String(50), nullable=False, comment="物料编码")
+    material_name = Column(String(200), nullable=False, comment="物料名称")
+    quantity = Column(Numeric(12, 4), nullable=False, default=1, comment="锁货数量")
+    target_date = Column(Date, comment="目标交期")
+    eta = Column(Date, comment="预计到货日 ETA")
+    lock_status = Column(
+        String(20),
+        nullable=False,
+        default="PENDING",
+        comment="锁货状态 PENDING/LOCKED/ORDERED/ARRIVED/DELAYED",
+    )
+    purchase_request_id = Column(Integer, comment="关联请购单ID")
+    purchase_order_id = Column(
+        Integer, ForeignKey("purchase_orders.id"), comment="关联采购订单ID"
+    )
+    purchase_order_no = Column(String(50), comment="采购单号")
+    bom_item_id = Column(Integer, ForeignKey("bom_items.id"), comment="关联BOM行(可选)")
+    is_manual = Column(Boolean, default=True, comment="是否人工标记发起")
+    remark = Column(Text, comment="备注")
+    created_by = Column(Integer, ForeignKey("users.id"), comment="创建人")
+    updated_by = Column(Integer, ForeignKey("users.id"), comment="更新人")
+
+    project = relationship("Project", foreign_keys=[project_id])
+    material = relationship("Material", foreign_keys=[material_id])
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "lock_no", name="uq_llk_early_lock_no"),
+        Index("idx_llk_elock_project", "project_id"),
+        Index("idx_llk_elock_material", "material_id"),
+        Index("idx_llk_elock_status", "lock_status"),
+        Index("idx_llk_elock_tenant", "tenant_id"),
+        {"comment": "长交期关键件提前锁货"},
+    )
+
+
+class LongLeadDisposition(Base, TimestampMixin):
+    """缺料处置闭环：工程替代料评审 / 紧急加急审批"""
+
+    __tablename__ = "long_lead_dispositions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
+    disposition_no = Column(String(50), nullable=False, comment="处置单号")
+    disposition_type = Column(
+        String(30),
+        nullable=False,
+        comment="处置类型 SUBSTITUTE/EXPEDITE",
+    )
+    project_id = Column(
+        Integer, ForeignKey("projects.id"), nullable=False, comment="项目ID"
+    )
+    bottleneck_item_id = Column(
+        Integer,
+        ForeignKey("long_lead_bottleneck_items.id"),
+        comment="关联卡脖子缺料项",
+    )
+    material_id = Column(
+        Integer, ForeignKey("materials.id"), nullable=False, comment="原物料ID"
+    )
+    bom_item_id = Column(Integer, ForeignKey("bom_items.id"), comment="BOM行ID")
+    workstation_code = Column(String(50), comment="工站编码")
+    traffic_light = Column(String(10), comment="发起时红绿灯")
+    # 替代料字段
+    alternative_material_id = Column(
+        Integer, ForeignKey("materials.id"), comment="替代物料ID"
+    )
+    alternative_material_code = Column(String(50), comment="替代物料编码")
+    alternative_material_name = Column(String(200), comment="替代物料名称/品牌型号")
+    tech_impact = Column(Text, comment="技术影响评估")
+    # 加急字段
+    expedite_method = Column(
+        String(50), comment="加急方式 空运/拆单/高价现货"
+    )
+    expedite_fee = Column(Numeric(14, 2), default=0, comment="额外加急费用")
+    new_eta = Column(Date, comment="提速后新 ETA")
+    # 审批
+    status = Column(
+        String(20),
+        nullable=False,
+        default="PENDING",
+        comment="状态 PENDING/APPROVED/REJECTED/APPLIED",
+    )
+    reason = Column(Text, comment="发起原因")
+    requested_by = Column(Integer, ForeignKey("users.id"), comment="申请人")
+    approved_by = Column(Integer, ForeignKey("users.id"), comment="审批人")
+    approved_at = Column(DateTime, comment="审批时间")
+    approval_comment = Column(Text, comment="审批意见")
+    project_cost_id = Column(Integer, comment="记入项目成本的记录ID")
+    alternative_plan_id = Column(
+        Integer, ForeignKey("long_lead_alternative_plans.id"), comment="关联替代方案"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "disposition_no", name="uq_llk_disposition_no"),
+        Index("idx_llk_disp_project", "project_id"),
+        Index("idx_llk_disp_type", "disposition_type"),
+        Index("idx_llk_disp_status", "status"),
+        Index("idx_llk_disp_tenant", "tenant_id"),
+        {"comment": "长交期缺料处置审批"},
     )

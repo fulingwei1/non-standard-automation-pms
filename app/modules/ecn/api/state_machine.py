@@ -207,6 +207,30 @@ def _reject_approval_result_target(target_state: str) -> None:
         )
 
 
+CHECKLIST_GATED_TARGETS = {
+    "COMPLETED",
+    "EXECUTION_COMPLETED",
+    "READY_TO_CLOSE",
+    "CLOSED",
+}
+
+
+def _assert_checklist_for_target(db: Session, ecn_id: int, target_state: str) -> None:
+    """已初始化且未完成的核销清单，拦截完成/关闭类状态转换。"""
+    if target_state not in CHECKLIST_GATED_TARGETS:
+        return
+    from app.modules.ecn.services.execution_checklist_service import (
+        ExecutionChecklistService,
+    )
+
+    gate = ExecutionChecklistService(db).assert_cleared_or_legacy(ecn_id)
+    if gate.get("blocking"):
+        raise HTTPException(
+            status_code=400,
+            detail=gate.get("message") or "核销清单未完成，无法完成或关闭",
+        )
+
+
 def _validate_current_transition(current_state: str, target_state: str) -> None:
     known_states = _known_current_states()
     if target_state not in known_states:
@@ -232,6 +256,7 @@ def _apply_current_transition(
     ecn = state_machine.model
     previous_state = _state_value(state_machine)
     _validate_current_transition(previous_state, target_state)
+    _assert_checklist_for_target(db, ecn.id, target_state)
 
     now = datetime.now()
     ecn.status = target_state
@@ -455,6 +480,7 @@ def transition_ecn_state(
         if not can_transition:
             raise HTTPException(status_code=400, detail=f"不允许的状态转换: {reason}")
 
+        _assert_checklist_for_target(db, ecn_id, target_value)
         state_machine.transition_to(target_value, comment=request.comment)
 
         previous_state = (
@@ -639,6 +665,7 @@ def batch_transition_ecns(
                 )
                 continue
 
+            _assert_checklist_for_target(db, item_id, target_value)
             # 执行转换
             state_machine.transition_to(target_value, comment=comment)
 

@@ -216,6 +216,7 @@ class ProcurementPriceFairnessService:
         brand_model: Optional[str] = None,
         is_valid: bool = True,
         quoted_at: Optional[Any] = None,
+        valid_until: Optional[Any] = None,
         remark: Optional[str] = None,
         user: Optional[User] = None,
         tenant_id: Optional[int] = None,
@@ -247,6 +248,7 @@ class ProcurementPriceFairnessService:
             brand_model=brand_model,
             is_valid=is_valid,
             quoted_at=quoted_at,
+            valid_until=valid_until,
             remark=remark,
         )
         self.db.add(quote)
