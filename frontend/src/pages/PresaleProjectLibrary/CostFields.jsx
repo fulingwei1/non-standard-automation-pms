@@ -110,11 +110,22 @@ export function Line({
   const manual = source === "estimate";
   const [picking, setPicking] = useState(false);
   const price = manual ? row.price : ref?.price;
+  const pending =
+    row.price_status === "待询价" ||
+    (row.kind === "material" &&
+      source === "estimate" &&
+      !(Number(row.price) > 0) &&
+      !ref);
   return (
     <div className="pl-line">
       <div className="pl-row pl-between">
         <b>
           成本项 {index + 1}{" "}
+          {pending && (
+            <span className="pl-warn" style={{ marginLeft: 6 }}>
+              待询价
+            </span>
+          )}
           {bom &&
             bom.number +
               " / " +
@@ -220,10 +231,12 @@ export function Line({
             }}
           >
             {Object.entries(sourceLabel)
-              .filter(
-                ([k]) =>
-                  k !== "purchase" || canPurchase || row.source === "purchase",
-              )
+              .filter(([k]) => {
+                if (k === "purchase")
+                  return canPurchase || row.source === "purchase";
+                if (k === "rfq") return row.source === "rfq" || !!row.rfqId;
+                return true;
+              })
               .map(([k, label]) => (
                 <option key={k} value={k}>
                   {label}

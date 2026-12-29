@@ -49,6 +49,10 @@ export const presaleApi = {
     review: (id, data) => api.put(`/presale/proposals/solutions/${id}/review`, data),
     getVersions: (id) => api.get(`/presale/proposals/solutions/${id}/versions`),
     getCost: (id) => api.get(`/presale/proposals/solutions/${id}/cost`),
+    compare: (id, compareWith) =>
+      api.get(`/presale/solutions/${id}/compare`, {
+        params: compareWith ? { compare_with: compareWith } : undefined,
+      }),
   },
   templates: {
     list: (params) => api.get("/presale/templates", { params }),

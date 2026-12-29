@@ -1,5 +1,5 @@
 import { LineModelEditor } from "../PresaleProjectLibrary/LineModel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Summary, Line } from "../PresaleProjectLibrary/CostFields";
 import { makeRow, lossOK, lossFields } from "../PresaleProjectLibrary/costRows";
@@ -8,6 +8,7 @@ import {
   tierLabel,
   quantityOK,
 } from "../PresaleProjectLibrary/shared";
+import { lifecycle } from "../../services/presaleLifecycle";
 import {
   Confirm,
   Files,
@@ -228,8 +229,203 @@ function makePlanRows(plan, prior) {
       origin: item.origin,
       ref,
       bom: item.bom_item_id ? base : null,
+      price_status: base?.price_status || item.price_status,
+      station_group: item.station_group || base?.group || "",
+      rfqId: item.source === "rfq" ? item.source_id : undefined,
     };
   });
+}
+
+function InquiryPanel({ flow, rows, setRows, reset }) {
+  const rights = flow.permissions || {};
+  const ticketId = flow.ticket?.id;
+  const [pending, setPending] = useState([]);
+  const [rfqs, setRfqs] = useState([]);
+  const [selected, setSelected] = useState({});
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function reload() {
+    if (!ticketId || !rights.rfq_read) return;
+    Promise.all([
+      lifecycle.pendingInquiry(ticketId),
+      lifecycle.listRfqs(ticketId),
+    ])
+      .then(([p, r]) => {
+        setPending(p?.items || []);
+        setRfqs(r?.items || []);
+      })
+      .catch((err) => {
+        setMessage(
+          err?.response?.data?.detail ||
+            err?.response?.data?.message ||
+            "加载询价信息失败",
+        );
+      });
+  }
+
+  useEffect(() => {
+    reload();
+  }, [ticketId, rights.rfq_read, flow.revision]);
+
+  if (!rights.rfq_read && !rights.rfq_request) return null;
+
+  async function createSelected() {
+    const lines = pending.filter((line) => selected[line.cost_line_key]);
+    if (!lines.length) {
+      setMessage("请先勾选待询价物料");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await lifecycle.createRfqs(ticketId, {
+        lines,
+        solution_id: flow.data?.solution?.id,
+        remark: "售前核价待询价",
+      });
+      setRfqs(res?.items || []);
+      setMessage(`已发起/关联 ${res?.items?.length || 0} 张询比价单`);
+      reload();
+    } catch (err) {
+      setMessage(
+        err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "发起询价失败",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyRfq(rfq) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await lifecycle.applyRfq(ticketId, rfq.id);
+      const line = res?.cost_line;
+      if (!line) throw new Error("回填结果为空");
+      reset();
+      setRows(
+        rows.map((r) => {
+          if (r.kind !== "material") return r;
+          const keyMatch =
+            rfq.cost_line_key &&
+            (r.cost_line_key === rfq.cost_line_key ||
+              pending.some(
+                (p) =>
+                  p.cost_line_key === rfq.cost_line_key &&
+                  p.name === r.name &&
+                  (p.specification || "") === (r.specification || ""),
+              ));
+          const nameMatch = r.name === line.name;
+          if (!keyMatch && !nameMatch) return r;
+          return {
+            ...r,
+            source: "rfq",
+            ref: {
+              id: line.source_id,
+              price: line.unit_cost,
+              reference: res?.evidence?.reference,
+              date: res?.evidence?.quoted_at,
+            },
+            price: "",
+            reason: "",
+            rfqId: line.source_id,
+            price_status: undefined,
+            unit_cost: line.unit_cost,
+            cost_line_key: rfq.cost_line_key || r.cost_line_key,
+          };
+        }),
+      );
+      setMessage(`已回填 ${line.name} · ¥${line.unit_cost}`);
+      reload();
+    } catch (err) {
+      setMessage(
+        err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "回填失败",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="pl-section">
+      <div className="pl-row pl-between">
+        <h3>待询价物料 · 采购询比价</h3>
+        {rights.rfq_request && (
+          <button disabled={busy} onClick={createSelected}>
+            发起询比价
+          </button>
+        )}
+      </div>
+      {message && (
+        <p className="pl-warn" role="status">
+          {message}
+        </p>
+      )}
+      {pending.length === 0 ? (
+        <small>当前方案无待询价物料（均有采购价或标准成本）。</small>
+      ) : (
+        <ul className="space-y-1">
+          {pending.map((line) => (
+            <li key={line.cost_line_key} className="pl-row">
+              <label className="pl-row">
+                <input
+                  type="checkbox"
+                  checked={!!selected[line.cost_line_key]}
+                  onChange={(e) =>
+                    setSelected({
+                      ...selected,
+                      [line.cost_line_key]: e.target.checked,
+                    })
+                  }
+                  disabled={!rights.rfq_request}
+                />
+                <span>
+                  {line.name}
+                  {line.station_group ? ` · ${line.station_group}` : ""}
+                  {line.specification ? ` · ${line.specification}` : ""}
+                </span>
+              </label>
+              <small>待询价</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rfqs.length > 0 && (
+        <div className="sl-note">
+          <b>询价进度</b>
+          {rfqs.map((rfq) => (
+            <div key={rfq.id} className="pl-row pl-between">
+              <small>
+                {rfq.rfq_no} · {rfq.material_name} · {rfq.status}
+                {rfq.award_unit_price != null
+                  ? ` · 定标 ¥${rfq.award_unit_price}`
+                  : ""}
+                {rfq.awarded_supplier ? ` · ${rfq.awarded_supplier}` : ""}
+                {rfq.quote_valid_until
+                  ? ` · 有效至 ${rfq.quote_valid_until}`
+                  : ""}
+                {rfq.expired ? " · 已过期" : ""}
+              </small>
+              {rights.rfq_apply &&
+                rfq.status === "AWARDED" &&
+                !rfq.expired && (
+                  <button disabled={busy} onClick={() => applyRfq(rfq)}>
+                    回填核价
+                  </button>
+                )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function PlanCost({ flow, run, preview }) {
@@ -344,12 +540,15 @@ export function PlanCost({ flow, run, preview }) {
         unit_cost: r.source === "estimate" ? r.price : r.ref?.price,
         reason: r.reason,
         specification:
-          !r.bom && r.source === "estimate" && r.kind === "material"
+          !r.bom &&
+          (r.source === "estimate" || r.source === "rfq") &&
+          r.kind === "material"
             ? r.specification?.trim() || undefined
             : undefined,
         category: r.category,
         origin: r.origin,
         kind: r.kind,
+        station_group: r.station_group || r.group || undefined,
       })),
       excluded,
       margin_pct: margin,
@@ -394,9 +593,15 @@ export function PlanCost({ flow, run, preview }) {
           {plan.hour_basis}，系数 {plan.scale}。
         </p>
         <small>
-          工时和物料用量均可修订。缺价时可选择有据单价或填写工程估算，未确认前不能生成销售报价。
+          工时和物料用量均可修订。缺价时可选择有据单价、发起采购询比价或填写工程估算，未确认前不能生成销售报价。
         </small>
       </div>
+      <InquiryPanel
+        flow={flow}
+        rows={rows}
+        setRows={setRows}
+        reset={reset}
+      />
       {["material", "labor", "service"].map((kind) => (
         <section key={kind} className="pl-section">
           <div className="pl-row pl-between">
