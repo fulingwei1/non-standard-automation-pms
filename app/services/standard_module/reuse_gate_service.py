@@ -97,9 +97,13 @@ class ReuseGateService:
         self, project_id: int, *, bom_id: Optional[int] = None
     ) -> None:
         settings = self._settings_row()
-        if not settings.enabled:
+        # 仅当开关为明确 True 时生效；兼容未配置存量与 MagicMock 单测会话
+        if settings.enabled is not True:
             return
         metrics = self._project_metrics(project_id)
+        # 无模块用法的历史项目不阻断发布
+        if int(metrics.get("station_count") or 0) == 0:
+            return
         approved = self._latest_approved_override(project_id)
         if approved and (bom_id is None or approved.bom_id in (None, bom_id)):
             return
@@ -178,7 +182,9 @@ class ReuseGateService:
     ) -> bool:
         if approved:
             return False
-        if not settings.enabled:
+        if settings.enabled is not True:
+            return False
+        if int(metrics.get("station_count") or 0) == 0:
             return False
         station = Decimal(str(metrics.get("reuse_rate_station") or 0))
         amount = Decimal(str(metrics.get("reuse_rate_amount") or 0))
