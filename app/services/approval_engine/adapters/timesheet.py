@@ -226,4 +226,27 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
                     return False, detail.get("message") or str(detail)
                 return False, str(detail)
 
+            # IPO：研发工时提交时考勤交叉硬校验
+            if timesheet.rd_project_id and timesheet.work_date:
+                try:
+                    from app.services.rd_cost_isolation_service import (
+                        RdCostIsolationService,
+                    )
+
+                    RdCostIsolationService(
+                        db=self.db,
+                        tenant_id=timesheet.tenant_id,
+                        user_id=timesheet.user_id,
+                    ).assert_timesheet_attendance_allowed(
+                        user_id=timesheet.user_id,
+                        work_date=timesheet.work_date,
+                        hours=timesheet.hours or 0,
+                        exclude_timesheet_id=timesheet.id,
+                    )
+                except HTTPException as exc:
+                    detail = exc.detail
+                    if isinstance(detail, dict):
+                        return False, detail.get("message") or str(detail)
+                    return False, str(detail)
+
         return True, ""

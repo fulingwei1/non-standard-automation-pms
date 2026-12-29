@@ -126,6 +126,18 @@ def create_rd_project_worklog(
         raise HTTPException(404,"研发项目不存在")
     if worklog_in.project_id or worklog_in.rd_project_id not in (None,project_id):
         raise HTTPException(422,"研发工时不能重复分配到生产项目")
+    # IPO：考勤与研发工时交叉硬校验
+    from app.services.rd_cost_isolation_service import RdCostIsolationService
+
+    RdCostIsolationService(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+    ).assert_timesheet_attendance_allowed(
+        user_id=current_user.id,
+        work_date=worklog_in.work_date,
+        hours=worklog_in.work_hours or Decimal("0"),
+    )
     from app.services.timesheet_records import new_record
     timesheet=new_record(db,current_user,worklog_in.model_copy(update={"rd_project_id":project_id}))
     save_obj(db, timesheet)
