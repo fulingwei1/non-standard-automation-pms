@@ -11,6 +11,7 @@ export * from "./api/businessSupport.js";
 export * from "./api/customerCommunication.js";
 export * from "./api/crm.js";
 export * from "./api/budget.js";
+export * from "./api/enterpriseBudget.js";
 export * from "./api/ecn.js";
 export * from "./api/engineering.js";
 export * from "./api/rdPrototype.js";

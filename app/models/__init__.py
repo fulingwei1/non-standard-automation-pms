@@ -790,6 +790,13 @@ from app.models.credit_aging_provision import (  # noqa: E402,F401
     CapProvisionWorksheet,
     CapProvisionWorksheetLine,
     CapCollectionRecord,
+from app.models.enterprise_budget import (  # noqa: E402,F401
+    EnterpriseBudgetPlan,
+    EnterpriseBudgetLine,
+    EnterpriseBudgetThreshold,
+    EnterpriseBudgetReservation,
+    EnterpriseBudgetAdjustment,
+    EnterpriseBudgetAuditLog,
 )
 
 __all__.extend(
@@ -819,6 +826,12 @@ __all__.extend(
         "SupplierPerfProfile",
         "SupplierPerfWeightConfig",
         "SupplierPerfPeriodScore",
+        "EnterpriseBudgetPlan",
+        "EnterpriseBudgetLine",
+        "EnterpriseBudgetThreshold",
+        "EnterpriseBudgetReservation",
+        "EnterpriseBudgetAdjustment",
+        "EnterpriseBudgetAuditLog",
     ]
 )
 

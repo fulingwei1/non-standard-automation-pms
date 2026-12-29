@@ -4,6 +4,7 @@ import { ModuleProtectedRoute } from "../../lib/permission";
 
 const PayrollCost = lazyLoad(() => import("../../pages/PayrollCost"));
 const CreditAgingProvision = lazyLoad(() => import("../../pages/CreditAgingProvision"));
+const EnterpriseBudgetCenter = lazyLoad(() => import("../../pages/EnterpriseBudgetCenter"));
 const CostAccounting = lazyLoad(() => import("../../pages/CostAccounting"));
 const PaymentApproval = lazyLoad(() => import("../../pages/PaymentApproval"));
 const ProjectSettlement = lazyLoad(() => import("../../pages/ProjectSettlement"));
@@ -61,6 +62,8 @@ export function FinanceRoutes() {
         )}
         path="/finance/credit-aging-provision"
         element={protect(<CreditAgingProvision />, "finance:read", "客户信用与应收账龄")}
+        path="/finance/enterprise-budget"
+        element={protect(<EnterpriseBudgetCenter />, "enterprise_budget:read", "全面预算中心")}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
