@@ -80,8 +80,9 @@ def _template_solution_content(template: PresaleSolutionTemplate) -> Dict[str, A
 class PresaleAIService:
     """售前AI方案生成服务"""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, tenant_id: Optional[int] = None):
         self.db = db
+        self.tenant_id = tenant_id
         self.ai_client = AIClientService()
         
         # 加载语义搜索模型
@@ -552,13 +553,17 @@ class PresaleAIService:
             if price > 0:
                 return {"unit_price": price, "price_source": "material"}
         try:
-            row = self.db.execute(
-                _t(
-                    "SELECT ref_cost FROM ai_standard_modules "
-                    "WHERE module_name LIKE :n ORDER BY source_count DESC LIMIT 1"
-                ),
-                {"n": f"%{name.strip()}%"},
-            ).first()
+            if self.tenant_id is None:
+                row = None
+            else:
+                row = self.db.execute(
+                    _t(
+                        "SELECT ref_cost FROM ai_standard_modules "
+                        "WHERE tenant_id = :tenant_id AND module_name LIKE :n "
+                        "ORDER BY source_count DESC LIMIT 1"
+                    ),
+                    {"n": f"%{name.strip()}%", "tenant_id": self.tenant_id},
+                ).first()
         except Exception:  # noqa: BLE001 - 模块库表可能不存在（未跑过挖模块）
             row = None
         if row and float(row[0] or 0) > 0:

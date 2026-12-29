@@ -16,6 +16,7 @@
 - ACCEPTANCE_ORDER: 验收单审批
 - DELIVERY_ORDER: 发货单审批
 - PROJECT_BUDGET: 项目预算审批
+- MODULE_REUSE_OVERRIDE: 模块复用率放行审批
 """
 
 from .acceptance import AcceptanceOrderApprovalAdapter
@@ -32,6 +33,7 @@ from .project import ProjectApprovalAdapter
 from .purchase import PurchaseOrderApprovalAdapter
 from .quote import QuoteApprovalAdapter
 from .timesheet import TimesheetApprovalAdapter
+from .module_reuse_override import ModuleReuseOverrideApprovalAdapter
 
 __all__ = [
     "ApprovalAdapter",
@@ -46,6 +48,7 @@ __all__ = [
     "AcceptanceOrderApprovalAdapter",
     "DeliveryOrderApprovalAdapter",
     "ProjectBudgetApprovalAdapter",
+    "ModuleReuseOverrideApprovalAdapter",
     "CapacityStaffingApprovalAdapter",
     "FatGateOverrideApprovalAdapter",
 ]
@@ -64,6 +67,7 @@ ADAPTER_REGISTRY = {
     "ACCEPTANCE_ORDER": AcceptanceOrderApprovalAdapter,
     "DELIVERY_ORDER": DeliveryOrderApprovalAdapter,
     "PROJECT_BUDGET": ProjectBudgetApprovalAdapter,
+    "MODULE_REUSE_OVERRIDE": ModuleReuseOverrideApprovalAdapter,
     "CAPACITY_STAFFING": CapacityStaffingApprovalAdapter,
     "FAT_GATE_OVERRIDE": FatGateOverrideApprovalAdapter,
 }

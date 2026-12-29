@@ -3,7 +3,9 @@
  * Tabs: 会签队列 / 基线版本 / Diff 对比
  */
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/layout";
+import ModuleReuseBoard from "../../components/project/ModuleReuseBoard";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
@@ -16,6 +18,7 @@ const TABS = [
   { id: "queue", label: "设计评审会签队列" },
   { id: "baselines", label: "BOM 基线版本" },
   { id: "diff", label: "版本 Diff 对比" },
+  { id: "reuse", label: "模块复用" },
 ];
 
 const DISCIPLINE_LABEL = {
@@ -41,7 +44,13 @@ function formatMoney(v) {
 }
 
 export default function DesignReviewBomBaseline() {
+  const [searchParams] = useSearchParams();
+  const initialProjectId = searchParams.get("project_id") || "";
   const [tab, setTab] = useState("queue");
+  const [projectIdInput, setProjectIdInput] = useState(initialProjectId);
+  const [projectId, setProjectId] = useState(
+    initialProjectId ? Number(initialProjectId) : null,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reviews, setReviews] = useState([]);
@@ -329,6 +338,32 @@ export default function DesignReviewBomBaseline() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {tab === "reuse" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2 items-end">
+            <label className="text-sm">
+              项目 ID
+              <Input
+                className="mt-1 w-40"
+                value={projectIdInput}
+                onChange={(e) => setProjectIdInput(e.target.value)}
+                placeholder="如 12"
+              />
+            </label>
+            <Button
+              size="sm"
+              onClick={() => {
+                const n = Number(projectIdInput);
+                setProjectId(Number.isFinite(n) && n > 0 ? n : null);
+              }}
+            >
+              加载
+            </Button>
+          </div>
+          <ModuleReuseBoard projectId={projectId} />
         </div>
       )}
 

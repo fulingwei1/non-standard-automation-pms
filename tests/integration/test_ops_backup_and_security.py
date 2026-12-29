@@ -14,7 +14,7 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture(scope="module")
-def ops_sqlite_url(tmp_path_factory: pytest.TempPathFactory) -> str:
+def ops_sqlite_url(tmp_path_factory: pytest.TempPathFactory):
     db_path = tmp_path_factory.mktemp("ops_db") / "ops.db"
     url = f"sqlite:///{db_path}"
     os.environ["DATABASE_URL"] = url
@@ -26,7 +26,12 @@ def ops_sqlite_url(tmp_path_factory: pytest.TempPathFactory) -> str:
         "SECRET_KEY",
         "integration-test-secret-key-32chars-min!!",
     )
-    return url
+    try:
+        yield url
+    finally:
+        from tests.helpers.db_isolation import restore_shared_pytest_database
+
+        restore_shared_pytest_database()
 
 
 @pytest.fixture(scope="module")

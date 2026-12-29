@@ -6,7 +6,7 @@ ECN 状态机管理 API 端点
 
 import logging
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
@@ -151,6 +151,10 @@ class TransitionRequest(BaseModel):
 
     target_state: str  # 目标状态
     comment: str = ""  # 备注
+    # Phase1：关闭前可关联标准模块或标记非模块问题
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: bool = False
 
 
 # ========== 依赖注入 ==========
@@ -281,6 +285,23 @@ def _apply_current_transition(
         ecn.closed_at = ecn.closed_at or now
         ecn.closed_by = getattr(current_user, "id", None)
         ecn.current_step = "CLOSED"
+        module_link = getattr(state_machine, "_pending_module_link", None)
+        if module_link and (
+            module_link.get("module_id") or module_link.get("mark_non_module")
+        ):
+            from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+
+            tenant_id = getattr(current_user, "tenant_id", None)
+            if tenant_id is not None:
+                ModuleIssueLinkService(db, int(tenant_id)).link_source(
+                    source_type="ECN",
+                    source_id=ecn.id,
+                    module_id=module_link.get("module_id"),
+                    module_version_id=module_link.get("module_version_id"),
+                    mark_non_module=bool(module_link.get("mark_non_module")),
+                    symptom=ecn.change_description,
+                    actor_id=getattr(current_user, "id", None),
+                )
     elif target_state == "CANCELLED":
         ecn.current_step = "CANCELLED"
 
@@ -427,6 +448,11 @@ def transition_ecn_state(
         state_machine = get_ecn_state_machine(ecn_id, db)
         current_state = _state_value(state_machine)
         _reject_approval_result_target(request.target_state)
+        state_machine._pending_module_link = {
+            "module_id": request.module_id,
+            "module_version_id": request.module_version_id,
+            "mark_non_module": request.mark_non_module,
+        }
 
         if current_state in CURRENT_ECN_TRANSITIONS:
             payload = _apply_current_transition(

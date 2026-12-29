@@ -17,6 +17,28 @@ from app.services.bom_baseline.service import BomBaselineService
 from app.services.design_review_gate.service import DesignReviewGateService
 
 
+def _assert_module_reuse_gate_for_bom(
+    db: Session, tenant_id: Optional[int], bom: BomHeader
+) -> None:
+    """标准模块复用门禁（Phase 2）；缺表或旧环境不阻断发布。"""
+    if tenant_id is None or not bom.project_id:
+        return
+    try:
+        from app.services.standard_module.reuse_gate_service import ReuseGateService
+
+        ReuseGateService(db, int(tenant_id)).assert_release_allowed(
+            bom.project_id, bom_id=bom.id
+        )
+    except ImportError:
+        return
+    except Exception as exc:
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+
+        if isinstance(exc, (OperationalError, ProgrammingError)):
+            return
+        raise
+
+
 def is_design_review_enforcement_active(
     db: Session, tenant_id: Optional[int], project_id: Optional[int] = None
 ) -> bool:
@@ -75,6 +97,8 @@ def assert_bom_release_allowed(
         # 若已有 ACTIVE 基线仍校验引用有效性
         baseline = has_active_baseline_for_bom(db, tenant_id=tenant_id, bom=bom)
         if baseline is None:
+            # 设计评审未启用时仍执行模块复用门禁（默认关闭，兼容存量）
+            _assert_module_reuse_gate_for_bom(db, tenant_id, bom)
             return {
                 "allowed": True,
                 "message": "租户未启用设计评审/BOM 基线门禁，兼容放行",
@@ -153,6 +177,7 @@ def assert_bom_release_allowed(
                     "error_code": result.get("error_code") or "BASELINE_INVALID",
                 },
             )
+        _assert_module_reuse_gate_for_bom(db, tenant_id, bom)
         return {
             "allowed": True,
             "design_review_id": review.id,
@@ -160,6 +185,7 @@ def assert_bom_release_allowed(
             "message": "设计评审已通过，基线有效",
         }
 
+    _assert_module_reuse_gate_for_bom(db, tenant_id, bom)
     return {
         "allowed": True,
         "design_review_id": review.id,

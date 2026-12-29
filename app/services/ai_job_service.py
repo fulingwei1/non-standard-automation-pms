@@ -184,8 +184,14 @@ def _handle_presale_solution_generation(session, params: Dict[str, Any], user_id
     from app.schemas.presale_ai_solution import SolutionGenerationRequest
     from app.services.presale.presale_ai_service import PresaleAIService
 
+    from app.models.user import User
+
     request = SolutionGenerationRequest(**params)
-    service = PresaleAIService(session)
+    actor = session.get(User, user_id) if user_id else None
+    tenant_id = params.get("tenant_id")
+    if tenant_id is None and actor is not None:
+        tenant_id = actor.tenant_id
+    service = PresaleAIService(session, tenant_id=tenant_id)
     return service.generate_solution(request, user_id or 1)
 
 

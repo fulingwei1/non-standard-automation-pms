@@ -789,8 +789,46 @@ __all__.extend(
         "SupplierOnboardingAuditLog",
     ]
 
-# 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
     )
+# 标准模块库（Phase 1）
+from app.models.standard_module import (  # noqa: E402,F401
+    AiStandardModule,
+    AiModuleVersion,
+    AiModuleBomItem,
+    AiModuleAvlItem,
+    AiModuleAsset,
+    AiModuleCandidate,
+    ModuleUsage,
+    ModuleUsageHistoryItem,
+    ModuleIssueLink,
+    ModuleCostAllocation,
+    ModuleReuseGateSetting,
+    ModuleSelectionBaseline,
+    ModuleReuseOverrideRequest,
+    REUSE_MODES,
+    PUBLISHED_VERSION_STATUS,
+)
+__all__.extend(
+    [
+        "AiStandardModule",
+        "AiModuleVersion",
+        "AiModuleBomItem",
+        "AiModuleAvlItem",
+        "AiModuleAsset",
+        "AiModuleCandidate",
+        "ModuleUsage",
+        "ModuleUsageHistoryItem",
+        "ModuleIssueLink",
+        "ModuleCostAllocation",
+        "ModuleReuseGateSetting",
+        "ModuleSelectionBaseline",
+        "ModuleReuseOverrideRequest",
+        "REUSE_MODES",
+        "PUBLISHED_VERSION_STATUS",
+    ]
+)
+
+# 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadKitConfig,
     LongLeadMaterialMark,

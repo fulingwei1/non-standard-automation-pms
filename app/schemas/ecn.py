@@ -33,6 +33,10 @@ class EcnCreate(BaseModel):
     schedule_impact_days: int = Field(default=0)
     attachments: Optional[List[Any]] = None
     remark: Optional[str] = None
+    # Phase1：可选关联标准模块版本（创建时可选，关闭前可补）
+    module_id: Optional[int] = Field(default=None, description="关联标准模块ID")
+    module_version_id: Optional[int] = Field(default=None, description="关联模块版本ID")
+    mark_non_module: bool = Field(default=False, description="标记为非模块/公共问题")
 
 
 class EcnUpdate(BaseModel):
@@ -48,6 +52,9 @@ class EcnUpdate(BaseModel):
     schedule_impact_days: Optional[int] = None
     quality_impact: Optional[str] = None
     attachments: Optional[List[Any]] = None
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: Optional[bool] = None
 
 
 class EcnSubmit(BaseModel):

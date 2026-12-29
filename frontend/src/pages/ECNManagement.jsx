@@ -176,6 +176,9 @@ export default function ECNManagement({ embedded = false }) {
     affected_projects: defaultAffectedProjects,
     priority: "medium",
     created_by: null,
+    module_id: "",
+    module_version_id: "",
+    mark_non_module: false,
   });
   const [projectInput, setProjectInput] = useState("");
 
@@ -228,6 +231,9 @@ export default function ECNManagement({ embedded = false }) {
       affected_projects: defaultAffectedProjects,
       priority: "medium",
       created_by: null,
+      module_id: "",
+      module_version_id: "",
+      mark_non_module: false,
     });
     setProjectInput("");
     setShowCreateDialog(true);
@@ -258,7 +264,15 @@ export default function ECNManagement({ embedded = false }) {
     }
 
     try {
-      await ecnBomApi.create(formData);
+      const payload = {
+        ...formData,
+        module_id: formData.module_id ? Number(formData.module_id) : undefined,
+        module_version_id: formData.module_version_id
+          ? Number(formData.module_version_id)
+          : undefined,
+        mark_non_module: Boolean(formData.mark_non_module),
+      };
+      await ecnBomApi.create(payload);
       setShowCreateDialog(false);
       fetchEcns();
     } catch (error) {
@@ -589,6 +603,33 @@ export default function ECNManagement({ embedded = false }) {
               {formData.affected_projects.length === 0 && (
                 <p className="text-xs text-gray-500">至少添加一个受影响项目</p>
               )}
+            </div>
+            <div className="space-y-2 border-t border-gray-800 pt-3">
+              <Label className="text-gray-300">关联标准模块（可选）</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  type="number"
+                  value={formData.module_id}
+                  onChange={(e) => handleInputChange("module_id", e.target.value)}
+                  className="bg-gray-800 border-gray-700 text-white"
+                  placeholder="module_id"
+                />
+                <Input
+                  type="number"
+                  value={formData.module_version_id}
+                  onChange={(e) => handleInputChange("module_version_id", e.target.value)}
+                  className="bg-gray-800 border-gray-700 text-white"
+                  placeholder="module_version_id"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-gray-400">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.mark_non_module)}
+                  onChange={(e) => handleInputChange("mark_non_module", e.target.checked)}
+                />
+                标记为非模块/公共问题
+              </label>
             </div>
             <div className="flex justify-end gap-3 pt-4">
               <Button

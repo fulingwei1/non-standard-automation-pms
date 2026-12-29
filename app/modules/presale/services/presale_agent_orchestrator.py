@@ -74,7 +74,13 @@ def run_presale_agent(
     enable_deep_solution = bool(params.get("enable_deep_solution", False))
 
     ai = AIClientService()
-    ammo = AmmoLibraryService(db)
+    tenant_id = params.get("tenant_id")
+    if tenant_id is None and user_id is not None:
+        from app.models.user import User
+
+        u = db.query(User).filter(User.id == user_id).first()
+        tenant_id = getattr(u, "tenant_id", None) if u else None
+    ammo = AmmoLibraryService(db, tenant_id=tenant_id)
 
     result: Dict[str, Any] = {
         "requirement_text": requirement_text,

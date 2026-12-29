@@ -1,6 +1,9 @@
 import { LineModelEditor } from "../PresaleProjectLibrary/LineModel";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
+import ModuleConfiguratorPanel from "../../components/presale/ModuleConfiguratorPanel";
+
+export { ModuleConfiguratorPanel };
 import { Summary, Line } from "../PresaleProjectLibrary/CostFields";
 import { makeRow, lossOK, lossFields } from "../PresaleProjectLibrary/costRows";
 import {
@@ -181,6 +184,12 @@ export function Recommendations({ flow, run }) {
       )}
       {rights.owner && rights.intake && (
         <Reopen run={run} text="返回需求确认" />
+      )}
+      {flow.id && (rights.matches || (rights.owner && rights.plan)) && (
+        <ModuleConfiguratorPanel
+          flowId={flow.id}
+          canEdit={canPlan}
+        />
       )}
     </>
   );
@@ -564,9 +573,17 @@ export function PlanCost({ flow, run, preview }) {
     };
   }
   const all = [...plan.materials, ...plan.labor];
+  const canConfigurator =
+    flow.permissions.owner &&
+    flow.permissions.plan &&
+    flow.permissions.price &&
+    flow.permissions.cost;
   return (
     <>
       <h2>初步方案与成本核算</h2>
+      {flow.id && (flow.permissions.matches || canConfigurator) && (
+        <ModuleConfiguratorPanel flowId={flow.id} canEdit={canConfigurator} />
+      )}
       {rowProblem && (
         <p role="alert" className="pl-warn">
           {rowProblem}
