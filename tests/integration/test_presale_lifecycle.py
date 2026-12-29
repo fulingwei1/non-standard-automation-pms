@@ -633,7 +633,12 @@ def test_shared_standards_are_limited_to_sourced_purchases(
     db_session.commit()
     assert not prices()
     std.cost_source = "PURCHASE_HISTORY"
-    std.tenant_id = 999999
+    from app.models.tenant import Tenant
+
+    other = Tenant(tenant_code="OTHER-STD", tenant_name="其他租户", status="ACTIVE")
+    db_session.add(other)
+    db_session.flush()
+    std.tenant_id = other.id
     db_session.commit()
     assert not prices()
 

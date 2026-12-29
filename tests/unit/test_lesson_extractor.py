@@ -14,13 +14,8 @@ import unittest
 from datetime import date, datetime
 from unittest.mock import MagicMock, patch
 
-try:
-    from app.models.project_review import ProjectLesson, ProjectReview
-    from app.services.project_review_ai.lesson_extractor import ProjectLessonExtractor
-except ImportError as e:
-    import pytest
-
-    pytest.skip(f"project_review_ai dependencies not available: {e}", allow_module_level=True)
+from app.models.project_review import ProjectLesson, ProjectReview
+from app.services.project_review_ai.lesson_extractor import ProjectLessonExtractor
 
 
 class TestProjectLessonExtractor(unittest.TestCase):

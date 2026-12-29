@@ -255,7 +255,7 @@ def create_quote(db, user, ticket, flow, cmd=None):
         (Decimal(pricing["subtotal"]) - Decimal(pricing["cost_total"]))
         * 100
         / Decimal(pricing["subtotal"])
-    )
+    ).quantize(Decimal("0.01"))
     request_special = bool(getattr(cmd, "request_special_approval", False))
     justification = getattr(cmd, "justification", None)
     policy, _approved, should_create_alert = _require_or_request_margin_gate(
