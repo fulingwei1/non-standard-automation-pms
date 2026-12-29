@@ -265,6 +265,26 @@ class PurchaseOrderApprovalAdapter(ApprovalAdapter):
         if not order.amount_with_tax or order.amount_with_tax <= 0:
             return False, "订单总金额必须大于0"
 
+        # IPO 内控：审批提交前复检 AVL / 比价 / 关联方
+        try:
+            from fastapi import HTTPException
+
+            from app.services.ipo_entry_gates import assert_purchase_order_gates
+
+            tenant_id = getattr(order, "tenant_id", None)
+            assert_purchase_order_gates(
+                self.db,
+                tenant_id=int(tenant_id) if tenant_id is not None else None,
+                vendor_id=order.supplier_id,
+                estimated_amount=order.total_amount or 0,
+                payload={},
+            )
+        except HTTPException as exc:
+            detail = exc.detail
+            if isinstance(detail, dict):
+                return False, detail.get("message") or str(detail)
+            return False, str(detail)
+
         return True, None
 
     def get_cc_user_ids(self, entity_id: int) -> List[int]:

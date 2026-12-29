@@ -42,6 +42,22 @@ def check_delivery(db, project):
 def check_mutation(db, user, pid, values, existing=None):
     p = require_project(db, user, pid)
     check_delivery(db, p)
+    # IPO 内控：研发与履约成本硬隔离（未分类项目放行）
+    from app.services.ipo_entry_gates import assert_rd_cost_posting_allowed
+
+    assert_rd_cost_posting_allowed(
+        db,
+        tenant_id=getattr(user, "tenant_id", None) or getattr(p, "tenant_id", None),
+        project_id=pid,
+        project_code=getattr(p, "project_code", None),
+        attempt_type="EXPENSE",
+        amount=values.get("amount") or 0,
+        attempted_account=values.get("account_code") or values.get("attempted_account") or "6604",
+        source_ref=f"PROJECT_COST:{pid}",
+        description=values.get("description"),
+        spinoff_approval_id=values.get("spinoff_approval_id"),
+        user_id=getattr(user, "id", None),
+    )
     if existing:
         if (existing.source_type or "").upper() in CONTROLLED | {
             "WORK_ORDER",

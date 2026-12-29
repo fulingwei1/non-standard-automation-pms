@@ -200,4 +200,30 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
             except HTTPException as exc:
                 return False, str(exc.detail)
 
+            # IPO 内控：研发与履约成本硬隔离（提交工时时拦截串科目）
+            try:
+                from app.services.ipo_entry_gates import assert_rd_cost_posting_allowed
+
+                assert_rd_cost_posting_allowed(
+                    self.db,
+                    tenant_id=timesheet.tenant_id,
+                    project_id=timesheet.project_id,
+                    project_code=timesheet.project_code,
+                    attempt_type="TIMESHEET",
+                    amount=timesheet.hours or 0,
+                    attempted_account="6604",
+                    attempt_at=None,
+                    source_ref=f"TIMESHEET:{timesheet.id}",
+                    description=timesheet.work_content,
+                    spinoff_approval_id=getattr(
+                        timesheet, "spinoff_approval_id", None
+                    ),
+                    user_id=timesheet.user_id,
+                )
+            except HTTPException as exc:
+                detail = exc.detail
+                if isinstance(detail, dict):
+                    return False, detail.get("message") or str(detail)
+                return False, str(detail)
+
         return True, ""

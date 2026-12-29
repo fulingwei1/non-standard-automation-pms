@@ -207,6 +207,24 @@ def create_material_requisition(
         exception_reason=exception_fields["exception_reason"],
     )
 
+    # IPO 内控：研发与履约成本硬隔离（未分类项目放行）
+    if project_id:
+        from app.services.ipo_entry_gates import assert_rd_cost_posting_allowed
+
+        assert_rd_cost_posting_allowed(
+            db,
+            tenant_id=getattr(current_user, "tenant_id", None),
+            project_id=project_id,
+            project_code=getattr(project, "project_code", None) if project else None,
+            attempt_type="MATERIAL",
+            amount=0,
+            attempted_account=data.get("attempted_account") or "6604",
+            source_ref="MATERIAL_REQUISITION",
+            description=data.get("apply_reason"),
+            spinoff_approval_id=data.get("spinoff_approval_id"),
+            user_id=current_user.id,
+        )
+
     items_payload = data.get("items") or []
     if not items_payload:
         raise HTTPException(status_code=400, detail="领料单至少需要 1 条明细")
