@@ -87,8 +87,7 @@ class TestAIAssessmentServiceBusinessLogic:
         try:
             from app.services.ai_assessment_service import AIAssessmentService
 
-            mock_db = MagicMock()
-            service = AIAssessmentService(mock_db)
+            service = AIAssessmentService()
 
             # 模拟项目数据
             project_data = {
@@ -98,9 +97,11 @@ class TestAIAssessmentServiceBusinessLogic:
                 "team_size": 5,
             }
 
-            # 基础测试：服务存在且有评估方法
-            assert hasattr(service, 'db')
-            assert service.db == mock_db
+            # 现行构造不接收 db，按 API Key 决定是否启用
+            assert hasattr(service, "enabled")
+            assert hasattr(service, "analyze_requirement")
+            assert service.is_available() == service.enabled
+            assert project_data["complexity"] == "high"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -142,12 +143,13 @@ class TestApprovalEngineBusinessLogic:
     async def test_approve_request(self):
         """测试审批请求"""
         try:
-            from app.services.approval_engine.engine.actions import ApprovalActions
+            from app.services.approval_engine.engine.actions import ApprovalActionsMixin
 
             mock_db = AsyncMock()
 
-            # 基础测试：审批动作类存在
-            assert ApprovalActions is not None
+            # 基础测试：审批动作混入类存在
+            assert ApprovalActionsMixin is not None
+            assert hasattr(ApprovalActionsMixin, "add_cc")
         except ImportError:
             pytest.skip("Module not found")
 
@@ -155,12 +157,13 @@ class TestApprovalEngineBusinessLogic:
     async def test_reject_request(self):
         """测试拒绝请求"""
         try:
-            from app.services.approval_engine.engine.actions import ApprovalActions
+            from app.services.approval_engine.engine.actions import ApprovalActionsMixin
 
             mock_db = AsyncMock()
 
             # 基础测试
-            assert ApprovalActions is not None
+            assert ApprovalActionsMixin is not None
+            assert hasattr(ApprovalActionsMixin, "withdraw")
         except ImportError:
             pytest.skip("Module not found")
 
@@ -188,10 +191,10 @@ class TestInvoiceServiceBusinessLogic:
         try:
             from app.services.invoice_service import InvoiceService
 
-            mock_db = MagicMock()
-            service = InvoiceService(mock_db)
+            service = InvoiceService()
 
-            assert service.db == mock_db
+            assert service is not None
+            assert hasattr(InvoiceService, "generate_code")
         except ImportError:
             pytest.skip("Module not found")
 

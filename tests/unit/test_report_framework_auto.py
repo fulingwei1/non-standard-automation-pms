@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Auto-generated tests for report_framework modules"""
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 
 class TestReportFrameworkEngine:
@@ -10,18 +9,23 @@ class TestReportFrameworkEngine:
     def test_engine_init(self):
         """Test ReportEngine initialization"""
         from app.services.report_framework.engine import ReportEngine
-        engine = ReportEngine()
+
+        mock_db = MagicMock()
+        engine = ReportEngine(mock_db)
         assert engine is not None
+        assert engine.db == mock_db
 
 
 class TestReportFrameworkCacheManager:
     """Tests for cache manager"""
 
     def test_cache_manager_init(self):
-        """Test CacheManager initialization"""
-        from app.services.report_framework.cache_manager import CacheManager
-        cache = CacheManager()
+        """Test ReportCacheManager initialization"""
+        from app.services.report_framework.cache_manager import ReportCacheManager
+
+        cache = ReportCacheManager()
         assert cache is not None
+        assert cache.default_ttl == 300
 
 
 class TestReportFrameworkConfigLoader:
@@ -40,8 +44,11 @@ class TestReportFrameworkDataResolver:
     def test_data_resolver_init(self):
         """Test DataResolver initialization"""
         from app.services.report_framework.data_resolver import DataResolver
-        resolver = DataResolver()
+
+        mock_db = MagicMock()
+        resolver = DataResolver(mock_db)
         assert resolver is not None
+        assert resolver.db == mock_db
 
 
 class TestReportFrameworkModels:

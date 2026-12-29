@@ -151,40 +151,50 @@ class TestCRUDServiceDeep:
 
     def test_base_crud_service(self):
         """测试基础CRUD服务"""
-        try:
-            from app.common.crud.base_crud_service import BaseCRUDService
+        from pydantic import BaseModel
 
-            mock_db = MagicMock()
-            service = BaseCRUDService(mock_db)
+        from app.common.crud.base_crud_service import BaseCRUDService
 
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        class DummyModel:
+            pass
+
+        class DummyResponse(BaseModel):
+            id: int
+
+        mock_db = MagicMock()
+        service = BaseCRUDService(
+            model=DummyModel,
+            db=mock_db,
+            response_schema=DummyResponse,
+        )
+
+        assert service.db == mock_db
 
     def test_repository_crud(self):
         """测试仓储CRUD"""
-        try:
-            from app.common.crud.repository import BaseRepository
+        from app.common.crud.repository import BaseRepository
 
-            mock_db = MagicMock()
-            repo = BaseRepository(mock_db)
+        class DummyModel:
+            pass
 
-            # 验证基本方法存在
-            assert hasattr(repo, 'db')
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        repo = BaseRepository(DummyModel, mock_db)
+
+        # 验证基本方法存在
+        assert hasattr(repo, 'db')
+        assert repo.db == mock_db
 
     def test_service_crud(self):
         """测试服务CRUD"""
-        try:
-            from app.common.crud.service import CRUDService
+        from app.common.crud.service import BaseService
 
-            mock_db = MagicMock()
-            service = CRUDService(mock_db)
+        class DummyModel:
+            pass
 
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = BaseService(DummyModel, mock_db)
+
+        assert service.db == mock_db
 
 
 class TestFiltersDeep:
@@ -192,14 +202,11 @@ class TestFiltersDeep:
 
     def test_filters_import(self):
         """测试过滤器导入"""
-        try:
-            from app.common.crud.filters import QueryFilter
+        from app.common.crud.filters import QueryBuilder
 
-            filter = QueryFilter()
+        query_builder = QueryBuilder()
 
-            assert filter is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        assert query_builder is not None
 
 
 class TestSyncFiltersDeep:
@@ -207,14 +214,11 @@ class TestSyncFiltersDeep:
 
     def test_sync_filters_import(self):
         """测试同步过滤器导入"""
-        try:
-            from app.common.crud.sync_filters import SyncFilters
+        from app.common.crud.sync_filters import SyncQueryBuilder
 
-            filters = SyncFilters()
+        filters = SyncQueryBuilder()
 
-            assert filters is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        assert filters is not None
 
 
 class TestSyncRepositoryDeep:
@@ -222,15 +226,15 @@ class TestSyncRepositoryDeep:
 
     def test_sync_repository_import(self):
         """测试同步仓储导入"""
-        try:
-            from app.common.crud.sync_repository import SyncRepository
+        from app.common.crud.sync_repository import SyncBaseRepository
 
-            mock_db = MagicMock()
-            repo = SyncRepository(mock_db)
+        class DummyModel:
+            pass
 
-            assert repo.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        repo = SyncBaseRepository(DummyModel, mock_db)
+
+        assert repo.db == mock_db
 
 
 class TestSyncServiceDeep:
@@ -238,15 +242,15 @@ class TestSyncServiceDeep:
 
     def test_sync_service_import(self):
         """测试同步服务导入"""
-        try:
-            from app.common.crud.sync_service import SyncService
+        from app.common.crud.sync_service import SyncBaseService
 
-            mock_db = MagicMock()
-            service = SyncService(mock_db)
+        class DummyModel:
+            pass
 
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = SyncBaseService(DummyModel, mock_db)
+
+        assert service.db == mock_db
 
 
 class TestSalesQueryBuilderDeep:
@@ -254,11 +258,14 @@ class TestSalesQueryBuilderDeep:
 
     def test_sales_query_builder_import(self):
         """测试销售查询构建器导入"""
-        try:
-            from app.common.crud.sales_query_builder import SalesQueryBuilder
+        from app.common.crud.sales_query_builder import SalesQueryBuilder
 
-            builder = SalesQueryBuilder()
+        class DummyModel:
+            pass
 
-            assert builder is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        builder = SalesQueryBuilder(mock_db, DummyModel)
+
+        assert builder is not None
+        assert builder._db == mock_db
+        assert builder._model is DummyModel
