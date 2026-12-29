@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.dept_head_view import DeptHeadViewDashboard
 
 class TestDeptHeadViewDashboardAdapterInit:
     def test_init(self):
-        service = DeptHeadViewDashboardAdapter(Mock())
+        service = DeptHeadViewDashboardAdapter(Mock(), Mock())
         assert service is not None

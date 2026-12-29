@@ -76,6 +76,8 @@ async def import_users(
             message=message,
         )
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
@@ -213,6 +215,8 @@ async def preview_import_data(
             message=f"数据预览：共 {len(df)} 条，{'验证通过' if not validation_errors else f'发现 {len(validation_errors)} 个错误'}",
         )
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:

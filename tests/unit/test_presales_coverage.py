@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.presales import PresalesDashboardAdapter
 
 class TestPresalesDashboardAdapterInit:
     def test_init(self):
-        service = PresalesDashboardAdapter(Mock())
+        service = PresalesDashboardAdapter(Mock(), Mock())
         assert service is not None

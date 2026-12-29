@@ -13,13 +13,17 @@ from app.models.project import Project
 from app.models.tenant import Tenant
 from app.models.user import User
 from tests.fixtures.tenant_fixtures import (
+    create_project,
+    create_user,
     multiple_projects_a,
     multiple_projects_b,
     project_a,
     project_b,
     superuser,
     tenant_a,
+    tenant_admin_a,
     tenant_b,
+    tenant_c,
     user_a,
     user_b,
 )
@@ -189,7 +193,6 @@ class TestBasicTenantIsolation:
     ):
         """测试租户管理员也受到租户隔离限制"""
         from app.models.project import ProjectMember
-        from tests.fixtures.tenant_fixtures import tenant_admin_a
 
         admin = tenant_admin_a
         db.add(
@@ -239,8 +242,6 @@ class TestTenantIsolationEdgeCases:
 
     def test_inactive_tenant_access(self, client: TestClient, db: Session, tenant_c: Tenant):
         """测试暂停租户的访问控制"""
-        from tests.fixtures.tenant_fixtures import create_project, create_user, tenant_c
-
         user_c = create_user(db, "user_c", tenant_c.id)
         project_c = create_project(db, tenant_c.id, user_c.id, "PROJ_C_001", "租户C项目")
 
@@ -271,11 +272,10 @@ class TestTenantIsolationEdgeCases:
 
         task_b = Task(
             task_code="TASK_B_NESTED_001",
-            title="租户B任务",
             task_name="租户B任务",
             task_type="PROJECT",
             project_id=project_b.id,
-            assignee_id=project_b.created_by,
+            owner_id=project_b.created_by,
             created_by=project_b.created_by,
             tenant_id=project_b.tenant_id,
         )

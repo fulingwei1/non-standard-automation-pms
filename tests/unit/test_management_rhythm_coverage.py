@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.management_rhythm import ManagementRhythmDa
 
 class TestManagementRhythmDashboardAdapterInit:
     def test_init(self):
-        service = ManagementRhythmDashboardAdapter(Mock())
+        service = ManagementRhythmDashboardAdapter(Mock(), Mock())
         assert service is not None

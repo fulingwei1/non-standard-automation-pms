@@ -1978,3 +1978,15 @@ def test_db(db_session: Session):
 def admin_headers(admin_auth_headers: Dict[str, str]) -> Dict[str, str]:
     """兼容旧安全/性能用例的 admin_headers 别名。"""
     return admin_auth_headers
+
+
+@pytest.fixture(scope="function")
+def superuser_token_headers(admin_auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧用户导入用例的超级管理员请求头别名。"""
+    return admin_auth_headers
+
+
+@pytest.fixture(scope="function")
+def user_headers(auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧授权用例的普通用户请求头别名。"""
+    return auth_headers
