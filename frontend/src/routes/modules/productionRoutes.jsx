@@ -19,6 +19,9 @@ const OutsourcingOrderDetail = lazyLoad(() => import("../../pages/OutsourcingOrd
 const OutsourcingClosedLoopWorkbench = lazyLoad(() =>
   import("../../pages/OutsourcingClosedLoopWorkbench"),
 );
+const OutsourcingIqcWorkbench = lazyLoad(() =>
+  import("../../pages/OutsourcingIqcWorkbench"),
+);
 const AcceptanceOrderList = lazyLoad(() => import("../../pages/AcceptanceOrderList"));
 const AcceptanceExecution = lazyLoad(() => import("../../pages/AcceptanceExecution"));
 const AcceptanceTemplateManagement = lazyLoad(() => import("../../pages/AcceptanceTemplateManagement"));
@@ -75,6 +78,10 @@ export function ProductionRoutes() {
       <Route
         path="/outsourcing-closed-loop"
         element={<OutsourcingClosedLoopWorkbench />}
+      />
+      <Route
+        path="/supply-chain/outsourcing-iqc"
+        element={<OutsourcingIqcWorkbench />}
       />
       <Route path="/acceptance-orders" element={<AcceptanceOrderList />} />
       <Route

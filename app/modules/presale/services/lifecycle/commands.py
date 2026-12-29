@@ -159,6 +159,24 @@ class Feedback(Command):
     verified: StrictBool
 
 
+class PresaleRfqLineBody(Payload):
+    line_index: int = Field(ge=0)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="件", min_length=1, max_length=20)
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=4)
+    specification: str = Field(default="", max_length=500)
+    material_code: str = Field(default="", max_length=50)
+    station_group: str = Field(default="", max_length=100)
+    estimated_amount: Decimal = Field(default=Decimal(0), ge=0)
+    cost_line_key: str = Field(min_length=1, max_length=120)
+
+
+class CreatePresaleRfqsBody(Payload):
+    lines: list[PresaleRfqLineBody] = Field(min_length=1, max_length=50)
+    solution_id: int | None = Field(default=None, gt=0)
+    remark: str = Field(default="", max_length=500)
+
+
 Action = Annotated[
     Union[
         Confirm,

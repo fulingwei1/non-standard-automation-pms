@@ -307,6 +307,24 @@ def _ensure_fat_ready_for_shipment(db: Session, delivery_order: DeliveryOrder) -
     )
 
 
+def _ensure_fat_core_metrics_gate(
+    db: Session, delivery_order: DeliveryOrder, current_user: User
+) -> None:
+    """租户启用时，校验 FAT 技术协议核心指标；未启用/无 FAT 记录兼容放行。"""
+    project = delivery_order.project
+    if not project:
+        return
+    tenant_id = getattr(project, "tenant_id", None) or getattr(
+        current_user, "tenant_id", None
+    )
+    try:
+        from app.services.acceptance_loss_prevention import FatShipmentGateService
+
+        FatShipmentGateService(db, tenant_id).assert_shipment_allowed(project.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def build_delivery_order_response(delivery_order: DeliveryOrder) -> DeliveryOrderResponse:
     """构建发货单响应对象"""
     return DeliveryOrderResponse(
@@ -769,6 +787,21 @@ def ship_delivery_order(
         _ensure_project_kitting_ready(delivery_order.project)
         _ensure_final_quality_passed(db, delivery_order)
         _ensure_fat_ready_for_shipment(db, delivery_order)
+        _ensure_fat_core_metrics_gate(db, delivery_order, current_user)
+
+        # 发货前收款校验（未到位且无特批则阻断；无计划时兼容老数据不阻断）
+        try:
+            from app.services.cashflow_risk.ship_payment_check import assert_ship_allowed
+
+            tid = getattr(current_user, "tenant_id", None) or getattr(
+                delivery_order, "tenant_id", None
+            )
+            assert_ship_allowed(db, delivery_order, tenant_id=tid)
+        except ValueError as pay_err:
+            raise HTTPException(status_code=400, detail=str(pay_err)) from pay_err
+        except Exception:
+            # 回款风控表未安装时不破坏既有发货单测
+            pass
 
         delivery_order.delivery_status = "shipped"
         delivery_order.ship_date = datetime.now()

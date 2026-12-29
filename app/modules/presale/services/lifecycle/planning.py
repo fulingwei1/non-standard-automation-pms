@@ -380,6 +380,7 @@ def _labor(db, user, pid, scale, module_count):
 
 def _material(line):
     price = line.get("purchase") or line.get("standard")
+    has_price = bool(price)
     return dict(
         name=line["name"],
         category="材料",
@@ -393,11 +394,13 @@ def _material(line):
         purchase=line["purchase"],
         standard=line["standard"],
         kind=line["kind"],
+        group=line.get("group") or "",
         source="purchase"
         if line["purchase"]
         else ("standard" if line["standard"] else "estimate"),
         source_id=price["id"] if price else None,
         unit_cost=price["price"] if price else None,
+        price_status=None if has_price else "待询价",
     )
 
 

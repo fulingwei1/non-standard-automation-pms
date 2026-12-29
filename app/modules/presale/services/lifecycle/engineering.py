@@ -378,7 +378,11 @@ def submit_engineering(db, user, ticket, flow):
     )
     db.add(solution)
     db.flush()
+    estimate_rows = estimate.get("rows") or []
     for n, line in enumerate(pricing["items"]):
+        station = (line.get("evidence") or {}).get("station_group") or ""
+        if not station and n < len(estimate_rows):
+            station = estimate_rows[n].get("station_group") or ""
         db.add(
             PresaleSolutionCost(
                 tenant_id=user.tenant_id,
@@ -391,6 +395,7 @@ def submit_engineering(db, user, ticket, flow):
                 unit_price=Decimal(line["unit_cost"]),
                 amount=Decimal(line["cost_total"]),
                 remark=line["evidence"]["reference"][:500],
+                station_group=(station or None),
                 sort_order=n + 1,
             )
         )

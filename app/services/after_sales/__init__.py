@@ -1,6 +1,13 @@
 # -*- coding: utf-8 -*-
-"""售后质保 / 客诉工单 / 备件领用闭环服务。"""
+"""售后质保 / 客诉工单 / 备件领用 / 有偿报价盈利闭环服务。"""
 
+from app.services.after_sales.equipment_warranty_service import (
+    EquipmentWarrantyService,
+    classify_charge_boundary,
+    classify_warranty_status,
+)
+from app.services.after_sales.paid_quote_service import PaidQuoteService
+from app.services.after_sales.profit_dashboard_service import ProfitDashboardService
 from app.services.after_sales.ticket_workflow import (
     append_ticket_timeline,
     apply_ticket_audit_timestamps,
@@ -28,6 +35,7 @@ from app.services.after_sales.warranty_cost_service import (
     summarize_warranty_costs,
     void_field_service_parts_estimates,
 )
+from app.services.after_sales.wear_part_service import WearPartService
 
 __all__ = [
     "ENTRY_TYPE_EXPENSE",
@@ -36,9 +44,15 @@ __all__ = [
     "EXPENSE_CATEGORY_WARRANTY",
     "FIELD_SERVICE_PARTS_ESTIMATE_SOURCE",
     "REVENUE_CATEGORY_AFTER_SALES",
+    "EquipmentWarrantyService",
+    "PaidQuoteService",
+    "ProfitDashboardService",
+    "WearPartService",
     "add_months",
     "append_ticket_timeline",
     "apply_ticket_audit_timestamps",
+    "classify_charge_boundary",
+    "classify_warranty_status",
     "compute_warranty_window",
     "evaluate_project_warranty",
     "expire_outdated_warranties",

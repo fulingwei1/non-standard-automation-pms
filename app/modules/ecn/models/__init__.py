@@ -8,12 +8,14 @@ from .config import EcnApprovalMatrix, EcnType
 from .core import Ecn
 from .evaluation_approval import EcnApproval, EcnEvaluation
 from .execution import EcnTask
+from .execution_checklist import EcnExecutionChecklistItem
 from .impact import EcnAffectedMaterial, EcnAffectedOrder, EcnBomChange, EcnBomImpact
 from .cost_record import EcnCostRecord
 from .log import EcnLog
 from .material_impact import EcnExecutionProgress, EcnMaterialDisposition, EcnStakeholder
 from .responsibility_template import EcnResponsibility, EcnSolutionTemplate
 from .linked_impact import EcnCustomerVisa, EcnLinkedImpactAssessment
+from .supplier_notice import EcnSupplierChangeNotice
 from .variation_order import EcnVariationOrder, EcnVoAuditLog
 
 __all__ = [
@@ -38,4 +40,6 @@ __all__ = [
     "EcnCustomerVisa",
     "EcnVariationOrder",
     "EcnVoAuditLog",
+    "EcnSupplierChangeNotice",
+    "EcnExecutionChecklistItem",
 ]

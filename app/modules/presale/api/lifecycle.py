@@ -383,6 +383,84 @@ def preview(
         raise HTTPException(422, str(exc)) from exc
 
 
+@router.get("/{ticket_id}/pending-inquiry")
+def pending_inquiry(
+    ticket_id: int,
+    db: Session = Database,
+    current_user: User = Current,
+):
+    """列出方案物料中「待询价」行（无采购价、无标准成本）。"""
+    from app.modules.presale.services import presale_rfq_bridge as rfq_bridge
+
+    ticket, flow = _context(db, current_user, ticket_id)
+    access.demand(db, current_user, "presale:rfq:read")
+    plan = (flow.data or {}).get("plan") or {}
+    return {
+        "ticket_id": ticket.id,
+        "items": rfq_bridge.collect_pending_from_plan(plan),
+    }
+
+
+@router.get("/{ticket_id}/rfqs")
+def list_presale_rfqs(
+    ticket_id: int,
+    db: Session = Database,
+    current_user: User = Current,
+):
+    """查看本工单关联的采购询比价进度。"""
+    from app.modules.presale.services import presale_rfq_bridge as rfq_bridge
+
+    _context(db, current_user, ticket_id)
+    try:
+        return {"items": rfq_bridge.list_ticket_rfqs(db, current_user, ticket_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/{ticket_id}/rfqs")
+def create_presale_rfqs(
+    ticket_id: int,
+    body: commands.CreatePresaleRfqsBody,
+    db: Session = Database,
+    current_user: User = Current,
+):
+    """勾选待询价物料，一键发起/关联采购询比价单（ppf_rfqs）。"""
+    from app.modules.presale.services import presale_rfq_bridge as rfq_bridge
+
+    ticket, flow = _context(db, current_user, ticket_id)
+    access.owner_only(flow, current_user)
+    try:
+        payload = rfq_bridge.CreatePresaleRfqsRequest.model_validate(
+            body.model_dump()
+        )
+        items = rfq_bridge.create_rfqs_for_ticket(
+            db, current_user, ticket.id, payload
+        )
+        return {"items": items}
+    except ValidationError as exc:
+        raise HTTPException(422, detail=exc.errors()) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/{ticket_id}/rfqs/{rfq_id}/apply")
+def apply_presale_rfq(
+    ticket_id: int,
+    rfq_id: int,
+    db: Session = Database,
+    current_user: User = Current,
+):
+    """将定标供应商报价一键回填为核价行证据（source=rfq）。"""
+    from app.modules.presale.services import presale_rfq_bridge as rfq_bridge
+
+    ticket, flow = _context(db, current_user, ticket_id)
+    access.owner_only(flow, current_user)
+    try:
+        return rfq_bridge.apply_awarded_quote(db, current_user, ticket.id, rfq_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.get("/{ticket_id}/exports/{kind}")
 def export_saved_version(
     ticket_id: int,

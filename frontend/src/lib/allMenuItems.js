@@ -312,11 +312,17 @@ export const allMenuGroups = [
         path: "/supplier-performance",
         icon: "BarChart3",
       },
+      {
+        id: "outsourcing-iqc",
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+      },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
       {
         id: "long-lead-kit",
-        name: "长交期齐套红绿灯",
-        path: "/long-lead-kit",
+        name: "长交期锁货与齐套防停线",
+        path: "/supply-chain/kit-readiness",
         icon: "Gauge",
       },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
@@ -537,6 +543,12 @@ export const allMenuGroups = [
         path: "/finance/analytics-dashboard",
         icon: "BarChart3",
       },
+      {
+        id: "cashflow-risk",
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+      },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {
         id: "payment-approval",
@@ -573,6 +585,12 @@ export const allMenuGroups = [
         name: "服务工单",
         path: "/service-tickets",
         icon: "FileText",
+      },
+      {
+        id: "warranty-spare-parts",
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
       },
       {
         id: "service-records",
