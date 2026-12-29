@@ -15,6 +15,7 @@ const PermissionManagement = lazyLoad(() => import("../../pages/PermissionManage
 const SchedulerMonitoringDashboard = lazyLoad(() => import("../../pages/SchedulerMonitoringDashboard"));
 const SchedulerConfigManagement = lazyLoad(() => import("../../pages/SchedulerConfigManagement"));
 const AuditLogs = lazyLoad(() => import("../../pages/AuditLogs"));
+const SodAccessReviewPage = lazyLoad(() => import("../../pages/SodAccessReviewPage"));
 const DataImportExport = lazyLoad(() => import("../../pages/DataImportExport"));
 const HourlyRateManagement = lazyLoad(() => import("../../pages/HourlyRateManagement"));
 const HRManagement = lazyLoad(() => import("../../pages/HRManagement"));
@@ -266,6 +267,10 @@ export function SystemRoutes() {
       />
       <Route path="/scheduler-config" element={protect(<SchedulerConfigManagement />, "system:scheduler:read", "定时任务配置")} />
       <Route path="/audit-logs" element={protect(<AuditLogs />, "AUDIT_VIEW", "审计日志")} />
+      <Route
+        path="/system/sod-access-review"
+        element={protect(<SodAccessReviewPage />, "sod:read", "SOD权限复核")}
+      />
       <Route path="/data-import-export" element={protect(<DataImportExport />, "system:data:manage", "数据导入导出")} />
       <Route path="/hourly-rates" element={protect(<HourlyRateManagement />, "hr:update", "工时费率")} />
       <Route path="/hr-management" element={protect(<HRManagement />, "hr:read", "人事管理")} />

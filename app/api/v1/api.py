@@ -1301,6 +1301,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[report]: {e}") from e
 
+    # ==================== SOD 不相容岗位分离与权限复核 ====================
+    try:
+        from app.api.v1.endpoints.sod_access_review import router as sod_access_review_router
+
+        api_router.include_router(sod_access_review_router, tags=["sod-access-review"])
+        print("✓ SOD权限复核模块加载成功")
+    except Exception as e:
+        print(f"✗ SOD权限复核模块加载失败：{e}")
+        router_load_failures.append(f"sod-access-review: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[sod-access-review]: {e}") from e
+
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:
         try:
