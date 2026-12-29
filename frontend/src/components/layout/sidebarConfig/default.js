@@ -276,6 +276,7 @@ export const defaultNavGroups = [
         permissionLabel: "成本中心"
       },
       { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
+      { name: "三单匹配", path: "/finance/ap-three-way-match", icon: "ClipboardCheck", permission: "ap_three_way_match:read", permissionLabel: "采购三单匹配" },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

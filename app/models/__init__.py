@@ -710,6 +710,19 @@ from app.models.sod_access_review import (  # noqa: E402,F401
     SodHandoverAuditLog,
 )
 
+# 采购三单匹配（PO-入库-发票-应付付款），独立命名空间，隔离测试库 create_all 需要
+from app.models.ap_three_way_match import (  # noqa: E402,F401
+    ApMatchConfig,
+    ApVendorInvoice,
+    ApVendorInvoiceLine,
+    ApMatchRecord,
+    ApMatchVariance,
+    ApExceptionApproval,
+    ApPayableLedger,
+    ApPaymentRequest,
+    ApPaymentAllocation,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
