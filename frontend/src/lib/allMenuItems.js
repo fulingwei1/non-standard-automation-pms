@@ -77,6 +77,12 @@ export const allMenuGroups = [
       },
       { id: "project-tasks", name: "任务中心", path: "/project/management-center?tab=tasks", icon: "ListTodo" },
       { id: "project-cost", name: "成本毛利", path: "/project/management-center?tab=cost", icon: "CreditCard" },
+      {
+        id: "margin-cost-redline",
+        name: "毛利成本红线看板",
+        path: "/finance/margin-cost-redline",
+        icon: "AlertTriangle",
+      },
     ],
   },
   {

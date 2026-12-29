@@ -319,6 +319,10 @@ def create_api_router() -> APIRouter:
         api_router.include_router(otd_thresholds_router)
         from app.api.v1.endpoints.margin_dashboard import router as margin_dashboard_router
         api_router.include_router(margin_dashboard_router)
+        from app.api.v1.endpoints.margin_cost_redline import (
+            router as margin_cost_redline_router,
+        )
+        api_router.include_router(margin_cost_redline_router)
         from app.api.v1.endpoints.pm_monthly_check import router as pm_monthly_check_router
         api_router.include_router(pm_monthly_check_router)
         from app.api.v1.endpoints.bom_cost_check import router as bom_cost_check_router

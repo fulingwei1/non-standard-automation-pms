@@ -702,6 +702,10 @@ from app.models.ai_job import AIGenerationJob  # noqa: E402,F401
 from app.models.otd_threshold_config import OtdThresholdConfig  # noqa: E402,F401
 from app.models.otd_risk_snapshot import OTDRiskSnapshot  # noqa: E402,F401
 from app.models.project_margin_snapshot import ProjectMarginSnapshot  # noqa: E402,F401
+from app.models.margin_cost_redline import (  # noqa: E402,F401
+    MarginCostRedlineDisposition,
+    MarginCostRedlineThreshold,
+)
 
 # 工程师排班：能力、任务占用、负载预警（注册进 metadata，冲突检测依赖）
 from app.models.engineer_capacity import (  # noqa: E402,F401
