@@ -103,7 +103,14 @@ def update_task(
     try:
         task = _svc(db, current_user).update_task(task_id, body)
     except ValueError as exc:
-        raise _err(exc, status.HTTP_404_NOT_FOUND) from exc
+        detail = str(exc)
+        # 不存在 → 404；非法状态流转 → 400
+        code = (
+            status.HTTP_404_NOT_FOUND
+            if "不存在" in detail
+            else status.HTTP_400_BAD_REQUEST
+        )
+        raise _err(exc, code) from exc
     svc = _svc(db, current_user)
     return ResponseModel(
         message="任务已更新",

@@ -9,6 +9,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.common.query_filters import apply_keyword_filter, apply_pagination
+from app.core.state_machine.exceptions import (
+    InvalidStateTransitionError,
+    StateMachineValidationError,
+)
+from app.core.state_machine.field_task import transition_field_task_status
 from app.models.field_commissioning import FieldChecklistItem, FieldTask, FieldTimeExpense
 from app.models.project import Machine, Project
 from app.schemas.field_commissioning import (
@@ -22,6 +27,7 @@ from app.services.field_commissioning.constants import (
     CHECK_RESULT_STATUSES,
     DEFAULT_CHECKLIST,
     PHASES,
+    TASK_STATUSES,
 )
 from app.utils.number_generator import generate_sequential_no
 
@@ -106,6 +112,7 @@ class FieldTaskService:
             date_format="%y%m%d",
             seq_length=3,
             separator="-",
+            tenant_id=self.tenant_id,
         )
         task = FieldTask(
             tenant_id=self.tenant_id,
@@ -130,7 +137,9 @@ class FieldTaskService:
 
         items = data.checklist_items or [
             ChecklistItemCreate(item_code=c, item_name=n, item_group=g, sort_order=i)
-            for i, (c, n, g) in enumerate(DEFAULT_CHECKLIST.get(data.phase, DEFAULT_CHECKLIST["FIELD"]))
+            for i, (c, n, g) in enumerate(
+                DEFAULT_CHECKLIST.get(data.phase, DEFAULT_CHECKLIST["FIELD"])
+            )
         ]
         for item in items:
             self.db.add(
@@ -151,11 +160,19 @@ class FieldTaskService:
     def update_task(self, task_id: int, data: TaskUpdate) -> FieldTask:
         task = self.get_task(task_id)
         payload = data.model_dump(exclude_unset=True)
+        requested_status = payload.pop("status", None)
+
         for key, value in payload.items():
             setattr(task, key, value)
-        if task.progress == 100 and task.status != "completed":
-            task.status = "completed"
-            task.completion_time = task.completion_time or datetime.now()
+
+        if requested_status is not None:
+            if requested_status not in TASK_STATUSES:
+                raise ValueError(f"非法任务状态: {requested_status}")
+            self._apply_status_transition(task, requested_status)
+        elif task.progress == 100 and task.status not in ("completed", "cancelled"):
+            # 进度达 100% 且未显式改状态时，经状态机推进到 completed
+            self._apply_status_transition(task, "completed")
+
         self.db.commit()
         self.db.refresh(task)
         return task
@@ -193,8 +210,7 @@ class FieldTaskService:
         item.checked_at = datetime.now()
 
         task = self.get_task(item.task_id)
-        if task.status == "pending":
-            task.status = "in_progress"
+        self._ensure_in_progress(task)
         self._refresh_progress(task)
         self.db.commit()
         self.db.refresh(item)
@@ -270,3 +286,24 @@ class FieldTaskService:
             return
         done = sum(1 for i in items if i.result_status in ("PASS", "FAIL", "RECTIFYING"))
         task.progress = int(round(100 * done / len(items)))
+
+    def _ensure_in_progress(self, task: FieldTask) -> None:
+        if task.status == "pending":
+            self._apply_status_transition(task, "in_progress")
+
+    def _apply_status_transition(
+        self,
+        task: FieldTask,
+        target_status: str,
+        *,
+        completion_time: Optional[datetime] = None,
+    ) -> None:
+        try:
+            transition_field_task_status(
+                self.db,
+                task,
+                target_status,
+                completion_time=completion_time,
+            )
+        except (InvalidStateTransitionError, StateMachineValidationError) as exc:
+            raise ValueError(str(exc)) from exc

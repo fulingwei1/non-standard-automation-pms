@@ -27,7 +27,8 @@ class FieldTask(Base, TimestampMixin):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
-    task_no = Column(String(50), unique=True, nullable=False, comment="现场任务编号")
+    # 唯一性按租户隔离：与 confirmation_no / entry_no 一致使用 (tenant_id, task_no)
+    task_no = Column(String(50), nullable=False, comment="现场任务编号")
     customer_name = Column(String(200), nullable=False, comment="客户名称")
     project_name = Column(String(200), nullable=False, comment="项目名称")
     project_id = Column(Integer, ForeignKey("projects.id"), comment="关联项目ID")
@@ -78,6 +79,7 @@ class FieldTask(Base, TimestampMixin):
     )
 
     __table_args__ = (
+        UniqueConstraint("tenant_id", "task_no", name="uq_field_task_no_tenant"),
         Index("idx_field_tasks_status", "status"),
         Index("idx_field_tasks_assigned_to", "assigned_to"),
         Index("idx_field_tasks_scheduled_date", "scheduled_date"),
