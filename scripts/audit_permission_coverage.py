@@ -25,6 +25,11 @@ import sys
 from collections import defaultdict
 from datetime import datetime
 
+try:
+    from scripts.permission_coverage_deps import expand_dependency_text
+except ImportError:
+    from permission_coverage_deps import expand_dependency_text
+
 # ── 权限检查模式 ──────────────────────────────────────────────
 PERM_PATTERNS = [
     "require_permission",
@@ -57,6 +62,7 @@ KNOWN_PUBLIC = {
     ("POST", "/login"),
     ("POST", "/refresh"),
     ("GET", "/health"),
+    ("POST", "/{survey_id}/submit"),
 }
 
 # Route factory helpers are not mounted endpoints themselves. The sync factory is mounted
@@ -166,8 +172,13 @@ def extract_endpoints_from_file(filepath: str) -> list[dict]:
         end_line = node.end_lineno if hasattr(node, "end_lineno") else node.lineno + 50
         end_line = min(end_line, len(lines))
         func_text = "\n".join(lines[start_line:end_line])
-
         has_perm, perm_type, perm_code, has_auth = detect_protection(func_text)
+        if not has_perm:
+            helper_text = expand_dependency_text(node, filepath, source, tree)
+            if helper_text:
+                has_perm, perm_type, perm_code, has_auth = detect_protection(
+                    f"{func_text}\n{helper_text}"
+                )
         if not has_perm and router_has_perm:
             has_perm = True
             perm_type = router_perm_type

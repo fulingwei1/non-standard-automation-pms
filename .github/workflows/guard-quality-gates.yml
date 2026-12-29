@@ -11,6 +11,8 @@ on:
     paths:
       - 'app/**'
       - 'scripts/ci_guard_*.py'
+      - 'scripts/audit_permission_coverage.py'
+      - 'scripts/permission_coverage_deps.py'
       - 'scripts/*_baseline.json'
       - '.github/workflows/guard-quality-gates.yml'
   push:
