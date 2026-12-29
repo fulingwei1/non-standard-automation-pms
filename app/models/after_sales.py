@@ -138,7 +138,7 @@ class AfterSalesSparePart(Base, TimestampMixin):
     part_spec = Column(String(500), comment="规格型号")
     quantity = Column(Integer, default=0, comment="库存数量")
     min_stock = Column(Integer, default=1, comment="最低库存")
-    unit_price = Column(Numeric(12, 2), default=0, comment="单价")
+    unit_price = Column(Numeric(14, 2), default=0, comment="单价")
     
     # 供应商
     supplier = Column(String(200), comment="供应商")
@@ -153,6 +153,113 @@ class AfterSalesSparePart(Base, TimestampMixin):
     __table_args__ = (
         Index("idx_assp_project", "project_id"),
         Index("idx_assp_status", "status"),
+    )
+
+
+class AfterSalesSpareIssue(Base, TimestampMixin):
+    """售后备件领用台账（独立于生产领料）。"""
+
+    __tablename__ = "after_sales_spare_issues"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, comment="项目 ID")
+    spare_part_id = Column(
+        Integer, ForeignKey("after_sales_spare_parts.id"), nullable=False, comment="备件 ID"
+    )
+    field_service_id = Column(
+        Integer, ForeignKey("after_sales_field_services.id"), nullable=True, comment="现场服务 ID"
+    )
+    ticket_id = Column(
+        Integer, ForeignKey("service_tickets.id"), nullable=True, comment="关联服务工单 ID"
+    )
+
+    part_no = Column(String(50), comment="备件编号")
+    part_name = Column(String(200), comment="备件名称")
+    quantity = Column(Integer, nullable=False, default=1, comment="领用数量")
+    unit_price = Column(Numeric(14, 2), default=0, comment="领用单价")
+    total_amount = Column(Numeric(14, 2), default=0, comment="领用金额")
+    is_warranty = Column(Boolean, default=True, comment="是否质保内免费领用")
+    cost_bucket = Column(
+        String(30),
+        default="WARRANTY_PARTS",
+        comment="成本桶：WARRANTY_PARTS/BILLABLE_PARTS",
+    )
+    issued_by = Column(Integer, ForeignKey("users.id"), comment="领用人")
+    issued_at = Column(DateTime, comment="领用时间")
+
+    project = relationship("Project", foreign_keys=[project_id])
+    spare_part = relationship("AfterSalesSparePart", foreign_keys=[spare_part_id])
+
+    __table_args__ = (
+        Index("idx_assi_project", "project_id"),
+        Index("idx_assi_part", "spare_part_id"),
+        Index("idx_assi_warranty", "is_warranty"),
+        {"comment": "售后备件领用台账"},
+    )
+
+
+class AfterSalesCostEntry(Base, TimestampMixin):
+    """
+    售后费用/收入独立台账。
+
+    会计口径：质保费用与过保支出是期间费用，过保 service_fee 是售后收入；
+    均不得写入 ProjectCost / 项目毛利。
+    """
+
+    __tablename__ = "after_sales_cost_entries"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, comment="项目 ID")
+    field_service_id = Column(
+        Integer, ForeignKey("after_sales_field_services.id"), nullable=True, comment="现场服务 ID"
+    )
+    ticket_id = Column(
+        Integer, ForeignKey("service_tickets.id"), nullable=True, comment="关联服务工单 ID"
+    )
+
+    entry_type = Column(
+        String(20),
+        nullable=False,
+        default="EXPENSE",
+        comment="分录类型：EXPENSE（费用）/ REVENUE（收入）",
+    )
+    expense_category = Column(
+        String(40),
+        nullable=False,
+        default="WARRANTY_EXPENSE",
+        comment="WARRANTY_EXPENSE / AFTER_SALES_EXPENSE / AFTER_SALES_REVENUE",
+    )
+    cost_type = Column(
+        String(30),
+        nullable=False,
+        comment="口径：WARRANTY / AFTER_SALES_EXPENSE / AFTER_SALES_REVENUE",
+    )
+    cost_category = Column(
+        String(50),
+        nullable=False,
+        comment="明细分类：WARRANTY_PARTS/WARRANTY_TRAVEL/BILLABLE_*/AFTER_SALES_REVENUE",
+    )
+    amount = Column(Numeric(14, 2), nullable=False, default=0, comment="金额")
+    is_warranty = Column(Boolean, default=True, comment="是否质保内")
+    source_type = Column(String(50), comment="来源类型")
+    source_id = Column(Integer, comment="来源业务 ID")
+    source_no = Column(String(100), comment="来源单号")
+    cost_date = Column(Date, comment="发生日期")
+    description = Column(Text, comment="描述")
+    created_by = Column(Integer, ForeignKey("users.id"), comment="创建人")
+
+    project = relationship("Project", foreign_keys=[project_id])
+
+    __table_args__ = (
+        Index("idx_asce_project", "project_id"),
+        Index("idx_asce_type", "cost_type"),
+        Index("idx_asce_entry_type", "entry_type"),
+        Index("idx_asce_expense_category", "expense_category"),
+        Index("idx_asce_category", "cost_category"),
+        Index("idx_asce_source", "source_type", "source_id"),
+        {"comment": "售后费用收入独立台账"},
     )
 
 
@@ -183,11 +290,11 @@ class AfterSalesFieldService(Base, TimestampMixin):
     engineer_id = Column(Integer, ForeignKey("users.id"), comment="服务工程师 ID")
     engineer_name = Column(String(100), comment="工程师姓名")
     
-    # 费用
-    travel_cost = Column(Numeric(12, 2), default=0, comment="差旅费用")
-    parts_cost = Column(Numeric(12, 2), default=0, comment="备件费用")
-    service_fee = Column(Numeric(12, 2), default=0, comment="过保服务费")
-    total_cost = Column(Numeric(12, 2), default=0, comment="总费用")
+    # 费用（售后独立归集，不计入生产成本）
+    travel_cost = Column(Numeric(14, 2), default=0, comment="差旅费用")
+    parts_cost = Column(Numeric(14, 2), default=0, comment="备件费用")
+    service_fee = Column(Numeric(14, 2), default=0, comment="过保服务费")
+    total_cost = Column(Numeric(14, 2), default=0, comment="总费用")
     is_warranty = Column(Boolean, default=True, comment="是否质保内")
     warranty_source = Column(String(30), comment="质保判断来源")
     charge_required = Column(Boolean, default=False, comment="是否需要向客户收费")

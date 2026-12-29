@@ -5,7 +5,7 @@
 """
 import logging
 from datetime import datetime
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,36 @@ from app.models.alert import AlertRecord
 
 # 模块级 logger
 logger = logging.getLogger(__name__)
+
+
+def active_tenant_ids(db: Session) -> list:
+    """启用中的租户 ID 列表，供后台汇总按公司隔离处理。"""
+    from app.models.tenant import Tenant, TenantStatus
+
+    active = TenantStatus.ACTIVE.value
+    return [
+        row[0]
+        for row in db.query(Tenant.id)
+        .filter(Tenant.status.in_((active, active.lower())))
+        .order_by(Tenant.id)
+    ]
+
+
+def iter_active_tenants(db: Session) -> Iterable[int]:
+    """按租户设置 ORM 上下文后依次 yield，结束时清理 ContextVar。"""
+    from app.core.middleware.tenant_middleware import (
+        set_current_tenant_id,
+        set_current_user_is_superuser,
+    )
+
+    for tenant_id in active_tenant_ids(db):
+        set_current_tenant_id(tenant_id)
+        set_current_user_is_superuser(False)
+        try:
+            yield tenant_id
+        finally:
+            set_current_tenant_id(None)
+            set_current_user_is_superuser(None)
 
 
 def send_notification_for_alert(db: Session, alert: AlertRecord, logger_instance=None):

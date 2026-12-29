@@ -46,6 +46,7 @@ import { fadeIn, staggerContainer } from "../lib/animations";
 import { documentApi, projectApi } from "../services/api";
 import { toast } from "../components/ui/toast";
 import { LoadingCard, ErrorMessage, EmptyState } from "../components/common";
+import { extractItems } from "../utils/responseFormatter";
 
 // File type icons mapping
 const getFileIcon = (fileName) => {
@@ -92,8 +93,7 @@ export default function Documents() {
     try {
       const response = await projectApi.list({ page_size: 1000 });
       const data = response.data || response;
-      const projectList = data.items || data || [];
-      setProjects(projectList);
+      setProjects(extractItems(data?.data ?? data));
     } catch (err) {
       console.error("Failed to load projects:", err);
     }
@@ -109,8 +109,7 @@ export default function Documents() {
       if (selectedProject && selectedProject !== "all") {
         const response = await documentApi.list(selectedProject);
         const data = response.data || response;
-        const docList = Array.isArray(data) ? data : data.items || [];
-        setDocuments(docList);
+        setDocuments(extractItems(data?.data ?? data));
       } else {
         // Load documents for all projects
         // Since API requires project_id, we'll load from all projects
@@ -125,8 +124,7 @@ export default function Documents() {
           (results || []).forEach((result) => {
             if (result.status === "fulfilled") {
               const data = result.value.data || result.value;
-              const docs = Array.isArray(data) ? data : data.items || [];
-              allDocs.push(...docs);
+              allDocs.push(...extractItems(data?.data ?? data));
             }
           });
         }

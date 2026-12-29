@@ -1,0 +1,91 @@
+-- 验收防倒签存证与带条件验收尾款管控（北交所 IPO 收入截止性）
+
+CREATE TABLE IF NOT EXISTS acceptance_compliance_evidences (
+	id INT NOT NULL AUTO_INCREMENT,
+	tenant_id INT NOT NULL COMMENT '租户ID',
+	acceptance_order_id INT NOT NULL COMMENT '验收单ID',
+	project_id INT NULL COMMENT '项目ID',
+	order_no VARCHAR(50) NULL COMMENT '验收单号快照',
+	shipped_at DATE NULL COMMENT '发货日期',
+	logistics_signed_at DATE NULL COMMENT '物流签收日期',
+	sat_completed_at DATE NULL COMMENT '现场SAT完成日期',
+	customer_accepted_at DATE NULL COMMENT '客户签署终验日期',
+	uploaded_at DATETIME NOT NULL COMMENT '系统上传时间',
+	document_sha256 VARCHAR(64) NULL COMMENT '盖章件SHA-256',
+	original_filename VARCHAR(255) NULL COMMENT '原始文件名',
+	file_size_bytes INT NULL COMMENT '文件字节数',
+	storage_path VARCHAR(500) NULL COMMENT '存储相对路径',
+	risk_flag VARCHAR(40) NULL COMMENT '风险标记',
+	cutoff_delay_days INT NULL COMMENT '延迟天数',
+	finance_review_note TEXT NULL COMMENT '财务复核说明',
+	timeline_valid TINYINT(1) NOT NULL DEFAULT 1 COMMENT '时间链是否通过',
+	created_by INT NULL,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	UNIQUE KEY uq_ace_tenant_order (tenant_id, acceptance_order_id),
+	KEY ix_ace_tenant_uploaded (tenant_id, uploaded_at),
+	KEY ix_ace_tenant_risk (tenant_id, risk_flag),
+	CONSTRAINT fk_ace_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id)
+) COMMENT='验收防倒签与盖章件存证';
+
+CREATE TABLE IF NOT EXISTS conditional_acceptance_releases (
+	id INT NOT NULL AUTO_INCREMENT,
+	tenant_id INT NOT NULL,
+	acceptance_order_id INT NOT NULL,
+	project_id INT NULL,
+	acceptance_mode VARCHAR(32) NOT NULL DEFAULT 'UNCONDITIONAL',
+	withheld_amount DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+	withheld_ratio DECIMAL(8, 4) NULL,
+	planned_release_date DATE NULL,
+	release_status VARCHAR(32) NOT NULL DEFAULT 'WITHHELD',
+	unlock_note TEXT NULL,
+	unlocked_at DATETIME NULL,
+	created_by INT NULL,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	UNIQUE KEY uq_car_tenant_order (tenant_id, acceptance_order_id),
+	KEY ix_car_tenant_status (tenant_id, release_status),
+	CONSTRAINT fk_car_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id)
+) COMMENT='带条件验收尾款管控';
+
+CREATE TABLE IF NOT EXISTS conditional_acceptance_items (
+	id INT NOT NULL AUTO_INCREMENT,
+	tenant_id INT NOT NULL,
+	release_id INT NOT NULL,
+	title VARCHAR(200) NOT NULL,
+	description TEXT NULL,
+	owner_user_id INT NULL,
+	owner_name VARCHAR(100) NULL,
+	due_date DATE NULL,
+	is_blocking TINYINT(1) NOT NULL DEFAULT 1,
+	status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+	customer_confirm_sha256 VARCHAR(64) NULL,
+	customer_confirm_filename VARCHAR(255) NULL,
+	closed_at DATETIME NULL,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	KEY ix_cai_tenant_release (tenant_id, release_id),
+	KEY ix_cai_status (tenant_id, status),
+	CONSTRAINT fk_cai_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+	CONSTRAINT fk_cai_release FOREIGN KEY (release_id) REFERENCES conditional_acceptance_releases (id)
+) COMMENT='带条件验收遗留整改项';
+
+CREATE TABLE IF NOT EXISTS acceptance_compliance_audit_logs (
+	id INT NOT NULL AUTO_INCREMENT,
+	tenant_id INT NOT NULL,
+	acceptance_order_id INT NULL,
+	release_id INT NULL,
+	actor_id INT NULL,
+	event_type VARCHAR(64) NOT NULL,
+	severity VARCHAR(16) NOT NULL DEFAULT 'INFO',
+	message TEXT NOT NULL,
+	detail_json TEXT NULL,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	KEY ix_acal_tenant_created (tenant_id, created_at),
+	CONSTRAINT fk_acal_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id)
+) COMMENT='验收合规高危审计日志';

@@ -35,6 +35,12 @@ const normalizeResultKey = (value) => {
 
 const normalizeOrderStatus = (order = {}) => {
   const status = String(order.status || "").toUpperCase();
+  if (order.pending_signed_document && !order.is_officially_completed) {
+    return "pending_sign";
+  }
+  if (status === "PENDING_SIGN") {
+    return "pending_sign";
+  }
   if (status === "COMPLETED") {
     const result = normalizeResultKey(order.overall_result);
     if (result === "conditional") return "conditional";
@@ -366,8 +372,20 @@ export const acceptanceApi = {
       our_representative: data.our_representative,
     }),
   addChecklist: (id, data) => acceptanceApi.templates.addItems(id, data),
-  signOff: (id, data) =>
-    api.post(`/acceptance-orders/${id}/upload-signed-document`, data, {
-      headers: data instanceof FormData ? { "Content-Type": "multipart/form-data" } : undefined,
-    }),
+  signOff: (id, data) => {
+    let payload = data;
+    if (!(data instanceof FormData) && data && typeof data === "object") {
+      payload = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          payload.append(key, value);
+        }
+      });
+    }
+    return api.post(`/acceptance-orders/${id}/upload-signed-document`, payload, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  completeWithSignedEvidence: (id, data) =>
+    api.post(`/acceptance-orders/${id}/complete-with-signed-evidence`, data),
 };

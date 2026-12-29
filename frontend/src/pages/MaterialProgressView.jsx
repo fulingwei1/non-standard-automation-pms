@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   Card,
   CardContent,
@@ -147,6 +147,9 @@ export default function MaterialProgressView() {
           <p className="text-gray-500">实时跟踪项目物料齐套情况</p>
         </div>
         <div className="space-x-2">
+          <Button asChild variant="outline">
+            <Link to={`/projects/${projectId}/long-lead-kit`}>长交期齐套红绿灯</Link>
+          </Button>
           <Button onClick={handleSync} variant="outline">
             同步齐套率
           </Button>

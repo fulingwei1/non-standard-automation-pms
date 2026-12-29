@@ -203,7 +203,7 @@ export default function ShortageReportList() {
       </Card>
       {/* Action Bar */}
       <div className="flex justify-end">
-        <Button onClick={() => navigate("/shortage-reports/new")}>
+        <Button onClick={() => navigate("/shortage/reports/new")}>
           <Plus className="w-4 h-4 mr-2" />
           新建缺料上报
         </Button>

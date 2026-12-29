@@ -183,6 +183,8 @@ export const stageApi = {
     return api.get("/stages/", { params });
   },
   get: (id) => api.get(`/stages/${id}`),
+  update: (projectId, stageId, data) =>
+    api.put(`/projects/${projectId}/stages/${stageId}`, data),
   statuses: (stageId) =>
     api.get("/stages/statuses", { params: { stage_id: stageId } }),
 };
