@@ -300,6 +300,12 @@ export const allMenuGroups = [
         path: "/suppliers",
         icon: "Building2",
       },
+      {
+        id: "supplier-performance",
+        name: "供应商绩效与IPO核查",
+        path: "/supplier-performance",
+        icon: "BarChart3",
+      },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
       {
         id: "long-lead-kit",

@@ -214,6 +214,22 @@ def create_api_router() -> APIRouter:
         print(f"✗ 客户供应商模块加载失败: {e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[customers/suppliers]: {e}") from e
+
+    # ==================== 供应商绩效与 IPO 核查 ====================
+    try:
+        from app.api.v1.endpoints.supplier_performance import (
+            router as supplier_performance_router,
+        )
+        api_router.include_router(
+            supplier_performance_router, tags=["supplier-performance"]
+        )
+        print("✓ 供应商绩效与IPO核查模块加载成功")
+    except Exception as e:
+        print(f"✗ 供应商绩效与IPO核查模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(
+                f"关键模块加载失败[supplier-performance]: {e}"
+            ) from e
     
     # ==================== 物料和采购 ====================
     try:

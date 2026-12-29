@@ -205,6 +205,7 @@ export const defaultNavGroups = [
         permissionLabel: "采购执行中心"
       },
       { name: "供应商管理", path: "/suppliers", icon: "Building2", permission: "supplier:read", permissionLabel: "供应商管理" },
+      { name: "供应商绩效与IPO核查", path: "/supplier-performance", icon: "BarChart3", permission: "supplier:read", permissionLabel: "供应商绩效与IPO核查" },
       {
         name: "供应商准入与AVL",
         path: "/supplier-onboarding-avl",

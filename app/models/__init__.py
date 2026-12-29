@@ -772,6 +772,13 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
 from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
 from app.models.bom_baseline import BomBaseline, BomBaselineItem  # noqa: E402,F401
 
+# 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.supplier_performance import (  # noqa: E402,F401
+    SupplierPerfProfile,
+    SupplierPerfWeightConfig,
+    SupplierPerfPeriodScore,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -796,6 +803,9 @@ __all__.extend(
         "DesignReviewSignoff",
         "BomBaseline",
         "BomBaselineItem",
+        "SupplierPerfProfile",
+        "SupplierPerfWeightConfig",
+        "SupplierPerfPeriodScore",
     ]
 )
 

@@ -40,6 +40,7 @@ const SubstitutionNew = lazyLoad(() => import("../../pages/SubstitutionNew"));
 const TransferNew = lazyLoad(() => import("../../pages/TransferNew"));
 const ArrivalNew = lazyLoad(() => import("../../pages/ArrivalNew"));
 const SupplierPriceTrend = lazyLoad(() => import("../../pages/SupplierPriceTrend"));
+const SupplierPerformanceBoard = lazyLoad(() => import("../../pages/SupplierPerformanceBoard"));
 const TimeBasedKitRateBoard = lazyLoad(() => import("../../pages/TimeBasedKitRateBoard"));
 const LongLeadKitBoard = lazyLoad(() => import("../../pages/LongLeadKitBoard"));
 const ProcurementExecutionCenter = lazyLoad(() => import("../../pages/ProcurementExecutionCenter"));
@@ -278,6 +279,8 @@ export function ProcurementRoutes() {
         element={
           <ProcurementProtectedRoute>
             <SupplierOnboardingAvl />
+        path="/supplier-performance"
+            <SupplierPerformanceBoard />
           </ProcurementProtectedRoute>
         }
       />
