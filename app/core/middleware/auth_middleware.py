@@ -150,8 +150,9 @@ class GlobalAuthMiddleware(BaseHTTPMiddleware):
         Returns:
             bool: True表示在白名单中，可以放行
         """
-        # 精确匹配
-        if path in self.WHITE_LIST:
+        # 精确匹配；兼容探针把 /health 写成 /health/
+        normalized = path.rstrip("/") or "/"
+        if path in self.WHITE_LIST or normalized in self.WHITE_LIST:
             return True
 
         # API文档路径仅在 DEBUG 模式下放行
