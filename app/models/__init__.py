@@ -797,7 +797,7 @@ from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetReservation,
     EnterpriseBudgetAdjustment,
     EnterpriseBudgetAuditLog,
-)
+from app.models.timesheet_cost_rd_bridge import LaborBurdenRate, TimesheetCostLedger  # noqa: E402,F401
 
 __all__.extend(
     [

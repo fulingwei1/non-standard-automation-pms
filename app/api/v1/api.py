@@ -1247,6 +1247,9 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.credit_aging_provision import (
         router as credit_aging_provision_router,
     api_router.include_router(credit_aging_provision_router)
+    from app.api.v1.endpoints.timesheet_cost_rd_bridge import (
+        router as timesheet_cost_rd_bridge_router,
+    api_router.include_router(timesheet_cost_rd_bridge_router)
 
     # ==================== 资源辅助模块 ====================
     try:
