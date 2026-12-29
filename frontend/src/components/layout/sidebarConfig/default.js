@@ -72,6 +72,13 @@ export const defaultNavGroups = [
       { name: "AI效果看板", path: "/ai/effectiveness", icon: "Sparkles", permission: "customer:read", permissionLabel: "AI效果看板(采纳率/报价对账)" },
       // 财务回收层
       { name: "应收账款", path: "/sales/receivables", icon: "CreditCard", permission: "finance:receivable:read", permissionLabel: "应收账款" },
+      {
+        name: "客户信用与应收账龄",
+        path: "/finance/credit-aging-provision",
+        icon: "CreditCard",
+        permission: "finance:read",
+        permissionLabel: "客户信用与应收账龄"
+      },
       { name: "发票管理", path: "/invoices", icon: "Receipt", permission: "finance:invoice:read", permissionLabel: "发票管理" },
       // 团队管理层
       {
@@ -303,6 +310,13 @@ export const defaultNavGroups = [
       { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
       { name: "三单匹配", path: "/finance/ap-three-way-match", icon: "ClipboardCheck", permission: "ap_three_way_match:read", permissionLabel: "采购三单匹配" },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
+      {
+        name: "客户信用与应收账龄",
+        path: "/finance/credit-aging-provision",
+        icon: "CreditCard",
+        permission: "finance:read",
+        permissionLabel: "客户信用与应收账龄"
+      },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

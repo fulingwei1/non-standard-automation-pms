@@ -3,6 +3,7 @@ import { lazyLoad } from "../lazyLoad";
 import { ModuleProtectedRoute } from "../../lib/permission";
 
 const PayrollCost = lazyLoad(() => import("../../pages/PayrollCost"));
+const CreditAgingProvision = lazyLoad(() => import("../../pages/CreditAgingProvision"));
 const CostAccounting = lazyLoad(() => import("../../pages/CostAccounting"));
 const PaymentApproval = lazyLoad(() => import("../../pages/PaymentApproval"));
 const ProjectSettlement = lazyLoad(() => import("../../pages/ProjectSettlement"));
@@ -58,6 +59,8 @@ export function FinanceRoutes() {
           "inventory:view",
           "存货库龄与跌价准备"
         )}
+        path="/finance/credit-aging-provision"
+        element={protect(<CreditAgingProvision />, "finance:read", "客户信用与应收账龄")}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />

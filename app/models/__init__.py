@@ -781,6 +781,15 @@ from app.models.inventory_aging_impairment import (  # noqa: E402,F401
     InvAgingAuditLog,
     InvStaleReuseReservation,
     InvStaleSkipJustification,
+from app.models.credit_aging_provision import (  # noqa: E402,F401
+    CapCreditProfile,
+    CapOverrideRequest,
+    CapAuditLog,
+    CapProvisionRate,
+    CapIndividualProvision,
+    CapProvisionWorksheet,
+    CapProvisionWorksheetLine,
+    CapCollectionRecord,
 )
 
 __all__.extend(

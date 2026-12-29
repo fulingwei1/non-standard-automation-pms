@@ -1242,6 +1242,9 @@ def create_api_router() -> APIRouter:
         router as inventory_aging_impairment_router,
     )
     api_router.include_router(inventory_aging_impairment_router)
+    from app.api.v1.endpoints.credit_aging_provision import (
+        router as credit_aging_provision_router,
+    api_router.include_router(credit_aging_provision_router)
 
     # ==================== 资源辅助模块 ====================
     try:
