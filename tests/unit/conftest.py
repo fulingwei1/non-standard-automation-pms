@@ -1,147 +1,13 @@
 """
-Unit tests fixtures - 不依赖完整应用程序
-使用独立的测试数据库引擎，避免与 tests/conftest.py 的 fixture 冲突
+Unit tests fixtures.
+
+共享根 ``tests/conftest.py`` 的 worker 级 SQLite 与 ``isolate_test_database``
+隔离（truncate / 按需重播种）。不再使用 per-test tempfile 引擎，避免与
+``tests.factories`` / ``SessionLocal`` 写入的全局库分裂。
 """
 
-import os
-import tempfile
-from typing import Generator, Optional
-
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
-
-
-# ============================================================
-# Override the broken session-level autouse fixture from
-# tests/conftest.py that calls Base.metadata.create_all()
-# and fails due to NoReferencedTableError for unit tests.
-# Unit tests use MagicMock; they do NOT need the real DB.
-# ============================================================
-@pytest.fixture(scope="session", autouse=True)
-def _init_test_database():
-    """No-op override: unit tests use MagicMock, not real DB."""
-    yield
-
-
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
-
-@pytest.fixture(scope="function")
-def db_engine():
-    """
-    为单元测试提供隔离的 SQLite 引擎：
-    - 创建内存数据库或临时文件数据库
-    - 导入所有模型以确保表结构被注册
-    - 每个测试函数独享数据库，互不影响
-    """
-    # 创建临时数据库文件
-    tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-
-    engine = create_engine(
-        f"sqlite:///{tmp_db.name}",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-
-    # 导入所有模型以确保表结构被注册
-    import app.models  # noqa: F401
-    import app.models.permission  # noqa: F401
-    import app.models.tenant  # noqa: F401
-    from app.models.base import Base
-
-    Base.metadata.create_all(bind=engine)
-
-    # 清理测试数据
-    with engine.begin() as conn:
-        conn.execute(text("PRAGMA foreign_keys=OFF"))
-        try:
-            conn.execute(text("DELETE FROM task_unified"))
-        except Exception:
-            pass
-        try:
-            conn.execute(text("DELETE FROM project_stages"))
-        except Exception:
-            pass
-        try:
-            conn.execute(text("DELETE FROM projects"))
-        except Exception:
-            pass
-        try:
-            conn.execute(text("DELETE FROM employees"))
-        except Exception:
-            pass
-        try:
-            conn.execute(text("DELETE FROM customers"))
-        except Exception:
-            pass
-        conn.execute(text("PRAGMA foreign_keys=ON"))
-
-    yield engine
-
-    engine.dispose()
-    tmp_db.close()
-    try:
-        os.unlink(tmp_db.name)
-    except Exception:
-        pass
-
-
-@pytest.fixture(scope="function")
-def db_session(db_engine) -> Session:
-    """创建测试数据库会话"""
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
-    session = TestingSessionLocal()
-    try:
-        yield session
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
-
-
-@pytest.fixture(scope="function")
-def client(db_engine) -> Generator[TestClient, None, None]:
-    """
-    Unit API tests use an isolated DB engine.
-    Override app-level get_db so FastAPI requests share this test database.
-    """
-    from app.dependencies import get_db as app_get_db
-    from app.main import app
-    from app.models import base as base_module
-    from app.models.base import get_db as base_get_db
-
-    TestingSessionLocal = sessionmaker(
-        autocommit=False, autoflush=False, bind=db_engine
-    )
-
-    def _override_get_db():
-        db = TestingSessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    def _override_get_session():
-        return TestingSessionLocal()
-
-    app.dependency_overrides[app_get_db] = _override_get_db
-    app.dependency_overrides[base_get_db] = _override_get_db
-    original_get_session = base_module.get_session
-    base_module.get_session = _override_get_session
-
-    if getattr(app.state, "limiter", None) is not None:
-        app.state.limiter.enabled = False
-
-    with TestClient(app) as c:
-        yield c
-
-    app.dependency_overrides.pop(app_get_db, None)
-    app.dependency_overrides.pop(base_get_db, None)
-    base_module.get_session = original_get_session
+from sqlalchemy.orm import Session
 
 
 # ==================== 常用测试 Fixture ====================
@@ -152,7 +18,6 @@ def mock_project(db_session: Session):
     """创建测试项目"""
     from app.models import Customer, Project
 
-    # 创建测试客户
     customer = Customer(
         customer_code="CUST-TEST-001",
         customer_name="测试客户",
@@ -400,7 +265,6 @@ def test_contract(db_session: Session, test_customer):
         contract_name="单元测试合同",
         contract_type="SALES",
         customer_id=test_customer.id,
-        # customer_name is not a Contract field,
         status="EFFECTIVE",
         total_amount=Decimal("100000.00"),
         signing_date=date.today(),
@@ -416,8 +280,6 @@ def test_contract(db_session: Session, test_customer):
 @pytest.fixture
 def test_lead(db_session: Session, test_sales_user):
     """创建测试销售线索"""
-    from decimal import Decimal
-
     from app.models.sales import Lead
 
     lead = Lead(
@@ -457,3 +319,7 @@ def test_opportunity(db_session: Session, test_sales_user, test_customer):
     db_session.commit()
     db_session.refresh(opportunity)
     return opportunity
+
+
+# 兼容仍声明 ``client`` 依赖的 unit API 用例：复用根 fixture 即可。
+# 根 conftest 的 module-scoped client 已足够；此处不覆盖 get_db。
