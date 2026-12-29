@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.models.ecn.core import Ecn
+from app.models.ecn.supplier_notice import EcnSupplierChangeNotice
 from app.models.ecn.impact import EcnAffectedMaterial, EcnAffectedOrder
 from app.models.ecn.linked_impact import EcnLinkedImpactAssessment
 from app.models.ecn.material_impact import EcnMaterialDisposition
@@ -375,3 +376,156 @@ def test_tenant_isolation_on_pending_notices(db_session, test_admin):
     ids = {i["id"] for i in pending_t1["items"]}
     assert n1["id"] in ids
     assert all(i["tenant_id"] in (1, None) for i in pending_t1["items"])
+
+
+def test_supplier_notice_not_sent_when_dispatch_fails(db_session, test_admin, monkeypatch):
+    suffix = _suffix()
+    project = _seed_project(db_session, suffix, tenant_id=test_admin.tenant_id)
+    ecn = _seed_ecn(db_session, project, suffix, tenant_id=test_admin.tenant_id)
+    db_session.commit()
+    svc = SupplierNoticeService(db_session)
+    notice = svc.create_notice(
+        ecn.id,
+        user_id=test_admin.id,
+        tenant_id=test_admin.tenant_id,
+        supplier_name="S1",
+        old_drawing_version="A",
+        new_drawing_version="B",
+    )
+    assert notice["status"] == "DRAFT"
+
+    def _fail(_self, _request):
+        return {"success": False, "channels_sent": [], "message": "down"}
+
+    monkeypatch.setattr(
+        "app.modules.ecn.services.supplier_notice_service.NotificationService.send_notification",
+        _fail,
+    )
+    with pytest.raises(ValueError, match="投递失败"):
+        svc.send_notice(notice["id"], sender_id=test_admin.id)
+    row = (
+        db_session.query(EcnSupplierChangeNotice)
+        .filter(EcnSupplierChangeNotice.id == notice["id"])
+        .first()
+    )
+    assert row.status == "DRAFT"
+    assert row.sent_at is None
+
+
+def test_disposition_cost_record_upsert_and_dashboard_once(db_session, test_admin):
+    from app.models.ecn.cost_record import EcnCostRecord
+    from app.models.material import Material
+
+    suffix = _suffix()
+    project = _seed_project(db_session, suffix, stage="S5", tenant_id=test_admin.tenant_id)
+    ecn = _seed_ecn(db_session, project, suffix, tenant_id=test_admin.tenant_id)
+    ecn.applicant_name = f"设计师-{suffix}"
+    material = Material(
+        material_code=f"M-UPSERT-{suffix}",
+        material_name="旧料",
+        material_type="MECHANICAL",
+        unit="PCS",
+        tenant_id=test_admin.tenant_id,
+    )
+    db_session.add(material)
+    db_session.flush()
+    db_session.add(
+        EcnMaterialDisposition(
+            tenant_id=test_admin.tenant_id,
+            ecn_id=ecn.id,
+            material_id=material.id,
+            material_code=material.material_code,
+            material_name="旧料",
+            material_status="IN_STOCK",
+            affected_quantity=Decimal("10"),
+            unit_price=Decimal("20"),
+            status="PENDING",
+        )
+    )
+    db_session.commit()
+
+    svc = EcnMaterialImpactService(db_session)
+    first = svc.update_material_disposition(
+        ecn.id,
+        material_id=material.id,
+        disposition="SCRAP",
+        disposition_reason="报废",
+        residual_value=Decimal("10"),
+        disposition_cost=Decimal("5"),
+        current_user_id=test_admin.id,
+    )
+    assert Decimal(str(first["net_pnl"])) == Decimal("195.00")
+    svc.update_material_disposition(
+        ecn.id,
+        material_id=material.id,
+        disposition="SCRAP",
+        disposition_reason="再次确认报废",
+        residual_value=Decimal("10"),
+        disposition_cost=Decimal("5"),
+        current_user_id=test_admin.id,
+    )
+    rows = (
+        db_session.query(EcnCostRecord)
+        .filter(EcnCostRecord.ecn_id == ecn.id)
+        .all()
+    )
+    assert len(rows) == 1
+    assert Decimal(str(rows[0].actual_amount)) == Decimal("195.00")
+
+    dash = ResponsibilityDashboardService(db_session).get_dashboard(
+        tenant_id=test_admin.tenant_id
+    )
+    designer = next(
+        r for r in dash["by_designer"] if r["label"] == f"设计师-{suffix}"
+    )
+    assert designer["change_cost"] == 195.0
+    assert designer["scrap_cost"] == 195.0
+
+    svc.update_material_disposition(
+        ecn.id,
+        material_id=material.id,
+        disposition="CONTINUE_USE",
+        disposition_reason="改判继续使用",
+        current_user_id=test_admin.id,
+    )
+    left = db_session.query(EcnCostRecord).filter(EcnCostRecord.ecn_id == ecn.id).count()
+    assert left == 0
+
+
+def test_checklist_blocks_state_machine_completion(db_session, test_admin):
+    from fastapi import HTTPException
+
+    from app.core.state_machine.ecn import EcnStateMachine
+    from app.modules.ecn.api.state_machine import _apply_current_transition
+
+    suffix = _suffix()
+    project = _seed_project(db_session, suffix, tenant_id=test_admin.tenant_id)
+    legacy = _seed_ecn(db_session, project, suffix + "L", tenant_id=test_admin.tenant_id)
+    gated = _seed_ecn(db_session, project, suffix + "G", tenant_id=test_admin.tenant_id)
+    legacy.status = "EXECUTING"
+    gated.status = "EXECUTING"
+    db_session.commit()
+
+    _apply_current_transition(
+        state_machine=EcnStateMachine(legacy, db_session),
+        target_state="COMPLETED",
+        comment="legacy",
+        current_user=test_admin,
+        db=db_session,
+    )
+    assert legacy.status == "COMPLETED"
+
+    ExecutionChecklistService(db_session).ensure_initialized(
+        gated.id, tenant_id=test_admin.tenant_id
+    )
+    with pytest.raises(HTTPException) as exc:
+        _apply_current_transition(
+            state_machine=EcnStateMachine(gated, db_session),
+            target_state="COMPLETED",
+            comment="blocked",
+            current_user=test_admin,
+            db=db_session,
+        )
+    assert exc.value.status_code == 400
+    db_session.refresh(gated)
+    assert gated.status == "EXECUTING"

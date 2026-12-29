@@ -122,7 +122,9 @@ def send_supplier_notice(
 ) -> Any:
     req = req or SupplierNoticeSend()
     try:
-        data = _svc(db).send_notice(notice_id, ack_days=req.ack_days)
+        data = _svc(db).send_notice(
+            notice_id, ack_days=req.ack_days, sender_id=current_user.id
+        )
         return ResponseModel(code=200, message="已发送", data=data)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

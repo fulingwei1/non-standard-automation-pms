@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.ecn.core import Ecn
 from app.models.ecn.impact import EcnAffectedMaterial, EcnAffectedOrder
+from app.models.ecn.material_impact import EcnStakeholder
 from app.models.ecn.supplier_notice import (
     NOTICE_ACKNOWLEDGED,
     NOTICE_CANCELLED,
@@ -19,6 +20,11 @@ from app.models.ecn.supplier_notice import (
     EcnSupplierChangeNotice,
 )
 from app.models.purchase import PurchaseOrder
+from app.services.notification.channels.base import (
+    NotificationPriority,
+    NotificationRequest,
+)
+from app.services.notification.unified_notification_service import NotificationService
 from app.utils.number_generator import generate_sequential_no
 
 
@@ -143,7 +149,7 @@ class SupplierNoticeService:
         self.db.add(notice)
         self.db.flush()
         if auto_send:
-            self._mark_sent(notice, ack_days=ack_days)
+            self._mark_sent(notice, ack_days=ack_days, sender_id=user_id)
         self.db.commit()
         self.db.refresh(notice)
         return self._serialize(notice)
@@ -240,14 +246,83 @@ class SupplierNoticeService:
 
         return {"ecn_id": ecn_id, "created_count": len(created), "items": created}
 
-    def _mark_sent(self, notice: EcnSupplierChangeNotice, *, ack_days: int) -> None:
+    def _notice_recipient_ids(
+        self, notice: EcnSupplierChangeNotice, sender_id: Optional[int]
+    ) -> List[int]:
+        ecn = self._get_ecn(notice.ecn_id)
+        ids: List[int] = []
+        for uid in (ecn.applicant_id, notice.created_by, sender_id):
+            if uid and uid not in ids:
+                ids.append(uid)
+        stakeholders = (
+            self.db.query(EcnStakeholder)
+            .filter(
+                EcnStakeholder.ecn_id == notice.ecn_id,
+                EcnStakeholder.is_subscribed.is_(True),
+            )
+            .all()
+        )
+        for row in stakeholders:
+            if row.user_id and row.user_id not in ids:
+                ids.append(row.user_id)
+        return ids
+
+    def _dispatch_notice(
+        self, notice: EcnSupplierChangeNotice, *, sender_id: Optional[int]
+    ) -> int:
+        """通过统一通知服务投递换图通知；无成功投递时不标记已发送。"""
+        recipients = self._notice_recipient_ids(notice, sender_id)
+        if not recipients:
+            raise ValueError("没有可通知的接收人，无法发送供应商变更通知")
+        service = NotificationService(self.db)
+        sent = 0
+        title = f"[供应商换图] {notice.notice_no}"
+        content = (
+            f"供应商 {notice.supplier_name or '-'} 需确认图纸 "
+            f"{notice.old_drawing_version or '-'} → {notice.new_drawing_version or '-'}，"
+            f"物料 {notice.material_code or '-'}。签收前请停止按旧图加工。"
+        )
+        for uid in recipients:
+            result = service.send_notification(
+                NotificationRequest(
+                    recipient_id=uid,
+                    notification_type="ECN_SUPPLIER_CHANGE_NOTICE",
+                    category="project",
+                    title=title,
+                    content=content,
+                    priority=NotificationPriority.HIGH,
+                    source_type="ecn_supplier_notice",
+                    source_id=notice.id,
+                    link_url=f"/ecn/{notice.ecn_id}",
+                    extra_data={"notice_no": notice.notice_no, "ecn_id": notice.ecn_id},
+                    force_send=True,
+                )
+            )
+            if result.get("success") or result.get("channels_sent"):
+                sent += 1
+        if sent == 0:
+            raise ValueError("供应商变更通知投递失败，未标记为已发送")
+        return sent
+
+    def _mark_sent(
+        self,
+        notice: EcnSupplierChangeNotice,
+        *,
+        ack_days: int,
+        sender_id: Optional[int] = None,
+    ) -> None:
+        self._dispatch_notice(notice, sender_id=sender_id)
         now = datetime.now()
         notice.status = NOTICE_SENT
         notice.sent_at = now
         notice.due_at = now + timedelta(days=max(ack_days, 1))
 
     def send_notice(
-        self, notice_id: int, *, ack_days: int = DEFAULT_ACK_DAYS
+        self,
+        notice_id: int,
+        *,
+        ack_days: int = DEFAULT_ACK_DAYS,
+        sender_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         notice = (
             self.db.query(EcnSupplierChangeNotice)
@@ -258,7 +333,7 @@ class SupplierNoticeService:
             raise ValueError(f"通知单 {notice_id} 不存在")
         if notice.status not in (NOTICE_DRAFT, NOTICE_OVERDUE, NOTICE_SENT):
             raise ValueError(f"当前状态 {notice.status} 不可发送")
-        self._mark_sent(notice, ack_days=ack_days)
+        self._mark_sent(notice, ack_days=ack_days, sender_id=sender_id)
         self.db.commit()
         self.db.refresh(notice)
         return self._serialize(notice)

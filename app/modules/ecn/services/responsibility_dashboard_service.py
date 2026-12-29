@@ -89,6 +89,9 @@ class ResponsibilityDashboardService:
         scrap_cost = Decimal("0")
         after_sales = Decimal("0")
         for row in cost_rows:
+            # 旧料处置净损益以处置单为准，跳过同源成本记录，避免看板重复累计
+            if (row.cost_category or "").startswith("DISPOSITION:"):
+                continue
             amt = Decimal(str(row.actual_amount or row.estimated_amount or 0))
             bucket = row.cost_bucket or BUCKET_PROJECT_COGS
             if bucket in (BUCKET_AFTER_SALES, BUCKET_PERIOD):

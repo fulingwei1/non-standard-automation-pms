@@ -145,6 +145,17 @@ def close_ecn(
     if ecn.status != "COMPLETED":
         raise HTTPException(status_code=400, detail="只能关闭已完成的ECN")
 
+    from app.modules.ecn.services.execution_checklist_service import (
+        ExecutionChecklistService,
+    )
+
+    checklist_gate = ExecutionChecklistService(db).assert_cleared_or_legacy(ecn_id)
+    if checklist_gate.get("blocking"):
+        raise HTTPException(
+            status_code=400,
+            detail=checklist_gate.get("message") or "核销清单未完成，无法关闭",
+        )
+
     ecn.status = "CLOSED"
     ecn.closed_at = datetime.now()
     ecn.closed_by = current_user.id

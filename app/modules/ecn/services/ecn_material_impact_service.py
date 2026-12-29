@@ -728,6 +728,73 @@ class EcnMaterialImpactService:
 
     # ==================== 5. 物料处置工作流 ====================
 
+    def _sync_disposition_cost_record(
+        self,
+        *,
+        ecn: Ecn,
+        record: EcnMaterialDisposition,
+        code: str,
+        qty: Decimal,
+        price: Decimal,
+        net_pnl: Decimal,
+        cost_bucket: str,
+        disposition_reason: Optional[str],
+        current_user_id: Optional[int],
+    ) -> None:
+        """同一处置单只维护一条成本记录；改判为零损益时删除旧记录。"""
+        key = f"DISPOSITION:{record.id}"
+        rows = (
+            self.db.query(EcnCostRecord)
+            .filter(
+                EcnCostRecord.ecn_id == ecn.id,
+                EcnCostRecord.material_id == record.material_id,
+                EcnCostRecord.cost_category.like("DISPOSITION:%"),
+            )
+            .all()
+        )
+        keep = next((row for row in rows if row.cost_category == key), None)
+        if keep is None and rows:
+            keep = rows[0]
+        for row in rows:
+            if keep is None or row.id != keep.id:
+                self.db.delete(row)
+
+        if net_pnl == 0:
+            if keep is not None:
+                self.db.delete(keep)
+            return
+
+        recorder = current_user_id or (keep.recorded_by if keep is not None else None)
+        if recorder is None:
+            return
+
+        description = (
+            f"旧料处置 {code}，费用口径 {cost_bucket}"
+            + (f"；{disposition_reason}" if disposition_reason else "")
+        )
+        if keep is None:
+            keep = EcnCostRecord(
+                tenant_id=ecn.tenant_id,
+                ecn_id=ecn.id,
+                project_id=ecn.project_id,
+                recorded_by=recorder,
+            )
+            self.db.add(keep)
+
+        keep.cost_type = map_disposition_to_cost_type(code)
+        keep.cost_category = key
+        keep.cost_bucket = cost_bucket
+        keep.estimated_amount = net_pnl
+        keep.actual_amount = net_pnl
+        keep.material_id = record.material_id
+        keep.material_code = record.material_code
+        keep.material_name = record.material_name
+        keep.quantity = qty
+        keep.unit_price = price
+        keep.description = description
+        keep.recorded_by = recorder
+        keep.approval_status = "APPROVED"
+
     def update_material_disposition(
         self,
         ecn_id: int,
@@ -821,31 +888,18 @@ class EcnMaterialImpactService:
                 am.status = "PROCESSING"
                 am.processed_at = datetime.now()
 
-        # 归集到 ECN 成本与项目核算口径
-        if current_user_id and net_pnl != 0:
-            self.db.add(
-                EcnCostRecord(
-                    tenant_id=ecn.tenant_id,
-                    ecn_id=ecn_id,
-                    project_id=ecn.project_id,
-                    cost_type=map_disposition_to_cost_type(code),
-                    cost_category=f"DISPOSITION:{code}",
-                    cost_bucket=cost_bucket,
-                    estimated_amount=net_pnl,
-                    actual_amount=net_pnl,
-                    material_id=record.material_id,
-                    material_code=record.material_code,
-                    material_name=record.material_name,
-                    quantity=qty,
-                    unit_price=price,
-                    description=(
-                        f"旧料处置 {code}，费用口径 {cost_bucket}"
-                        + (f"；{disposition_reason}" if disposition_reason else "")
-                    ),
-                    recorded_by=current_user_id,
-                    approval_status="APPROVED",
-                )
-            )
+        # 归集到 ECN 成本与项目核算口径：同一处置单只保留一条成本记录
+        self._sync_disposition_cost_record(
+            ecn=ecn,
+            record=record,
+            code=code,
+            qty=qty,
+            price=price,
+            net_pnl=net_pnl,
+            cost_bucket=cost_bucket,
+            disposition_reason=disposition_reason,
+            current_user_id=current_user_id,
+        )
 
         self._update_disposition_phase_progress(ecn_id)
         self.db.commit()
