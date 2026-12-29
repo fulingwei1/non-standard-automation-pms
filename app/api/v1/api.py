@@ -1172,6 +1172,12 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
 
+    # 北交所 IPO 内控：关联方及关联交易管控 + 母子公司资金往来红线
+    from app.api.v1.endpoints.related_party_control import (
+        router as related_party_control_router,
+    )
+    api_router.include_router(related_party_control_router)
+
     # ==================== 资源辅助模块 ====================
     try:
         from app.api.v1.endpoints.margin_prediction import router as margin_prediction_router

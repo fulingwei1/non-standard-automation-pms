@@ -14,6 +14,7 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const RelatedPartyControl = lazyLoad(() => import("../../pages/RelatedPartyControl"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
@@ -27,6 +28,14 @@ export function FinanceRoutes() {
       <Route
         path="/finance/cost-center"
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
+      />
+      <Route
+        path="/finance/related-party-control"
+        element={protect(
+          <RelatedPartyControl />,
+          "related_party:read",
+          "关联方管控"
+        )}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />

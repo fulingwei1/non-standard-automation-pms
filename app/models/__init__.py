@@ -698,6 +698,17 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 北交所 IPO 内控：关联方及关联交易管控 + 母子公司资金往来红线（ZG-123~129、ZG-157）
+from app.models.related_party_control import (  # noqa: E402,F401
+    FundOccupationAlert,
+    IntercompanyFundLedger,
+    RelatedParty,
+    RelatedPartyAuditLog,
+    RelatedPartyControlConfig,
+    RelatedPartyReview,
+    RelatedPartyTransaction,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -706,6 +717,13 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "RelatedParty",
+        "RelatedPartyReview",
+        "RelatedPartyAuditLog",
+        "RelatedPartyTransaction",
+        "IntercompanyFundLedger",
+        "FundOccupationAlert",
+        "RelatedPartyControlConfig",
     ]
 )
 
