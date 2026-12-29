@@ -17,6 +17,10 @@ export const lifecycle = {
   feedback: (id) => read("/" + id + "/feedback"),
   preview: (id, cmd) => write("/" + id + "/cost-preview", cmd),
   act: (id, cmd) => write("/" + id + "/actions", cmd),
+  pendingInquiry: (id) => read("/" + id + "/pending-inquiry"),
+  listRfqs: (id) => read("/" + id + "/rfqs"),
+  createRfqs: (id, body) => write("/" + id + "/rfqs", body),
+  applyRfq: (id, rfqId) => write("/" + id + "/rfqs/" + rfqId + "/apply"),
   intake: (
     id,
     { revision, key, inquiry, sources, keep_source_ids = [], use_local_ai },

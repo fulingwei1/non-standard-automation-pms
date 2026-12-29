@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
@@ -142,6 +142,13 @@ def award_rfq(
     rfq.status = "AWARDED"
     rfq.awarded_by = user.id if user else None
     rfq.awarded_at = datetime.now(timezone.utc)
+    # 定标后写入报价有效期，供售前核价 recheck_price 校验
+    if getattr(selected, "valid_until", None):
+        rfq.quote_valid_until = selected.valid_until
+    elif getattr(selected, "quoted_at", None):
+        rfq.quote_valid_until = selected.quoted_at + timedelta(days=90)
+    else:
+        rfq.quote_valid_until = date.today() + timedelta(days=90)
     audit_fn(
         action="RFQ_AWARDED",
         rfq_id=rfq.id,
