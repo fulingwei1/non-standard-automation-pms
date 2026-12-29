@@ -409,6 +409,7 @@ class VariationOrderService:
             "contract_id": vo.contract_id,
             "source_type": getattr(vo, "source_type", None) or "ECN",
             "source_ref_id": getattr(vo, "source_ref_id", None),
+            "overage_man_days": to_float(getattr(vo, "overage_man_days", None)),
             "vo_no": vo.vo_no,
             "status": vo.status,
             "responsibility": vo.responsibility,

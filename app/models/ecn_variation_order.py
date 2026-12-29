@@ -66,6 +66,9 @@ class EcnVariationOrder(Base, TimestampMixin):
         comment="来源: ECN / FIELD_STANDBY_OVERAGE",
     )
     source_ref_id = Column(Integer, comment="来源业务ID（如窝工汇总批次）")
+    overage_man_days = Column(
+        Numeric(10, 2), comment="本张 VO 已主张的超期驻场人天（窝工追费用）"
+    )
 
     vo_no = Column(String(50), nullable=False, comment="VO编号")
     status = Column(String(40), default=VO_DRAFT, comment="VO状态")

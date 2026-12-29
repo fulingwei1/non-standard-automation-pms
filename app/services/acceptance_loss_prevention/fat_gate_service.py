@@ -283,6 +283,7 @@ class FatShipmentGateService:
                 FatShipmentGateOverride.tenant_id == self.tenant_id,
                 FatShipmentGateOverride.project_id == project_id,
                 FatShipmentGateOverride.is_active.is_(True),
+                FatShipmentGateOverride.approval_status == "APPROVED",
             )
             .order_by(FatShipmentGateOverride.id.desc())
             .first()
@@ -379,8 +380,9 @@ class FatShipmentGateService:
         }
 
     def create_override(
-        self, data: FatGateOverrideCreate, approved_by: int
+        self, data: FatGateOverrideCreate, submitted_by: int
     ) -> FatShipmentGateOverride:
+        """提交 FAT 特批放行申请，审批通过后才激活门禁放行。"""
         gate = self.check_gate(data.project_id)
         row = FatShipmentGateOverride(
             tenant_id=self.tenant_id,
@@ -391,14 +393,39 @@ class FatShipmentGateService:
             failed_metric_snapshot=json.dumps(
                 gate.get("failed_metrics") or [], ensure_ascii=False
             ),
-            approved_by=approved_by,
-            approved_at=_utc_now(),
-            is_active=True,
+            submitted_by=submitted_by,
+            approval_status="PENDING",
+            is_active=False,
         )
+        self.db.add(row)
+        self.db.flush()
+        instance = self._submit_override_approval(row, submitted_by)
+        row.approval_instance_id = instance.id
         self.db.add(row)
         self.db.commit()
         self.db.refresh(row)
         return row
+
+    def _submit_override_approval(self, row: FatShipmentGateOverride, submitted_by: int):
+        from app.services.approval_engine import ApprovalEngineService
+
+        try:
+            return ApprovalEngineService(self.db).submit(
+                template_code="TPL_FAT_GATE_OVERRIDE",
+                entity_type="FAT_GATE_OVERRIDE",
+                entity_id=row.id,
+                form_data={
+                    "project_id": row.project_id,
+                    "reason": row.reason,
+                    "conditions": row.conditions,
+                },
+                initiator_id=submitted_by,
+                title=f"FAT发货特批放行 - 项目{row.project_id}",
+                summary=row.reason,
+            )
+        except ValueError:
+            self.db.rollback()
+            raise
 
     def assert_shipment_allowed(self, project_id: int) -> None:
         """供发货入口调用；不允许时抛 ValueError。"""

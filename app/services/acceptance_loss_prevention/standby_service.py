@@ -12,29 +12,15 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.common.query_filters import apply_keyword_filter, apply_pagination
-from app.models.acceptance_loss_prevention import (
-    FieldStandbyRecord,
-    ProjectAcceptanceTerms,
-)
-from app.models.ecn_variation_order import (
-    RESP_CUSTOMER_REQUEST,
-    VO_DRAFT,
-    EcnVariationOrder,
-    EcnVoAuditLog,
-)
+from app.models.acceptance_loss_prevention import FieldStandbyRecord
 from app.models.field_commissioning import FieldTask
 from app.models.project import ProjectCost
 from app.models.project.core import Project
-from app.models.sales.contracts import Contract
 from app.modules.ecn.services.linked_impact_calc import to_decimal
-from app.modules.ecn.services.variation_order_service import VariationOrderService
 from app.schemas.acceptance_loss_prevention import (
     OverageVoCreate,
     StandbyConfirm,
     StandbyCreate,
-)
-from app.services.acceptance_loss_prevention.config_service import (
-    AcceptanceLossConfigService,
 )
 from app.services.acceptance_loss_prevention.constants import (
     HOURS_PER_MAN_DAY,
@@ -42,7 +28,6 @@ from app.services.acceptance_loss_prevention.constants import (
     STANDBY_OPEN,
     STANDBY_REASONS,
     STANDBY_VOID,
-    VO_SOURCE_STANDBY_OVERAGE,
 )
 from app.services.project_profit_accounting.collection_hook import (
     redirect_or_keep_project_cost,
@@ -155,6 +140,13 @@ class FieldStandbyService:
         if row.status == STANDBY_CONFIRMED:
             raise ValueError("窝工单已确认")
 
+        signer = (data.customer_signer_name or "").strip()
+        signature = (data.signature_image or "").strip()
+        if not signer:
+            raise ValueError("请填写客户签字人")
+        if not signature:
+            raise ValueError("请采集客户签字")
+
         if data.ended_at:
             row.ended_at = data.ended_at
         if data.standby_hours is not None:
@@ -168,14 +160,14 @@ class FieldStandbyService:
         row.standby_man_days = (
             to_decimal(row.standby_hours) / Decimal(str(HOURS_PER_MAN_DAY))
         ).quantize(Decimal("0.01"))
-        row.customer_signer_name = data.customer_signer_name
+        row.customer_signer_name = signer
         row.customer_signed_at = _utc_now()
-        row.signature_image = data.signature_image
+        row.signature_image = signature
         row.signature_digest = _digest(
             row.standby_no,
-            data.customer_signer_name,
+            signer,
             str(row.standby_hours or 0),
-            data.signature_image or "",
+            signature,
         )
         if data.remark:
             row.remark = data.remark
@@ -275,163 +267,20 @@ class FieldStandbyService:
         }
 
     def overage_preview(self, project_id: int) -> Dict[str, Any]:
-        """累计驻场人天 vs 免费额度，未配置免费额度时不强拦。"""
-        self._get_project(project_id)
-        terms = (
-            self.db.query(ProjectAcceptanceTerms)
-            .filter(
-                ProjectAcceptanceTerms.tenant_id == self.tenant_id,
-                ProjectAcceptanceTerms.project_id == project_id,
-            )
-            .first()
+        from app.services.acceptance_loss_prevention.overage_service import (
+            FieldOverageVoService,
         )
-        cfg = AcceptanceLossConfigService(self.db, self.tenant_id).get_or_create_tenant_config()
-        free_days = None
-        if terms and terms.free_commissioning_man_days is not None:
-            free_days = to_decimal(terms.free_commissioning_man_days)
-        elif cfg.default_free_commissioning_man_days is not None:
-            free_days = to_decimal(cfg.default_free_commissioning_man_days)
 
-        actual_task_hours = (
-            self.db.query(
-                func.coalesce(
-                    func.sum(
-                        # FieldTimeExpense labor via subquery-friendly join avoided:
-                        # use field_time_expenses through raw ProjectCost FIELD_LABOR hours not stored;
-                        # approximate from FieldStandby + task expenses below
-                        0
-                    ),
-                    0,
-                )
-            )
-            .scalar()
-        )
-        _ = actual_task_hours
-
-        from app.models.field_commissioning import FieldTimeExpense
-
-        labor_hours = to_decimal(
-            self.db.query(func.coalesce(func.sum(FieldTimeExpense.labor_hours), 0))
-            .filter(
-                FieldTimeExpense.tenant_id == self.tenant_id,
-                FieldTimeExpense.project_id == project_id,
-            )
-            .scalar()
-        )
-        actual_man_days = (labor_hours / Decimal(str(HOURS_PER_MAN_DAY))).quantize(
-            Decimal("0.01")
-        )
-        standby_man_days = to_decimal(
-            self.db.query(func.coalesce(func.sum(FieldStandbyRecord.standby_man_days), 0))
-            .filter(
-                FieldStandbyRecord.tenant_id == self.tenant_id,
-                FieldStandbyRecord.project_id == project_id,
-                FieldStandbyRecord.status == STANDBY_CONFIRMED,
-            )
-            .scalar()
-        )
-        total_man_days = (actual_man_days + standby_man_days).quantize(Decimal("0.01"))
-        overage = Decimal("0")
-        can_generate = False
-        if free_days is not None:
-            overage = max(total_man_days - free_days, Decimal("0")).quantize(
-                Decimal("0.01")
-            )
-            can_generate = overage > 0
-
-        daily_rate = (
-            to_decimal(terms.overage_daily_rate)
-            if terms and terms.overage_daily_rate is not None
-            else Decimal("0")
-        )
-        suggested = (overage * daily_rate).quantize(Decimal("0.01")) if can_generate else Decimal("0")
-
-        return {
-            "project_id": project_id,
-            "free_commissioning_man_days": float(free_days) if free_days is not None else None,
-            "configured": free_days is not None,
-            "actual_man_days": float(actual_man_days),
-            "customer_standby_man_days": float(standby_man_days),
-            "total_man_days": float(total_man_days),
-            "overage_man_days": float(overage),
-            "daily_rate": float(daily_rate),
-            "suggested_vo_amount": float(suggested),
-            "can_generate_vo": can_generate and suggested > 0,
-        }
+        return FieldOverageVoService(self.db, self.tenant_id).preview(project_id)
 
     def generate_overage_vo(
         self, data: OverageVoCreate, user_id: int
     ) -> Dict[str, Any]:
-        preview = self.overage_preview(data.project_id)
-        if not preview["configured"]:
-            raise ValueError("未配置免费现场调试人天，不强制追费（兼容不强拦）")
-        if not preview["can_generate_vo"] and not (
-            data.daily_rate and to_decimal(data.daily_rate) > 0 and preview["overage_man_days"] > 0
-        ):
-            raise ValueError("未超过免费额度或日单价为 0，无法生成超期驻场服务费 VO")
+        from app.services.acceptance_loss_prevention.overage_service import (
+            FieldOverageVoService,
+        )
 
-        overage = to_decimal(preview["overage_man_days"])
-        daily_rate = (
-            to_decimal(data.daily_rate)
-            if data.daily_rate is not None
-            else to_decimal(preview["daily_rate"])
-        )
-        if daily_rate <= 0:
-            raise ValueError("请配置超期驻场服务费日单价")
-        amount = (overage * daily_rate).quantize(Decimal("0.01"))
-
-        project = self._get_project(data.project_id)
-        contract = (
-            self.db.query(Contract)
-            .filter(Contract.project_id == data.project_id)
-            .order_by(Contract.id.desc())
-            .first()
-        )
-        vo_no = f"VO-STANDBY-{project.project_code}-{_utc_now().strftime('%Y%m%d%H%M%S')}"
-        vo = EcnVariationOrder(
-            tenant_id=self.tenant_id,
-            ecn_id=None,
-            assessment_id=None,
-            project_id=data.project_id,
-            contract_id=contract.id if contract else None,
-            source_type=VO_SOURCE_STANDBY_OVERAGE,
-            source_ref_id=data.project_id,
-            vo_no=vo_no,
-            status=VO_DRAFT,
-            responsibility=RESP_CUSTOMER_REQUEST,
-            material_delta_amount=Decimal("0"),
-            labor_delta_amount=amount,
-            obsolete_loss_amount=Decimal("0"),
-            suggested_vo_amount=amount,
-            schedule_delay_days=0,
-            critical_path_days=0,
-            customer_contact=data.customer_contact,
-            created_by=user_id,
-            remark=data.remark
-            or (
-                f"超期驻场服务费：超额 {float(overage)} 人天 × "
-                f"¥{float(daily_rate)}/人天"
-            ),
-        )
-        self.db.add(vo)
-        self.db.flush()
-        self.db.add(
-            EcnVoAuditLog(
-                vo_id=vo.id,
-                action="CREATE",
-                from_status=None,
-                to_status=VO_DRAFT,
-                actor_id=user_id,
-                detail=(
-                    f'{{"source":"FIELD_STANDBY_OVERAGE","overage_man_days":{float(overage)},'
-                    f'"daily_rate":{float(daily_rate)},"amount":{float(amount)}}}'
-                ),
-                created_at=_utc_now(),
-            )
-        )
-        self.db.commit()
-        self.db.refresh(vo)
-        return VariationOrderService(self.db).serialize_vo(vo)
+        return FieldOverageVoService(self.db, self.tenant_id).generate(data, user_id)
 
     def _post_standby_cost(self, row: FieldStandbyRecord, created_by: int) -> None:
         amount = self._standby_amount(row)

@@ -173,15 +173,19 @@ CREATE TABLE IF NOT EXISTS fat_shipment_gate_overrides (
 	reason TEXT NOT NULL,
 	conditions TEXT NULL,
 	failed_metric_snapshot TEXT NULL,
-	approved_by INTEGER NOT NULL,
-	approved_at DATETIME NOT NULL,
-	is_active TINYINT(1) NOT NULL DEFAULT 1,
+	submitted_by INTEGER NULL,
+	approved_by INTEGER NULL,
+	approved_at DATETIME NULL,
+	approval_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+	approval_instance_id INTEGER NULL,
+	is_active TINYINT(1) NOT NULL DEFAULT 0,
 	created_at DATETIME NOT NULL,
 	updated_at DATETIME NOT NULL,
 	PRIMARY KEY (id),
 	KEY idx_fat_gate_override_project (tenant_id, project_id, is_active),
 	CONSTRAINT fk_fsgo_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
 	CONSTRAINT fk_fsgo_project FOREIGN KEY (project_id) REFERENCES projects (id),
+	CONSTRAINT fk_fsgo_submitter FOREIGN KEY (submitted_by) REFERENCES users (id),
 	CONSTRAINT fk_fsgo_user FOREIGN KEY (approved_by) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='FAT发货门禁特批放行';
 
@@ -239,6 +243,12 @@ SET @sql := (SELECT IF(COUNT(*) = 0,
 	'ALTER TABLE ecn_variation_orders ADD COLUMN source_ref_id INTEGER NULL COMMENT ''来源业务ID''',
 	'SELECT 1') FROM information_schema.COLUMNS
 	WHERE TABLE_SCHEMA = @db AND TABLE_NAME = 'ecn_variation_orders' AND COLUMN_NAME = 'source_ref_id');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := (SELECT IF(COUNT(*) = 0,
+	'ALTER TABLE ecn_variation_orders ADD COLUMN overage_man_days NUMERIC(10, 2) NULL COMMENT ''本张VO主张的超期驻场人天''',
+	'SELECT 1') FROM information_schema.COLUMNS
+	WHERE TABLE_SCHEMA = @db AND TABLE_NAME = 'ecn_variation_orders' AND COLUMN_NAME = 'overage_man_days');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- MySQL 无法直接改 NOT NULL→NULL；若 ecn_id 仍为 NOT NULL，用动态 SQL 放宽

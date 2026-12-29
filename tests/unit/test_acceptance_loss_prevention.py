@@ -63,6 +63,46 @@ def _project(db, tenant_id: int, code: str) -> Project:
     return project
 
 
+def _seed_fat_override_approval(db, user: User) -> None:
+    from app.models.approval import (
+        ApprovalFlowDefinition,
+        ApprovalNodeDefinition,
+        ApprovalTemplate,
+    )
+
+    template = ApprovalTemplate(
+        template_code="TPL_FAT_GATE_OVERRIDE",
+        template_name="FAT发货特批放行",
+        entity_type="FAT_GATE_OVERRIDE",
+        is_active=True,
+        is_published=True,
+    )
+    db.add(template)
+    db.flush()
+    flow = ApprovalFlowDefinition(
+        template_id=template.id,
+        flow_name="默认FAT特批放行审批",
+        is_default=True,
+        is_active=True,
+    )
+    db.add(flow)
+    db.flush()
+    db.add(
+        ApprovalNodeDefinition(
+            flow_id=flow.id,
+            node_code="FAT_GATE_OVERRIDE_REVIEW",
+            node_name="项目总监审批",
+            node_order=1,
+            node_type="APPROVAL",
+            approval_mode="SINGLE",
+            approver_type="FIXED_USER",
+            approver_config={"user_ids": [user.id]},
+            is_active=True,
+        )
+    )
+    db.commit()
+
+
 def _user(db, username: str) -> User:
     user = User(
         username=username,
@@ -102,6 +142,9 @@ class TestStandbyAndOverageVo:
             created_by=user.id,
         )
         assert row.status == "OPEN"
+
+        with pytest.raises(ValueError):
+            StandbyConfirm(customer_signer_name="客户张三", signature_image="")
 
         confirmed = svc.confirm_standby(
             row.id,
@@ -184,6 +227,16 @@ class TestStandbyAndOverageVo:
         assert row.ecn_id is None
         assert row.source_type == "FIELD_STANDBY_OVERAGE"
         assert Decimal(str(row.suggested_vo_amount)) > 0
+        assert Decimal(str(row.overage_man_days)) > 0
+
+        with pytest.raises(ValueError, match="已全部主张"):
+            svc.generate_overage_vo(
+                OverageVoCreate(project_id=project.id),
+                user_id=user.id,
+            )
+        preview3 = svc.overage_preview(project.id)
+        assert preview3["can_generate_vo"] is False
+        assert preview3["unclaimed_overage_man_days"] == 0
 
     def test_tenant_isolation_on_standby(self, db_session, ctx):
         tenant_a, project_a, user = ctx
@@ -295,6 +348,18 @@ class TestBurnAlert:
         )
         assert handled.status == "ACKNOWLEDGED"
 
+        resolved = svc.handle_alert(
+            red["alert_id"],
+            status="RESOLVED",
+            intervention_note="销售介入",
+            stop_loss_action="已止损闭环",
+            user_id=user.id,
+        )
+        assert resolved.status == "RESOLVED"
+        again = svc.evaluate_project(project.id)
+        assert again["alert_id"] == resolved.id
+        assert again["alert_status"] == "RESOLVED"
+
 
 class TestFatGate:
     def test_disabled_gate_compat_pass(self, db_session, ctx):
@@ -352,14 +417,35 @@ class TestFatGate:
         assert blocked["allowed"] is False
         assert blocked["failed_metrics"]
 
+        _seed_fat_override_approval(db_session, user)
         override = gate.create_override(
             FatGateOverrideCreate(
                 project_id=project.id,
                 reason="客户同意带条件放行",
                 conditions="到场后7日内整改",
             ),
-            approved_by=user.id,
+            submitted_by=user.id,
         )
+        assert override.is_active is False
+        assert override.approval_status == "PENDING"
+        still_blocked = gate.check_gate(project.id)
+        assert still_blocked["allowed"] is False
+
+        from app.models.approval import ApprovalInstance
+        from app.services.approval_engine.adapters.fat_gate_override import (
+            FatGateOverrideApprovalAdapter,
+        )
+
+        instance = (
+            db_session.query(ApprovalInstance)
+            .filter(ApprovalInstance.id == override.approval_instance_id)
+            .first()
+        )
+        instance.final_approver_id = user.id
+        instance.completed_at = datetime.utcnow()
+        FatGateOverrideApprovalAdapter(db_session).on_approved(override.id, instance)
+        db_session.commit()
+        db_session.refresh(override)
         assert override.is_active is True
         allowed = gate.check_gate(project.id)
         assert allowed["allowed"] is True

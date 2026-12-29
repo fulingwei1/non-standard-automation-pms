@@ -74,8 +74,8 @@ class StandbyCreate(BaseModel):
 
 
 class StandbyConfirm(BaseModel):
-    customer_signer_name: str
-    signature_image: Optional[str] = None
+    customer_signer_name: str = Field(..., min_length=1)
+    signature_image: str = Field(..., min_length=1)
     ended_at: Optional[datetime] = None
     standby_hours: Optional[Decimal] = Field(None, ge=0)
     travel_expense_amount: Optional[Decimal] = Field(None, ge=0)

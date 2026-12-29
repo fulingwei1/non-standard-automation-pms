@@ -283,7 +283,9 @@ export default function AcceptanceLossPrevention() {
             {overage ? (
               <CardContent className="pt-0 text-sm text-muted-foreground">
                 免费额度 {overage.free_commissioning_man_days ?? "未配置"} · 累计{" "}
-                {overage.total_man_days} 人天 · 超额 {overage.overage_man_days} · 建议金额 ¥
+                {overage.total_man_days} 人天 · 超额 {overage.overage_man_days} · 已主张{" "}
+                {overage.claimed_overage_man_days ?? 0} · 未主张{" "}
+                {overage.unclaimed_overage_man_days ?? overage.overage_man_days} · 建议金额 ¥
                 {overage.suggested_vo_amount}
               </CardContent>
             ) : null}

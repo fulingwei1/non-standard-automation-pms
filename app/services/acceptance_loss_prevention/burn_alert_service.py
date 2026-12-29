@@ -38,6 +38,12 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def to_decimal_safe(value) -> Decimal:
+    if value is None:
+        return Decimal("0")
+    return Decimal(str(value))
+
+
 class FieldBurnAlertService:
     def __init__(self, db: Session, tenant_id: int):
         self.db = db
@@ -383,6 +389,19 @@ class FieldBurnAlertService:
             self.db.refresh(existing)
             return existing
 
+        resolved = (
+            self.db.query(FieldCommissioningBurnAlert)
+            .filter(
+                FieldCommissioningBurnAlert.tenant_id == self.tenant_id,
+                FieldCommissioningBurnAlert.project_id == project_id,
+                FieldCommissioningBurnAlert.status == ALERT_RESOLVED,
+            )
+            .order_by(FieldCommissioningBurnAlert.id.desc())
+            .first()
+        )
+        if resolved and self._resolved_still_covers(resolved, kwargs):
+            return resolved
+
         row = FieldCommissioningBurnAlert(
             tenant_id=self.tenant_id,
             project_id=project_id,
@@ -400,3 +419,16 @@ class FieldBurnAlertService:
         self.db.commit()
         self.db.refresh(row)
         return row
+
+    def _resolved_still_covers(
+        self, resolved: FieldCommissioningBurnAlert, kwargs
+    ) -> bool:
+        """已闭环且成本/消耗率未恶化时保持 RESOLVED，避免刷新看板立刻重开。"""
+        escalated = kwargs["alert_level"] == ALERT_RED and resolved.alert_level != ALERT_RED
+        actual_up = to_decimal_safe(kwargs["actual_amount"]) > to_decimal_safe(
+            resolved.actual_amount
+        )
+        rate_up = to_decimal_safe(kwargs["burn_rate"]) > to_decimal_safe(
+            resolved.burn_rate_pct
+        )
+        return (not escalated) and (not actual_up) and (not rate_up)

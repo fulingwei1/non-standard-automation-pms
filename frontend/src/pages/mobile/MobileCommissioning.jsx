@@ -86,6 +86,10 @@ export default function MobileCommissioning() {
     reason_detail: "",
     photo_urls: "",
   });
+  const [standbyConfirmForm, setStandbyConfirmForm] = useState({
+    customer_signer_name: "",
+    signature_image: "",
+  });
 
   const openTask = useCallback(async (taskId) => {
     const res = await fieldCommissioningApi.loop.getTask(taskId);
@@ -288,13 +292,24 @@ export default function MobileCommissioning() {
   };
 
   const handleConfirmStandby = async (standbyId) => {
+    const signer = standbyConfirmForm.customer_signer_name.trim();
+    const signature = standbyConfirmForm.signature_image.trim();
+    if (!signer) {
+      setError("请填写客户签字人");
+      return;
+    }
+    if (!signature) {
+      setError("请采集客户签字");
+      return;
+    }
     try {
       setError("");
       await acceptanceLossApi.confirmStandby(standbyId, {
-        customer_signer_name: "现场客户确认",
-        signature_image: "mobile-sign",
+        customer_signer_name: signer,
+        signature_image: signature,
       });
       flash("客户已确认窝工单");
+      setStandbyConfirmForm({ customer_signer_name: "", signature_image: "" });
       await loadStandbys(selectedTask.project_id);
     } catch (err) {
       setError(err.response?.data?.detail || "确认窝工单失败");
@@ -410,6 +425,8 @@ export default function MobileCommissioning() {
             standbyForm={standbyForm}
             setStandbyForm={setStandbyForm}
             standbyRows={standbyRows}
+            standbyConfirmForm={standbyConfirmForm}
+            setStandbyConfirmForm={setStandbyConfirmForm}
             onCreate={handleCreateStandby}
             onConfirm={handleConfirmStandby}
           />

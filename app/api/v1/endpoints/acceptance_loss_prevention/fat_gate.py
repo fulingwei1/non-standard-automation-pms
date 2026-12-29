@@ -36,7 +36,7 @@ async def create_fat_gate_override(
     tenant_id = require_tenant_id(current_user)
     svc = FatShipmentGateService(db, tenant_id)
     try:
-        row = svc.create_override(body, approved_by=current_user.id)
+        row = svc.create_override(body, submitted_by=current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return {
@@ -46,6 +46,9 @@ async def create_fat_gate_override(
         "reason": row.reason,
         "conditions": row.conditions,
         "is_active": row.is_active,
+        "approval_status": row.approval_status,
+        "approval_instance_id": row.approval_instance_id,
+        "submitted_by": row.submitted_by,
         "approved_by": row.approved_by,
         "approved_at": row.approved_at.isoformat() if row.approved_at else None,
     }

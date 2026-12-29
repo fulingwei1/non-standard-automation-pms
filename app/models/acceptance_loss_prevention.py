@@ -276,9 +276,14 @@ class FatShipmentGateOverride(Base, TimestampMixin):
     reason = Column(Text, nullable=False, comment="特批/带条件放行原因")
     conditions = Column(Text, comment="放行条件")
     failed_metric_snapshot = Column(Text, comment="未通过核心指标快照JSON")
-    approved_by = Column(Integer, ForeignKey("users.id"), nullable=False, comment="特批人")
-    approved_at = Column(DateTime, nullable=False, comment="特批时间")
-    is_active = Column(Boolean, nullable=False, default=True, comment="是否仍有效")
+    submitted_by = Column(Integer, ForeignKey("users.id"), comment="特批申请人")
+    approved_by = Column(Integer, ForeignKey("users.id"), comment="特批人")
+    approved_at = Column(DateTime, comment="特批时间")
+    approval_status = Column(
+        String(20), nullable=False, default="PENDING", comment="PENDING/APPROVED/REJECTED"
+    )
+    approval_instance_id = Column(Integer, comment="统一审批实例ID")
+    is_active = Column(Boolean, nullable=False, default=False, comment="审批通过后才生效")
 
     __table_args__ = (
         Index("idx_fat_gate_override_project", "tenant_id", "project_id", "is_active"),

@@ -252,6 +252,8 @@ export function StandbyPanel({
   standbyForm,
   setStandbyForm,
   standbyRows,
+  standbyConfirmForm,
+  setStandbyConfirmForm,
   onCreate,
   onConfirm,
 }) {
@@ -337,13 +339,35 @@ export function StandbyPanel({
               {row.travel_expense_amount}
             </p>
             {row.status === "OPEN" ? (
-              <Button
-                size="sm"
-                className="w-full"
-                onClick={() => onConfirm(row.id)}
-              >
-                客户确认签字
-              </Button>
+              <div className="space-y-2">
+                <Input
+                  placeholder="客户签字人姓名"
+                  value={standbyConfirmForm?.customer_signer_name || ""}
+                  onChange={(e) =>
+                    setStandbyConfirmForm((p) => ({
+                      ...p,
+                      customer_signer_name: e.target.value,
+                    }))
+                  }
+                />
+                <Input
+                  placeholder="客户签名 dataURL / 路径"
+                  value={standbyConfirmForm?.signature_image || ""}
+                  onChange={(e) =>
+                    setStandbyConfirmForm((p) => ({
+                      ...p,
+                      signature_image: e.target.value,
+                    }))
+                  }
+                />
+                <Button
+                  size="sm"
+                  className="w-full"
+                  onClick={() => onConfirm(row.id)}
+                >
+                  客户确认签字
+                </Button>
+              </div>
             ) : null}
           </CardContent>
         </Card>

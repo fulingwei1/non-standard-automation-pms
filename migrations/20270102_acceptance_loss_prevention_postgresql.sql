@@ -177,13 +177,17 @@ CREATE TABLE IF NOT EXISTS fat_shipment_gate_overrides (
 	reason TEXT NOT NULL,
 	conditions TEXT,
 	failed_metric_snapshot TEXT,
-	approved_by INTEGER NOT NULL,
-	approved_at TIMESTAMP NOT NULL,
-	is_active BOOLEAN NOT NULL DEFAULT TRUE,
+	submitted_by INTEGER,
+	approved_by INTEGER,
+	approved_at TIMESTAMP,
+	approval_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+	approval_instance_id INTEGER,
+	is_active BOOLEAN NOT NULL DEFAULT FALSE,
 	created_at TIMESTAMP NOT NULL,
 	updated_at TIMESTAMP NOT NULL,
 	CONSTRAINT fk_fsgo_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
 	CONSTRAINT fk_fsgo_project FOREIGN KEY (project_id) REFERENCES projects (id),
+	CONSTRAINT fk_fsgo_submitter FOREIGN KEY (submitted_by) REFERENCES users (id),
 	CONSTRAINT fk_fsgo_user FOREIGN KEY (approved_by) REFERENCES users (id)
 );
 CREATE INDEX IF NOT EXISTS idx_fat_gate_override_project
@@ -200,6 +204,7 @@ CREATE INDEX IF NOT EXISTS idx_order_item_tech_core
 
 ALTER TABLE ecn_variation_orders ADD COLUMN IF NOT EXISTS source_type VARCHAR(40) DEFAULT 'ECN';
 ALTER TABLE ecn_variation_orders ADD COLUMN IF NOT EXISTS source_ref_id INTEGER;
+ALTER TABLE ecn_variation_orders ADD COLUMN IF NOT EXISTS overage_man_days NUMERIC(10, 2);
 ALTER TABLE ecn_variation_orders ALTER COLUMN ecn_id DROP NOT NULL;
 
 INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)

@@ -177,13 +177,17 @@ CREATE TABLE IF NOT EXISTS fat_shipment_gate_overrides (
 	reason TEXT NOT NULL,
 	conditions TEXT,
 	failed_metric_snapshot TEXT,
-	approved_by INTEGER NOT NULL,
-	approved_at DATETIME NOT NULL,
-	is_active BOOLEAN NOT NULL DEFAULT 1,
+	submitted_by INTEGER,
+	approved_by INTEGER,
+	approved_at DATETIME,
+	approval_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+	approval_instance_id INTEGER,
+	is_active BOOLEAN NOT NULL DEFAULT 0,
 	created_at DATETIME NOT NULL,
 	updated_at DATETIME NOT NULL,
 	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
 	FOREIGN KEY(project_id) REFERENCES projects (id),
+	FOREIGN KEY(submitted_by) REFERENCES users (id),
 	FOREIGN KEY(approved_by) REFERENCES users (id)
 );
 CREATE INDEX IF NOT EXISTS idx_fat_gate_override_project
@@ -202,6 +206,73 @@ CREATE INDEX IF NOT EXISTS idx_order_item_tech_core
 -- ECN VO 扩展：支持窝工超期追费（无 ECN）
 ALTER TABLE ecn_variation_orders ADD COLUMN source_type VARCHAR(40) DEFAULT 'ECN';
 ALTER TABLE ecn_variation_orders ADD COLUMN source_ref_id INTEGER;
+ALTER TABLE ecn_variation_orders ADD COLUMN overage_man_days NUMERIC(10, 2);
+
+-- SQLite 不能直接去掉 NOT NULL：重建 VO 表，允许窝工追费 ecn_id 为空
+PRAGMA foreign_keys=OFF;
+
+CREATE TABLE ecn_variation_orders_new (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	tenant_id INTEGER REFERENCES tenants(id),
+	ecn_id INTEGER REFERENCES ecn(id),
+	assessment_id INTEGER REFERENCES ecn_linked_impact_assessments(id),
+	project_id INTEGER REFERENCES projects(id),
+	contract_id INTEGER REFERENCES contracts(id),
+	source_type VARCHAR(40) DEFAULT 'ECN',
+	source_ref_id INTEGER,
+	overage_man_days NUMERIC(10, 2),
+	vo_no VARCHAR(50) NOT NULL,
+	status VARCHAR(40) DEFAULT 'DRAFT',
+	responsibility VARCHAR(40),
+	material_delta_amount NUMERIC(14, 2) DEFAULT 0,
+	labor_delta_amount NUMERIC(14, 2) DEFAULT 0,
+	obsolete_loss_amount NUMERIC(14, 2) DEFAULT 0,
+	suggested_vo_amount NUMERIC(14, 2) DEFAULT 0,
+	schedule_delay_days INTEGER DEFAULT 0,
+	critical_path_days INTEGER DEFAULT 0,
+	estimated_new_delivery_date DATE,
+	contract_delay_warning BOOLEAN DEFAULT 0,
+	customer_contact VARCHAR(100),
+	customer_signed_at DATETIME,
+	rejection_reason TEXT,
+	contract_amendment_id INTEGER REFERENCES contract_amendments(id),
+	contract_amount_before NUMERIC(14, 2),
+	contract_amount_after NUMERIC(14, 2),
+	margin_baseline_before NUMERIC(8, 4),
+	margin_baseline_after NUMERIC(8, 4),
+	created_by INTEGER REFERENCES users(id),
+	remark TEXT,
+	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO ecn_variation_orders_new (
+	id, tenant_id, ecn_id, assessment_id, project_id, contract_id,
+	source_type, source_ref_id, overage_man_days, vo_no, status, responsibility,
+	material_delta_amount, labor_delta_amount, obsolete_loss_amount, suggested_vo_amount,
+	schedule_delay_days, critical_path_days, estimated_new_delivery_date, contract_delay_warning,
+	customer_contact, customer_signed_at, rejection_reason, contract_amendment_id,
+	contract_amount_before, contract_amount_after, margin_baseline_before, margin_baseline_after,
+	created_by, remark, created_at, updated_at
+)
+SELECT
+	id, tenant_id, ecn_id, assessment_id, project_id, contract_id,
+	COALESCE(source_type, 'ECN'), source_ref_id, overage_man_days, vo_no, status, responsibility,
+	material_delta_amount, labor_delta_amount, obsolete_loss_amount, suggested_vo_amount,
+	schedule_delay_days, critical_path_days, estimated_new_delivery_date, contract_delay_warning,
+	customer_contact, customer_signed_at, rejection_reason, contract_amendment_id,
+	contract_amount_before, contract_amount_after, margin_baseline_before, margin_baseline_after,
+	created_by, remark, created_at, updated_at
+FROM ecn_variation_orders;
+
+DROP TABLE ecn_variation_orders;
+ALTER TABLE ecn_variation_orders_new RENAME TO ecn_variation_orders;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ecn_vo_no ON ecn_variation_orders(vo_no);
+CREATE INDEX IF NOT EXISTS idx_ecn_vo_ecn ON ecn_variation_orders(ecn_id);
+CREATE INDEX IF NOT EXISTS idx_ecn_vo_project ON ecn_variation_orders(project_id);
+CREATE INDEX IF NOT EXISTS idx_ecn_vo_status ON ecn_variation_orders(status);
+
+PRAGMA foreign_keys=ON;
 
 INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
 SELECT 'acceptance_loss:read','查看验收止损台账/预警','ACCEPTANCE_LOSS','VIEW',1,0,datetime('now'),datetime('now')
