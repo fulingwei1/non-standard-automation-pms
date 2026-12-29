@@ -312,6 +312,12 @@ export const allMenuGroups = [
         path: "/supplier-performance",
         icon: "BarChart3",
       },
+      {
+        id: "outsourcing-iqc",
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+      },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
       {
         id: "long-lead-kit",

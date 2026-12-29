@@ -357,6 +357,13 @@ export const defaultNavGroups = [
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
       { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
+      {
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+        permission: "outsourcing:read",
+        permissionLabel: "外协机加与IQC绩效",
+      },
       { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
       {
         name: "发出商品审计",
