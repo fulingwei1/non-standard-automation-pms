@@ -15,9 +15,9 @@ export const sourceLabel = {
   estimate: "工程估算",
 };
 export const tierLabel = {
-  basic: "基础档",
-  standard: "标准档",
-  premium: "高级档",
+  basic: "降本版",
+  standard: "标配版",
+  premium: "高配版",
 };
 
 export function quantityOK(value, material = false) {

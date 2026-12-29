@@ -75,6 +75,28 @@ class Cost(Command):
     margin_pct: Decimal = Field(ge=0, lt=100, decimal_places=2)
     tax_pct: Decimal = Field(ge=0, le=100, decimal_places=2)
     tier: Literal["basic", "standard", "premium"] = "standard"
+    tier_label: str | None = Field(None, min_length=1, max_length=50)
+    highlights: str = Field(default="", max_length=2000)
+    config_diff: str = Field(default="", max_length=2000)
+
+
+class CloneTier(Command):
+    action: Literal["clone-tier"]
+    source_tier: Literal["basic", "standard", "premium"]
+    tier: Literal["basic", "standard", "premium"]
+    tier_label: str | None = Field(None, min_length=1, max_length=50)
+    config_diff: str = Field(default="", max_length=2000)
+
+
+class SelectTier(Command):
+    action: Literal["select-tier"]
+    tier: Literal["basic", "standard", "premium"]
+    verified: StrictBool
+
+
+class ActivateTier(Command):
+    action: Literal["activate-tier"]
+    tier: Literal["basic", "standard", "premium"]
 
 
 class Submit(Command):
@@ -143,6 +165,9 @@ Action = Annotated[
         LinkOpportunity,
         Plan,
         Cost,
+        CloneTier,
+        SelectTier,
+        ActivateTier,
         Submit,
         Review,
         Change,

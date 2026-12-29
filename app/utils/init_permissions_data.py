@@ -391,6 +391,30 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "quote_tier:read",
+        "perm_name": "查看多档配置报价",
+        "module": "SALES",
+        "action": "READ",
+    },
+    {
+        "perm_code": "quote_tier:manage",
+        "perm_name": "维护多档配置报价",
+        "module": "SALES",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "quote_tier:export",
+        "perm_name": "导出客户版多档对比PDF",
+        "module": "SALES",
+        "action": "EXPORT",
+    },
+    {
+        "perm_code": "quote_tier:export_internal",
+        "perm_name": "导出内部评审版多档对比PDF",
+        "module": "SALES",
+        "action": "EXPORT",
+    },
+    {
         "perm_code": "hr:read",
         "perm_name": "查看HR数据",
         "module": "HR",
@@ -811,6 +835,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "quote_tier:read",
+        "quote_tier:manage",
+        "quote_tier:export",
+        "quote_tier:export_internal",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -896,11 +924,18 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "quote_tier:read",
+        "quote_tier:manage",
+        "quote_tier:export",
+        "quote_tier:export_internal",
     ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
         "margin_alert:read",
         "margin_alert:request",
+        "quote_tier:read",
+        "quote_tier:manage",
+        "quote_tier:export",
         "opportunity:read",
         "opportunity:create",
         "opportunity:update",

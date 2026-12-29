@@ -18,7 +18,7 @@ from app.common.pagination import PaginationParams, get_pagination_query
 from app.common.query_filters import apply_keyword_filter, apply_pagination
 from app.core import security
 from app.core.sales_permissions import can_manage_sales_opportunity
-from app.models.sales import Contract, Opportunity
+from app.models.sales import Opportunity
 from app.models.project import Customer
 from app.models.user import User
 from app.modules.presale.models.core import PresaleSupportTicket
@@ -30,7 +30,6 @@ from app.modules.presale.models.lifecycle import (
 from app.modules.presale.services.lifecycle import (
     access,
     commands,
-    commerce,
     delivery,
     engineering,
     exports,
@@ -40,6 +39,7 @@ from app.modules.presale.services.lifecycle import (
     requirements,
     workflow,
 )
+from .lifecycle_actions import apply as _apply
 from app.modules.presale.services.project_library import tenant, require_project
 from app.services.sales.sales_scope import apply_owner_scope, resolve_sales_scope
 from app.modules.presale.services.project_library import require_modules as _modules
@@ -463,90 +463,6 @@ def preview_feedback(
         return delivery.feedback_basis(db, current_user, flow)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-
-
-def _contract_from_quote(db, user, quote, version, cmd):
-    from app.api.v1.endpoints.sales.contracts.basic import (
-        ContractFromQuoteRequest,
-        build_contract_from_quote,
-    )
-
-    result = build_contract_from_quote(
-        db=db,
-        current_user=user,
-        skip_g3_validation=False,
-        request=ContractFromQuoteRequest(
-            quote_id=quote.id,
-            quote_version_id=version.id,
-            contract_name=cmd.name,
-            payment_terms=cmd.payment_terms,
-        ),
-    )
-    return db.get(Contract, result.id)
-
-
-def _apply(db, user, ticket, flow, cmd):
-    action = cmd.action
-    if action in ("cost", "review-submit", "quote", "quote-submit", "handover"):
-        _modules(db, user, "project", "cost-finance", "bom-material")
-    if action in (
-        "contract",
-        "contract-submit",
-        "register-signature",
-        "withdraw",
-        "decision",
-    ):
-        _modules(db, user, "project", "cost-finance")
-    if action == "engineering":
-        _modules(db, user, "bom-material")
-    if action == "confirm":
-        access.demand(db, user, "quote:create")
-        engineering.confirm(db, user, ticket, flow, cmd)
-    elif action == "link-opportunity":
-        engineering.link_opportunity(db, user, ticket, flow, cmd)
-    elif action == "plan":
-        _modules(db, user, "project", "bom-material", "acceptance", "cost-finance")
-        engineering.plan(db, user, ticket, flow, cmd)
-    elif action == "cost":
-        engineering.cost(db, user, ticket, flow, cmd)
-    elif action == "review-submit":
-        engineering.submit_engineering(db, user, ticket, flow)
-    elif action == "engineering":
-        from .proposals import complete_sales_assessment_for_solution
-
-        s = engineering.review(db, user, ticket, flow, cmd)
-        if cmd.decision == "approve":
-            complete_sales_assessment_for_solution(db, s, user)
-    elif action == "quote":
-        commerce.create_quote(db, user, ticket, flow, cmd)
-    elif action in ("quote-submit", "contract-submit"):
-        commerce.submit(
-            db, user, ticket, flow, "QUOTE" if action == "quote-submit" else "CONTRACT"
-        )
-    elif action == "decision":
-        commerce.decision(db, user, ticket, flow, cmd)
-    elif action == "contract":
-        commerce.create_contract(db, user, ticket, flow, cmd, _contract_from_quote)
-    elif action == "register-signature":
-        commerce.register_signature(db, user, ticket, flow, cmd)
-    elif action == "handover":
-        from app.api.v1.endpoints.sales.utils.gate_validation import (
-            validate_g4_contract_to_project,
-        )
-
-        delivery.handover(db, user, ticket, flow, cmd, validate_g4_contract_to_project)
-    elif action == "feedback":
-        _modules(db, user, "project", "acceptance", "cost-finance", "performance-hr")
-        delivery.publish(db, user, ticket, flow, cmd)
-    elif action == "withdraw":
-        commerce.withdraw(db, user, flow, cmd)
-    elif action == "reopen":
-        if flow.status in ("QUOTE_REVIEW", "CONTRACT_REVIEW", "QUOTED"):
-            commerce.reopen(db, user, flow)
-        else:
-            engineering.reopen(db, user, ticket, flow, cmd)
-    else:
-        raise ValueError("不支持的流程操作")
 
 
 @router.post("/{ticket_id}/actions")

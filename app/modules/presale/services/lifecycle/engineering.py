@@ -219,7 +219,8 @@ def cost_request(ticket_id, cmd):
 
 
 def cost(db, user, ticket, flow, cmd, preview=False):
-    expect(flow, "PLANNED")
+    # COSTED 下允许对各档独立再核价，不破坏已保存的其他档位。
+    expect(flow, "PLANNED", "COSTED")
     demand(db, user, "quote:create", "cost:read")
     plan = flow.data["plan"]
     verify_modules(db, user, plan)
@@ -290,8 +291,13 @@ def cost(db, user, ticket, flow, cmd, preview=False):
         rows=[r.model_dump(mode="json") for r in cmd.items],
     )
     if not preview:
+        from . import config_tiers
+
         flow.data["estimate"] = result
-        move(db, flow, "COSTED")
+        if config_tiers.table_ready(db):
+            config_tiers.upsert_from_cost(db, user, flow, cmd, result)
+        if flow.status == "PLANNED":
+            move(db, flow, "COSTED")
     return result
 
 
@@ -310,6 +316,21 @@ def submit_engineering(db, user, ticket, flow):
     expect(flow, "COSTED")
     demand(db, user, "quote:create", "cost:read")
     opportunity_for(db, user, ticket)
+    from . import config_tiers
+
+    if config_tiers.table_ready(db):
+        config_tiers.ensure_legacy_tier(db, flow)
+        rows = config_tiers.list_rows(db, flow)
+        if len(rows) > 1:
+            selected = flow.selected_tier or next(
+                (r.tier_code for r in rows if r.is_selected), None
+            )
+            if not selected:
+                raise ValueError("多档方案请先选定最终签约档位，再提交工程评审")
+            target = next((r for r in rows if r.tier_code == selected), None)
+            if not target:
+                raise ValueError("选定档位已失效，请重新选定")
+            config_tiers.sync_active_estimate(flow, target)
     recheck_price(db, user, ticket, flow)
     estimate = flow.data["estimate"]
     pricing = estimate["pricing"]
@@ -456,8 +477,14 @@ def reopen(db, user, ticket, flow, cmd):
     if flow.status in ("COSTED", "ENGINEERED"):
         move(db, flow, "PLANNED")
     elif flow.status == "PLANNED":
-        for key in ("plan", "estimate", "review", "submitted_by"):
+        for key in ("plan", "estimate", "review", "submitted_by", "active_tier", "selected_tier"):
             flow.data.pop(key, None)
+        flow.selected_tier = None
+        from . import config_tiers
+
+        if config_tiers.table_ready(db):
+            for row in config_tiers.list_rows(db, flow):
+                row.is_active = False
         move(db, flow, "CONFIRMED")
     else:
         for key in ("confirmed", "confirmation", "backfill"):

@@ -47,4 +47,22 @@ export const lifecycle = {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   },
+  configTiers: (id) => read("/" + id + "/config-tiers"),
+  comparisonPdf: (id, { revision, include_margin = false }) =>
+    api
+      .get(root + "/" + id + "/comparison-pdf", {
+        params: { revision, include_margin },
+        responseType: "blob",
+      })
+      .then((response) => {
+        const suffix = include_margin ? "internal" : "customer";
+        const url = URL.createObjectURL(response.data);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `tier-compare-${id}-r${revision}-${suffix}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }),
 };

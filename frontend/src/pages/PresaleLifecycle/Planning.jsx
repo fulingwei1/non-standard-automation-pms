@@ -242,6 +242,9 @@ export function PlanCost({ flow, run, preview }) {
     estimate?.overview || plan?.overview || "",
   );
   const [tier, setTier] = useState(estimate?.request.tier || "standard");
+  const [tierLabelText, setTierLabelText] = useState("");
+  const [highlights, setHighlights] = useState("");
+  const [configDiff, setConfigDiff] = useState("");
   const [margin, setMargin] = useState(estimate?.request.margin_pct || "");
   const [tax, setTax] = useState(estimate?.request.tax_pct || "");
   const [days, setDays] = useState(estimate?.lead_days || "");
@@ -355,6 +358,9 @@ export function PlanCost({ flow, run, preview }) {
       margin_pct: margin,
       tax_pct: tax,
       tier,
+      tier_label: tierLabelText.trim() || undefined,
+      highlights,
+      config_diff: configDiff,
       lead_days: Number(days),
     };
   }
@@ -476,6 +482,18 @@ export function PlanCost({ flow, run, preview }) {
           </select>
         </label>
         <label>
+          档位标签（可选）
+          <input
+            maxLength={50}
+            placeholder={tierLabel[tier]}
+            value={tierLabelText}
+            onChange={(e) => {
+              reset();
+              setTierLabelText(e.target.value);
+            }}
+          />
+        </label>
+        <label>
           交期（天）
           <input
             type="number"
@@ -517,6 +535,30 @@ export function PlanCost({ flow, run, preview }) {
           />
         </label>
       </div>
+      <label>
+        核心亮点（客户版对比可见）
+        <textarea
+          rows={2}
+          maxLength={2000}
+          value={highlights}
+          onChange={(e) => {
+            reset();
+            setHighlights(e.target.value);
+          }}
+        />
+      </label>
+      <label>
+        相对主档配置差异
+        <textarea
+          rows={2}
+          maxLength={2000}
+          value={configDiff}
+          onChange={(e) => {
+            reset();
+            setConfigDiff(e.target.value);
+          }}
+        />
+      </label>
       {missing > 0 && (
         <p className="pl-warn">
           仍有 {missing} 项数量、价格或估算说明不完整。数量须大于 0 且最多 4
