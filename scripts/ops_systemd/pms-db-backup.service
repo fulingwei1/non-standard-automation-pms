@@ -1,0 +1,19 @@
+[Unit]
+Description=PMS database backup (multi-dialect)
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pms
+Group=pms
+WorkingDirectory=/opt/pms
+Environment=ENABLE_SCHEDULER=false
+EnvironmentFile=-/etc/pms/pms.env
+ExecStart=/opt/pms/.venv/bin/python /opt/pms/scripts/db_backup.py --backup-dir /var/backups/pms --retain-days 7 --retain-count 14
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

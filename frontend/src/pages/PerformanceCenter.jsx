@@ -10,6 +10,7 @@ import GoalAlignment from "./PerformanceLoop/GoalAlignment";
 import Coaching from "./PerformanceLoop/Coaching";
 import Calibration from "./PerformanceLoop/Calibration";
 import InterviewPIP from "./PerformanceLoop/InterviewPIP";
+import { buildPerformanceLoopTabs } from "./PerformanceLoop/helpers";
 
 const DEFAULT_LOOP_SETTINGS = {
   enabled: false,
@@ -19,56 +20,19 @@ const DEFAULT_LOOP_SETTINGS = {
   interview_pip_enabled: false,
 };
 
+const LOOP_TAB_RENDERERS = {
+  "loop-settings": () => <PerformanceLoopSettings />,
+  "goal-alignment": () => <GoalAlignment />,
+  coaching: () => <Coaching />,
+  calibration: () => <Calibration />,
+  "interview-pip": () => <InterviewPIP />,
+};
+
 function buildLoopTabs(loopSettings, hasPermission) {
-  const items = [];
-  const canConfigLoop =
-    hasPermission("performance:loop:config") || hasPermission("performance:manage");
-  if (canConfigLoop) {
-    items.push({
-      value: "loop-settings",
-      label: "闭环设置",
-      permissionAny: ["performance:loop:config", "performance:manage"],
-      render: () => <PerformanceLoopSettings />,
-    });
-  }
-  if (!loopSettings.enabled) return items;
-  if (loopSettings.goal_alignment_enabled) {
-    items.push({
-      value: "goal-alignment",
-      label: "目标对齐",
-      permissionAny: ["performance:goal:read", "performance:manage"],
-      render: () => <GoalAlignment />,
-    });
-  }
-  if (loopSettings.coaching_enabled) {
-    items.push({
-      value: "coaching",
-      label: "过程辅导",
-      permissionAny: ["performance:coaching:read", "performance:manage"],
-      render: () => <Coaching />,
-    });
-  }
-  if (loopSettings.forced_distribution_enabled) {
-    items.push({
-      value: "calibration",
-      label: "强制分布",
-      permissionAny: ["performance:distribution:manage", "performance:manage"],
-      render: () => <Calibration />,
-    });
-  }
-  if (loopSettings.interview_pip_enabled) {
-    items.push({
-      value: "interview-pip",
-      label: "面谈PIP",
-      permissionAny: [
-        "performance:interview:read",
-        "performance:pip:manage",
-        "performance:manage",
-      ],
-      render: () => <InterviewPIP />,
-    });
-  }
-  return items;
+  return buildPerformanceLoopTabs(loopSettings, hasPermission).map((tab) => ({
+    ...tab,
+    render: LOOP_TAB_RENDERERS[tab.value],
+  }));
 }
 
 export default function PerformanceCenter() {

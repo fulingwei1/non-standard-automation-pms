@@ -785,27 +785,6 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:approve",
         "approval:template:view",
     ],
-    "pm": [
-        "project:read",
-        "project:create",
-        "project:update",
-        "project:delete",
-        "task:read",
-        "task:create",
-        "task:update",
-        "task:delete",
-        "task_center:read",
-        "task_center:create",
-        "task_center:update",
-        "task_center:assign",
-        "contract:view",
-        "outsourcing:read",
-        "outsourcing:create",
-        "approval:view",
-        "approval:create",
-        "approval:approve",
-        "approval:template:view",
-    ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
         "opportunity:read",
@@ -825,6 +804,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "workbench:engineer",
     ],
     # 机械工程师
     "ME": [
@@ -856,32 +836,14 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:approve",
         "workbench:engineer",
     ],
-    # PMO总监 - 项目详情预算页只读成本入口
-    "pmo_director": [
-        "cost:read",
-        "workbench:executive",
-    ],
+    # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
         "cost:read",
+        "project:read",
+        "approval:view",
         "workbench:executive",
     ],
-    # 人事经理 - HR 工作台只读入口
-    "hr_manager": [
-        "hr:read",
-        "hr:create",
-        "hr:update",
-        "hr:approve",
-        "hr:read_sensitive",
-        "performance:loop:config",
-        "performance:goal:read",
-        "performance:goal:write",
-        "performance:coaching:read",
-        "performance:coaching:write",
-        "performance:distribution:manage",
-        "performance:interview:read",
-        "performance:interview:write",
-        "performance:pip:manage",
-    ],
+    # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [
         "hr:read",
         "hr:create",
@@ -898,16 +860,32 @@ ROLE_PERMISSIONS_MAPPING = {
         "performance:interview:write",
         "performance:pip:manage",
     ],
-    # 财务/奖金管理员 - 奖金发放操作入口
+    # 财务/奖金管理员 - 奖金发放与成本核算入口
+    "FI": [
+        "finance:read",
+        "finance:create",
+        "finance:update",
+        "finance:view",
+        "bonus:read",
+        "cost:read",
+        "project:read",
+        "feishu:config",
+        "finance_voucher:read",
+        "finance_voucher:config",
+        "finance_voucher:export",
+    ],
     "FINANCE": [
         "finance:read",
         "finance:create",
         "finance:update",
         "finance:delete",
+        "finance:view",
         "bonus:read",
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "cost:read",
+        "project:read",
         "feishu:config",
         "finance_voucher:read",
         "finance_voucher:config",
@@ -918,14 +896,26 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance:create",
         "finance:update",
         "finance:delete",
+        "finance:view",
         "bonus:read",
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "cost:read",
+        "project:read",
         "feishu:config",
         "finance_voucher:read",
         "finance_voucher:config",
         "finance_voucher:export",
+    ],
+    # 采购专员 - 采购执行入口
+    "PU": [
+        "project:read",
+        "outsourcing:read",
+        "outsourcing:create",
+        "approval:view",
+        "approval:create",
+        "inventory:view",
     ],
 }
 

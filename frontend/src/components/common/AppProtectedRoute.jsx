@@ -39,6 +39,23 @@ export function AppProtectedRoute({ children }) {
   const location = useLocation();
   const user = readStoredUser();
 
+  // 强制改密：除登录与个人设置外，其余路由先引导去改密
+  const mustChange =
+    Boolean(user?.must_change_password) ||
+    localStorage.getItem("must_change_password") === "1";
+  const allowWhileMustChange =
+    location.pathname === "/login" ||
+    location.pathname.startsWith("/settings");
+  if (user && mustChange && !allowWhileMustChange) {
+    return (
+      <Navigate
+        to="/settings?section=security&forcePasswordChange=1"
+        replace
+        state={{ from: location, mustChangePassword: true }}
+      />
+    );
+  }
+
   // 只在根路径时按角色/权限分流到主工作台
   if (location.pathname === "/" && user) {
     const roleCodes = getUserRoleCodes(user);
