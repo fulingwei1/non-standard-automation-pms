@@ -698,6 +698,17 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
 
+# 北交所 IPO 研发成本硬隔离（ZG-088/145/146/160/161）
+from app.models.rd_cost_isolation import (  # noqa: E402,F401
+    RdBoundaryInterceptLog,
+    RdContractBoundaryRule,
+    RdExpenseReclassification,
+    RdProjectClassification,
+    RdTechSpinoffApproval,
+    RdTimesheetComplianceCheck,
+    RdTimesheetKeywordRule,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",

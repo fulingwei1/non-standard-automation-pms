@@ -65,6 +65,7 @@ const RdProjectDetail = lazyLoad(() => import("../../pages/RdProjectDetail"));
 const RdProjectWorklogs = lazyLoad(() => import("../../pages/RdProjectWorklogs"));
 const RdProjectDocuments = lazyLoad(() => import("../../pages/RdProjectDocuments"));
 const RdCostEntry = lazyLoad(() => import("../../pages/RdCostEntry"));
+const RdCostIsolationPage = lazyLoad(() => import("../../pages/RdCostIsolationPage"));
 const RdCostSummary = lazyLoad(() => import("../../pages/RdCostSummary"));
 const RdCostReports = lazyLoad(() => import("../../pages/RdCostReports"));
 const TagManagement = lazyLoad(() => import("../../pages/TagManagement"));
@@ -201,6 +202,7 @@ export function SystemRoutes() {
       <Route path="/rd-cost-summary" element={<RdCostSummary />} />
       <Route path="/rd-cost-reports" element={<RdCostReports />} />
       <Route path="/rd-cost" element={<Navigate to="/rd-cost-summary" replace />} />
+      <Route path="/rd-cost-isolation" element={<RdCostIsolationPage />} />
 
       {/* AI Staff Matching */}
       <Route path="/staff-matching/tags" element={<TagManagement />} />
