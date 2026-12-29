@@ -84,11 +84,15 @@ export function useBOMManagement() {
 
     const fetchBOMDetail = useCallback(async (bomId) => {
         try {
+            const impactLoader =
+                typeof bomApi.getPurchaseImpacts === "function"
+                    ? bomApi.getPurchaseImpacts(bomId).catch(() => ({ data: { items: [] } }))
+                    : Promise.resolve({ data: { items: [] } });
             const [bomRes, itemsRes, versionsRes, impactRes] = await Promise.all([
                 bomApi.get(bomId),
                 bomApi.getItems(bomId),
                 bomApi.getVersions(bomId),
-                bomApi.getPurchaseImpacts(bomId).catch(() => ({ data: { items: [] } })),
+                impactLoader,
             ]);
             setSelectedBom(bomRes.data || bomRes);
             setBomItems(itemsRes.data || itemsRes || []);

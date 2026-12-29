@@ -116,10 +116,14 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     if (!ecn?.id) return;
     setLoading(true);
     try {
+      const voLoader =
+        typeof ecnApi.listVariationOrders === "function"
+          ? ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } }))
+          : Promise.resolve({ data: { items: [] } });
       const [impactRes, visaRes, voRes] = await Promise.all([
         ecnApi.getLinkedImpact(ecn.id),
         ecnApi.listCustomerVisas(ecn.id),
-        ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } })),
+        voLoader,
       ]);
       setAssessment(impactRes.data?.data || impactRes.data || null);
       const visaPayload = visaRes.data?.data || visaRes.data || {};
@@ -139,10 +143,14 @@ export function ECNLinkedImpactPanel({ ecn, onAssessed }) {
     (async () => {
       setLoading(true);
       try {
+        const voLoader =
+          typeof ecnApi.listVariationOrders === "function"
+            ? ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } }))
+            : Promise.resolve({ data: { items: [] } });
         const [impactRes, visaRes, voRes] = await Promise.all([
           ecnApi.getLinkedImpact(ecn.id),
           ecnApi.listCustomerVisas(ecn.id),
-          ecnApi.listVariationOrders(ecn.id).catch(() => ({ data: { items: [] } })),
+          voLoader,
         ]);
         if (cancelled) return;
         setAssessment(impactRes.data?.data || impactRes.data || null);
