@@ -42,7 +42,7 @@ export const allMenuGroups = [
       {
         id: "business-reports",
         name: "经营报表",
-        path: "/business-reports",
+        path: "/financial-reports",
         icon: "BarChart3",
       },
       {
@@ -461,7 +461,7 @@ export const allMenuGroups = [
       {
         id: "departments",
         name: "部门管理",
-        path: "/departments",
+        path: "/department-management",
         icon: "Building2",
       },
       { id: "employees", name: "人员管理", path: "/employees", icon: "Users" },

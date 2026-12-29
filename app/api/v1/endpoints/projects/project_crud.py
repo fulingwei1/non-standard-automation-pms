@@ -193,15 +193,20 @@ def read_projects(
     # 补充冗余字段
     service.populate_redundant_fields(projects)
 
-    # 批量获取成本数据（如果需要）
+    # 批量获取成本数据（需要 cost:read；无权时忽略 include_cost，避免金额泄露）
     cost_summaries = {}
     if include_cost and projects:
+        from app.core.auth import check_permission
         from app.services.project_cost_aggregation_service import ProjectCostAggregationService
-        cost_service = ProjectCostAggregationService(db)
-        project_ids = [p.id for p in projects]
-        cost_summaries = cost_service.get_projects_cost_summary(
-            project_ids, include_breakdown=True
-        )
+
+        if check_permission(current_user, "cost:read", db):
+            cost_service = ProjectCostAggregationService(db)
+            project_ids = [p.id for p in projects]
+            cost_summaries = cost_service.get_projects_cost_summary(
+                project_ids, include_breakdown=True
+            )
+        else:
+            include_cost = False
 
     # 计算分页
     pages = pagination.pages_for_total(total)

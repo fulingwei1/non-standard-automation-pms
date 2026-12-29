@@ -122,7 +122,7 @@ export default function ProgressReport() {
       setTaskProgress({});
     } catch (error) {
       console.error("Failed to submit report:", error);
-      alert("提交失败: " + (error.response?.data?.detail || error.message));
+      alert(error.message || "进度报告保存接口暂未开通，请先更新任务进度");
     }
   };
   const openTaskProgressDialog = (task) => {

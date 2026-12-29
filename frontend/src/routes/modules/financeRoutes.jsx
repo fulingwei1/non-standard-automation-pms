@@ -17,6 +17,7 @@ const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter")
 const FixedAssetLifecyclePage = lazyLoad(
   () => import("../../pages/FixedAssetLifecyclePage")
 );
+const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
@@ -39,6 +40,10 @@ export function FinanceRoutes() {
           "fixed_asset_lifecycle:read",
           "固定资产全生命周期"
         )}
+      />
+      <Route
+        path="/finance/ap-three-way-match"
+        element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />

@@ -8,12 +8,13 @@ import { PeriodInfoCard } from "../components/monthlySummary/PeriodInfoCard";
 import { SummaryForm } from "../components/monthlySummary/SummaryForm";
 import { HistoryList } from "../components/monthlySummary/HistoryList";
 import { TipsCard } from "../components/monthlySummary/TipsCard";
+import { parseStoredUser } from "../utils/parseStoredUser";
 
 const MonthlySummary = () => {
   const navigate = useNavigate();
 
   // 获取当前用户信息
-  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const storedUser = parseStoredUser();
   const currentUser = {
     ...storedUser,
     name:

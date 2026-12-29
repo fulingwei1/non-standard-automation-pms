@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, Badge } from "../ui";
 import { Award, TrendingUp, DollarSign, Clock } from "lucide-react";
 import { formatCurrency } from "../../lib/utils";
 import { projectWorkspaceApi } from "../../services/api";
+import { asArray } from "../../utils/safeArray";
 
 export default function ProjectBonusPanel({ projectId }) {
   const [loading, setLoading] = useState(true);
@@ -44,7 +45,10 @@ export default function ProjectBonusPanel({ projectId }) {
     );
   }
 
-  const { rules, calculations, statistics, member_summary } = bonusData;
+  const { statistics } = bonusData;
+  const rules = asArray(bonusData.rules);
+  const calculations = asArray(bonusData.calculations);
+  const member_summary = asArray(bonusData.member_summary);
 
   return (
     <div className="space-y-6">
@@ -96,7 +100,7 @@ export default function ProjectBonusPanel({ projectId }) {
       )}
 
       {/* 奖金规则 */}
-      {rules && rules.length > 0 && (
+      {rules.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -106,7 +110,7 @@ export default function ProjectBonusPanel({ projectId }) {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {(rules || []).map((rule) => (
+              {rules.map((rule) => (
                 <div
                   key={rule.id}
                   className="flex items-center justify-between p-3 border rounded-lg"
@@ -126,14 +130,14 @@ export default function ProjectBonusPanel({ projectId }) {
       )}
 
       {/* 成员奖金分配 */}
-      {member_summary && member_summary.length > 0 && (
+      {member_summary.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>成员奖金分配</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {(member_summary || []).map((member) => (
+              {member_summary.map((member) => (
                 <div
                   key={member.user_id}
                   className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors"
@@ -161,7 +165,7 @@ export default function ProjectBonusPanel({ projectId }) {
       )}
 
       {/* 计算记录 */}
-      {calculations && calculations.length > 0 && (
+      {calculations.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>奖金计算记录</CardTitle>

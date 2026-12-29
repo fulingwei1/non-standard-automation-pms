@@ -1135,6 +1135,21 @@ def create_api_router() -> APIRouter:
     # 2026-07-04 PRE-15: 该路由整域为演示/硬编码实现且前端零消费，停止挂载。
     # 真实移动端生产任务入口使用 /mobile/*，售前移动助手需做实时 AI/语音/估价能力后再重新设计。
 
+    # ==================== 车间移动端辅助 ====================
+    try:
+        from app.api.v1.endpoints.mobile_workshop import router as mobile_workshop_router
+
+        api_router.include_router(
+            mobile_workshop_router,
+            prefix="/mobile-workshop",
+            tags=["mobile-workshop"],
+        )
+        print("✓ 车间移动端辅助模块加载成功")
+    except Exception as e:
+        print(f"✗ 车间移动端辅助模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[mobile-workshop]: {e}") from e
+
     # ==================== 项目贡献 ====================
     try:
         from app.api.v1.endpoints.project_contributions import router as project_contributions_router
@@ -1171,6 +1186,18 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cost_ledger_router)
     from app.api.v1.endpoints.cost_documents import router as cost_documents_router
     api_router.include_router(cost_documents_router)
+    from app.api.v1.endpoints.ap_three_way_match import router as ap_three_way_match_router
+    api_router.include_router(ap_three_way_match_router)
+
+    # ==================== 研发样机与报废台账 ====================
+    try:
+        from app.api.v1.endpoints.rd_prototype import router as rd_prototype_router
+        api_router.include_router(rd_prototype_router)
+        print("✓ 研发样机与报废台账模块加载成功")
+    except Exception as e:
+        print(f"✗ 研发样机与报废台账模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[rd-prototype-ledger]: {e}") from e
 
     try:
         from app.api.v1.endpoints.fixed_asset_lifecycle import (
@@ -1312,6 +1339,18 @@ def create_api_router() -> APIRouter:
         print(f"✗ 报表模块加载失败：{e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[report]: {e}") from e
+
+    # ==================== SOD 不相容岗位分离与权限复核 ====================
+    try:
+        from app.api.v1.endpoints.sod_access_review import router as sod_access_review_router
+
+        api_router.include_router(sod_access_review_router, tags=["sod-access-review"])
+        print("✓ SOD权限复核模块加载成功")
+    except Exception as e:
+        print(f"✗ SOD权限复核模块加载失败：{e}")
+        router_load_failures.append(f"sod-access-review: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[sod-access-review]: {e}") from e
 
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:

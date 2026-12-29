@@ -127,6 +127,14 @@ from ...rd_project import (
     RdReportRecord,
 )
 
+# 研发样机与报废处置台账
+from ...rd_prototype import (
+    RdPrototype,
+    RdPrototypeMovement,
+    RdPrototypeStatusLog,
+    RdScrapDisposal,
+)
+
 # 报表中心
 from ...report_center import (
     DataExportTask,
@@ -373,6 +381,11 @@ __all__ = [
     "RdCost",
     "RdCostAllocationRule",
     "RdReportRecord",
+    # RD Prototype Ledger
+    "RdPrototype",
+    "RdPrototypeStatusLog",
+    "RdPrototypeMovement",
+    "RdScrapDisposal",
     # Bonus
     "BonusRule",
     "BonusCalculation",

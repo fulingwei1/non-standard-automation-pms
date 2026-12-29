@@ -23,6 +23,7 @@ import {
   SelectValue } from
 "../../components/ui/select";
 import { productionApi, materialApi } from "../../services/api";
+import { extractErrorMessage, unwrapApiData } from "./mobileScanHelpers";
 
 export default function MobileMaterialRequisition() {
   const navigate = useNavigate();
@@ -48,19 +49,21 @@ export default function MobileMaterialRequisition() {
   const fetchWorkOrder = async () => {
     try {
       const res = await productionApi.workOrders.get(workOrderId);
-      setWorkOrder(res.data);
-    } catch (error) {
-      console.error("Failed to fetch work order:", error);
+      setWorkOrder(unwrapApiData(res));
+    } catch (err) {
+      console.error("Failed to fetch work order:", err);
+      setError("获取工单失败: " + extractErrorMessage(err));
     }
   };
 
   const fetchMaterials = async () => {
     try {
       const res = await materialApi.list({ page: 1, page_size: 100 });
-      const materialsList = res.data?.items || res.data?.items || res.data || [];
-      setMaterials(materialsList);
-    } catch (error) {
-      console.error("Failed to fetch materials:", error);
+      const data = unwrapApiData(res);
+      const materialsList = data?.items || data || [];
+      setMaterials(Array.isArray(materialsList) ? materialsList : []);
+    } catch (err) {
+      console.error("Failed to fetch materials:", err);
     }
   };
 
@@ -119,23 +122,22 @@ export default function MobileMaterialRequisition() {
       setError("");
 
       await productionApi.materialRequisitions.create({
-        work_order_id: workOrderId ? parseInt(workOrderId) : null,
+        work_order_id: workOrderId ? parseInt(workOrderId, 10) : null,
+        project_id: workOrder?.project_id || null,
         items: (items || []).map((item) => ({
           material_id: item.material_id,
-          required_qty: item.qty
+          request_qty: item.qty,
         })),
-        remark: ""
+        remark: "",
       });
 
       setSuccess(true);
       setTimeout(() => {
         navigate("/mobile/tasks");
       }, 1500);
-    } catch (error) {
-      console.error("Failed to create requisition:", error);
-      setError(
-        "领料申请失败: " + (error.response?.data?.detail || error.message)
-      );
+    } catch (err) {
+      console.error("Failed to create requisition:", err);
+      setError("领料申请失败: " + extractErrorMessage(err));
     } finally {
       setLoading(false);
     }

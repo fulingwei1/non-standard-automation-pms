@@ -106,9 +106,7 @@ def generate_initial_password(
     username: str = None, id_card: str = None, employee_code: str = None
 ) -> str:
     """
-    生成安全的随机初始密码
-
-    安全改进：使用 secrets.token_urlsafe 生成密码，不再使用可预测的规则
+    生成安全的随机初始密码（满足大小写字母+数字，至少 12 位）
 
     Args:
         username: 已废弃，保留参数以兼容旧代码
@@ -116,11 +114,34 @@ def generate_initial_password(
         employee_code: 已废弃，保留参数以兼容旧代码
 
     Returns:
-        16字符的安全随机密码，如 "Xa3b_cD5eF2gH7jK"
+        符合复杂度要求的安全随机密码
     """
+    import string
 
-    # 生成 12 字节的随机数据，base64url 编码后为 16 字符
-    return secrets.token_urlsafe(12)
+    alphabet = string.ascii_letters + string.digits
+    # 保证至少各含一个大写、小写、数字
+    for _ in range(20):
+        chars = [
+            secrets.choice(string.ascii_uppercase),
+            secrets.choice(string.ascii_lowercase),
+            secrets.choice(string.digits),
+        ]
+        chars.extend(secrets.choice(alphabet) for _ in range(9))
+        secrets.SystemRandom().shuffle(chars)
+        password = "".join(chars)
+        if (
+            any(c.isupper() for c in password)
+            and any(c.islower() for c in password)
+            and any(c.isdigit() for c in password)
+        ):
+            return password
+    # 兜底：固定结构 + 随机后缀
+    return (
+        secrets.choice(string.ascii_uppercase)
+        + secrets.choice(string.ascii_lowercase)
+        + secrets.choice(string.digits)
+        + secrets.token_hex(6)
+    )
 
 
 def batch_generate_pinyin_for_employees(db: Session) -> int:

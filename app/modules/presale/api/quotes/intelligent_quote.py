@@ -172,3 +172,11 @@ def batch_predict_win_rate(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     return _not_implemented()
+
+
+# 相似历史项目对标与报价校准（独立子路由，避免改动 sales/__init__.py）
+from app.modules.presale.api.quotes.quote_similarity_calibration import (
+    router as quote_similarity_calibration_router,
+)
+
+router.include_router(quote_similarity_calibration_router)

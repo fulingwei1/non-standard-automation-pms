@@ -14,13 +14,14 @@ import {
 } from "./shared";
 import { Line, Summary, PriceLookup } from "./CostFields";
 import { makeRow, uuid, lossOK, lossFields } from "./costRows";
+import { asArray } from "../../utils/safeArray";
 import "./library.css";
 
 function Ticket({ ticket, setTicket }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState({ page: 1 });
   const request = useRecords("tickets", { ...query, page_size: 20 });
-  const options = request.data?.items || [];
+  const options = asArray(request.data?.items);
   return (
     <div className="pl-card">
       <div className="pl-row">
@@ -83,7 +84,7 @@ function HistoryList({ ticket, refresh, promote, busy }) {
           : "先选择目标售前工单。"}
       </p>
       <Feedback request={request} />
-      {request.data?.items.map((item) => (
+      {(request.data?.items ?? []).map((item) => (
         <details key={item.id} className="pl-section">
           <summary>
             {item.number} · {money(item.total)} ·{" "}
@@ -301,9 +302,9 @@ function LibraryWorkspace({ rights }) {
                   仅带入名称、数量和单位，全部成本须另行核实。
                 </span>
                 <button
-                  disabled={busy || !suggestion.data.items.length}
+                  disabled={busy || !asArray(suggestion.data.items).length}
                   onClick={() => {
-                    const rows = suggestion.data.items.map((item) => ({
+                    const rows = asArray(suggestion.data.items).map((item) => ({
                       ...makeRow(null),
                       name: item.name || "",
                       quantity: String(item.quantity ?? ""),

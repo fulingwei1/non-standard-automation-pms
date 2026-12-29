@@ -168,7 +168,7 @@ export function Lookup({ method, title, onPick }) {
         <button>查询</button>
       </form>
       <Feedback request={r} />
-      {r.data?.items.map((row) => (
+      {(r.data?.items ?? []).map((row) => (
         <button key={row.id} className="pl-choice" onClick={() => onPick(row)}>
           <span>
             {row.name}

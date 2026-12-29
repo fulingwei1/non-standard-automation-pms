@@ -347,42 +347,62 @@ export const assemblyKitApi = {
   getStages: (params) =>
     withUnwrappedData(api.get("/assembly-kit/stages", { params })),
   updateStage: (stageCode, data) =>
-    api.put(`/assembly/stages/${stageCode}`, data),
+    api.put(`/assembly-kit/stages/${stageCode}`, data),
 
   // 物料分类映射
   getCategoryMappings: (params) =>
-    api.get("/assembly/category-mappings", { params }),
+    withUnwrappedData(
+      api.get("/assembly-kit/material-mapping/category-mappings", { params }),
+    ),
   createCategoryMapping: (data) =>
-    api.post("/assembly/category-mappings", data),
+    api.post("/assembly-kit/material-mapping/category-mappings", data),
   updateCategoryMapping: (id, data) =>
-    api.put(`/assembly/category-mappings/${id}`, data),
+    api.put(`/assembly-kit/material-mapping/category-mappings/${id}`, data),
   deleteCategoryMapping: (id) =>
-    api.delete(`/assembly/category-mappings/${id}`),
+    api.delete(`/assembly-kit/material-mapping/category-mappings/${id}`),
 
   // BOM装配属性
   getBomAssemblyAttrs: (bomId, params) =>
-    api.get(`/assembly/bom/${bomId}/assembly-attrs`, { params }),
+    withUnwrappedData(
+      api.get(`/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs`, {
+        params,
+      }),
+    ),
   batchSetAssemblyAttrs: (bomId, data) =>
-    api.post(`/assembly/bom/${bomId}/assembly-attrs/batch`, data),
+    api.post(`/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs/batch`, data),
   updateAssemblyAttr: (attrId, data) =>
-    api.put(`/assembly/bom/assembly-attrs/${attrId}`, data),
+    api.put(`/assembly-kit/bom-attributes/bom/assembly-attrs/${attrId}`, data),
   autoAssignAttrs: (bomId, data) =>
-    api.post(`/assembly/bom/${bomId}/assembly-attrs/auto`, data),
+    api.post(`/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs/auto`, data),
   applyTemplate: (bomId, data) =>
-    api.post(`/assembly/bom/${bomId}/assembly-attrs/template`, data),
+    api.post(`/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs/template`, data),
 
   // 齐套分析
-  executeAnalysis: (data) => api.post("/assembly/analysis", data),
+  executeAnalysis: (data) =>
+    withUnwrappedData(api.post("/assembly-kit/analysis", data)),
   getAnalysisDetail: (readinessId) =>
-    api.get(`/assembly/analysis/${readinessId}`),
+    withUnwrappedData(api.get(`/assembly-kit/analysis/${readinessId}`)),
   getProjectReadiness: (projectId, params) =>
-    api.get(`/assembly/projects/${projectId}/assembly-readiness`, { params }),
+    withUnwrappedData(
+      api.get(`/assembly-kit/projects/${projectId}/assembly-readiness`, {
+        params,
+      }),
+    ),
 
   // 智能推荐
   getRecommendations: (bomId) =>
-    api.get(`/assembly/bom/${bomId}/assembly-attrs/recommendations`),
+    withUnwrappedData(
+      api.get(
+        `/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs/recommendations`,
+      ),
+    ),
   smartRecommend: (bomId, data) =>
-    api.post(`/assembly/bom/${bomId}/assembly-attrs/smart-recommend`, data),
+    withUnwrappedData(
+      api.post(
+        `/assembly-kit/bom-attributes/bom/${bomId}/assembly-attrs/smart-recommend`,
+        data,
+      ),
+    ),
 
   // 排产建议
   generateSuggestions: (params) =>
@@ -390,16 +410,16 @@ export const assemblyKitApi = {
 
   // 优化建议
   getOptimizationSuggestions: (readinessId) =>
-    api.get(`/assembly/analysis/${readinessId}/optimize`),
+    api.get(`/assembly-kit/analysis/${readinessId}/optimize`),
 
   // 缺料预警
   getShortageAlerts: (params) =>
     withUnwrappedData(api.get("/assembly-kit/shortage-alerts", { params })),
 
   // 预警规则
-  getAlertRules: (params) => api.get("/assembly/alert-rules", { params }),
-  createAlertRule: (data) => api.post("/assembly/alert-rules", data),
-  updateAlertRule: (id, data) => api.put(`/assembly/alert-rules/${id}`, data),
+  getAlertRules: (params) => api.get("/assembly-kit/alert-rules", { params }),
+  createAlertRule: (data) => api.post("/assembly-kit/alert-rules", data),
+  updateAlertRule: (id, data) => api.put(`/assembly-kit/alert-rules/${id}`, data),
 
   // 排产建议
   getSuggestions: (params) =>

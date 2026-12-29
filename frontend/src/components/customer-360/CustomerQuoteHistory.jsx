@@ -17,15 +17,17 @@ const QUOTE_STATUS_COLORS = {
 const CustomerQuoteHistory = ({ quotes = [], loading = false }) => {
   const columns = useMemo(() => {
     return [
-      { title: '报价单号', dataIndex: 'id', key: 'id', width: 160 },
+      { title: '报价单号', dataIndex: 'quote_code', key: 'quote_code', width: 160,
+        render: (value, record) => value || record.quote_id || record.id },
       { title: '日期', dataIndex: 'date', key: 'date', width: 120 },
-      { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+      { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true,
+        render: (value, record) => value || record.quote_code || '-' },
       {
         title: '金额',
-        dataIndex: 'amount',
-        key: 'amount',
+        dataIndex: 'total_price',
+        key: 'total_price',
         width: 140,
-        render: (value) => <span style={{ color: CHART_COLORS.PRIMARY }}>¥{Number(value || 0).toLocaleString()}</span>
+        render: (value, record) => <span style={{ color: CHART_COLORS.PRIMARY }}>¥{Number(value ?? record.amount ?? 0).toLocaleString()}</span>
       },
       {
         title: '状态',
@@ -34,14 +36,15 @@ const CustomerQuoteHistory = ({ quotes = [], loading = false }) => {
         width: 120,
         render: (status) => <Tag color={QUOTE_STATUS_COLORS[status] || '#1890ff'}>{status || '-'}</Tag>
       },
-      { title: '有效期至', dataIndex: 'validUntil', key: 'validUntil', width: 120 }
+      { title: '有效期至', dataIndex: 'valid_until', key: 'valid_until', width: 120,
+        render: (value, record) => value || record.validUntil || '-' }
     ];
   }, []);
 
   return (
     <Card title="报价历史" loading={loading}>
       <Table
-        rowKey="id"
+        rowKey={(record) => record.quote_id || record.id}
         columns={columns}
         dataSource={quotes}
         pagination={TABLE_CONFIG.pagination}

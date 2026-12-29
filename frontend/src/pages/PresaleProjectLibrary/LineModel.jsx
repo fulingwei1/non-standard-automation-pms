@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { money, explain } from "./shared";
+import { asArray } from "../../utils/safeArray";
 import { projectLibrary } from "../../services/projectLibrary";
 import "./lineModel.css";
 
@@ -257,7 +258,7 @@ function Reference({ ticket, profile }) {
                 扣除已归因事件后的成本偏差中位数 {data.bias}
                 %。每个项目在同一原因下最多记为一次发生。天数为各事件记录合计，不能直接当作项目总延误。
               </p>
-              {data.statistics.map((s) => (
+              {asArray(data.statistics).map((s) => (
                 <p key={s.cause}>
                   {s.label} {data.count} 项中 {s.hits} 项发生，频率{" "}
                   {s.frequency}%，受影响项目平均损失占基础估算 {s.mean_loss_pct}
@@ -268,7 +269,7 @@ function Reference({ ticket, profile }) {
               ))}
               <details>
                 <summary>查看复核来源及下次改进建议</summary>
-                {data.records.items.map((row) => (
+                {asArray(data.records?.items).map((row) => (
                   <div className="pl-record" key={row.sample}>
                     <b>
                       {row.code} 样本 #{row.sample} ·{" "}
@@ -278,8 +279,8 @@ function Reference({ ticket, profile }) {
                       原基础估算 {money(row.base)}，实际 {money(row.actual)}
                       ，偏差 {row.variance_pct}%。
                     </p>
-                    {row.events.length ? (
-                      row.events.map((e, i) => (
+                    {asArray(row.events).length ? (
+                      asArray(row.events).map((e, i) => (
                         <small key={i}>
                           {stages[e.stage]}，{causes[e.cause]}。增量{" "}
                           {money(e.gross)}。{e.lesson}
@@ -290,7 +291,7 @@ function Reference({ ticket, profile }) {
                     )}
                   </div>
                 ))}
-                {data.records.pages > 1 && (
+                {data.records?.pages > 1 && (
                   <div className="lm-actions">
                     <button
                       type="button"

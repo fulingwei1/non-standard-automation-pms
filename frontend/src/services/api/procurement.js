@@ -52,7 +52,8 @@ export const purchaseApi = {
     list: (params) => api.get("/purchase-orders/requests", { params }),
     get: (id) => api.get(`/purchase-orders/requests/${id}`),
     create: (data) => api.post("/purchase-orders/requests", data),
-    update: (id, data) => api.put(`/purchase-orders/requests/${id}`, data),
+    update: () =>
+      Promise.reject(new Error("采购申请暂不支持直接更新，请重新创建后提交")),
     submit: (id) => api.put(`/purchase-orders/requests/${id}/submit`),
     approve: (id, data) =>
       api.put(`/purchase-orders/requests/${id}/approve`, null, { params: data }),
