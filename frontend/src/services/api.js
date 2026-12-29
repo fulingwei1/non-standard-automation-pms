@@ -138,6 +138,7 @@ export * from "./api/rdCostIsolation";
 export * from "./api/distributorTradeControl";
 export * from "./api/fixedAssetLifecycle.js";
 export * from "./api/marginCostRedline.js";
+export * from "./api/roleWorkbench.js";
 export * from "./api/ipoAuditPack.js";
 export * from "./api/designReviewBomBaseline.js";
 export * from "./api/supplierPerformance.js";

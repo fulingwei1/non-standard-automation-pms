@@ -1,4 +1,5 @@
 export { DashboardRoutes } from "./dashboardRoutes";
+export { RoleWorkbenchRoutes } from "./roleWorkbenchRoutes";
 export { ProjectRoutes } from "./projectRoutes";
 export { SalesRoutes } from "./salesRoutes";
 export { ProcurementRoutes } from "./procurementRoutes";

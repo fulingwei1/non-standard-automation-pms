@@ -1231,6 +1231,17 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[margin-cost-redline]: {e}") from e
 
+    # 角色工作台聚合
+    try:
+        from app.api.v1.endpoints.role_workbench import router as role_workbench_router
+
+        api_router.include_router(role_workbench_router)
+        print("✓ 角色工作台模块加载成功")
+    except Exception as e:
+        print(f"✗ 角色工作台模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[role-workbench]: {e}") from e
+
     # IPO 审计证据包
     try:
         from app.api.v1.endpoints.ipo_audit_pack import router as ipo_audit_pack_router

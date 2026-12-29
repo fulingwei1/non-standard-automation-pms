@@ -240,12 +240,28 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
     const query = debouncedSearchQuery.toLowerCase();
     return navGroupsWithBadges
       .map((group) => {
-        const filteredItems = (group.items || []).filter(
-          (item) =>
-            item.name.toLowerCase().includes(query) ||
-            item.path.toLowerCase().includes(query) ||
-            group.label.toLowerCase().includes(query)
-        );
+        const filteredItems = (group.items || [])
+          .map((item) => {
+            if (Array.isArray(item.children) && item.children.length > 0) {
+              const matchedChildren = item.children.filter(
+                (child) =>
+                  child.name?.toLowerCase().includes(query) ||
+                  child.path?.toLowerCase().includes(query) ||
+                  item.name?.toLowerCase().includes(query) ||
+                  group.label.toLowerCase().includes(query)
+              );
+              if (matchedChildren.length === 0) {
+                return null;
+              }
+              return { ...item, children: matchedChildren };
+            }
+            const matched =
+              item.name?.toLowerCase().includes(query) ||
+              item.path?.toLowerCase().includes(query) ||
+              group.label.toLowerCase().includes(query);
+            return matched ? item : null;
+          })
+          .filter(Boolean);
         return {
           ...group,
           items: filteredItems

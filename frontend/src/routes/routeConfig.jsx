@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import {
   DashboardRoutes,
+  RoleWorkbenchRoutes,
   ProjectRoutes,
   SalesRoutes,
   ProcurementRoutes,
@@ -35,6 +36,7 @@ export function AppRoutes() {
       {/* 销售漏斗：显式声明确保优先匹配 */}
       <Route path="/sales/funnel" element={<SalesFunnel />} />
       {DashboardRoutes()}
+      {RoleWorkbenchRoutes()}
       {ProjectRoutes()}
       {SalesRoutes()}
       {ProcurementRoutes()}
