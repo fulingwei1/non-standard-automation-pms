@@ -799,6 +799,8 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadExpediteLog,
     LongLeadPromiseHistory,
     LongLeadAlternativePlan,
+    LongLeadEarlyLock,
+    LongLeadDisposition,
 
     )
 # 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
@@ -1058,6 +1060,8 @@ __all__.extend(
         "LongLeadExpediteLog",
         "LongLeadPromiseHistory",
         "LongLeadAlternativePlan",
+        "LongLeadEarlyLock",
+        "LongLeadDisposition",
         "DesignReviewGate",
         "DesignReviewSignoff",
         "BomBaseline",

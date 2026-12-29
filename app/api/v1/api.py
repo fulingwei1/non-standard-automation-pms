@@ -1224,7 +1224,11 @@ def create_api_router() -> APIRouter:
     # 长交期齐套红绿灯
     try:
         from app.api.v1.endpoints.long_lead_kit import router as long_lead_kit_router
+        from app.api.v1.endpoints.long_lead_kit_actions import (
+            router as long_lead_kit_actions_router,
+        )
         api_router.include_router(long_lead_kit_router, tags=["long-lead-kit"])
+        api_router.include_router(long_lead_kit_actions_router, tags=["long-lead-kit"])
         print("✓ 长交期齐套红绿灯模块加载成功")
     except Exception as e:
         print(f"✗ 长交期齐套红绿灯模块加载失败：{e}")
