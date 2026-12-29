@@ -188,6 +188,16 @@ def create_api_router() -> APIRouter:
         print(f"✗ 研发项目模块加载失败: {e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[rd-projects]: {e}") from e
+
+    # ==================== 研发成本硬隔离（IPO ZG-088/145/146/160/161）====================
+    try:
+        from app.api.v1.endpoints.rd_cost_isolation import router as rd_cost_isolation_router
+        api_router.include_router(rd_cost_isolation_router)
+        print("✓ 研发成本硬隔离模块加载成功")
+    except Exception as e:
+        print(f"✗ 研发成本硬隔离模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[rd-cost-isolation]: {e}") from e
     
     # ==================== 审批流程 ====================
     try:

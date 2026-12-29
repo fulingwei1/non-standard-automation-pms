@@ -206,6 +206,7 @@ export const defaultNavGroups = [
       { name: "研发样机台账", path: "/rd-prototype-ledger", icon: "Cpu", permission: "rd_prototype:read", permissionLabel: "研发样机台账" },
       { name: "研发报废处置", path: "/rd-scrap-disposal-ledger", icon: "Recycle", permission: "rd_prototype:read", permissionLabel: "研发报废处置" }
       { name: "研发税务辅助账", path: "/rd-tax-ledger", icon: "Calculator", permission: "rd_tax_ledger:read", permissionLabel: "研发税务辅助账" }
+      { name: "研发成本硬隔离", path: "/rd-cost-isolation", icon: "Shield", permission: "rd:cost:read", permissionLabel: "研发成本" }
     ]
   },
   // 8. 采购管理

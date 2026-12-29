@@ -134,3 +134,4 @@ export * from "./api/requirementExtraction.js";
 export * from "./api/relationshipMaturity.js";
 export * from "./api/otd.js";
 export * from "./api/rdTaxLedger.js";
+export * from "./api/rdCostIsolation";
