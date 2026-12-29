@@ -62,6 +62,9 @@ const CustomerSatisfaction = lazyLoad(() => import("../../pages/CustomerSatisfac
 const ServiceAnalytics = lazyLoad(() => import("../../pages/ServiceAnalytics"));
 const ServiceKnowledgeBase = lazyLoad(() => import("../../pages/ServiceKnowledgeBase"));
 const ServiceCenter = lazyLoad(() => import("../../pages/ServiceCenter"));
+const WarrantySparePartsWorkbench = lazyLoad(
+  () => import("../../pages/WarrantySpareParts")
+);
 const DeliveryAcceptanceCenter = lazyLoad(() => import("../../pages/DeliveryAcceptanceCenter"));
 const RdProjectList = lazyLoad(() => import("../../pages/RdProjectList"));
 const RdProjectDetail = lazyLoad(() => import("../../pages/RdProjectDetail"));
@@ -186,6 +189,14 @@ export function SystemRoutes() {
 
       {/* Customer Service */}
       <Route path="/service/center" element={<ServiceCenter />} />
+      <Route
+        path="/service/warranty-spare-parts"
+        element={protect(
+          <WarrantySparePartsWorkbench />,
+          "warranty_spare:read",
+          "质保边界与售后备件盈利"
+        )}
+      />
       <Route path="/delivery/acceptance-center" element={<DeliveryAcceptanceCenter />} />
       <Route
         path="/customer-service-dashboard"

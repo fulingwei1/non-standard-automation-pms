@@ -833,6 +833,30 @@ API_PERMISSIONS = [
         "action": "EXPORT",
     },
     {
+        "perm_code": "warranty_spare:read",
+        "perm_name": "查看质保台账与售后备件工作台",
+        "module": "WARRANTY_SPARE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "warranty_spare:write",
+        "perm_name": "维护设备质保与易损件清单",
+        "module": "WARRANTY_SPARE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "warranty_spare:quote",
+        "perm_name": "有偿售后/备件报价与收款",
+        "module": "WARRANTY_SPARE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "warranty_spare:dashboard",
+        "perm_name": "查看售后盈亏与质保看板",
+        "module": "WARRANTY_SPARE",
+        "action": "VIEW",
+    },
+    {
         "perm_code": "sales_expense_compliance:read",
         "perm_name": "查看销售费用合规",
         "module": "SALES_EXPENSE_COMPLIANCE",

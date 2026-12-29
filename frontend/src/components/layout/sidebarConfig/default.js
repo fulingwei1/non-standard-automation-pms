@@ -400,6 +400,13 @@ export const defaultNavGroups = [
         permissionLabel: "服务中心"
       },
       {
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
+        permission: "warranty_spare:read",
+        permissionLabel: "质保边界与售后备件盈利"
+      },
+      {
         name: "交付验收中心",
         path: "/delivery/acceptance-center",
         icon: "ClipboardList",
