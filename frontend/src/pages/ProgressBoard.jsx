@@ -40,6 +40,8 @@ export default function ProgressBoard() {
     if (id) {
       fetchProject();
       fetchDashboardData();
+    } else {
+      setLoading(false);
     }
   }, [id]);
   const fetchProject = async () => {
@@ -103,6 +105,17 @@ export default function ProgressBoard() {
     MEDIUM: "text-amber-600 bg-amber-50",
     LOW: "text-red-600 bg-red-50"
   };
+  if (!id) {
+    return (
+      <div className="space-y-6 p-6">
+        <PageHeader
+          title="进度看板"
+          description="请先选择项目后再查看进度看板" />
+        <Button onClick={() => navigate("/project/management-center?tab=board")}>
+          前往项目列表
+        </Button>
+      </div>);
+  }
   if (loading) {
     return (
       <div className="space-y-6 p-6">
@@ -426,7 +439,7 @@ export default function ProgressBoard() {
                     key={task.id}
                     className="border rounded-lg p-3 hover:bg-slate-50 transition-colors cursor-pointer"
                     onClick={() =>
-                    navigate(`/projects/${id}/tasks/${task.id}`)
+                    navigate(`/projects/${id}/tasks?taskId=${task.id}`)
                     }>
 
                       <div className="font-medium text-sm mb-2">

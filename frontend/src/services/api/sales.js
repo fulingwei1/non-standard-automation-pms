@@ -199,8 +199,16 @@ export const contractApi = {
   // Approval Workflow APIs (Sprint 2)
   startApproval: (id) => api.post("/sales/contracts/approval/submit", { contract_ids: [id] }),
   getApprovalStatus: (id) => api.get(`/sales/contracts/approval/status/${id}`),
-  approvalAction: (id, data) =>
-    api.post("/sales/contracts/approval/action", { ...data, contract_id: id }),
+  getPendingApprovals: (params) =>
+    api.get("/sales/contracts/approval/pending", { params }),
+  getApprovalHistoryList: (params) =>
+    api.get("/sales/contracts/approval/history", { params }),
+  approvalAction: (taskId, data = {}) =>
+    api.post("/sales/contracts/approval/action", {
+      task_id: data.task_id ?? taskId,
+      action: String(data.action || "").toLowerCase(),
+      comment: data.comment,
+    }),
   getApprovalHistory: (id) =>
     api.get("/sales/contracts/approval/history", { params: { contract_id: id } }),
 };

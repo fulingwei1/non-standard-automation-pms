@@ -245,14 +245,12 @@ export default function PurchaseRequestNew() {
       const requestData = buildRequestPayload(formData);
 
       if (isEdit) {
-        await purchaseApi.requests.update(id, requestData);
-        toast.success("采购申请已更新");
-        navigate("/purchase-requests");
-      } else {
-        await purchaseApi.requests.create(requestData);
-        toast.success("采购申请已创建");
-        navigate("/purchase-requests");
+        toast.error("采购申请暂不支持直接更新，请重新创建后提交");
+        return;
       }
+      await purchaseApi.requests.create(requestData);
+      toast.success("采购申请已创建");
+      navigate("/purchase-requests");
     } catch (err) {
       console.error("Failed to save request:", err);
       toast.error(err.response?.data?.detail || "保存失败");

@@ -4,6 +4,7 @@ import { TrophyOutlined, RiseOutlined, FallOutlined } from '@ant-design/icons';
 import { Radar, Line } from '@ant-design/plots';
 import api from '../services/api';
 import { useParams } from 'react-router-dom';
+import { asArray } from '../utils/safeArray';
 
 const EngineerPerformanceDetail = () => {
   const { userId } = useParams();
@@ -32,7 +33,7 @@ const EngineerPerformanceDetail = () => {
     try {
       const response = await api.get(`/api/v1/engineer-performance/engineer/${userId}/trend`);
       if (response.data.code === 200) {
-        setTrend(response.data.data.trends);
+        setTrend(asArray(response.data.data?.trends));
       }
     } catch (error) {
       console.error('获取趋势失败:', error);
@@ -143,7 +144,7 @@ const EngineerPerformanceDetail = () => {
 
   // 趋势图数据
   const trendConfig = {
-    data: trend,
+    data: asArray(trend),
     xField: 'period_name',
     yField: 'total_score',
     seriesField: 'type',
@@ -287,7 +288,7 @@ const EngineerPerformanceDetail = () => {
             {
               key: 'trend',
               label: '历史趋势',
-              children: trend.length > 0 ? (
+              children: asArray(trend).length > 0 ? (
                 <Line {...trendConfig} height={300} />
               ) : (
                 <Empty description="暂无历史数据" />

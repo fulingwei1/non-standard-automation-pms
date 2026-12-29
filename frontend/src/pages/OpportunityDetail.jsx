@@ -19,6 +19,7 @@ import {
 } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
+import { asArray } from "../utils/safeArray";
 import { Progress } from "../components/ui/progress";
 import {
   Dialog,
@@ -116,7 +117,7 @@ export default function OpportunityDetail() {
     setAcLoading(true);
     try {
       const { data } = await api.post(`/sales/opportunities/${id}/ai-acceptance-criteria`);
-      setAcCriteria((data?.data || data)?.acceptance_criteria || []);
+      setAcCriteria(asArray((data?.data || data)?.acceptance_criteria));
     } catch (e) {
       alert(e?.response?.data?.detail || "AI 生成验收标准失败，请先完善需求");
     } finally {
@@ -156,7 +157,7 @@ export default function OpportunityDetail() {
   const [bomLoading, setBomLoading] = useState(false);
   const handleBomSelection = async () => {
     setBomLoading(true);
-    try { const { data } = await api.post(`/ai-eng/bom-selection`, { opportunity_id: Number(id) }); setBomSel((data?.data || data)?.selection || []); }
+    try { const { data } = await api.post(`/ai-eng/bom-selection`, { opportunity_id: Number(id) }); setBomSel(asArray((data?.data || data)?.selection)); }
     catch (e) { alert(e?.response?.data?.detail || "选型失败，请先完善需求"); } finally { setBomLoading(false); }
   };
   const [design, setDesign] = useState(null);
@@ -651,7 +652,7 @@ export default function OpportunityDetail() {
               </div>
             </div>
           )}
-          {bomSel && (
+          {Array.isArray(bomSel) && (
             <div className="mb-4 rounded-lg border p-3 text-sm">
               <div className="font-medium mb-1">🔧 AI BOM 选型</div>
               {bomSel.map((x, i) => (
@@ -686,7 +687,7 @@ export default function OpportunityDetail() {
             </div>
           )}
           {reviews && <SolutionReviewCard opportunityId={Number(id)} reviews={reviews} />}
-          {acCriteria && (
+          {Array.isArray(acCriteria) && (
             <div className="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 text-sm">
               <div className="font-medium mb-2 flex items-center justify-between">
                 <span>📋 AI 可测量验收标准（与客户/售前对齐，减少验收扯皮）</span>

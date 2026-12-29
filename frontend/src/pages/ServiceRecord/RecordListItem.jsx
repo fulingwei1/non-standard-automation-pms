@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Eye,
@@ -20,7 +19,6 @@ import {
 import { getServiceTypeIcon } from "./useServiceRecordPage";
 
 export default function RecordListItem({ record, index, onViewDetail }) {
-  const navigate = useNavigate();
   const statusConfig = getServiceStatusConfig(record.status);
   const typeConfig = getServiceTypeConfig(record.service_type);
   const TypeIcon = getServiceTypeIcon(record.service_type);
@@ -110,7 +108,7 @@ export default function RecordListItem({ record, index, onViewDetail }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate(`/service/records/${record.id}/edit`)}
+                onClick={() => onViewDetail(record)}
                 className="text-slate-400 hover:text-white"
               >
                 <Edit className="h-4 w-4" />

@@ -123,7 +123,7 @@ export default function TeamGeneration() {
       const savedPlan = unwrapResponse(saved);
       await teamGenerationApi.submitTeamPlan(savedPlan.plan_id || savedPlan.id);
       alert("方案已提交审批");
-      navigate("/team-plans");
+      navigate("/strategy/analysis");
     } catch (error) {
       alert("提交失败：" + error.message);
     }
