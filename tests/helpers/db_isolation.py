@@ -298,6 +298,35 @@ def module_needs_db_isolation(request: Any) -> bool:
     return False
 
 
+def restore_shared_pytest_database() -> None:
+    """把升级脚本改写过的全局引擎恢复到 pytest 共享内存库。
+
+    ``get_upgrade_engine`` 会 ``reset_engine()`` 并改写 DATABASE_URL。
+    pytest-xdist 同一 worker 上后续用例若继续连到临时库，外键检查会打开，
+    依赖空库的 unit 用例就会大面积 FOREIGN KEY 失败。
+    """
+    os.environ.pop("DATABASE_URL", None)
+    os.environ["SQLITE_DB_PATH"] = ":memory:"
+
+    import app.models.base as base_module
+    from app.models.base import get_engine, get_session, get_session_factory, init_db, reset_engine
+
+    reset_engine()
+    init_db(drop_all=True)
+    db = get_session()
+    try:
+        from tests.conftest import _seed_baseline
+
+        _seed_baseline(db)
+    finally:
+        db.close()
+
+    engine = get_engine()
+    save_baseline_snapshot(engine)
+    base_module.SessionLocal = get_session_factory()
+    base_module._SessionLocal = base_module.SessionLocal
+
+
 def module_needs_baseline_seed(request: Any) -> bool:
     """模块内任一用例需要 baseline 种子时，整模块按种子库恢复。"""
     module = getattr(request, "module", None)
