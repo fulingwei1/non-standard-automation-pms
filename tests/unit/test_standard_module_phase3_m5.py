@@ -402,3 +402,77 @@ class TestIncentiveApiHelpers:
         )
         assert a.id == b.id
         assert db.query(ModuleContributionLedger).count() == 1
+
+    def test_non_reuse_decision_skips_points(self):
+        db = _session()
+        src = _project(db, tenant_id=1, code="PJ260301001", name="源")
+        other = _project(db, tenant_id=1, code="PJ260301002", name="他项")
+        mod, ver = _module(db, tenant_id=1, name="拒复用模组", owner_id=4, source_project_id=src.id)
+        db.commit()
+        ModuleUsageService(db, 1).create_usage(
+            {
+                "module_id": mod.id,
+                "module_version_id": ver.id,
+                "project_id": other.id,
+                "decision": "NON_REUSE",
+            }
+        )
+        assert (
+            db.query(ModuleContributionLedger)
+            .filter(ModuleContributionLedger.score_type == "CROSS_PROJECT_REUSE")
+            .count()
+            == 0
+        )
+
+    def test_merge_field_to_ecn_does_not_double_deduct(self):
+        db = _session()
+        mod, ver = _module(db, tenant_id=1, name="合并模组", owner_id=5)
+        db.commit()
+        svc = ModuleIssueLinkService(db, 1)
+        svc.link_source(
+            source_type="FIELD_ISSUE",
+            source_id=21,
+            module_id=mod.id,
+            module_version_id=ver.id,
+            severity="HIGH",
+        )
+        svc.merge_field_to_ecn(field_issue_id=21, ecn_id=88)
+        rows = (
+            db.query(ModuleContributionLedger)
+            .filter(ModuleContributionLedger.score_type == "QUALITY_DEDUCT")
+            .all()
+        )
+        assert len(rows) == 1
+        assert rows[0].source_ref_type == "ISSUE_LINK"
+
+    def test_csv_exports_beyond_list_page_cap(self):
+        db = _session()
+        svc = ModuleIncentiveService(db, 1)
+        for i in range(12):
+            svc._insert_ledger(
+                engineer_id=1,
+                score_type="PUBLISH",
+                points=Decimal("1"),
+                module_id=None,
+                module_version_id=None,
+                source_project_id=None,
+                source_ref_type="VERSION",
+                source_ref_id=i + 1,
+                dedupe_key=f"PUBLISH:VERSION:{i + 1}",
+                event_at=None,
+                remark="bulk",
+            )
+        _, csv_text = svc.export_csv(period="year")
+        assert csv_text.count("\n") >= 13
+
+    def test_accounting_margin_normalized_to_fraction(self):
+        db = _session()
+        proj = _project(db, tenant_id=1, code="PJ260301003", name="毛利")
+        analytics = ModuleAnalyticsService(db, 1)
+        from unittest.mock import patch
+
+        with patch(
+            "app.services.project_profit_accounting.calculate_project_profit",
+            return_value={"gross_margin_rate": 40.0},
+        ):
+            assert analytics._project_margin_rate(proj) == 0.4

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.common.pagination import get_pagination_query
 from app.core import security
 from app.models.user import User
 from app.schemas.common import ResponseModel
@@ -166,8 +167,7 @@ def incentive_ledger(
     month: Optional[int] = Query(None, ge=1, le=12),
     quarter: Optional[int] = Query(None, ge=1, le=4),
     engineer_id: Optional[int] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    pagination=Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(
         security.require_permission("standard_module:analytics:read")
@@ -179,8 +179,7 @@ def incentive_ledger(
         month=month,
         quarter=quarter,
         engineer_id=engineer_id,
-        limit=limit,
-        offset=offset,
+        pagination=pagination,
     )
     return ResponseModel(code=200, message="ok", data=data)
 

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.common.query_filters import apply_pagination
 from app.models.standard_module import (
     DEFAULT_HIGH_REUSE_THRESHOLD,
     DEFAULT_PUBLISH_POINTS,
@@ -25,9 +26,12 @@ from app.models.standard_module import (
     ModuleUsage,
 )
 from app.services.standard_module.incentive_csv import render_ledger_csv
+from app.services.standard_module.incentive_quality import prior_field_deduct
 from app.services.standard_module.risk_service import HIGH_SEVERITIES
 
 CRITICAL_SEVERITIES = {"critical", "CRITICAL", "S1"}
+NON_REUSE_DECISIONS = {"NON_REUSE", "CUSTOM", "拒绝复用"}
+
 
 class ModuleIncentiveService:
     def __init__(self, db: Session, tenant_id: int):
@@ -125,6 +129,8 @@ class ModuleIncentiveService:
     ) -> Optional[ModuleContributionLedger]:
         if not usage.module_id or not usage.project_id:
             return None
+        if (usage.decision or "").upper() in NON_REUSE_DECISIONS:
+            return None
         rules = self.get_or_create_rules()
         if not rules.is_active:
             return None
@@ -185,6 +191,8 @@ class ModuleIncentiveService:
         link: ModuleIssueLink,
         event_at: Optional[datetime] = None,
     ) -> Optional[ModuleContributionLedger]:
+        if (link.status or "").upper() == "MERGED_TO_ECN":
+            return None
         severity = (link.severity or "").strip()
         if severity not in HIGH_SEVERITIES and severity not in CRITICAL_SEVERITIES:
             return None
@@ -225,6 +233,9 @@ class ModuleIncentiveService:
         if link.source_type == "ECN":
             ref_type = "ECN"
             ref_id = link.source_id
+            prior = prior_field_deduct(self.db, self.tenant_id, link)
+            if prior:
+                return prior
         dedupe = f"QUALITY:{link.source_type}:{link.source_id}:VER:{link.module_version_id or 0}"
         return self._insert_ledger(
             engineer_id=int(engineer_id),
@@ -346,8 +357,7 @@ class ModuleIncentiveService:
         month: Optional[int] = None,
         quarter: Optional[int] = None,
         engineer_id: Optional[int] = None,
-        limit: int = 200,
-        offset: int = 0,
+        pagination=None,
     ) -> Dict[str, Any]:
         year, month, quarter = self._resolve_period(period, year, month, quarter)
         q = self.db.query(ModuleContributionLedger).filter(
@@ -357,13 +367,11 @@ class ModuleIncentiveService:
         if engineer_id:
             q = q.filter(ModuleContributionLedger.engineer_id == engineer_id)
         total = q.count()
-        rows = (
-            q.order_by(ModuleContributionLedger.id.desc())
-            .offset(max(0, offset))
-            .limit(max(1, min(limit, 500)))
-            .all()
-        )
-        return {
+        q = q.order_by(ModuleContributionLedger.id.desc())
+        if pagination is not None:
+            q = apply_pagination(q, pagination.offset, pagination.limit)
+        rows = q.all()
+        payload = {
             "period": period,
             "year": year,
             "month": month,
@@ -371,6 +379,9 @@ class ModuleIncentiveService:
             "total": total,
             "items": [self._ledger_dict(r) for r in rows],
         }
+        if pagination is not None:
+            payload.update(pagination.to_response(payload["items"], total))
+        return payload
 
     def export_csv(
         self,
@@ -380,10 +391,7 @@ class ModuleIncentiveService:
         month: Optional[int] = None,
         quarter: Optional[int] = None,
     ) -> Tuple[str, str]:
-        """返回 (filename, csv_text)。"""
-        data = self.ledger_entries(
-            period=period, year=year, month=month, quarter=quarter, limit=5000
-        )
+        data = self.ledger_entries(period=period, year=year, month=month, quarter=quarter)
         return render_ledger_csv(period, data)
 
     def _ledger_dict(self, row: ModuleContributionLedger) -> Dict[str, Any]:

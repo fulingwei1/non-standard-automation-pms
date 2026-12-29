@@ -57,7 +57,12 @@ def module_quality_stats(
     )
     links_q = apply_created_range(links_q, ModuleIssueLink, date_from, date_to)
     links = links_q.all()
-    fault_count = sum(1 for lk in links if lk.source_type == "FIELD_ISSUE")
+    fault_count = sum(
+        1
+        for lk in links
+        if lk.source_type == "FIELD_ISSUE"
+        and (lk.status or "").upper() != "MERGED_TO_ECN"
+    )
     ecn_count = sum(1 for lk in links if lk.source_type == "ECN")
     high_faults = sum(1 for lk in links if (lk.severity or "") in HIGH_SEVERITIES)
 

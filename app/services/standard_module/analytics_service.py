@@ -359,7 +359,8 @@ class ModuleAnalyticsService:
             result = calculate_project_profit(
                 self.db, project.id, self.tenant_id
             )
-            return float(result.get("gross_margin_rate") or 0)
+            # 核算服务返回百分点（如 40.0）；看板统一为 0–1 小数
+            return float(result.get("gross_margin_rate") or 0) / 100.0
         except Exception:  # noqa: BLE001 - 测试/缺表时回退合同口径
             contract = Decimal(str(project.contract_amount or 0))
             cost = Decimal(str(project.actual_cost or 0))

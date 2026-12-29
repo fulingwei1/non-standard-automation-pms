@@ -40,6 +40,7 @@ class ModuleIssueLinkService:
         conditions_json: Optional[Any] = None,
         mark_non_module: bool = False,
         actor_id: Optional[int] = None,
+        award_quality: bool = True,
     ) -> ModuleIssueLink:
         st = (source_type or "").upper().strip()
         if st not in {"ECN", "FIELD_ISSUE"}:
@@ -102,16 +103,17 @@ class ModuleIssueLinkService:
         self.db.refresh(link)
 
         # Phase 3 M5：高严重度故障/ECN 质量扣分（可追溯到 issue_link / ecn）
-        try:
-            from app.services.standard_module.incentive_service import (
-                ModuleIncentiveService,
-            )
+        if award_quality:
+            try:
+                from app.services.standard_module.incentive_service import (
+                    ModuleIncentiveService,
+                )
 
-            ModuleIncentiveService(self.db, self.tenant_id).award_quality_deduct(
-                link=link
-            )
-        except Exception:  # noqa: BLE001
-            pass
+                ModuleIncentiveService(self.db, self.tenant_id).award_quality_deduct(
+                    link=link
+                )
+            except Exception:  # noqa: BLE001
+                pass
         return link
 
     def merge_field_to_ecn(
@@ -129,6 +131,9 @@ class ModuleIssueLinkService:
         )
         merged = None
         for fl in field_links:
+            # 先标记合并，后续 ECN 关联沿用原现场扣分，避免同一缺陷重复扣分
+            fl.status = "MERGED_TO_ECN"
+            self.db.flush()
             merged = self.link_source(
                 source_type="ECN",
                 source_id=ecn_id,
@@ -140,8 +145,8 @@ class ModuleIssueLinkService:
                 symptom=fl.symptom,
                 prevention=fl.prevention,
                 conditions_json=fl.conditions_json,
+                award_quality=False,
             )
-            fl.status = "MERGED_TO_ECN"
         self.db.commit()
         return merged
 
