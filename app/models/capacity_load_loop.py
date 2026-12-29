@@ -93,6 +93,7 @@ class CapacityWeekAllocation(Base, TimestampMixin):
             "discipline",
             "week_start",
             "source",
+            "source_ref_id",
             name="uq_ecl_alloc_key",
         ),
         Index("idx_ecl_alloc_tenant_week", "tenant_id", "week_start"),
@@ -115,7 +116,9 @@ class CapacityWeekAllocation(Base, TimestampMixin):
         default="MANUAL",
         comment="ASSIGNMENT/STAFFING/MANUAL/OUTSOURCE_COVER",
     )
-    source_ref_id = Column(Integer, nullable=True, comment="来源单据/任务ID")
+    source_ref_id = Column(
+        Integer, nullable=False, default=0, comment="来源单据/任务ID，手工分配为 0"
+    )
     is_field_trip = Column(
         Boolean, nullable=False, default=False, comment="是否现场调试/出差档期"
     )

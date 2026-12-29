@@ -49,6 +49,10 @@ def _ensure_tables():
 def ecl_ctx(db_session):
     _ensure_tables()
     from app.core.security import get_password_hash
+    from app.utils.init_approval_data import init_approval_workflow_seeds
+
+    init_approval_workflow_seeds(db_session)
+    db_session.commit()
 
     admin = db_session.query(User).filter(User.username == "admin").first()
     if admin is None:
@@ -421,6 +425,290 @@ def test_tenant_isolation_blocks_foreign_project(ecl_ctx):
             week_start=monday,
             planned_hours=8,
         )
+
+
+def test_zero_availability_with_plan_is_red(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    eng = ecl_ctx["engineer"]
+    monday = ecl_ctx["monday"]
+    actor = ecl_ctx["actor_id"]
+
+    heatmap.sync_availability(
+        db, tid, actor, eng.id, monday, base_hours=40, leave_hours=40
+    )
+    heatmap.upsert_allocation(
+        db,
+        tid,
+        actor,
+        engineer_id=eng.id,
+        project_id=ecl_ctx["project_a"].id,
+        discipline="ELECTRICAL",
+        week_start=monday,
+        planned_hours=10,
+    )
+    db.commit()
+    result = heatmap.build_heatmap(db, tid, weeks=4, anchor=monday)
+    cell = next(e for e in result["engineers"] if e["engineer_id"] == eng.id)["weeks"][0]
+    assert cell["available_hours"] == 0
+    assert cell["load_level"] == "RED"
+    detected = conflicts.detect_conflicts(
+        db, tid, weeks=4, anchor=monday, persist=False
+    )
+    assert detected["summary"]["weekly_overload"] >= 1
+
+
+def test_what_if_zero_capacity_is_breach(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    monday = ecl_ctx["monday"]
+    sim = whatif.simulate_project_intake(
+        db,
+        tid,
+        discipline_hours=[{"discipline": "VISION", "hours_per_week": 12}],
+        start_week=monday,
+        end_week=monday,
+        weeks=4,
+    )
+    assert sim["can_accept_without_breach"] is False
+    assert any(b["discipline"] == "VISION" for b in sim["breaches"])
+
+
+def test_filtered_detect_keeps_other_discipline_conflicts(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    monday = ecl_ctx["monday"]
+    actor = ecl_ctx["actor_id"]
+    eng = ecl_ctx["engineer"]
+
+    from app.core.security import get_password_hash
+
+    mech = User(
+        username=f"ecl_mech_{uuid4().hex[:6]}",
+        password_hash=get_password_hash("eng123"),
+        real_name="机械工程师乙",
+        is_active=True,
+        tenant_id=tid,
+    )
+    db.add(mech)
+    db.flush()
+    heatmap.upsert_discipline_profile(db, tid, mech.id, "MECHANICAL", department_id=10)
+    heatmap.upsert_allocation(
+        db,
+        tid,
+        actor,
+        engineer_id=eng.id,
+        project_id=ecl_ctx["project_a"].id,
+        discipline="ELECTRICAL",
+        week_start=monday,
+        planned_hours=48,
+    )
+    heatmap.upsert_allocation(
+        db,
+        tid,
+        actor,
+        engineer_id=mech.id,
+        project_id=ecl_ctx["project_b"].id,
+        discipline="MECHANICAL",
+        week_start=monday,
+        planned_hours=48,
+    )
+    db.commit()
+    conflicts.detect_conflicts(db, tid, weeks=4, anchor=monday, persist=True)
+    db.commit()
+    conflicts.detect_conflicts(
+        db, tid, weeks=4, anchor=monday, discipline="ELECTRICAL", persist=True
+    )
+    db.commit()
+    open_items = conflicts.list_open_conflicts(db, tid)
+    discs = {i["discipline"] for i in open_items}
+    assert "MECHANICAL" in discs
+    assert "ELECTRICAL" in discs
+
+
+def test_two_staffing_requests_keep_both_allocations(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    eng = ecl_ctx["engineer"]
+    monday = ecl_ctx["monday"]
+    actor = ecl_ctx["actor_id"]
+    b = ecl_ctx["project_b"]
+
+    for idx in range(2):
+        created = staffing.create_staffing_request(
+            db,
+            tid,
+            actor,
+            request_type="INTERNAL_TRANSFER",
+            discipline="ELECTRICAL",
+            engineer_id=eng.id,
+            to_project_id=b.id,
+            week_start=monday,
+            week_end=monday,
+            hours_per_week=16,
+            reason=f"借调{idx}",
+            idempotency_key=f"two-{idx}-{uuid4().hex}",
+        )
+        staffing.approve_staffing_request(
+            db, tid, actor, created["id"], approved=True, auto_execute=True
+        )
+    db.commit()
+    rows = (
+        db.query(CapacityWeekAllocation)
+        .filter(
+            CapacityWeekAllocation.tenant_id == tid,
+            CapacityWeekAllocation.engineer_id == eng.id,
+            CapacityWeekAllocation.project_id == b.id,
+            CapacityWeekAllocation.source == "STAFFING",
+            CapacityWeekAllocation.status == "ACTIVE",
+        )
+        .all()
+    )
+    assert len(rows) == 2
+    assert sum(float(r.planned_hours) for r in rows) == 32
+
+
+def test_transfer_releases_assignment_backed_hours(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    eng = ecl_ctx["engineer"]
+    monday = ecl_ctx["monday"]
+    actor = ecl_ctx["actor_id"]
+    a = ecl_ctx["project_a"]
+    b = ecl_ctx["project_b"]
+
+    db.add(
+        EngineerTaskAssignment(
+            tenant_id=tid,
+            assignment_no=f"ETA{uuid4().hex[:8]}",
+            engineer_id=eng.id,
+            project_id=a.id,
+            task_type="ELECTRICAL",
+            estimated_hours=40,
+            planned_start_date=monday,
+            planned_end_date=monday,
+            status="IN_PROGRESS",
+        )
+    )
+    db.commit()
+    created = staffing.create_staffing_request(
+        db,
+        tid,
+        actor,
+        request_type="INTERNAL_TRANSFER",
+        discipline="ELECTRICAL",
+        engineer_id=eng.id,
+        from_project_id=a.id,
+        to_project_id=b.id,
+        week_start=monday,
+        week_end=monday,
+        hours_per_week=16,
+        reason="从任务分配借调",
+        idempotency_key=f"asg-{uuid4().hex}",
+    )
+    staffing.approve_staffing_request(
+        db, tid, actor, created["id"], approved=True, auto_execute=True
+    )
+    db.commit()
+    result = heatmap.build_heatmap(db, tid, weeks=4, anchor=monday)
+    cell = next(e for e in result["engineers"] if e["engineer_id"] == eng.id)["weeks"][0]
+    assert cell["planned_hours"] == 40
+
+
+def test_partial_outsource_keeps_remaining_overload(ecl_ctx):
+    db = ecl_ctx["db"]
+    tid = ecl_ctx["tenant_id"]
+    eng = ecl_ctx["engineer"]
+    monday = ecl_ctx["monday"]
+    actor = ecl_ctx["actor_id"]
+    a = ecl_ctx["project_a"]
+
+    heatmap.upsert_allocation(
+        db,
+        tid,
+        actor,
+        engineer_id=eng.id,
+        project_id=a.id,
+        discipline="ELECTRICAL",
+        week_start=monday,
+        planned_hours=48,
+    )
+    db.commit()
+    conflicts.detect_conflicts(db, tid, weeks=4, anchor=monday, persist=True)
+    db.commit()
+    created = staffing.create_staffing_request(
+        db,
+        tid,
+        actor,
+        request_type="EXTERNAL_OUTSOURCE",
+        discipline="ELECTRICAL",
+        engineer_id=eng.id,
+        to_project_id=a.id,
+        week_start=monday,
+        week_end=monday,
+        hours_per_week=4,
+        estimated_cost=1000,
+        vendor_name="少量外包",
+        reason="部分补位",
+        idempotency_key=f"part-{uuid4().hex}",
+    )
+    staffing.approve_staffing_request(
+        db, tid, actor, created["id"], approved=True, auto_execute=True
+    )
+    db.commit()
+    open_items = conflicts.list_open_conflicts(db, tid, engineer_id=eng.id)
+    assert any(i["conflict_type"] == "WEEKLY_OVERLOAD" for i in open_items)
+
+
+def test_submit_creates_approval_instance(ecl_ctx):
+    from app.models.approval import ApprovalInstance, ApprovalTask
+    from app.services.capacity_load_loop.staffing_approval import (
+        decide_via_approval_engine,
+    )
+
+    db = ecl_ctx["db"]
+    created = staffing.create_staffing_request(
+        db,
+        ecl_ctx["tenant_id"],
+        ecl_ctx["actor_id"],
+        request_type="INTERNAL_TRANSFER",
+        discipline="ELECTRICAL",
+        engineer_id=ecl_ctx["engineer"].id,
+        to_project_id=ecl_ctx["project_b"].id,
+        week_start=ecl_ctx["monday"],
+        week_end=ecl_ctx["monday"],
+        hours_per_week=8,
+        reason="走统一审批",
+        idempotency_key=f"appr-{uuid4().hex}",
+    )
+    instance = (
+        db.query(ApprovalInstance)
+        .filter(
+            ApprovalInstance.entity_type == "CAPACITY_STAFFING",
+            ApprovalInstance.entity_id == created["id"],
+        )
+        .first()
+    )
+    assert instance is not None
+    assert instance.status == "PENDING"
+    task = (
+        db.query(ApprovalTask)
+        .filter(
+            ApprovalTask.instance_id == instance.id,
+            ApprovalTask.status == "PENDING",
+        )
+        .first()
+    )
+    assert task is not None
+    decided = decide_via_approval_engine(
+        db,
+        ecl_ctx["tenant_id"],
+        task.assignee_id,
+        created["id"],
+        approved=True,
+        note="同意借调",
+    )
+    assert decided["status"] == "EXECUTED"
 
 
 def test_heatmap_excludes_other_tenant_engineers(ecl_ctx):

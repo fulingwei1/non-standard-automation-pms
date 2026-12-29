@@ -42,14 +42,14 @@ CREATE TABLE IF NOT EXISTS ecl_week_allocations (
 	week_start DATE NOT NULL,
 	planned_hours NUMERIC(8, 2) NOT NULL DEFAULT 0,
 	source VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
-	source_ref_id INTEGER,
+	source_ref_id INTEGER NOT NULL DEFAULT 0,
 	is_field_trip BOOLEAN NOT NULL DEFAULT FALSE,
 	status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
 	remark TEXT,
 	created_by INTEGER REFERENCES users (id),
 	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
 	updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-	CONSTRAINT uq_ecl_alloc_key UNIQUE (tenant_id, engineer_id, project_id, discipline, week_start, source)
+	CONSTRAINT uq_ecl_alloc_key UNIQUE (tenant_id, engineer_id, project_id, discipline, week_start, source, source_ref_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ecl_alloc_tenant_week ON ecl_week_allocations (tenant_id, week_start);
 CREATE INDEX IF NOT EXISTS idx_ecl_alloc_tenant_eng_week ON ecl_week_allocations (tenant_id, engineer_id, week_start);

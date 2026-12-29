@@ -332,15 +332,18 @@ def approve_staffing(
     current_user: User = Depends(security.require_permission("capacity_load:approve")),
 ) -> Dict[str, Any]:
     tenant_id = _tenant_id(current_user)
+    from app.services.capacity_load_loop.staffing_approval import (
+        decide_via_approval_engine,
+    )
+
     result = _call(
         db,
-        staffing.approve_staffing_request,
+        decide_via_approval_engine,
         tenant_id,
         current_user.id,
         request_id,
         approved=body.approved,
         note=body.note,
-        auto_execute=body.auto_execute,
     )
     db.commit()
     return result

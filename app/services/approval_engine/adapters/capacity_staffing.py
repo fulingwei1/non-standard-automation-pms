@@ -52,7 +52,7 @@ class CapacityStaffingApprovalAdapter(ApprovalAdapter):
         row = self.get_entity(entity_id)
         if not row:
             return
-        actor_id = instance.applicant_id or row.created_by
+        actor_id = instance.initiator_id or row.created_by
         if row.status == "PENDING":
             staffing.approve_staffing_request(
                 self.db,
@@ -68,7 +68,7 @@ class CapacityStaffingApprovalAdapter(ApprovalAdapter):
         row = self.get_entity(entity_id)
         if not row:
             return
-        actor_id = instance.applicant_id or row.created_by
+        actor_id = instance.initiator_id or row.created_by
         if row.status == "PENDING":
             staffing.approve_staffing_request(
                 self.db,

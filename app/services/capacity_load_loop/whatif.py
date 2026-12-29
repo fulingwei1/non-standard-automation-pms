@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.services.capacity_load_loop.constants import (
     DISCIPLINE_LABELS,
+    load_metrics,
     normalize_discipline,
 )
 from app.services.capacity_load_loop.errors import CapacityLoadError
@@ -89,14 +90,8 @@ def simulate_project_intake(
             before = float(base_week["planned_hours"]) if base_week else 0.0
             delta = float(added.get(disc, {}).get(week_iso, 0.0))
             after = before + delta
-            rate_before = round(before / available, 4) if available > 0 else 0.0
-            rate_after = round(after / available, 4) if available > 0 else (1.01 if after > 0 else 0.0)
-            level_before = (
-                "RED" if rate_before > 1 else ("YELLOW" if rate_before >= 0.85 else "GREEN")
-            )
-            level_after = (
-                "RED" if rate_after > 1 else ("YELLOW" if rate_after >= 0.85 else "GREEN")
-            )
+            rate_before, level_before = load_metrics(before, available)
+            rate_after, level_after = load_metrics(after, available)
             row = {
                 "week_start": week_iso,
                 "available_hours": round(available, 2),
@@ -107,7 +102,7 @@ def simulate_project_intake(
                 "load_rate_after": rate_after,
                 "load_level_before": level_before,
                 "load_level_after": level_after,
-                "breaches_100": level_after == "RED" and available > 0,
+                "breaches_100": level_after == "RED",
             }
             week_rows.append(row)
             if row["breaches_100"] and delta > 0:

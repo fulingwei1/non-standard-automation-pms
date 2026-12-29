@@ -17,7 +17,7 @@ from app.services.capacity_load_loop.constants import (
     CONFLICT_SCHEDULE,
 )
 from app.services.capacity_load_loop.heatmap import build_heatmap
-from app.services.capacity_load_loop.weeks import clamp_weeks, default_horizon
+from app.services.capacity_load_loop.weeks import clamp_weeks
 
 
 def _new_conflict_no() -> str:
@@ -99,18 +99,28 @@ def detect_conflicts(
 
     persisted: List[Dict[str, Any]] = []
     if persist:
-        # 关闭本范围内旧 OPEN 记录后重建，避免幽灵冲突
-        range_start, _ = default_horizon(anchor, clamp_weeks(weeks))
-        open_rows = (
-            db.query(CapacityConflictRecord)
-            .filter(
-                CapacityConflictRecord.tenant_id == tenant_id,
-                CapacityConflictRecord.status == "OPEN",
-                CapacityConflictRecord.week_start >= range_start,
-            )
-            .all()
+        # 仅关闭本次检测范围内的 OPEN 记录，避免筛选检测误伤其他专业/周次
+        range_start = date.fromisoformat(heatmap["range_start"])
+        range_end = date.fromisoformat(heatmap["range_end"])
+        scope_engineers = {eng["engineer_id"] for eng in heatmap["engineers"]}
+        open_q = db.query(CapacityConflictRecord).filter(
+            CapacityConflictRecord.tenant_id == tenant_id,
+            CapacityConflictRecord.status == "OPEN",
+            CapacityConflictRecord.week_start >= range_start,
+            CapacityConflictRecord.week_start <= range_end,
         )
+        if scope_engineers:
+            open_q = open_q.filter(
+                CapacityConflictRecord.engineer_id.in_(list(scope_engineers))
+            )
+        else:
+            open_q = open_q.filter(CapacityConflictRecord.id == -1)
+        if discipline:
+            open_q = open_q.filter(CapacityConflictRecord.discipline == discipline)
+        open_rows = open_q.all()
         for row in open_rows:
+            if project_id and not _conflict_covers_project(row, project_id):
+                continue
             row.status = "IGNORED"
         db.flush()
 
@@ -199,6 +209,14 @@ def _conflict_to_dict(
         "status": row.status,
         "staffing_request_id": row.staffing_request_id,
     }
+
+
+def _conflict_covers_project(row: CapacityConflictRecord, project_id: int) -> bool:
+    try:
+        project_ids = json.loads(row.project_ids or "[]")
+    except (json.JSONDecodeError, TypeError):
+        return False
+    return int(project_id) in {int(pid) for pid in project_ids}
 
 
 def _count_by(items: List[Dict[str, Any]], key: str) -> Dict[str, int]:

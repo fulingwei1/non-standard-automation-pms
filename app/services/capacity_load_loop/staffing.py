@@ -13,24 +13,20 @@ from sqlalchemy.orm import Session
 
 from app.common.date_range import get_week_range
 from app.models.capacity_load_loop import (
-    CapacityConflictRecord,
     CapacityStaffingAudit,
     CapacityStaffingRequest,
-    CapacityWeekAllocation,
 )
-from app.models.engineer_capacity import EngineerTaskAssignment
 from app.models.project import Project
 from app.services.capacity_load_loop.constants import (
     FIELD_DISCIPLINES,
     REQUEST_EXTERNAL,
     REQUEST_INTERNAL,
-    SOURCE_OUTSOURCE_COVER,
-    SOURCE_STAFFING,
     normalize_discipline,
 )
 from app.services.capacity_load_loop.errors import CapacityLoadError, IdempotentReplay
-from app.services.capacity_load_loop.heatmap import upsert_allocation
-from app.services.capacity_load_loop.weeks import week_starts_in_range
+from app.services.capacity_load_loop.staffing_execute import (
+    execute_staffing_request as _execute_staffing_request,
+)
 
 
 def _request_no() -> str:
@@ -230,7 +226,14 @@ def submit_staffing_request(
         "SUBMIT",
         f"submit-{row.id}-{row.status}",
     )
-    return _to_dict(row)
+    from app.services.capacity_load_loop.staffing_approval import (
+        submit_to_approval_engine,
+    )
+
+    instance = submit_to_approval_engine(db, row, actor_id)
+    payload = _to_dict(row)
+    payload["approval_instance_id"] = instance.id
+    return payload
 
 
 def approve_staffing_request(
@@ -287,162 +290,17 @@ def execute_staffing_request(
     *,
     request_token: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """审批通过后回写周分配，并刷新关联冲突状态。"""
-    row = _get_request(db, tenant_id, request_id)
-    if row.status == "EXECUTED":
-        return _to_dict(row)
-    if row.status != "APPROVED":
-        raise CapacityLoadError(f"当前状态不可执行: {row.status}")
-
-    token = request_token or f"exec-{row.id}"
-    weeks = week_starts_in_range(row.week_start, row.week_end)
-    hours = float(row.hours_per_week or 0)
-
-    if row.request_type == REQUEST_INTERNAL:
-        if not row.engineer_id:
-            raise CapacityLoadError("借调申请缺少工程师")
-        for monday in weeks:
-            # 目标项目增加投入
-            upsert_allocation(
-                db,
-                tenant_id,
-                actor_id,
-                engineer_id=row.engineer_id,
-                project_id=row.to_project_id,
-                discipline=row.discipline,
-                week_start=monday,
-                planned_hours=hours,
-                source=SOURCE_STAFFING,
-                source_ref_id=row.id,
-                is_field_trip=bool(row.is_field_trip),
-                remark=f"借调生效 {row.request_no}",
-            )
-            # 源项目释放对应工时
-            if row.from_project_id:
-                src = (
-                    db.query(CapacityWeekAllocation)
-                    .filter(
-                        CapacityWeekAllocation.tenant_id == tenant_id,
-                        CapacityWeekAllocation.engineer_id == row.engineer_id,
-                        CapacityWeekAllocation.project_id == row.from_project_id,
-                        CapacityWeekAllocation.discipline == row.discipline,
-                        CapacityWeekAllocation.week_start == monday,
-                        CapacityWeekAllocation.status == "ACTIVE",
-                        CapacityWeekAllocation.source != SOURCE_OUTSOURCE_COVER,
-                    )
-                    .order_by(CapacityWeekAllocation.id.asc())
-                    .first()
-                )
-                if src:
-                    remain = max(0.0, float(src.planned_hours or 0) - hours)
-                    src.planned_hours = Decimal(str(round(remain, 2)))
-                    if remain <= 0:
-                        src.status = "RELEASED"
-        # 同步写入工程师任务分配，复用既有排程表
-        assignment = EngineerTaskAssignment(
-            tenant_id=tenant_id,
-            assignment_no=f"ETA{row.request_no}",
-            engineer_id=row.engineer_id,
-            project_id=row.to_project_id,
-            task_type=row.discipline,
-            task_description=f"借调补位 {row.request_no}: {row.reason}",
-            estimated_hours=hours * max(len(weeks), 1),
-            planned_start_date=row.week_start,
-            planned_end_date=row.week_end,
-            status="IN_PROGRESS",
-            priority=80,
-            has_conflict=False,
-        )
-        db.add(assignment)
-        db.flush()
-
-    elif row.request_type == REQUEST_EXTERNAL:
-        # 外包补位：对目标项目该专业写入 OUTSOURCE_COVER，净减团队负荷
-        cover_engineer = row.engineer_id
-        if cover_engineer is None:
-            # 无指定工程师时，按专业缺口记在虚拟工程师 0 不可行；改为写入 to_project
-            # 的 cover，并要求至少绑定一个超负荷工程师；若无则用 created_by 占位无效。
-            # 规范：EXTERNAL 可不绑工程师，cover 记在项目维度——用 to_project PM 不适用。
-            # 这里选择：若无工程师，为每个 OPEN 冲突同专业工程师写 cover；否则写一条
-            # 以 actor 为键的 cover（仅用于专业汇总时通过 allocations 扣减需工程师）。
-            # 简化：必须能落到工程师。若未指定，找同专业 OPEN 超负荷冲突的工程师。
-            conflict_eng = (
-                db.query(CapacityConflictRecord)
-                .filter(
-                    CapacityConflictRecord.tenant_id == tenant_id,
-                    CapacityConflictRecord.status == "OPEN",
-                    CapacityConflictRecord.discipline == row.discipline,
-                    CapacityConflictRecord.conflict_type == "WEEKLY_OVERLOAD",
-                )
-                .order_by(CapacityConflictRecord.excess_hours.desc())
-                .first()
-            )
-            if conflict_eng:
-                cover_engineer = conflict_eng.engineer_id
-            else:
-                raise CapacityLoadError("外部外包未指定工程师且无匹配的超负荷工程师")
-        for monday in weeks:
-            upsert_allocation(
-                db,
-                tenant_id,
-                actor_id,
-                engineer_id=cover_engineer,
-                project_id=row.to_project_id,
-                discipline=row.discipline,
-                week_start=monday,
-                planned_hours=hours,
-                source=SOURCE_OUTSOURCE_COVER,
-                source_ref_id=row.id,
-                is_field_trip=False,
-                remark=f"外包补位 {row.request_no} / {row.vendor_name or ''}",
-            )
-        row.engineer_id = cover_engineer
-
-    # 关联冲突标记为已缓解
-    if row.conflict_id:
-        conflict = (
-            db.query(CapacityConflictRecord)
-            .filter(
-                CapacityConflictRecord.tenant_id == tenant_id,
-                CapacityConflictRecord.id == row.conflict_id,
-            )
-            .first()
-        )
-        if conflict:
-            conflict.status = "MITIGATED"
-            conflict.staffing_request_id = row.id
-
-    # 同工程师同周 OPEN 超负荷冲突若已不超（由调用方重跑 detect）；此处先标 MITIGATED
-    if row.engineer_id:
-        related = (
-            db.query(CapacityConflictRecord)
-            .filter(
-                CapacityConflictRecord.tenant_id == tenant_id,
-                CapacityConflictRecord.engineer_id == row.engineer_id,
-                CapacityConflictRecord.status == "OPEN",
-                CapacityConflictRecord.week_start >= row.week_start,
-                CapacityConflictRecord.week_start <= row.week_end,
-            )
-            .all()
-        )
-        for c in related:
-            c.status = "MITIGATED"
-            c.staffing_request_id = row.id
-
-    row.status = "EXECUTED"
-    row.executed_at = datetime.utcnow()
-    row.executed_by = actor_id
-    db.flush()
-    _write_audit(
+    """审批通过后回写周分配，并按最新负荷重算冲突。"""
+    return _execute_staffing_request(
         db,
         tenant_id,
         actor_id,
-        row.id,
-        "EXECUTE",
-        token,
-        {"weeks": [w.isoformat() for w in weeks], "hours_per_week": hours},
+        request_id,
+        request_token=request_token,
+        to_dict=_to_dict,
+        write_audit=_write_audit,
+        get_request=_get_request,
     )
-    return _to_dict(row)
 
 
 def list_staffing_requests(

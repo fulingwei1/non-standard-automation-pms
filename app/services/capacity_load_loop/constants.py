@@ -77,6 +77,18 @@ def load_level(rate: float) -> str:
     return "GREEN"
 
 
+def load_metrics(planned_hours: float, available_hours: float) -> Tuple[float, str]:
+    """计算负荷率与灯色。可用工时为 0 且仍有计划投入时视为超负荷。"""
+    planned = max(0.0, float(planned_hours or 0))
+    available = float(available_hours or 0)
+    if available <= 0:
+        if planned > 0:
+            return 1.01, "RED"
+        return 0.0, "GREEN"
+    rate = round(planned / available, 4)
+    return rate, load_level(rate)
+
+
 def normalize_discipline(raw: Optional[str]) -> Optional[str]:
     if not raw:
         return None

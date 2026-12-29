@@ -17,14 +17,12 @@ from typing import Any, Dict, Iterable, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
-from app.common.date_range import get_week_range
 from app.models.capacity_load_loop import (
     CapacityDisciplineProfile,
     CapacityWeekAllocation,
     CapacityWeeklyAvailability,
 )
 from app.models.engineer_capacity import EngineerCapacity, EngineerTaskAssignment
-from app.models.project import Project
 from app.models.user import User
 from app.services.capacity_load_loop.constants import (
     DEFAULT_WEEKLY_HOURS,
@@ -32,8 +30,14 @@ from app.services.capacity_load_loop.constants import (
     DISCIPLINE_LABELS,
     FIELD_DISCIPLINES,
     SOURCE_OUTSOURCE_COVER,
-    load_level,
+    load_metrics,
     normalize_discipline,
+)
+
+from app.services.capacity_load_loop.heatmap_write import (
+    sync_availability as sync_availability,
+    upsert_allocation as upsert_allocation,
+    upsert_discipline_profile as upsert_discipline_profile,
 )
 from app.services.capacity_load_loop.weeks import (
     clamp_weeks,
@@ -139,6 +143,31 @@ def _collect_allocations(
             return []
         q = q.filter(CapacityWeekAllocation.engineer_id.in_(list(engineer_ids)))
     return q.all()
+
+
+def _allocation_override_keys(
+    db: Session,
+    tenant_id: int,
+    weeks: List[date],
+    *,
+    engineer_ids: Optional[Set[int]] = None,
+) -> Set[tuple]:
+    """ACTIVE/RELEASED 分配会覆盖同工程师同项目同周的任务摊销，避免释放后任务工时回流。"""
+    q = db.query(
+        CapacityWeekAllocation.engineer_id,
+        CapacityWeekAllocation.project_id,
+        CapacityWeekAllocation.week_start,
+    ).filter(
+        CapacityWeekAllocation.tenant_id == tenant_id,
+        CapacityWeekAllocation.status.in_(("ACTIVE", "RELEASED")),
+        CapacityWeekAllocation.week_start.in_(weeks),
+        CapacityWeekAllocation.source != SOURCE_OUTSOURCE_COVER,
+    )
+    if engineer_ids is not None:
+        if not engineer_ids:
+            return set()
+        q = q.filter(CapacityWeekAllocation.engineer_id.in_(list(engineer_ids)))
+    return {(eid, pid, week) for eid, pid, week in q.all()}
 
 
 def _collect_assignments(
@@ -306,12 +335,10 @@ def build_heatmap(
         if row.is_field_trip or row.discipline in FIELD_DISCIPLINES:
             field_flags[row.engineer_id][row.week_start].add(row.project_id)
 
-    # 任务分配摊周（避免与已有 ASSIGNMENT 来源双重计算：仅当该工程师本周尚无 STAFFING/MANUAL 记录时叠加）
-    alloc_keys = {
-        (r.engineer_id, r.project_id, r.week_start)
-        for r in alloc_rows
-        if r.source != SOURCE_OUTSOURCE_COVER
-    }
+    # 任务分配摊周：同工程师同项目同周已有计划分配（含已释放）时不再叠加
+    alloc_keys = _allocation_override_keys(
+        db, tenant_id, week_list, engineer_ids=engineer_ids
+    )
     for task in assign_rows:
         disc = normalize_discipline(task.task_type) or catalog.get(task.engineer_id, {}).get(
             "discipline"
@@ -354,8 +381,7 @@ def build_heatmap(
                 (eid, monday), meta["base_weekly_hours"] or DEFAULT_WEEKLY_HOURS
             )
             planned_h = max(0.0, planned[eid][monday] - cover[eid][monday])
-            rate = round(planned_h / available, 4) if available > 0 else 0.0
-            level = load_level(rate)
+            rate, level = load_metrics(planned_h, available)
             cell = {
                 "week_start": monday.isoformat(),
                 "available_hours": round(available, 2),
@@ -399,8 +425,7 @@ def build_heatmap(
             agg = discipline_agg[disc][monday]
             available = agg["available"]
             planned_h = agg["planned"]
-            rate = round(planned_h / available, 4) if available > 0 else 0.0
-            level = load_level(rate) if available > 0 else "GREEN"
+            rate, level = load_metrics(planned_h, available)
             week_stats.append(
                 {
                     "week_start": monday.isoformat(),
@@ -450,147 +475,3 @@ def build_heatmap(
         },
     }
 
-
-def sync_availability(
-    db: Session,
-    tenant_id: int,
-    actor_id: int,
-    engineer_id: int,
-    week_start: date,
-    *,
-    base_hours: float = DEFAULT_WEEKLY_HOURS,
-    leave_hours: float = 0.0,
-    non_project_hours: float = 0.0,
-    remark: Optional[str] = None,
-) -> CapacityWeeklyAvailability:
-    monday, _ = get_week_range(week_start)
-    available = max(0.0, float(base_hours) - float(leave_hours) - float(non_project_hours))
-    row = (
-        db.query(CapacityWeeklyAvailability)
-        .filter(
-            CapacityWeeklyAvailability.tenant_id == tenant_id,
-            CapacityWeeklyAvailability.engineer_id == engineer_id,
-            CapacityWeeklyAvailability.week_start == monday,
-        )
-        .first()
-    )
-    if row is None:
-        row = CapacityWeeklyAvailability(
-            tenant_id=tenant_id,
-            engineer_id=engineer_id,
-            week_start=monday,
-            created_by=actor_id,
-        )
-        db.add(row)
-    row.base_hours = Decimal(str(round(base_hours, 2)))
-    row.leave_hours = Decimal(str(round(leave_hours, 2)))
-    row.non_project_hours = Decimal(str(round(non_project_hours, 2)))
-    row.available_hours = Decimal(str(round(available, 2)))
-    row.remark = remark
-    db.flush()
-    return row
-
-
-def upsert_allocation(
-    db: Session,
-    tenant_id: int,
-    actor_id: int,
-    *,
-    engineer_id: int,
-    project_id: int,
-    discipline: str,
-    week_start: date,
-    planned_hours: float,
-    source: str = "MANUAL",
-    source_ref_id: Optional[int] = None,
-    is_field_trip: bool = False,
-    remark: Optional[str] = None,
-) -> CapacityWeekAllocation:
-    disc = normalize_discipline(discipline)
-    if not disc:
-        from app.services.capacity_load_loop.errors import CapacityLoadError
-
-        raise CapacityLoadError(f"无效专业: {discipline}")
-    monday, _ = get_week_range(week_start)
-    # 校验项目租户
-    project = (
-        db.query(Project)
-        .filter(Project.id == project_id, Project.tenant_id == tenant_id)
-        .first()
-    )
-    if not project:
-        from app.services.capacity_load_loop.errors import CapacityLoadError
-
-        raise CapacityLoadError("项目不存在或不属于当前租户", 404)
-
-    row = (
-        db.query(CapacityWeekAllocation)
-        .filter(
-            CapacityWeekAllocation.tenant_id == tenant_id,
-            CapacityWeekAllocation.engineer_id == engineer_id,
-            CapacityWeekAllocation.project_id == project_id,
-            CapacityWeekAllocation.discipline == disc,
-            CapacityWeekAllocation.week_start == monday,
-            CapacityWeekAllocation.source == source,
-        )
-        .first()
-    )
-    if row is None:
-        row = CapacityWeekAllocation(
-            tenant_id=tenant_id,
-            engineer_id=engineer_id,
-            project_id=project_id,
-            discipline=disc,
-            week_start=monday,
-            source=source,
-            created_by=actor_id,
-        )
-        db.add(row)
-    row.planned_hours = Decimal(str(round(float(planned_hours), 2)))
-    row.source_ref_id = source_ref_id
-    row.is_field_trip = bool(is_field_trip)
-    row.status = "ACTIVE"
-    row.remark = remark
-    db.flush()
-    return row
-
-
-def upsert_discipline_profile(
-    db: Session,
-    tenant_id: int,
-    engineer_id: int,
-    primary_discipline: str,
-    *,
-    department_id: Optional[int] = None,
-    secondary_disciplines: Optional[List[str]] = None,
-) -> CapacityDisciplineProfile:
-    disc = normalize_discipline(primary_discipline)
-    if not disc:
-        from app.services.capacity_load_loop.errors import CapacityLoadError
-
-        raise CapacityLoadError(f"无效专业: {primary_discipline}")
-    row = (
-        db.query(CapacityDisciplineProfile)
-        .filter(
-            CapacityDisciplineProfile.tenant_id == tenant_id,
-            CapacityDisciplineProfile.engineer_id == engineer_id,
-        )
-        .first()
-    )
-    if row is None:
-        row = CapacityDisciplineProfile(
-            tenant_id=tenant_id,
-            engineer_id=engineer_id,
-            primary_discipline=disc,
-        )
-        db.add(row)
-    row.primary_discipline = disc
-    row.department_id = department_id
-    if secondary_disciplines is not None:
-        cleaned = [normalize_discipline(d) for d in secondary_disciplines]
-        row.secondary_disciplines = json.dumps(
-            [d for d in cleaned if d], ensure_ascii=False
-        )
-    row.is_active = True
-    db.flush()
-    return row
