@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.alert import AlertRecord, AlertRule
 from app.models.enums import AlertLevelEnum, AlertStatusEnum
-from app.models.project import Project, ProjectStage, ProjectStatus
+from app.models.project import Customer, Project, ProjectStage, ProjectStatus
 
 # ============================================================================
 # Tests for logger.py
@@ -108,6 +108,20 @@ class TestLogger:
             # ============================================================================
 
 
+def _ensure_customer(db_session: Session, suffix: str) -> Customer:
+    """创建可被 Project.customer_id 引用的客户。"""
+    customer = Customer(
+        customer_code=f"CUST-UTILS-{suffix}",
+        customer_name="Test Customer",
+        contact_person="Tester",
+        contact_phone="13800000000",
+        status="ACTIVE",
+    )
+    db_session.add(customer)
+    db_session.flush()
+    return customer
+
+
 class TestProjectUtils:
     """Test project utilities"""
 
@@ -115,11 +129,11 @@ class TestProjectUtils:
         """Test generate_project_code generates correct format"""
         from app.utils.project_utils import generate_project_code
 
-        # Create a test project to ensure sequence exists
+        customer = _ensure_customer(db_session, uuid4().hex[:8])
         project = Project(
             project_code="PJ250101001",
             project_name="Test Project",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)
@@ -138,11 +152,11 @@ class TestProjectUtils:
         """Test init_project_stages creates all stages and statuses"""
         from app.utils.project_utils import init_project_stages
 
-        # Create a test project
+        customer = _ensure_customer(db_session, uuid4().hex[:8])
         project = Project(
             project_code="PJ250101002",
             project_name="Test Project 2",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)
@@ -183,10 +197,11 @@ class TestProjectUtils:
         from app.utils.project_utils import init_project_stages
 
         suffix = uuid4().hex[:8]
+        customer = _ensure_customer(db_session, suffix)
         project = Project(
             project_code=f"PJIDEMP{suffix[:5]}",
             project_name="Idempotent Project",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)

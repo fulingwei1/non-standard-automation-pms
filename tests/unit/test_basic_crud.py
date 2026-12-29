@@ -25,7 +25,7 @@ class TestBasicCRUD:
     def test_create_user(self, db_session: Session):
         """测试创建用户"""
         user = User(
-            employee_id=999,
+            employee_id=None,
             username=f"test_user_{datetime.now().timestamp()}",
             password_hash=get_password_hash("test123"),
             email=f"test_{datetime.now().timestamp()}@example.com",
@@ -47,6 +47,18 @@ class TestBasicCRUD:
 
     def test_create_project(self, db_session: Session):
         """测试创建项目"""
+        user = User(
+            employee_id=None,
+            username=f"proj_owner_{datetime.now().timestamp()}",
+            password_hash=get_password_hash("test123"),
+            email=f"proj_owner_{datetime.now().timestamp()}@example.com",
+            real_name="项目负责人",
+            is_active=True,
+            is_superuser=False,
+        )
+        db_session.add(user)
+        db_session.flush()
+
         project_code = f"PJ{datetime.now().strftime('%y%m%d%H%M%S')}"
         project = Project(
             project_code=project_code,
@@ -56,8 +68,8 @@ class TestBasicCRUD:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
-            pm_id=1,
+            created_by=user.id,
+            pm_id=user.id,
         )
         db_session.add(project)
         db_session.commit()
@@ -78,7 +90,7 @@ class TestBasicCRUD:
         """测试查询用户"""
         username = f"admin_like_{datetime.now().timestamp()}"
         user = User(
-            employee_id=998,
+            employee_id=None,
             username=username,
             password_hash=get_password_hash("test123"),
             email=f"{username}@example.com",

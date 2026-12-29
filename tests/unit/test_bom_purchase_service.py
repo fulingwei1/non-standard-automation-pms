@@ -6,11 +6,46 @@ BOM采购订单服务单元测试
 from datetime import date
 from decimal import Decimal
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_password_hash
 from app.models.material import BomHeader, BomItem, Material
+from app.models.project import Customer, Project
+from app.models.user import User
+
+
+def _seed_project_and_user(db_session: Session, suffix: str):
+    """为 BOM 测试准备真实的 customer / user / project。"""
+    customer = Customer(
+        customer_code=f"CUST-BOM-{suffix}",
+        customer_name="测试客户",
+        status="ACTIVE",
+    )
+    user = User(
+        username=f"bom_user_{suffix}",
+        password_hash=get_password_hash("test123"),
+        email=f"bom_{suffix}@example.com",
+        real_name="BOM测试用户",
+        is_active=True,
+    )
+    db_session.add_all([customer, user])
+    db_session.flush()
+    project = Project(
+        project_code=f"PJ-BOM-{suffix}",
+        project_name="测试项目",
+        customer_id=customer.id,
+        customer_name=customer.customer_name,
+        stage="S1",
+        status="ST01",
+        health="H1",
+        created_by=user.id,
+    )
+    db_session.add(project)
+    db_session.flush()
+    return project, user
 from app.services.purchase_order_from_bom_service import (
     build_order_items,
     calculate_order_item,
@@ -564,28 +599,17 @@ class TestGetPurchaseItemsFromBom:
     def test_get_purchase_items_filters_by_source_type(self, db_session: Session):
         """测试只返回采购类型的物料"""
         from app.models.material import BomItem
-        from app.models.project import Project
 
-        project = Project(
-            project_code="PJ-TEST-001",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-001",
+            bom_no=f"BOM-TEST-{suffix}-1",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.flush()
@@ -637,28 +661,16 @@ class TestGetPurchaseItemsFromBom:
 
     def test_get_purchase_items_empty_bom(self, db_session: Session):
         """测试空BOM返回空列表"""
-        from app.models.project import Project
-
-        project = Project(
-            project_code="PJ-TEST-002",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-002",
+            bom_no=f"BOM-TEST-{suffix}-2",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.commit()
@@ -669,28 +681,16 @@ class TestGetPurchaseItemsFromBom:
 
     def test_get_purchase_items_no_purchase_type(self, db_session: Session):
         """测试没有采购类型物料时返回空列表"""
-        from app.models.project import Project
-
-        project = Project(
-            project_code="PJ-TEST-003",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-003",
+            bom_no=f"BOM-TEST-{suffix}-3",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.flush()
