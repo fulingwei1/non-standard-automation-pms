@@ -133,6 +133,12 @@ export const allMenuGroups = [
         icon: "FileText",
       },
       {
+        id: "margin-alerts",
+        name: "毛利率预警",
+        path: "/sales/margin-alerts",
+        icon: "AlertTriangle",
+      },
+      {
         id: "contracts",
         name: "合同管理",
         path: "/sales/contracts",

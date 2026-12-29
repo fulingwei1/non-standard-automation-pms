@@ -33,6 +33,7 @@ from . import (
     invoices,
     leads,
     loss_analysis,
+    margin_alerts,
     operation_logs,
     opportunities,
     opportunity_batch,
@@ -85,6 +86,7 @@ router.include_router(opportunity_batch.router, tags=["sales-opportunity-batch"]
 router.include_router(opportunities.router, tags=["sales-opportunities"])
 router.include_router(quotes.router, tags=["sales-quotes"], dependencies=_PRESALE_GATE)
 router.include_router(quote_approval.router, tags=["sales-quote-approval"], dependencies=_PRESALE_GATE)
+router.include_router(margin_alerts.router, tags=["sales-margin-alerts"], dependencies=_PRESALE_GATE)
 router.include_router(contract_milestones.router, prefix="/contracts", tags=["sales-contract-milestones"])
 router.include_router(contracts.router, tags=["sales-contracts"])
 router.include_router(invoices.router, tags=["sales-invoices"])

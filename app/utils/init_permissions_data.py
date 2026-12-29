@@ -367,6 +367,30 @@ API_PERMISSIONS = [
         "action": "EDIT",
     },
     {
+        "perm_code": "margin_alert:read",
+        "perm_name": "查看毛利率预警",
+        "module": "SALES",
+        "action": "READ",
+    },
+    {
+        "perm_code": "margin_alert:config",
+        "perm_name": "配置毛利率预警阈值",
+        "module": "SALES",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "margin_alert:request",
+        "perm_name": "申请低毛利特批",
+        "module": "SALES",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "margin_alert:approve",
+        "perm_name": "审批毛利率特批",
+        "module": "SALES",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "hr:read",
         "perm_name": "查看HR数据",
         "module": "HR",
@@ -783,6 +807,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:update",
         "field_commissioning:manage",
         "field_commissioning:sign",
+        "margin_alert:read",
+        "margin_alert:config",
+        "margin_alert:request",
+        "margin_alert:approve",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -864,9 +892,15 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "approval:template:view",
+        "margin_alert:read",
+        "margin_alert:config",
+        "margin_alert:request",
+        "margin_alert:approve",
     ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
+        "margin_alert:read",
+        "margin_alert:request",
         "opportunity:read",
         "opportunity:create",
         "opportunity:update",

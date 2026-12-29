@@ -77,6 +77,7 @@ const RequirementFreezeManagement = lazyLoad(() => import("../../pages/Requireme
 const AIClarificationChat = lazyLoad(() => import("../../pages/AIClarificationChat"));
 const PresaleExpenseManagement = lazyLoad(() => import("../../pages/PresaleExpenseManagement"));
 const SalesExpenseCompliance = lazyLoad(() => import("../../pages/SalesExpenseCompliance"));
+const MarginAlertManagement = lazyLoad(() => import("../../pages/MarginAlertManagement"));
 const BiddingDetail = lazyLoad(() => import("../../pages/BiddingDetail"));
 const SalesProjectTrack = lazyLoad(() => import("../../pages/SalesProjectTrack"));
 const SalesTemplateCenter = lazyLoad(() => import("../../pages/SalesTemplateCenter"));
@@ -219,6 +220,14 @@ export function SalesRoutes() {
             moduleName="销售费用与合规审查"
           >
             <SalesExpenseCompliance />
+          </ModuleProtectedRoute>
+        }
+      />
+      <Route
+        path="/sales/margin-alerts"
+        element={
+          <ModuleProtectedRoute permission="margin_alert:read" moduleName="毛利率预警管理">
+            <MarginAlertManagement />
           </ModuleProtectedRoute>
         }
       />

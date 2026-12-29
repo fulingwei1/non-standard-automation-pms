@@ -79,6 +79,9 @@ class Cost(Command):
 
 class Submit(Command):
     action: Literal["review-submit", "quote", "quote-submit", "contract-submit"]
+    # 低毛利特批：毛利率低于红线时，可携带理由提交特批申请（替代一刀切拦截）
+    request_special_approval: StrictBool = False
+    justification: str | None = Field(None, max_length=2000)
 
 
 class Review(Command):
