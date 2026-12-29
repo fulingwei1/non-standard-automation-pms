@@ -7,17 +7,16 @@ Current Coverage: 0%
 File Size: 179 lines
 """
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
-import pytest
-from sqlalchemy.orm import Session
-
-from app.models.acceptance import AcceptanceOrder, AcceptanceTemplate
-from app.models.project import Project, ProjectMilestone, ProjectPaymentPlan
-from app.models.sales import Contract, Invoice
+from app.models.project import ProjectPaymentPlan
 from app.services.invoice_auto_service import InvoiceAutoService
-from tests.factories import CustomerFactory, ProjectFactory
+from app.services.invoice_auto_service.validation import (
+    check_acceptance_issues_resolved,
+    check_deliverables_complete,
+)
+from tests.factories import ProjectFactory
 
 
 class TestInvoiceAutoService:
@@ -156,7 +155,7 @@ class TestInvoiceAutoService:
             contract_id=None,
         )
 
-        result = service._check_deliverables_complete(plan)
+        result = check_deliverables_complete(service, plan)
         assert result is True  # 无合同时默认齐全
 
     def test_check_acceptance_issues_resolved_no_issues(self, db_session):
@@ -190,7 +189,7 @@ class TestInvoiceAutoService:
         db_session.commit()
 
         service = InvoiceAutoService(db_session)
-        result = service._check_acceptance_issues_resolved(order)
+        result = check_acceptance_issues_resolved(service, order)
 
         # 无问题时应该返回True
         assert result is True
@@ -240,7 +239,7 @@ class TestInvoiceAutoService:
         db_session.commit()
 
         service = InvoiceAutoService(db_session)
-        result = service._check_acceptance_issues_resolved(order)
+        result = check_acceptance_issues_resolved(service, order)
 
         # 有阻塞问题时应该返回False
         assert result is False

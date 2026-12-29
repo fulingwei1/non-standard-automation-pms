@@ -221,7 +221,7 @@ class TestDailyTimesheetAggregationTask:
 
         with (
             patch(
-                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                "app.utils.scheduled_tasks.base.active_tenant_ids",
                 return_value=[11, 22],
             ),
             patch(
@@ -256,7 +256,7 @@ class TestDailyTimesheetAggregationTask:
 
         with (
             patch(
-                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                "app.utils.scheduled_tasks.base.active_tenant_ids",
                 return_value=[1],
             ),
             patch(
@@ -298,7 +298,7 @@ class TestMonthlyTimesheetAggregationTask:
 
         with (
             patch(
-                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                "app.utils.scheduled_tasks.base.active_tenant_ids",
                 return_value=[7],
             ),
             patch(
@@ -327,7 +327,7 @@ class TestMonthlyTimesheetAggregationTask:
 
         with (
             patch(
-                "app.utils.scheduled_tasks.timesheet_tasks._active_tenant_ids",
+                "app.utils.scheduled_tasks.base.active_tenant_ids",
                 return_value=[1],
             ),
             patch(

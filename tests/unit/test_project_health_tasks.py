@@ -32,6 +32,13 @@ def make_mock_project(project_id=1, is_active=True, is_archived=False):
     return p
 
 
+def patch_active_tenants(tenant_ids=None):
+    """让健康度任务进入现行租户循环。"""
+    if tenant_ids is None:
+        tenant_ids = [1]
+    return patch(f"{MODULE}.iter_active_tenants", return_value=list(tenant_ids))
+
+
 def make_snapshot_data(health="H1", score=100, **overrides):
     data = {
         "overall_health": health,
@@ -74,7 +81,7 @@ class TestCalculateProjectHealth:
             "unchanged": 3,
         }
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -83,6 +90,7 @@ class TestCalculateProjectHealth:
         assert result["total"] == 8
         assert result["updated"] == 5
         assert result["unchanged"] == 3
+        assert result["tenant_count"] == 1
         mock_calculator.batch_calculate.assert_called_once()
 
     def test_returns_error_on_exception(self):
@@ -110,11 +118,12 @@ class TestCalculateProjectHealth:
         }
         mock_calculator_cls.return_value = mock_calculator_inst
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch("app.services.health_calculator.HealthCalculator", mock_calculator_cls):
                 result = calculate_project_health()
 
         mock_calculator_cls.assert_called_once_with(mock_session)
+        assert result["tenant_count"] == 1
 
     def test_result_structure_on_success(self):
         """正常结果包含 total, updated, unchanged 字段"""
@@ -124,7 +133,7 @@ class TestCalculateProjectHealth:
         mock_calculator = MagicMock()
         mock_calculator.batch_calculate.return_value = {"total": 3, "updated": 2, "unchanged": 1}
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -133,6 +142,8 @@ class TestCalculateProjectHealth:
         assert "total" in result
         assert "updated" in result
         assert "unchanged" in result
+        assert "tenant_count" in result
+        assert "details" in result
 
     def test_zero_projects_returns_zero_stats(self):
         """无项目：total=0"""
@@ -142,7 +153,7 @@ class TestCalculateProjectHealth:
         mock_calculator = MagicMock()
         mock_calculator.batch_calculate.return_value = {"total": 0, "updated": 0, "unchanged": 0}
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -156,7 +167,7 @@ class TestCalculateProjectHealth:
         from app.utils.scheduled_tasks.project_health_tasks import calculate_project_health
 
         mock_ctx, _ = make_mock_db_ctx()
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator",
                 side_effect=ImportError("module not found"),
@@ -183,7 +194,7 @@ class TestDailyHealthSnapshot:
         mock_session.query.return_value.filter.return_value.all.return_value = []
         mock_calculator = MagicMock()
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -207,7 +218,7 @@ class TestDailyHealthSnapshot:
         mock_calculator = MagicMock()
         mock_calculator.build_health_snapshot_data.return_value = make_snapshot_data()
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -229,7 +240,7 @@ class TestDailyHealthSnapshot:
         mock_session.query.return_value.filter.return_value.first.return_value = existing_snapshot
 
         mock_calculator = MagicMock()
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -271,7 +282,7 @@ class TestDailyHealthSnapshot:
             cost_variance=30,
         )
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):
@@ -303,7 +314,7 @@ class TestDailyHealthSnapshot:
             score=70,
         )
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch_active_tenants():
             with patch(
                 "app.services.health_calculator.HealthCalculator", return_value=mock_calculator
             ):

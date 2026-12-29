@@ -64,6 +64,10 @@ class KnowledgeAutoIdentificationService:
         if existing:
             return existing
 
+        # 贡献者对应工单处理人；未分配时无法落库非空 contributor_id
+        if not ticket.assigned_to_id:
+            return None
+
         # 使用现有的知识提取服务创建知识库文章
         knowledge_article = auto_extract_knowledge_from_ticket(
             db=self.db, ticket=ticket, auto_publish=auto_publish
@@ -86,7 +90,7 @@ class KnowledgeAutoIdentificationService:
 
         # 创建知识贡献记录
         contribution = KnowledgeContribution(
-            contributor_id=ticket.resolver_id or ticket.assignee_id,
+            contributor_id=ticket.assigned_to_id,
             contribution_type=contribution_type,
             job_type=job_type,
             title=f"故障排查：{ticket.problem_type} - {ticket.ticket_no}",
@@ -94,7 +98,7 @@ class KnowledgeAutoIdentificationService:
             file_path=None,  # 可以关联到知识库文章
             tags=[ticket.problem_type, ticket.urgency, "auto_extracted"],
             status="approved" if auto_publish else "draft",
-            approved_by=ticket.resolver_id if auto_publish else None,
+            approved_by=ticket.assigned_to_id if auto_publish else None,
             approved_at=datetime.now() if auto_publish else None,
         )
 
@@ -131,9 +135,9 @@ class KnowledgeAutoIdentificationService:
         if existing:
             return existing
 
-        # 确定贡献者
+        # 确定贡献者（知识库文章使用 author_id）
         if not contributor_id:
-            contributor_id = article.created_by
+            contributor_id = article.author_id
 
         if not contributor_id:
             return None
@@ -158,8 +162,8 @@ class KnowledgeAutoIdentificationService:
             file_path=None,
             tags=["knowledge_base", "auto_identified"],
             status="approved",  # 知识库文章已审核通过
-            approved_by=article.approved_by,
-            approved_at=article.approved_at,
+            approved_by=None,  # KnowledgeBase 无 approved_by 字段
+            approved_at=None,
         )
 
         save_obj(self.db, contribution)
@@ -187,23 +191,24 @@ class KnowledgeAutoIdentificationService:
         Returns:
             创建的代码模块记录
         """
-        # 检查是否已存在
+        # 检查是否已存在（现行模型使用 contributor_id）
         existing = (
             self.db.query(CodeModule)
-            .filter(CodeModule.module_name == module_name, CodeModule.author_id == author_id)
+            .filter(
+                CodeModule.module_name == module_name,
+                CodeModule.contributor_id == author_id,
+            )
             .first()
         )
 
         if existing:
             return existing
 
-        # 创建代码模块记录
+        # 创建代码模块记录（现行模型无 author_id / file_path / project_id）
         code_module = CodeModule(
             module_name=module_name,
-            author_id=author_id,
-            file_path=file_path,
+            contributor_id=author_id,
             description=description,
-            project_id=project_id,
             language="python",  # 默认Python，可以从文件路径推断
             version="1.0.0",
             status="active",
