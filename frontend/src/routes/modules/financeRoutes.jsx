@@ -28,6 +28,8 @@ const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEviden
 const InventoryAgingImpairment = lazyLoad(
   () => import("../../pages/InventoryAgingImpairment")
 const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
+const ProjectProfitAccounting = lazyLoad(
+  () => import("../../pages/ProjectProfitAccounting"),
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -58,6 +60,12 @@ export function FinanceRoutes() {
       <Route
         path="/period-closing"
         element={protect(<PeriodClosing />, "period_closing:read", "月度财务关账")}
+        path="/finance/project-profit-accounting"
+        element={protect(
+          <ProjectProfitAccounting />,
+          "finance:report:read",
+          "项目利润统一口径",
+        )}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
       <Route

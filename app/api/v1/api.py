@@ -1297,6 +1297,9 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.workshop_material_cost_bridge import (
         router as workshop_material_cost_bridge_router,
     api_router.include_router(workshop_material_cost_bridge_router)
+    from app.api.v1.endpoints.project_profit_accounting import (
+        router as project_profit_accounting_router,
+    api_router.include_router(project_profit_accounting_router)
 
     # ==================== 资源辅助模块 ====================
     try:

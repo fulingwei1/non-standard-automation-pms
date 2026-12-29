@@ -876,6 +876,15 @@ from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcCostPosting,
     WmcCostTrace,
     WmcAuditEvent,
+from app.models.project_profit_accounting import (  # noqa: E402,F401
+    WarrantyProvisionRateConfig,
+    WarrantyProvisionLedger,
+    ProjectPostAcceptanceExpense,
+    ProjectPeriodExpenseAllocation,
+    AllocationSchemeSetting,
+    AllocationSchemeAuditLog,
+    CommonPeriodExpensePool,
+    ProjectProfitSnapshot,
 )
 
 __all__.extend(
@@ -946,6 +955,14 @@ __all__.extend(
         "WmcCostPosting",
         "WmcCostTrace",
         "WmcAuditEvent",
+        "WarrantyProvisionRateConfig",
+        "WarrantyProvisionLedger",
+        "ProjectPostAcceptanceExpense",
+        "ProjectPeriodExpenseAllocation",
+        "AllocationSchemeSetting",
+        "AllocationSchemeAuditLog",
+        "CommonPeriodExpensePool",
+        "ProjectProfitSnapshot",
     ]
 )
 
