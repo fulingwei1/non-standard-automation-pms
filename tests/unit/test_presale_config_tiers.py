@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import HTTPException
 
 from app.modules.presale.services.lifecycle import config_tiers
 from app.modules.presale.services.quotation_pdf_service import QuotationPDFService
@@ -156,7 +157,7 @@ class TestConfigTierHelpers:
         with patch.object(config_tiers, "require_table"), patch.object(
             config_tiers, "demand"
         ), patch.object(config_tiers, "ensure_legacy_tier"), patch.object(
-            config_tiers, "list_rows", return_value=[source]
+            config_tiers, "list_stored_rows", return_value=[source]
         ), patch.object(config_tiers, "expect"):
             row = config_tiers.clone_tier(db, SimpleNamespace(id=1, tenant_id=1), flow, cmd)
         assert row.tier_code == "basic"
@@ -219,6 +220,68 @@ class TestConfigTierHelpers:
             call.kwargs or True
             for call in query.filter.call_args_list
         )
+
+    def test_upsert_reactivates_inactive_tier_row(self):
+        flow = SimpleNamespace(
+            id=9, tenant_id=1, data={}, selected_tier=None
+        )
+        inactive = _tier_row(id=3, tier_code="standard", is_active=False, is_selected=False)
+        db = MagicMock()
+        cmd = SimpleNamespace(tier="standard", tier_label="标配版", highlights="", config_diff="")
+        result = _estimate()
+        with patch.object(config_tiers, "require_table"), patch.object(
+            config_tiers, "demand"
+        ), patch.object(config_tiers, "list_stored_rows", return_value=[inactive]):
+            row = config_tiers.upsert_from_cost(
+                db, SimpleNamespace(id=1, tenant_id=1), flow, cmd, result
+            )
+        assert row is inactive
+        assert inactive.is_active is True
+        assert inactive.is_selected is True
+        assert flow.selected_tier == "standard"
+        db.add.assert_not_called()
+
+    def test_clone_reactivates_inactive_target(self):
+        flow = SimpleNamespace(
+            id=9, tenant_id=1, status="COSTED", data={}, selected_tier="standard"
+        )
+        source = _tier_row(id=1, tier_code="standard", is_primary=True, is_active=True)
+        inactive = _tier_row(
+            id=4, tier_code="basic", tier_label="降本版", is_active=False, is_primary=False
+        )
+        db = MagicMock()
+        cmd = SimpleNamespace(
+            source_tier="standard", tier="basic", tier_label="降本版", config_diff=""
+        )
+        with patch.object(config_tiers, "require_table"), patch.object(
+            config_tiers, "demand"
+        ), patch.object(config_tiers, "ensure_legacy_tier"), patch.object(
+            config_tiers, "list_stored_rows", return_value=[source, inactive]
+        ), patch.object(config_tiers, "expect"):
+            row = config_tiers.clone_tier(
+                db, SimpleNamespace(id=1, tenant_id=1), flow, cmd
+            )
+        assert row is inactive
+        assert inactive.is_active is True
+        assert inactive.cloned_from == "standard"
+        db.add.assert_not_called()
+
+    def test_select_tier_only_allowed_when_costed(self):
+        flow = SimpleNamespace(
+            id=9, tenant_id=1, status="ENGINEERED", data={}, selected_tier="standard"
+        )
+        db = MagicMock()
+        with patch.object(config_tiers, "require_table"), patch.object(
+            config_tiers, "demand"
+        ):
+            with pytest.raises(HTTPException) as exc:
+                config_tiers.select_tier(
+                    db,
+                    SimpleNamespace(id=1, tenant_id=1),
+                    flow,
+                    SimpleNamespace(tier="basic", verified=True),
+                )
+            assert exc.value.status_code == 409
 
 
 @pytest.mark.unit

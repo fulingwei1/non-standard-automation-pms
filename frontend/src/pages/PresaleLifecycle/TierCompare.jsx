@@ -13,11 +13,7 @@ export function TierCompare({ flow, run }) {
     flow.permissions?.price &&
     flow.permissions?.cost &&
     ["COSTED", "PLANNED"].includes(flow.status);
-  const canSelect =
-    canManage &&
-    ["COSTED", "ENGINEERED", "QUOTED", "QUOTE_REVIEW", "CONTRACT", "CONTRACT_REVIEW", "SIGNED"].includes(
-      flow.status,
-    );
+  const canSelect = canManage && flow.status === "COSTED";
   const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

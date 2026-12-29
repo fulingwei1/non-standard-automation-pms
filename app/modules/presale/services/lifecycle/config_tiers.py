@@ -49,24 +49,37 @@ def default_label(code: str, override: str | None = None) -> str:
     return DEFAULT_TIERS[code]["label"]
 
 
-def _active_rows(db, flow):
+def _query_rows(db, flow, *, active_only: bool):
     require_table(db)
+    filters = [
+        PresaleFlowConfigTier.flow_id == flow.id,
+        PresaleFlowConfigTier.tenant_id == flow.tenant_id,
+    ]
+    if active_only:
+        filters.append(PresaleFlowConfigTier.is_active.is_(True))
     return (
         db.query(PresaleFlowConfigTier)
-        .filter(
-            PresaleFlowConfigTier.flow_id == flow.id,
-            PresaleFlowConfigTier.tenant_id == flow.tenant_id,
-            PresaleFlowConfigTier.is_active.is_(True),
-        )
+        .filter(*filters)
         .order_by(PresaleFlowConfigTier.sort_order, PresaleFlowConfigTier.id)
         .all()
     )
+
+
+def _active_rows(db, flow):
+    return _query_rows(db, flow, active_only=True)
 
 
 def list_rows(db, flow):
     if not table_ready(db):
         return []
     return _active_rows(db, flow)
+
+
+def list_stored_rows(db, flow):
+    """含已停用行，用于重开方案后复用同一档位编码。"""
+    if not table_ready(db):
+        return []
+    return _query_rows(db, flow, active_only=False)
 
 
 def get_row(db, flow, tier_code: str) -> PresaleFlowConfigTier | None:
@@ -161,6 +174,17 @@ def ensure_legacy_tier(db, flow):
     if not estimate:
         return
     code = normalize_code((estimate.get("request") or {}).get("tier") or "standard")
+    reused = next((r for r in list_stored_rows(db, flow) if r.tier_code == code), None)
+    if reused:
+        reused.tier_label = default_label(code)
+        reused.is_primary = True
+        reused.is_selected = True
+        reused.is_active = True
+        reused.lead_days = estimate.get("lead_days")
+        reused.estimate = copy.deepcopy(estimate)
+        flow.selected_tier = code
+        db.flush()
+        return
     row = PresaleFlowConfigTier(
         tenant_id=flow.tenant_id,
         flow_id=flow.id,
@@ -195,9 +219,12 @@ def upsert_from_cost(db, user, flow, cmd, result: dict):
     # 与既有 cost 动作共用 quote:create/cost:read，避免抬高单档核价权限门槛
     demand(db, user, "quote:create", "cost:read")
     code = normalize_code(getattr(cmd, "tier", "standard"))
-    rows = list_rows(db, flow)
-    existing = next((r for r in rows if r.tier_code == code), None)
+    stored = list_stored_rows(db, flow)
+    rows = [r for r in stored if r.is_active]
+    existing = next((r for r in stored if r.tier_code == code), None)
     if existing is None and len(rows) >= MAX_TIERS:
+        raise ValueError(f"同一工单最多维护 {MAX_TIERS} 套配置档位")
+    if existing is not None and not existing.is_active and len(rows) >= MAX_TIERS:
         raise ValueError(f"同一工单最多维护 {MAX_TIERS} 套配置档位")
     label = default_label(code, getattr(cmd, "tier_label", None))
     highlights = (getattr(cmd, "highlights", None) or "").strip()[:2000]
@@ -218,15 +245,17 @@ def upsert_from_cost(db, user, flow, cmd, result: dict):
         db.flush()
     else:
         existing.tier_label = label
+        if not existing.is_active and not rows:
+            existing.is_primary = True
     existing.lead_days = result.get("lead_days")
     existing.highlights = highlights or existing.highlights
     existing.config_diff = config_diff or existing.config_diff
     existing.estimate = copy.deepcopy(result)
     existing.is_active = True
-    if existing.is_selected or not any(r.is_selected for r in rows if r.id != existing.id):
-        for r in rows:
-            if r.id != existing.id:
-                r.is_selected = False
+    others = [r for r in rows if r.id != existing.id]
+    if existing.is_selected or not any(r.is_selected for r in others):
+        for r in others:
+            r.is_selected = False
         existing.is_selected = True
         flow.selected_tier = code
     sync_active_estimate(flow, existing)
@@ -244,48 +273,72 @@ def clone_tier(db, user, flow, cmd):
     target_code = normalize_code(cmd.tier)
     if source_code == target_code:
         raise ValueError("派生档位不能与源档相同")
-    rows = list_rows(db, flow)
-    if any(r.tier_code == target_code for r in rows):
+    stored = list_stored_rows(db, flow)
+    rows = [r for r in stored if r.is_active]
+    target = next((r for r in stored if r.tier_code == target_code), None)
+    if target and target.is_active:
         raise ValueError("目标档位已存在，请直接编辑或先删除")
-    if len(rows) >= MAX_TIERS:
+    if target is None and len(rows) >= MAX_TIERS:
         raise ValueError(f"同一工单最多维护 {MAX_TIERS} 套配置档位")
     source = next((r for r in rows if r.tier_code == source_code), None)
     if not source or not source.estimate:
         raise ValueError("源档尚未完成核价，无法派生")
-    row = PresaleFlowConfigTier(
-        tenant_id=flow.tenant_id,
-        flow_id=flow.id,
-        tier_code=target_code,
-        tier_label=default_label(target_code, getattr(cmd, "tier_label", None)),
-        sort_order=DEFAULT_TIERS[target_code]["sort"],
-        is_primary=False,
-        is_selected=False,
-        is_active=True,
-        lead_days=source.lead_days,
-        highlights=source.highlights,
-        config_diff=(getattr(cmd, "config_diff", None) or "").strip()[:2000]
-        or f"由{source.tier_label}派生，待微调配置",
-        cloned_from=source_code,
-        estimate=copy.deepcopy(source.estimate),
-    )
-    # 派生后把 request.tier 改成目标档，避免下游误读源档编码
-    request = dict((row.estimate.get("request") or {}))
-    request["tier"] = target_code
-    row.estimate = {**row.estimate, "request": request}
-    if row.estimate.get("pricing"):
-        pricing = dict(row.estimate["pricing"])
-        pricing["tier"] = target_code
-        row.estimate["pricing"] = pricing
-    db.add(row)
+    row = _clone_snapshot(flow, source, target, target_code, cmd)
+    if target is None:
+        db.add(row)
     db.flush()
     return row
+
+
+def _clone_snapshot(flow, source, target, target_code, cmd):
+    """复制源档核价快照到目标档；已停用的同编码行直接复用。"""
+    estimate = copy.deepcopy(source.estimate)
+    request = dict(estimate.get("request") or {})
+    request["tier"] = target_code
+    estimate["request"] = request
+    if estimate.get("pricing"):
+        pricing = dict(estimate["pricing"])
+        pricing["tier"] = target_code
+        estimate["pricing"] = pricing
+    diff = (getattr(cmd, "config_diff", None) or "").strip()[:2000] or (
+        f"由{source.tier_label}派生，待微调配置"
+    )
+    label = default_label(target_code, getattr(cmd, "tier_label", None))
+    if target is None:
+        return PresaleFlowConfigTier(
+            tenant_id=flow.tenant_id,
+            flow_id=flow.id,
+            tier_code=target_code,
+            tier_label=label,
+            sort_order=DEFAULT_TIERS[target_code]["sort"],
+            is_primary=False,
+            is_selected=False,
+            is_active=True,
+            lead_days=source.lead_days,
+            highlights=source.highlights,
+            config_diff=diff,
+            cloned_from=source.tier_code,
+            estimate=estimate,
+        )
+    target.tier_label = label
+    target.sort_order = DEFAULT_TIERS[target_code]["sort"]
+    target.is_primary = False
+    target.is_selected = False
+    target.is_active = True
+    target.lead_days = source.lead_days
+    target.highlights = source.highlights
+    target.config_diff = diff
+    target.cloned_from = source.tier_code
+    target.estimate = estimate
+    return target
 
 
 def select_tier(db, user, flow, cmd):
     """明确选定最终中标/签约档；后续工程评审与交接仅使用该档。"""
     require_table(db)
     demand(db, user, "quote_tier:manage", "quote:create", "cost:read")
-    expect(flow, "COSTED", "ENGINEERED", "QUOTED", "QUOTE_REVIEW", "CONTRACT", "CONTRACT_REVIEW", "SIGNED")
+    # 仅核价完成后、提交工程评审前可选定；评审后改档会与方案/报价快照脱节
+    expect(flow, "COSTED")
     if not cmd.verified:
         raise ValueError("请确认已核对各档差异后再选定签约档位")
     ensure_legacy_tier(db, flow)

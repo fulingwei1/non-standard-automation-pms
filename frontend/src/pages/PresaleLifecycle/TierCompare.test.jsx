@@ -76,4 +76,12 @@ describe("TierCompare", () => {
       }),
     );
   });
+
+  it("hides signing selection after engineering review", () => {
+    const run = vi.fn();
+    render(
+      <TierCompare flow={flowFixture({ status: "ENGINEERED" })} run={run} />,
+    );
+    expect(screen.queryByText("选定签约")).not.toBeInTheDocument();
+  });
 });
