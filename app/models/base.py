@@ -1403,7 +1403,7 @@ def get_engine(database_url: Optional[str] = None, echo: bool = False):
 
 def get_session_factory():
     """获取session工厂"""
-    global _SessionLocal
+    global _SessionLocal, SessionLocal
     if _SessionLocal is None:
         engine = get_engine()
         # TEN-02: 注册框架级租户查询过滤（do_orm_execute + with_loader_criteria）。
@@ -1417,6 +1417,8 @@ def get_session_factory():
             bind=engine,
             class_=RuntimePatchedSession,
         )
+        # 与 reset_engine() 配合：重建后同步模块级别名
+        SessionLocal = _SessionLocal
     return _SessionLocal
 
 
@@ -1424,7 +1426,12 @@ SessionLocal = get_session_factory()
 
 
 def get_session() -> Session:
-    """获取数据库会话"""
+    """获取数据库会话。
+
+    继续走模块级 SessionLocal，以便测试可以 patch 该工厂。
+    get_session_factory() 会在 reset_engine() 后把 SessionLocal 重新绑定到新引擎。
+    """
+    get_session_factory()
     return SessionLocal()
 
 
@@ -1498,9 +1505,14 @@ def init_db(database_url: Optional[str] = None, drop_all: bool = False):
 
 
 def reset_engine():
-    """重置引擎（用于测试）"""
-    global _engine, _SessionLocal
+    """重置引擎（用于测试 / 备份恢复）。
+
+    清空单例后，下一次 get_session_factory()/get_session() 会重建引擎并
+    重新绑定模块级 SessionLocal。
+    """
+    global _engine, _SessionLocal, SessionLocal
     if _engine:
         _engine.dispose()
     _engine = None
     _SessionLocal = None
+    SessionLocal = None
