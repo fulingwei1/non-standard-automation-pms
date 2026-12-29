@@ -1263,6 +1263,9 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.equipment_calibration_depreciation import (
         router as equipment_calibration_depreciation_router,
     api_router.include_router(equipment_calibration_depreciation_router)
+    from app.api.v1.endpoints.cross_project_transfer_bridge import (
+        router as cross_project_transfer_bridge_router,
+    api_router.include_router(cross_project_transfer_bridge_router)
 
     # ==================== 资源辅助模块 ====================
     try:

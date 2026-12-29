@@ -812,6 +812,11 @@ from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     EquipmentMachineHour,
     DepreciationAllocation,
     DepreciationAllocationLine,
+from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
+    ProjectMaterialHolding,
+    CrossProjectTransferOrder,
+    CrossProjectReturnOrder,
+    CrossProjectTransferAudit,
 
 __all__.extend(
     [
@@ -852,6 +857,10 @@ __all__.extend(
         "EquipmentMachineHour",
         "DepreciationAllocation",
         "DepreciationAllocationLine",
+        "ProjectMaterialHolding",
+        "CrossProjectTransferOrder",
+        "CrossProjectReturnOrder",
+        "CrossProjectTransferAudit",
     ]
 )
 

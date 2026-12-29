@@ -265,6 +265,13 @@ export const defaultNavGroups = [
       },
       { name: "领料管理", path: "/material-requisitions", icon: "Package", permission: "material:requisition:read", permissionLabel: "领料管理" },
       {
+        name: "跨项目调拨与退料冲回",
+        path: "/cross-project-transfers",
+        icon: "PackageMinus",
+        permission: "inventory:view",
+        permissionLabel: "跨项目调拨与退料冲回"
+      },
+      {
         name: "现场资源",
         path: "/production/resource-center",
         icon: "Building2",
