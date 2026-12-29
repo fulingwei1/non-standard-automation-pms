@@ -118,7 +118,7 @@ export default function QuickActionPanel({ project, onRefresh }) {
 
         {/* 其他操作 */}
         <DropdownMenuItem
-          onClick={() => navigate(`/projects/${project.id}/documents`)}>
+          onClick={() => navigate("/documents")}>
 
           <FileText className="h-4 w-4 mr-2" />
           查看文档
@@ -130,7 +130,7 @@ export default function QuickActionPanel({ project, onRefresh }) {
         </DropdownMenuItem>
 
         <DropdownMenuItem
-          onClick={() => navigate(`/projects/${project.id}/settings`)}>
+          onClick={() => navigate(`/projects/${project.id}`)}>
 
           <Settings className="h-4 w-4 mr-2" />
           项目设置

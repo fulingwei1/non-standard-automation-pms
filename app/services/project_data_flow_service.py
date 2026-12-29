@@ -35,6 +35,20 @@ class ProjectDataFlowService:
         if not project:
             return {"error": "项目不存在"}
 
+        from app.services.project_final_acceptance_guard import (
+            assert_can_create_work_order,
+            is_project_finally_accepted,
+        )
+
+        if is_project_finally_accepted(self.db, project):
+            # WBS 生成均为常规生产工单，终验后一律拦截
+            from fastapi import HTTPException
+
+            try:
+                assert_can_create_work_order(self.db, project, task_type="ASSEMBLY")
+            except HTTPException as exc:
+                return {"error": exc.detail}
+
         # 查询项目 WBS 中会进入生产执行的任务
         from app.models.progress import Task
 

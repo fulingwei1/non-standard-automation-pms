@@ -35,6 +35,8 @@ def get_task_configs(
     """
     获取所有定时任务配置列表
     """
+    if not check_permission(current_user, "scheduler:admin", db):
+        raise HTTPException(status_code=403, detail="需要管理员权限才能查看任务配置")
     try:
         # 确保数据库会话有效
         if not db:
@@ -127,6 +129,8 @@ def get_task_config(
     """
     获取指定任务的配置
     """
+    if not check_permission(current_user, "scheduler:admin", db):
+        raise HTTPException(status_code=403, detail="需要管理员权限才能查看任务配置")
     try:
         config = (
             db.query(SchedulerTaskConfig).filter(SchedulerTaskConfig.task_id == task_id).first()

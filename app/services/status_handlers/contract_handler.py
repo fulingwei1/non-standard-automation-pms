@@ -186,17 +186,26 @@ class ContractStatusHandler:
         salesperson_id = contract.sales_owner_id or (opportunity.owner_id if opportunity else None)
         planned_end_date = resolve_contract_delivery_date(contract, quote_version)
 
-        # 如果项目已存在，更新项目信息
+        # 如果项目已存在，更新项目信息（不回退已推进的阶段）
         if contract.project_id:
             project = self.db.query(Project).filter(Project.id == contract.project_id).first()
             if project:
-                # 更新项目状态为 S3/ST08（合同签订后）
                 old_stage = project.stage
                 old_status = project.status
+                stage_rank = {f"S{i}": i for i in range(1, 10)}
+                status_rank = {f"ST{i:02d}": i for i in range(1, 31)}
+                current_rank = stage_rank.get(project.stage or "S1", 1)
 
-                project.stage = "S3"
-                project.status = "ST08"
-                project.contract_date = contract.signing_date
+                # 仅当项目仍早于签约阶段时推进到 S3/ST08，避免把 S4+ 回退成孤岛
+                if current_rank < 3:
+                    project.stage = "S3"
+                    project.status = "ST08"
+                elif project.stage == "S3" and status_rank.get(project.status or "", 0) < 8:
+                    project.status = "ST08"
+
+                if not project.contract_id:
+                    project.contract_id = contract.id
+                project.contract_date = contract.signing_date or project.contract_date
                 project.contract_amount = contract.contract_amount or project.contract_amount
                 project.planned_end_date = planned_end_date or project.planned_end_date
                 if quote_version and quote_version.cost_total is not None:
@@ -214,17 +223,18 @@ class ContractStatusHandler:
                 if hasattr(contract, "customer_contract_no") and contract.customer_contract_no:
                     project.customer_contract_no = contract.customer_contract_no
 
-                # 记录状态变更
-                self._log_status_change(
-                    project.id,
-                    old_stage=old_stage,
-                    new_stage="S3",
-                    old_status=old_status,
-                    new_status="ST08",
-                    change_type="CONTRACT_SIGNED",
-                    change_reason="合同签订，自动更新项目状态",
-                    log_status_change=log_status_change,
-                )
+                # 仅在阶段/状态实际变化时记日志
+                if project.stage != old_stage or project.status != old_status:
+                    self._log_status_change(
+                        project.id,
+                        old_stage=old_stage,
+                        new_stage=project.stage,
+                        old_status=old_status,
+                        new_status=project.status,
+                        change_type="CONTRACT_SIGNED",
+                        change_reason="合同签订，自动更新项目状态",
+                        log_status_change=log_status_change,
+                    )
 
                 self.db.commit()
                 return project

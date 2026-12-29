@@ -127,7 +127,7 @@ export default function ECNOverdueAlerts() {
   };
 
   const handleViewECN = (ecnId) => {
-    navigate(`/ecns?ecnId=${ecnId}`);
+    navigate(`/ecn/${ecnId}`);
   };
 
   const handleBatchProcess = async () => {

@@ -357,7 +357,7 @@ class TestUserImportServiceUserCreation(unittest.TestCase):
                 "username": "testuser",
                 "real_name": "测试用户",
                 "email": "test@example.com",
-                "password": "123456",
+                "password": "StrongPass1",
             }
         )
 
@@ -383,8 +383,12 @@ class TestUserImportServiceUserCreation(unittest.TestCase):
 
         user = UserImportService.create_user_from_row(self.mock_db, row, operator_id=1)
 
-        # 验证使用默认密码 "123456"
-        mock_hash.assert_called_once_with("123456")
+        # 验证不再使用弱默认密码，改为高强度随机初始密码
+        mock_hash.assert_called_once()
+        called_password = mock_hash.call_args[0][0]
+        assert called_password != "123456"
+        assert len(called_password) >= 8
+        assert getattr(user, "must_change_password", False) is True
 
     @patch("app.services.user_import_service.get_password_hash")
     def test_create_user_from_row_with_phone(self, mock_hash):
@@ -769,7 +773,7 @@ class TestUserImportServiceEdgeCases(unittest.TestCase):
 
     @patch("app.services.user_import_service.get_password_hash")
     def test_create_user_empty_password(self, mock_hash):
-        """测试空密码使用默认值"""
+        """测试空密码改为生成高强度随机初始密码"""
         mock_hash.return_value = "hashed_password"
 
         row = pd.Series(
@@ -783,8 +787,11 @@ class TestUserImportServiceEdgeCases(unittest.TestCase):
 
         user = UserImportService.create_user_from_row(self.mock_db, row, operator_id=1)
 
-        # 应该使用默认密码
-        mock_hash.assert_called_once_with("123456")
+        mock_hash.assert_called_once()
+        called_password = mock_hash.call_args[0][0]
+        assert called_password != "123456"
+        assert len(called_password) >= 8
+        assert getattr(user, "must_change_password", False) is True
 
     @patch("app.services.user_import_service.get_password_hash")
     def test_create_user_whitespace_only_fields(self, mock_hash):

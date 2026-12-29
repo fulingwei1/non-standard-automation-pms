@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, Row, Col, Statistic, Table, Tag, Select, DatePicker } from 'antd';
 import { TrophyOutlined, RiseOutlined, TeamOutlined, BulbOutlined, FireOutlined } from '@ant-design/icons';
 import api from '../services/api';
+import { asArray } from '../utils/safeArray';
 
 const { Option } = Select;
 const { RangePicker } = DatePicker;
@@ -36,7 +37,7 @@ const EngineerPerformanceDashboard = () => {
       if (jobType) {params.job_type = jobType;}
       const response = await api.get('/api/v1/engineer-performance/ranking/top', { params });
       if (response.data.code === 200) {
-        setTopEngineers(response.data.data);
+        setTopEngineers(asArray(response.data.data));
       }
     } catch (error) {
       console.error('获取 Top 工程师失败:', error);

@@ -4,6 +4,7 @@
 """
 # 验收管理
 from ...acceptance import (
+    AcceptanceEvidenceAuditLog,
     AcceptanceIssue,
     AcceptanceOrder,
     AcceptanceOrderItem,
@@ -84,4 +85,5 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
 ]

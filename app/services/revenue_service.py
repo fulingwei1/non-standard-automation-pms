@@ -63,15 +63,20 @@ class RevenueService:
     @staticmethod
     def _get_received_amount(db: Session, project_id: int) -> Decimal:
         """获取已收款金额"""
-        # 方法1：从发票中统计已支付金额
+        # 方法1：从已开票发票的实收金额统计（状态为 ISSUED，回款看 payment_status）
         invoices = (
             db.query(Invoice)
-            .filter(Invoice.project_id == project_id, Invoice.status == "PAID")
+            .filter(
+                Invoice.project_id == project_id,
+                Invoice.status == "ISSUED",
+                Invoice.payment_status.in_(["PAID", "PARTIAL"]),
+            )
             .all()
         )
 
         received_from_invoices = sum(
-            [Decimal(str(inv.paid_amount or inv.amount or 0)) for inv in invoices]
+            [Decimal(str(inv.paid_amount or 0)) for inv in invoices],
+            Decimal("0"),
         )
 
         # 方法2：从合同收款计划中统计实际收款
@@ -104,7 +109,11 @@ class RevenueService:
         """获取已开票且已收款金额"""
         invoices = (
             db.query(Invoice)
-            .filter(Invoice.project_id == project_id, Invoice.status == "PAID")
+            .filter(
+                Invoice.project_id == project_id,
+                Invoice.status == "ISSUED",
+                Invoice.payment_status == "PAID",
+            )
             .all()
         )
 
@@ -112,7 +121,8 @@ class RevenueService:
             [
                 Decimal(str(inv.paid_amount or inv.total_amount or inv.amount or 0))
                 for inv in invoices
-            ]
+            ],
+            Decimal("0"),
         )
 
     @staticmethod

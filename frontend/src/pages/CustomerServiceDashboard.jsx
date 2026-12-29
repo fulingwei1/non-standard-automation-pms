@@ -191,15 +191,22 @@ const CustomerServiceDashboard = () => {
 
     try {
       setLoading(true);
-      const payload = buildTicketClosePayload(ticket);
-      await serviceApi.tickets.close(ticketId, payload);
+      const rawStatus = String(ticket?.status || "").toUpperCase();
+      // 结案前必须先进入 RESOLVED（客户确认），避免 IN_PROGRESS 直接 close 失败
+      if (!["RESOLVED", "PENDING_VERIFY", "CLOSED"].includes(rawStatus)) {
+        await serviceApi.tickets.updateStatus(ticketId, "RESOLVED");
+      }
+      if (rawStatus !== "CLOSED") {
+        const payload = buildTicketClosePayload(ticket);
+        await serviceApi.tickets.close(ticketId, payload);
+      }
       setTickets((tickets || []).map((t) =>
         String(t.id) === String(ticketId) ?
         {
           ...t,
           status: 'CLOSED',
           resolvedDate: new Date().toISOString().split('T')[0],
-          solution: payload.solution,
+          solution: buildTicketClosePayload(ticket).solution,
         } :
         t
       ));
@@ -212,15 +219,44 @@ const CustomerServiceDashboard = () => {
   };
 
   const handleEscalateTicket = async (ticket) => {
-    message.success(`工单 ${ticket.title} 已升级处理`);
+    try {
+      setLoading(true);
+      const projectId = ticket.project_id || ticket.projectId;
+      if (!projectId) {
+        message.error('缺少项目信息，无法升级工单');
+        return;
+      }
+      await serviceApi.tickets.escalate(projectId, ticket.id, "客服中心加急升级");
+      message.success(`工单 ${ticket.title || ticket.ticket_no} 已升级处理`);
+    } catch (_error) {
+      message.error('升级失败');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAssignTicket = async (ticket, engineer) => {
     try {
       setLoading(true);
-      await serviceApi.tickets.assign(ticket.id, { engineer });
+      const assigneeId =
+        (engineer && typeof engineer === "object" ? engineer.id : null) ||
+        Number(engineer) ||
+        ticket.assignee_id ||
+        ticket.assigned_to_id;
+      if (!assigneeId) {
+        message.error("派工需要有效的处理人 ID");
+        return;
+      }
+      await serviceApi.tickets.assign(ticket.id, { assignee_id: assigneeId });
       setTickets((tickets || []).map((t) =>
-        t.id === ticket.id ? { ...t, engineer, status: 'in_progress' } : t
+        t.id === ticket.id
+          ? {
+              ...t,
+              engineer: (engineer && engineer.name) || t.engineer,
+              assignee_id: assigneeId,
+              status: "ASSIGNED",
+            }
+          : t
       ));
       message.success('工单分配成功');
     } catch (_error) {

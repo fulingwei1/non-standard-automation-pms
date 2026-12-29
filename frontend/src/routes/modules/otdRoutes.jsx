@@ -1,4 +1,4 @@
-import { Route } from "react-router-dom";
+import { Route, Navigate } from "react-router-dom";
 import { lazyLoad } from "../lazyLoad";
 
 const OTDDashboard = lazyLoad(() => import("../../pages/OTDDashboard"));
@@ -14,6 +14,7 @@ export function OTDRoutes() {
   return (
     <>
       <Route path="/otd/dashboard" element={<OTDDashboard />} />
+      <Route path="/otd/scan" element={<Navigate to="/otd/dashboard" replace />} />
       <Route path="/otd/scan/:projectId" element={<OTDProjectDetail />} />
       <Route path="/otd/margin-dashboard" element={<MarginDashboard />} />
       <Route path="/otd/thresholds" element={<OTDThresholdConfig />} />

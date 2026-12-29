@@ -11,6 +11,7 @@ export const MODULE_LABELS = {
  advantage_products: "优势产品",
  assembly_kit: "装配套件",
   budget: "预算管理",
+  enterprise_budget: "全面预算",
   business_support: "业务支持",
  cost: "成本管理",
  crm: "客户关系",
