@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import DesignReviewBomBaseline from "./index";
 import {
   designReviewGateApi,
@@ -25,6 +26,18 @@ vi.mock("../../services/api/designReviewBomBaseline", () => ({
 vi.mock("../../components/layout", () => ({
   PageHeader: ({ title }) => <h1>{title}</h1>,
 }));
+
+vi.mock("../../components/project/ModuleReuseBoard", () => ({
+  default: () => <div data-testid="reuse-board" />,
+}));
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <DesignReviewBomBaseline />
+    </MemoryRouter>,
+  );
+}
 
 describe("DesignReviewBomBaseline workbench", () => {
   beforeEach(() => {
@@ -108,7 +121,7 @@ describe("DesignReviewBomBaseline workbench", () => {
 
   it("renders signoff queue and allows pass action", async () => {
     designReviewGateApi.signoff.mockResolvedValue({ data: {} });
-    render(<DesignReviewBomBaseline />);
+    renderPage();
     expect(screen.getByText("设计评审门禁与 BOM 基线")).toBeInTheDocument();
     await waitFor(() => expect(designReviewGateApi.list).toHaveBeenCalled());
     expect(screen.getByText(/DRG260101001/)).toBeInTheDocument();
@@ -122,7 +135,7 @@ describe("DesignReviewBomBaseline workbench", () => {
   });
 
   it("shows baseline list and runs diff compare", async () => {
-    render(<DesignReviewBomBaseline />);
+    renderPage();
     fireEvent.click(screen.getByText("BOM 基线版本"));
     await waitFor(() => expect(bomBaselineApi.list).toHaveBeenCalled());
     expect(screen.getByText("V1.0")).toBeInTheDocument();

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -21,6 +21,45 @@ class ModuleUsageService:
     def __init__(self, db: Session, tenant_id: int):
         self.db = db
         self.tenant_id = tenant_id
+
+    def list_usages(
+        self,
+        *,
+        project_id: Optional[int] = None,
+        flow_id: Optional[int] = None,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> Dict[str, Any]:
+        query = self.db.query(ModuleUsage).filter(
+            ModuleUsage.tenant_id == self.tenant_id,
+            ModuleUsage.status != "DELETED",
+        )
+        if project_id is not None:
+            query = query.filter(ModuleUsage.project_id == project_id)
+        if flow_id is not None:
+            query = query.filter(ModuleUsage.flow_id == flow_id)
+        total = query.count()
+        rows = (
+            query.order_by(ModuleUsage.id.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        items: List[Dict[str, Any]] = [
+            {
+                "id": r.id,
+                "flow_id": r.flow_id,
+                "project_id": r.project_id,
+                "station_code": r.station_code,
+                "module_id": r.module_id,
+                "module_version_id": r.module_version_id,
+                "decision": r.decision,
+                "status": r.status,
+                "candidate_for_library": bool(r.candidate_for_library),
+            }
+            for r in rows
+        ]
+        return {"total": total, "items": items}
 
     def create_usage(self, payload: Dict[str, Any]) -> ModuleUsage:
         module_id = payload.get("module_id")

@@ -682,6 +682,24 @@ API_PERMISSIONS = [
         "action": "PUBLISH",
     },
     {
+        "perm_code": "presale_configurator:read",
+        "perm_name": "查看售前模块配置器",
+        "module": "STANDARD_MODULE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "presale_configurator:write",
+        "perm_name": "维护售前模块配置器",
+        "module": "STANDARD_MODULE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "standard_module:reuse_override",
+        "perm_name": "模块复用率放行审批",
+        "module": "STANDARD_MODULE",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -835,6 +853,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "presale_configurator:read",
+        "presale_configurator:write",
+        "standard_module:reuse_override",
         "margin_alert:read",
         "margin_alert:config",
         "margin_alert:request",
@@ -875,6 +896,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "presale_configurator:read",
+        "presale_configurator:write",
     ],
     "PMC": [
         "project:read",
@@ -893,6 +916,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "presale_configurator:read",
+        "presale_configurator:write",
+        "standard_module:reuse_override",
     ],
     "VP": [
         "project:read",
@@ -914,6 +940,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "presale_configurator:read",
+        "presale_configurator:write",
+        "standard_module:reuse_override",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -965,6 +994,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "presale_configurator:read",
+        "presale_configurator:write",
     ],
     # 机械工程师
     "ME": [
@@ -981,6 +1012,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "presale_configurator:read",
+        "presale_configurator:write",
     ],
     # 电气工程师
     "EE": [
@@ -997,6 +1030,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "presale_configurator:read",
+        "presale_configurator:write",
     ],
     # 软件工程师
     "SW": [
@@ -1013,6 +1048,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "presale_configurator:read",
+        "presale_configurator:write",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
@@ -1029,6 +1066,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "presale_configurator:read",
+        "presale_configurator:write",
+        "standard_module:reuse_override",
     ],
     # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [

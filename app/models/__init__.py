@@ -797,6 +797,11 @@ from app.models.standard_module import (  # noqa: E402,F401
     ModuleUsageHistoryItem,
     ModuleIssueLink,
     ModuleCostAllocation,
+    ModuleReuseGateSetting,
+    ModuleSelectionBaseline,
+    ModuleReuseOverrideRequest,
+    REUSE_MODES,
+    PUBLISHED_VERSION_STATUS,
 )
 __all__.extend(
     [
@@ -810,6 +815,11 @@ __all__.extend(
         "ModuleUsageHistoryItem",
         "ModuleIssueLink",
         "ModuleCostAllocation",
+        "ModuleReuseGateSetting",
+        "ModuleSelectionBaseline",
+        "ModuleReuseOverrideRequest",
+        "REUSE_MODES",
+        "PUBLISHED_VERSION_STATUS",
     ]
 )
 
