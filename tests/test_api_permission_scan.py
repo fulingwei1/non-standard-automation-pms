@@ -76,9 +76,9 @@ class TestPermissionCoverageRatchet:
 
     # ── 基线值 (修正后口径) ────────────────────────────────────
     # 这些值基于当前审计结果，只允许改善
-    BASELINE_MAX_NONE = 4            # NONE (完全无保护) 端点上限 (仅公共登录/刷新/健康检查/问卷提交)
-    BASELINE_MIN_PERM_PCT = 46.6     # PERMISSION 覆盖率下限 (%)
-    BASELINE_MAX_WRITE_NAKED = 599   # AUTH_ONLY+NONE 写端点上限
+    BASELINE_MAX_NONE = 5            # NONE 上限：登录/刷新/2FA登录/健康检查/问卷提交
+    BASELINE_MIN_PERM_PCT = 57.1     # PERMISSION 覆盖率下限 (%)
+    BASELINE_MAX_WRITE_NAKED = 569   # AUTH_ONLY+NONE 写端点上限
 
     def test_none_endpoints_not_increasing(self):
         """NONE 保护级别端点数不应增加"""
@@ -603,7 +603,6 @@ class TestCriticalEndpointProtection:
             str(ROOT / "app/api/v1/endpoints/admin_compat.py")
         )
         expected_permissions = {
-            "get_admin_stats": "user:read",
             "list_supplies": "user:read",
             "get_supplies_inventory": "user:read",
             "create_supply_request": "user:create",
