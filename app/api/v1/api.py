@@ -1192,6 +1192,10 @@ def create_api_router() -> APIRouter:
     api_router.include_router(cost_documents_router)
     from app.api.v1.endpoints.ap_three_way_match import router as ap_three_way_match_router
     api_router.include_router(ap_three_way_match_router)
+    from app.api.v1.endpoints.acceptance_compliance import (
+        router as acceptance_compliance_router,
+    )
+    api_router.include_router(acceptance_compliance_router)
 
     # ==================== 研发样机与报废台账 ====================
     try:

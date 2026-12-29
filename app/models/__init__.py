@@ -953,6 +953,14 @@ from app.models.related_party_control import (  # noqa: E402,F401
     RelatedPartyTransaction,
 )
 
+# 验收合规存证与带条件尾款（北交所 IPO 收入截止性）
+from app.models.acceptance_compliance import (  # noqa: E402,F401
+    AcceptanceComplianceEvidence,
+    ConditionalAcceptanceRelease,
+    ConditionalAcceptanceItem,
+    AcceptanceComplianceAuditLog,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -966,6 +974,10 @@ __all__.extend(
         "SodAccessReviewCampaign",
         "SodAccessReviewItem",
         "SodHandoverAuditLog",
+        "AcceptanceComplianceEvidence",
+        "ConditionalAcceptanceRelease",
+        "ConditionalAcceptanceItem",
+        "AcceptanceComplianceAuditLog",
         "LongLeadKitConfig",
         "LongLeadMaterialMark",
         "LongLeadKitSnapshot",

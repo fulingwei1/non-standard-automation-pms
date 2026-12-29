@@ -331,6 +331,13 @@ export const defaultNavGroups = [
         permissionLabel: "交付验收中心"
       },
       {
+        name: "验收合规存证",
+        path: "/quality/acceptance-compliance",
+        icon: "ShieldCheck",
+        permissionAny: ["acceptance:read", "acceptance:manage"],
+        permissionLabel: "验收合规存证"
+      },
+      {
         name: "FAT/SAT调试点检",
         path: "/quality/fat-sat-checklist",
         icon: "ClipboardCheck",

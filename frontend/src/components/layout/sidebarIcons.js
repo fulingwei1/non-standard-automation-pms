@@ -59,10 +59,10 @@ import {
   GitCompare,
   Coins,
   FileSignature,
+  ShieldCheck,
   Cpu,
   Recycle,
   ShieldAlert,
-  ShieldCheck,
   Lock,
   Monitor,
   Settings2
@@ -126,10 +126,10 @@ export const iconMap = {
   GitCompare,
   Coins,
   FileSignature,
+  ShieldCheck,
   Cpu,
   Recycle,
   ShieldAlert,
-  ShieldCheck,
   Lock,
   Monitor,
   Settings2
