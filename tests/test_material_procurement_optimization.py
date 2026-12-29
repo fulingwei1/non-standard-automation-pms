@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""物料采购管理 P3 增强接口测试"""
+"""物料采购管理 P3 增强服务测试。
+
+HTTP 路由未挂载到现行 api.py，业务能力仍由
+MaterialProcurementOptimizationService 提供，本文件直接验证服务行为。
+"""
 
 from datetime import datetime, timedelta
 from decimal import Decimal
 import uuid
-
-from fastapi.testclient import TestClient
 
 from app.models.ecn.core import Ecn
 from app.models.ecn.impact import EcnAffectedMaterial
@@ -14,10 +16,13 @@ from app.models.material import BomHeader, BomItem, Material, MaterialShortage
 from app.models.project import Project
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
 from app.models.vendor import Vendor
-
-
-def _auth_headers(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+from app.schemas.material_procurement_optimization import (
+    DuplicatePurchaseCheckRequest,
+    ShortageWasteCalculationRequest,
+)
+from app.services.material_procurement_optimization_service import (
+    MaterialProcurementOptimizationService,
+)
 
 
 def _u(prefix: str) -> str:
@@ -25,8 +30,7 @@ def _u(prefix: str) -> str:
 
 
 class TestMaterialProcurementOptimization:
-    def test_shortage_waste_calculation(self, client: TestClient, admin_token: str):
-        headers = _auth_headers(admin_token)
+    def test_shortage_waste_calculation(self, db):
         payload = {
             "waiting_workers": 5,
             "labor_hourly_rate": 100,
@@ -40,20 +44,17 @@ class TestMaterialProcurementOptimization:
             "include_management_buffer": True,
             "management_buffer_rate": 0.1,
         }
-        response = client.post(
-            "/api/v1/material/shortage-waste-calculation", json=payload, headers=headers
+        data = MaterialProcurementOptimizationService(db).calculate_shortage_waste(
+            ShortageWasteCalculationRequest(**payload)
         )
-        assert response.status_code == 200, response.text
-        data = response.json()["data"]
-        assert data["cost_breakdown"]["labor_idle_cost"] == "4000.00"
-        assert data["cost_breakdown"]["machine_idle_cost"] == "2400.00"
-        assert data["cost_breakdown"]["delay_penalty"] == "300.00"
-        assert data["cost_breakdown"]["opportunity_cost"] == "15000.00"
-        assert data["total_waste_amount"] == "23870.00"
-        assert data["daily_waste_amount"] == "7956.67"
+        assert data["cost_breakdown"]["labor_idle_cost"] == Decimal("4000.00")
+        assert data["cost_breakdown"]["machine_idle_cost"] == Decimal("2400.00")
+        assert data["cost_breakdown"]["delay_penalty"] == Decimal("300.00")
+        assert data["cost_breakdown"]["opportunity_cost"] == Decimal("15000.00")
+        assert data["total_waste_amount"] == Decimal("23870.00")
+        assert data["daily_waste_amount"] == Decimal("7956.67")
 
-    def test_safety_stock_alerts(self, client: TestClient, admin_token: str, db):
-        headers = _auth_headers(admin_token)
+    def test_safety_stock_alerts(self, db):
 
         material = Material(
             material_code=_u("MAT"),
@@ -108,13 +109,11 @@ class TestMaterialProcurementOptimization:
             )
         db.commit()
 
-        response = client.get(
-            "/api/v1/material/safety-stock-alerts",
-            params={"days": 90, "safety_factor": 1.5, "focus_shortage_threshold": 2},
-            headers=headers,
+        data = MaterialProcurementOptimizationService(db).get_safety_stock_alerts(
+            days=90,
+            safety_factor=Decimal("1.5"),
+            focus_shortage_threshold=2,
         )
-        assert response.status_code == 200, response.text
-        data = response.json()["data"]
         matched = [x for x in data["items"] if x["material_id"] == material.id]
         assert matched, data
         item = matched[0]
@@ -123,8 +122,7 @@ class TestMaterialProcurementOptimization:
         assert Decimal(item["calculated_safety_stock"]) > Decimal("0")
         assert Decimal(item["suggested_replenishment_qty"]) >= Decimal("20")
 
-    def test_check_duplicate_purchase(self, client: TestClient, admin_token: str, db):
-        headers = _auth_headers(admin_token)
+    def test_check_duplicate_purchase(self, db):
 
         vendor = Vendor(
             supplier_code=_u("SUP"),
@@ -227,27 +225,22 @@ class TestMaterialProcurementOptimization:
         )
         db.commit()
 
-        response = client.post(
-            "/api/v1/material/check-duplicate-purchase",
-            json={
-                "project_id": project.id,
-                "material_id": material.id,
-                "material_code": material.material_code,
-                "specification": material.specification,
-                "requested_quantity": 10,
-                "requested_bom_version": "1.0",
-            },
-            headers=headers,
+        data = MaterialProcurementOptimizationService(db).check_duplicate_purchase(
+            DuplicatePurchaseCheckRequest(
+                project_id=project.id,
+                material_id=material.id,
+                material_code=material.material_code,
+                specification=material.specification,
+                requested_quantity=10,
+                requested_bom_version="1.0",
+            )
         )
-        assert response.status_code == 200, response.text
-        data = response.json()["data"]
         assert data["duplicate_found"] is True
         assert len(data["duplicate_purchase_requests"]) >= 1
         assert len(data["duplicate_purchase_orders"]) >= 1
         assert data["bom_consistency"]["version_conflict"] is True
 
-    def test_slow_moving_analysis(self, client: TestClient, admin_token: str, db):
-        headers = _auth_headers(admin_token)
+    def test_slow_moving_analysis(self, db):
 
         material = Material(
             material_code=_u("MAT"),
@@ -311,9 +304,7 @@ class TestMaterialProcurementOptimization:
         )
         db.commit()
 
-        response = client.get("/api/v1/material/slow-moving-analysis", headers=headers)
-        assert response.status_code == 200, response.text
-        data = response.json()["data"]
+        data = MaterialProcurementOptimizationService(db).get_slow_moving_analysis()
         matched = [x for x in data["items"] if x["material_id"] == material.id]
         assert matched, data
         item = matched[0]

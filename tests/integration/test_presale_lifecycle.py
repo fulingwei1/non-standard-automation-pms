@@ -676,7 +676,14 @@ def _employee(db, client, sample, role, codes):
 
     owner = sample["archive"]["user"]
     project = sample["archive"].get("p")
-    tenant_id = project.tenant_id if project is not None else sample["archive"]["tenant_id"]
+    if project is not None and project.tenant_id:
+        tenant_id = project.tenant_id
+    elif sample["archive"].get("tenant_id"):
+        tenant_id = sample["archive"]["tenant_id"]
+    else:
+        from tests.helpers.company_tenant import resolve_company_tenant_id
+
+        tenant_id = resolve_company_tenant_id(db, owner)
     actor = User(
         tenant_id=tenant_id,
         username=role + sample["archive"]["suffix"],

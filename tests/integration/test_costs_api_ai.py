@@ -22,10 +22,20 @@ class TestCostsSummaryAPI:
     """成本汇总 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("成本汇总 API 测试")
 
@@ -52,10 +62,20 @@ class TestCostsAnalysisAPI:
     """成本分析 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("成本分析 API 测试")
 
@@ -116,14 +136,20 @@ class TestCostsLaborAPI:
     """人工成本 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        from app.models.user import User
-        test_project.tenant_id=db_session.query(User).filter_by(username="admin").one().tenant_id
-        db_session.add(test_project)
-        db_session.commit()
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("人工成本 API 测试")
 
@@ -155,10 +181,20 @@ class TestCostsBudgetAPI:
     """预算执行分析 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("预算执行分析 API 测试")
 
@@ -202,14 +238,20 @@ class TestCostsAlertAPI:
     """成本预警 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
-        from app.models.user import User
-        test_project.tenant_id=db_session.query(User).filter_by(username="admin").one().tenant_id
-        db_session.add(test_project)
-        db_session.commit()
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("成本预警 API 测试")
 
@@ -241,10 +283,20 @@ class TestCostsReviewAPI:
     """成本复盘 API 测试"""
 
     @pytest.fixture(autouse=True)
-    def setup(self, client, admin_token, test_project, db_session):
+    def setup(self, client, company_admin_token, test_project, db_session):
         """测试前置设置"""
-        self.helper = APITestHelper(client, admin_token)
+        self.helper = APITestHelper(client, company_admin_token)
         self.db = db_session
+        if test_project is not None:
+            from app.models.project import Project
+            from tests.helpers.company_tenant import resolve_company_tenant_id
+
+            tid = resolve_company_tenant_id(db_session)
+            row = db_session.get(Project, test_project.id)
+            if row is not None and row.tenant_id != tid:
+                row.tenant_id = tid
+                db_session.commit()
+            test_project.tenant_id = tid
         self.test_project_id = test_project.id if test_project else None
         self.helper.print_info("成本复盘 API 测试")
 

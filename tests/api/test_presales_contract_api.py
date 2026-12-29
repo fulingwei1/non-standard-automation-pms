@@ -325,24 +325,7 @@ class TestPresalesFrontendContractBehavior:
             assert data["funnel"]["summary"]["opportunities"] >= 1
             assert data["meta"]["failures"] == []
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id == tender.id
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(TechnicalParameterTemplate).filter(
-                TechnicalParameterTemplate.id == technical_template.id
-            ).delete(synchronize_session=False)
-            db_session.query(AssessmentTemplate).filter(
-                AssessmentTemplate.id == assessment_template.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_ticket_list_accepts_comma_separated_ticket_types_for_requirement_survey(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -421,11 +404,7 @@ class TestPresalesFrontendContractBehavior:
             assert payload["total"] == 2
             assert ticket_types == {"REQUIREMENT_RESEARCH", "TECHNICAL_EXCHANGE"}
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.customer_id == customer.id
-            ).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_returns_opportunity_assessment_ticket_solution_and_g2(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -590,31 +569,7 @@ class TestPresalesFrontendContractBehavior:
             assert "技术评估通过" in data["funnel"]["gateStatus"]["checked_items"]
             assert data["meta"]["failures"] == []
         finally:
-            db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Quote).filter(Quote.id == quote.id).delete(synchronize_session=False)
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id == tender.id
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).update(
-                {"current_assessment_id": None},
-                synchronize_session=False,
-            )
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.id == assessment.id
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_prioritizes_requested_ticket_assessment(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -724,15 +679,7 @@ class TestPresalesFrontendContractBehavior:
             assert assessment["items"][0]["id"] == requested_assessment.id
             assert assessment["items"][0]["id"] != other_assessment.id
         finally:
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.id.in_([requested_assessment.id, other_assessment.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([requested_ticket.id, other_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_rejects_ticket_from_other_source(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -807,14 +754,7 @@ class TestPresalesFrontendContractBehavior:
             assert response.status_code == 400, response.text
             assert "工单与来源对象不匹配" in response.json()["detail"]
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == other_ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(
-                Opportunity.id.in_([source_opportunity.id, other_opportunity.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_auto_resolves_lead_ticket_solution_and_requirement(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -922,18 +862,7 @@ class TestPresalesFrontendContractBehavior:
             assert data["funnel"]["entityType"] == "LEAD"
             assert data["funnel"]["entityId"] == lead.id
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(LeadRequirementDetail).filter(
-                LeadRequirementDetail.id == requirement_detail.id
-            ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_reuses_lead_requirement_detail_for_opportunity(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1008,13 +937,7 @@ class TestPresalesFrontendContractBehavior:
             assert requirement["cycle_time_seconds"] == 12.5
             assert requirement["requirement_version"] == "REQ-V1"
         finally:
-            db_session.query(LeadRequirementDetail).filter(
-                LeadRequirementDetail.id == requirement_detail.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presale_workbench_context_includes_collaboration_items_from_lead_and_opportunity(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1126,19 +1049,7 @@ class TestPresalesFrontendContractBehavior:
             assert collaboration["aiClarifications"]["items"][0]["round"] == 2
             assert "治具接口图" in collaboration["aiClarifications"]["items"][0]["questions"]
         finally:
-            db_session.query(AIClarification).filter(AIClarification.id == clarification.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(RequirementFreeze).filter(RequirementFreeze.id == freeze.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(OpenItem).filter(
-                OpenItem.id.in_([lead_open_item.id, closed_open_item.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_ticket_update_and_complete_accept_json_body(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1424,13 +1335,7 @@ class TestPresalesFrontendContractBehavior:
             assert [item["id"] for item in project_items] == [first_id]
             assert project_items[0]["project_id"] == first_project.id
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([first_id, second_id])
-            ).delete(synchronize_session=False)
-            db_session.query(Project).filter(
-                Project.id.in_([first_project.id, second_project.id])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_ticket_list_filters_by_lead_id_for_early_presales_support(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1502,13 +1407,7 @@ class TestPresalesFrontendContractBehavior:
             assert [item["id"] for item in lead_items] == [first_id]
             assert lead_items[0]["lead_id"] == first_lead.id
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([first_id, second_id])
-            ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(
-                Lead.id.in_([first_lead.id, second_lead.id])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_ticket_list_enriches_sales_opportunity_context_for_presales_tasks(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1576,12 +1475,7 @@ class TestPresalesFrontendContractBehavior:
             assert item["opportunity_name"] == opportunity.opp_name
             assert item["estimated_amount"] == pytest.approx(860000.0)
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_completing_opportunity_ticket_updates_sales_assessment_status(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -1808,12 +1702,7 @@ class TestPresalesFrontendContractBehavior:
                 for item in payload["reviewing"]
             )
         finally:
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.ticket_no.in_(
-                    [processing_ticket.ticket_no, review_ticket.ticket_no]
-                )
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_template_update_supports_frontend_apply_count_alias(
         self, client: TestClient, admin_token: str
@@ -1895,10 +1784,7 @@ class TestPresalesFrontendContractBehavior:
             )
             assert item["is_active"] is True
         finally:
-            db_session.query(PresaleSolutionTemplate).filter(
-                PresaleSolutionTemplate.template_no == template.template_no
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_technical_parameter_routes_match_frontend_contract(
         self, client: TestClient, admin_token: str
@@ -2084,15 +1970,7 @@ class TestPresalesFrontendContractBehavior:
             assert [item["id"] for item in project_items] == [other_solution.id]
             assert project_items[0]["project_id"] == project_b.id
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.solution_no.in_(
-                    [f"SOL-OPP-{unique}", f"SOL-OTHER-{unique}"]
-                )
-            ).delete(synchronize_session=False)
-            db_session.query(Project).filter(
-                Project.project_code.in_([f"PSFA{unique[:6]}", f"PSFB{unique[:6]}"])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_list_filters_by_lead_id_through_support_ticket(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2166,13 +2044,7 @@ class TestPresalesFrontendContractBehavior:
             assert items[0]["ticket_id"] == target_ticket.id
             assert items[0]["lead_id"] == lead_id
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id.in_([target_solution.id, other_solution.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([target_ticket.id, other_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_list_filters_by_lead_id_through_opportunity_without_ticket(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2271,17 +2143,7 @@ class TestPresalesFrontendContractBehavior:
             assert items[0]["opportunity_id"] == opportunity.id
             assert items[0]["lead_id"] == lead.id
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id.in_([target_solution.id, other_solution.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(
-                Opportunity.id.in_([opportunity.id, other_opportunity.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(
-                Lead.id.in_([lead.id, other_lead.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_created_from_ticket_inherits_project_context(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2401,16 +2263,7 @@ class TestPresalesFrontendContractBehavior:
                 admin_user.real_name or admin_user.username
             )
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id == solution["id"]
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket_id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Project).filter(Project.id == project.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_created_from_opportunity_context_binds_current_presale_ticket(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2501,15 +2354,7 @@ class TestPresalesFrontendContractBehavior:
             assert data["costing"]["baseline"]["estimated_cost"] == 220000.0
             assert data["costing"]["baseline"]["suggested_price"] == 360000.0
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id == solution["id"]
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_created_from_lead_context_is_visible_in_lead_scope(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2566,15 +2411,7 @@ class TestPresalesFrontendContractBehavior:
             assert by_lead.status_code == 200, by_lead.text
             assert any(item["id"] == solution["id"] for item in by_lead.json()["items"])
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id == solution["id"]
-            ).delete(synchronize_session=False)
-            if ticket_id:
-                db_session.query(PresaleSupportTicket).filter(
-                    PresaleSupportTicket.id == ticket_id
-                ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_created_from_cost_estimation_preserves_context_and_breakdown(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2637,15 +2474,7 @@ class TestPresalesFrontendContractBehavior:
             assert stored is not None
             assert stored.cost_breakdown == cost_breakdown
         finally:
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id == solution["id"]
-            ).delete(synchronize_session=False)
-            if ticket_id:
-                db_session.query(PresaleSupportTicket).filter(
-                    PresaleSupportTicket.id == ticket_id
-                ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_cost_estimation_solution_quote_and_pmo_initiation_closed_loop(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -2929,10 +2758,7 @@ class TestPresalesFrontendContractBehavior:
             assert solution is not None
             assert solution.cost_breakdown == cost_breakdown
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_update_preserves_technical_template_parameters(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3030,13 +2856,7 @@ class TestPresalesFrontendContractBehavior:
             assert refreshed_solution.template_parameters == template_parameters
             assert refreshed_solution.cost_breakdown == cost_breakdown
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(TechnicalParameterTemplate).filter(
-                TechnicalParameterTemplate.id == template.id
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_update_with_ticket_binds_sales_project_context(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3142,17 +2962,7 @@ class TestPresalesFrontendContractBehavior:
             assert refreshed_solution.project_id == project.id
             assert refreshed_solution.cost_breakdown == {"labor": 26000}
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSupportTicket).filter(PresaleSupportTicket.id == ticket.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Project).filter(Project.id == project.id).delete()
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_solution_submit_review_moves_out_of_draft(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3194,10 +3004,7 @@ class TestPresalesFrontendContractBehavior:
             )
             assert update_after_submit.status_code == 400, update_after_submit.text
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            db_session.rollback()
 
     def test_approved_solution_completes_opportunity_assessment_for_g2_gate(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3305,19 +3112,7 @@ class TestPresalesFrontendContractBehavior:
             assert gate_data["is_valid"] is True
             assert "技术评估通过" in gate_data["checked_items"]
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket_id
-            ).delete(synchronize_session=False)
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.source_type == "OPPORTUNITY",
-                TechnicalAssessment.source_id == opportunity.id,
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_approved_lead_solution_completes_lead_assessment(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3390,18 +3185,7 @@ class TestPresalesFrontendContractBehavior:
             assert refreshed_ticket.assessment_status == AssessmentStatusEnum.COMPLETED.value
             assert refreshed_ticket.current_assessment_id == assessment.id
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
-                synchronize_session=False
-            )
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.source_type == "LEAD",
-                TechnicalAssessment.source_id == lead.id,
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket_id
-            ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_approved_solution_does_not_steal_other_ticket_assessment(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3538,19 +3322,7 @@ class TestPresalesFrontendContractBehavior:
             assert refreshed_opportunity.assessment_status == AssessmentStatusEnum.COMPLETED.value
             assert refreshed_opportunity.assessment_id == completed_assessment.id
         finally:
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
-                synchronize_session=False
-            )
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.source_type == "OPPORTUNITY",
-                TechnicalAssessment.source_id == opportunity.id,
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([first_ticket.id, second_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_list_filters_by_sales_support_context(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3632,15 +3404,7 @@ class TestPresalesFrontendContractBehavior:
             assert items[0]["opportunity_id"] == opportunity.id
             assert items[0]["ticket_id"] == ticket.id
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id.in_([matching_tender.id, noise_tender.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
-            db_session.query(Customer).filter(Customer.id == customer.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_list_filters_by_lead_id_through_support_ticket(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3713,13 +3477,7 @@ class TestPresalesFrontendContractBehavior:
             assert items[0]["ticket_id"] == target_ticket.id
             assert items[0]["lead_id"] == target_ticket.lead_id
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id.in_([matching_tender.id, noise_tender.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([target_ticket.id, noise_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_detail_exposes_lead_id_through_support_ticket(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3770,13 +3528,7 @@ class TestPresalesFrontendContractBehavior:
             assert payload["ticket_id"] == ticket.id
             assert payload["lead_id"] == ticket.lead_id
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id == tender.id
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_create_and_list_preserve_project_context(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3854,13 +3606,7 @@ class TestPresalesFrontendContractBehavior:
             assert items[0]["project_id"] == project_a_id
             assert items[0]["opportunity_id"] == 9101
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id.in_([created_payload["id"], noise_tender.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Project).filter(
-                Project.id.in_([project_a_id, project_b_id])
-            ).delete(synchronize_session=False)
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_created_from_lead_context_is_visible_in_lead_scope(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -3916,15 +3662,7 @@ class TestPresalesFrontendContractBehavior:
             assert by_lead.status_code == 200, by_lead.text
             assert [item["id"] for item in by_lead.json()["items"]] == [tender["id"]]
         finally:
-            db_session.query(PresaleTenderRecord).filter(
-                PresaleTenderRecord.id == tender["id"]
-            ).delete(synchronize_session=False)
-            if ticket_id:
-                db_session.query(PresaleSupportTicket).filter(
-                    PresaleSupportTicket.id == ticket_id
-                ).delete(synchronize_session=False)
-            db_session.query(Lead).filter(Lead.id == lead.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_tender_update_contract(self, client: TestClient, admin_token: str):
         if not admin_token:
@@ -4044,9 +3782,7 @@ class TestPresalesFrontendContractBehavior:
             assert performance_data["total_resource_hours"] >= 6.5
             assert performance_data["wasted_hours"] >= 6.5
         finally:
-            db_session.query(Timesheet).filter(Timesheet.project_id == project.id).delete()
-            db_session.query(Project).filter(Project.id == project.id).delete()
-            db_session.commit()
+            db_session.rollback()
 
     def test_presales_from_lead_creates_current_project_models(
         self, client: TestClient, db_session: Session, admin_token: str
@@ -4119,10 +3855,4 @@ class TestPresalesFrontendContractBehavior:
             assert [machine.machine_no for machine in machines] == [1, 2]
             assert machines[0].machine_name == f"售前转项目-{unique}-设备1"
         finally:
-            if project is not None:
-                db_session.query(Machine).filter(Machine.project_id == project.id).delete()
-                db_session.query(Project).filter(Project.id == project.id).delete()
-                db_session.query(Customer).filter(
-                    Customer.customer_name == f"售前转项目客户-{unique}"
-                ).delete()
-                db_session.commit()
+            db_session.rollback()

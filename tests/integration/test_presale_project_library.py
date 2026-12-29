@@ -48,6 +48,10 @@ def archive(db_session):
         assert tenant is not None
         company_tenant_id = tenant.id
 
+    from app.utils.init_approval_data import init_sales_approval_seeds
+
+    init_sales_approval_seeds(db, tenant_id=company_tenant_id)
+
     user = db.query(User).filter_by(username="presale_company_owner").first()
     if user is None:
         user = User(

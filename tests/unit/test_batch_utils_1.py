@@ -9,6 +9,7 @@ from decimal import Decimal
 from unittest.mock import Mock, patch
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.utils.code_config import (
     CODE_PREFIX,
@@ -562,11 +563,10 @@ class TestRedisClient:
         with patch("app.utils.redis_client.settings") as mock_settings:
             mock_settings.REDIS_URL = "redis://localhost:6379"
 
-            from redis.exceptions import ConnectionError
             import app.utils.redis_client as redis_module
 
             redis_module._redis_client = None
-            mock_redis.from_url.side_effect = ConnectionError("Connection failed")
+            mock_redis.from_url.side_effect = RedisConnectionError("Connection failed")
 
             result = get_redis_client()
 

@@ -210,7 +210,7 @@ class TestCreateTimesheetErrorBranches:
         # 可能允许或禁止
         assert response.status_code in [200, 201, 400, 422]
 
-    def test_create_timesheet_duplicate(self, client, admin_auth_headers):
+    def test_create_timesheet_duplicate(self, client, company_auth_headers):
         """同一时段的报工不能在两个去向各算一次。"""
         url = f"{settings.API_V1_PREFIX}/timesheet/records"
         record = dict(
@@ -222,17 +222,17 @@ class TestCreateTimesheetErrorBranches:
             start_at="08:15",
             end_at="10:15",
         )
-        first = client.post(url, json=record, headers=admin_auth_headers)
+        first = client.post(url, json=record, headers=company_auth_headers)
         assert first.status_code == 201, first.text
         again = client.post(
             url,
             json=dict(record, other_category="INDIRECT"),
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
         )
         assert again.status_code == 409 and "重叠" in again.json()["message"]
         assert (
             client.get(
-                url + "/" + str(first.json()["id"]), headers=admin_auth_headers
+                url + "/" + str(first.json()["id"]), headers=company_auth_headers
             ).json()["work_hours"]
             == "2.00"
         )
@@ -312,7 +312,7 @@ class TestUpdateTimesheetErrorBranches:
         )
         assert response.status_code == 404
 
-    def test_update_timesheet_invalid_hours(self, client, admin_auth_headers):
+    def test_update_timesheet_invalid_hours(self, client, company_auth_headers):
         url = f"{settings.API_V1_PREFIX}/timesheet/records"
         record = dict(
             other_category="SALES",
@@ -320,27 +320,29 @@ class TestUpdateTimesheetErrorBranches:
             work_hours=2,
             description="售前技术沟通",
         )
-        first = client.post(url, json=record, headers=admin_auth_headers)
+        first = client.post(url, json=record, headers=company_auth_headers)
         assert first.status_code == 201
         path = url + "/" + str(first.json()["id"])
         for data in ({"work_hours": -5}, {"hours": -5}, {"work_hours": "1.112"}):
             assert (
-                client.put(path, json=data, headers=admin_auth_headers).status_code
+                client.put(path, json=data, headers=company_auth_headers).status_code
                 == 422
             )
         assert (
-            client.get(path, headers=admin_auth_headers).json()["work_hours"] == "2.00"
+            client.get(path, headers=company_auth_headers).json()["work_hours"] == "2.00"
         )
 
     def test_update_timesheet_already_approved(
-        self, client, admin_auth_headers, db_session
+        self, client, company_auth_headers, db_session
     ):
-        url, row = TestTimesheetApprovalErrorBranches._approval(
-            client, db_session, admin_auth_headers
+        url, row, reviewer_headers, owner_headers = (
+            TestTimesheetApprovalErrorBranches._approval(
+                client, db_session, company_auth_headers
+            )
         )
         assert (
             client.post(
-                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+                url, headers=reviewer_headers, json=dict(action="APPROVE")
             ).status_code
             == 200
         )
@@ -350,7 +352,7 @@ class TestUpdateTimesheetErrorBranches:
         original = row.hours
         response = client.put(
             f"{settings.API_V1_PREFIX}/timesheet/records/{old_id}",
-            headers=admin_auth_headers,
+            headers=owner_headers,
             json={"work_hours": 6},
         )
         assert response.status_code in (400, 403, 409)
@@ -378,14 +380,16 @@ class TestDeleteTimesheetErrorBranches:
         assert response.status_code == 404
 
     def test_delete_timesheet_already_approved(
-        self, client, admin_auth_headers, db_session
+        self, client, company_auth_headers, db_session
     ):
-        url, row = TestTimesheetApprovalErrorBranches._approval(
-            client, db_session, admin_auth_headers
+        url, row, reviewer_headers, owner_headers = (
+            TestTimesheetApprovalErrorBranches._approval(
+                client, db_session, company_auth_headers
+            )
         )
         assert (
             client.post(
-                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+                url, headers=reviewer_headers, json=dict(action="APPROVE")
             ).status_code
             == 200
         )
@@ -395,7 +399,7 @@ class TestDeleteTimesheetErrorBranches:
         original = row.hours
         response = client.delete(
             f"{settings.API_V1_PREFIX}/timesheet/records/{old_id}",
-            headers=admin_auth_headers,
+            headers=owner_headers,
         )
         assert response.status_code in (400, 403, 409)
         db_session.refresh(row)
@@ -447,9 +451,14 @@ class TestTimesheetApprovalErrorBranches:
         from uuid import uuid4
 
         admin = db.query(User).filter_by(username="admin").one()
-        init_timesheet_approval_seeds(db, tenant_id=admin.tenant_id)
+        from tests.helpers.company_tenant import resolve_company_tenant_id
+
+        tid = resolve_company_tenant_id(db, admin)
+        init_timesheet_approval_seeds(db, tenant_id=tid)
         sample = dict(
-            archive=dict(user=admin, suffix=uuid4().hex[:9]), people={}, headers={}
+            archive=dict(user=admin, suffix=uuid4().hex[:9], tenant_id=tid),
+            people={},
+            headers={},
         )
         _employee(
             db, client, sample, "submit_time", ["timesheet:read", "timesheet:create"]
@@ -466,11 +475,11 @@ class TestTimesheetApprovalErrorBranches:
             ),
         )
         assert first.status_code == 201
-        tid = first.json()["id"]
+        timesheet_id = first.json()["id"]
         submit = client.post(
             f"{settings.API_V1_PREFIX}/timesheet/workflow/submit",
             headers=h,
-            json=dict(timesheet_ids=[tid]),
+            json=dict(timesheet_ids=[timesheet_id]),
         )
         assert submit.status_code == 200, submit.text
         db.expire_all()
@@ -479,24 +488,36 @@ class TestTimesheetApprovalErrorBranches:
             .join(ApprovalInstance, ApprovalTask.instance_id == ApprovalInstance.id)
             .filter(
                 ApprovalInstance.entity_type == "TIMESHEET",
-                ApprovalInstance.entity_id == tid,
+                ApprovalInstance.entity_id == timesheet_id,
                 ApprovalTask.status == "PENDING",
             )
             .one()
         )
-        assert row.assignee_id == admin.id
+        reviewer = db.query(User).filter_by(id=row.assignee_id).one()
+        assert reviewer.tenant_id == tid
+        assert reviewer.id != sample["people"]["submit_time"].id
+        from app.core.security import create_access_token
+
+        reviewer_headers = {
+            "Authorization": "Bearer "
+            + create_access_token(data={"sub": str(reviewer.id)})
+        }
         return (
             f"{settings.API_V1_PREFIX}/timesheet/workflow/tasks/{row.id}/action",
-            db.get(Timesheet, tid),
+            db.get(Timesheet, timesheet_id),
+            reviewer_headers,
+            h,
         )
 
     def test_approve_timesheet_already_approved(
-        self, client, admin_auth_headers, db_session
+        self, client, company_auth_headers, db_session
     ):
-        url, entry = self._approval(client, db_session, admin_auth_headers)
+        url, entry, reviewer_headers, _owner_headers = self._approval(
+            client, db_session, company_auth_headers
+        )
         assert (
             client.post(
-                url, headers=admin_auth_headers, json=dict(action="APPROVE")
+                url, headers=reviewer_headers, json=dict(action="APPROVE")
             ).status_code
             == 200
         )
@@ -504,23 +525,25 @@ class TestTimesheetApprovalErrorBranches:
         assert entry.status == "APPROVED"
         when = entry.approve_time
         duplicate = client.post(
-            url, headers=admin_auth_headers, json=dict(action="APPROVE")
+            url, headers=reviewer_headers, json=dict(action="APPROVE")
         )
         assert duplicate.status_code == 400
         db_session.refresh(entry)
         assert when and entry.approve_time == when
 
-    def test_reject_timesheet_no_reason(self, client, admin_auth_headers, db_session):
-        url, entry = self._approval(client, db_session, admin_auth_headers)
+    def test_reject_timesheet_no_reason(self, client, company_auth_headers, db_session):
+        url, entry, reviewer_headers, _owner_headers = self._approval(
+            client, db_session, company_auth_headers
+        )
         response = client.post(
-            url, headers=admin_auth_headers, json=dict(action="REJECT")
+            url, headers=reviewer_headers, json=dict(action="REJECT")
         )
         assert response.status_code == 400
         db_session.refresh(entry)
         assert entry.status == "SUBMITTED"
         response = client.post(
             url,
-            headers=admin_auth_headers,
+            headers=reviewer_headers,
             json=dict(action="REJECT", comment="请补工单号"),
         )
         assert response.status_code == 200

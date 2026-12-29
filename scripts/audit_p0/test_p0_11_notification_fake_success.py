@@ -159,7 +159,6 @@ def test_alert_notification_task_moves_alert_out_of_pending_after_attempt(monkey
 
 def test_alert_notification_task_prioritizes_oldest_pending_alerts(monkeypatch):
     """积压处理必须从最老 PENDING 开始，避免旧预警永久饿死。"""
-    from app.models.alert import AlertRecord
     from app.utils.scheduled_tasks import alert_tasks
 
     captured_order_by = []

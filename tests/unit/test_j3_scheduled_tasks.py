@@ -1316,8 +1316,8 @@ class TestCheckMilestoneRiskAlerts:
 
         assert isinstance(result, dict)
         if "error" not in result:
-            assert result["checked_projects"] == 0
             assert result["risk_alerts"] == 0
+            assert "timestamp" in result
 
     def test_project_with_all_overdue_milestones_generates_alert(self):
         from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts

@@ -1302,6 +1302,26 @@ def admin_auth_headers(client: TestClient, admin_token: str) -> Dict[str, str]:
 
 
 @pytest.fixture(scope="function")
+def company_admin(db_session: Session):
+    """本公司租户管理员。系统超管没有公司租户，不能操作本公司业务接口。"""
+    from tests.helpers.company_tenant import ensure_company_admin
+
+    return ensure_company_admin(db_session)
+
+
+@pytest.fixture(scope="function")
+def company_admin_token(company_admin) -> str:
+    from app.core.security import create_access_token
+
+    return create_access_token(data={"sub": str(company_admin.id)})
+
+
+@pytest.fixture(scope="function")
+def company_auth_headers(company_admin_token: str) -> Dict[str, str]:
+    return {"Authorization": f"Bearer {company_admin_token}"}
+
+
+@pytest.fixture(scope="function")
 def regular_user_token(client: TestClient, regular_user: User) -> str:
     """Get regular user Bearer Token"""
     response = client.post(

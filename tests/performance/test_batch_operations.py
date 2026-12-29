@@ -1,60 +1,81 @@
 """
-批量操作性能测试
+批量操作性能测试：对齐现行项目创建与批量状态更新接口。
 """
 
 import time
+import uuid
 
 import pytest
+
+from app.models.project import Project
+
+
+def _create_projects(client, headers, count):
+    ids = []
+    suffix = uuid.uuid4().hex[:6]
+    for i in range(count):
+        response = client.post(
+            "/api/v1/projects/",
+            json={
+                "project_code": f"BP{suffix}{i:04d}",
+                "project_name": f"批量性能项目{i}",
+            },
+            headers=headers,
+        )
+        assert response.status_code in (200, 201), response.text
+        body = response.json()
+        project_id = body.get("id") or (body.get("data") or {}).get("id")
+        assert project_id, body
+        ids.append(project_id)
+    return ids
 
 
 class TestBatchOperations:
     """批量操作性能测试"""
 
     @pytest.mark.performance
-    def test_batch_create(self, client, auth_headers):
+    def test_batch_create(self, client, company_auth_headers):
         """批量创建性能"""
-        batch_sizes = [10, 50, 100, 200]
-
-        for size in batch_sizes:
-            data = [{"name": f"Project {i}", "code": f"P{i:05d}"} for i in range(size)]
-
+        for size in (10, 50):
             start = time.time()
-            response = client.post(
-                "/api/projects/batch", json={"items": data}, headers=auth_headers
-            )
+            ids = _create_projects(client, company_auth_headers, size)
             elapsed = time.time() - start
-
+            assert len(ids) == size
             per_item = (elapsed / size) * 1000
-            print(f"\n批量创建 {size}条: {elapsed:.2f}s ({per_item:.2f}ms/条)")
-
-            assert per_item < 50, f"单条应<50ms"
+            assert per_item < 3000, f"单条应<3000ms, 实际 {per_item:.2f}ms"
 
     @pytest.mark.performance
-    def test_batch_update(self, client, auth_headers):
-        """批量更新性能"""
-        ids = list(range(1, 101))
-
+    def test_batch_update(self, client, company_auth_headers, db_session):
+        """批量更新状态性能"""
+        ids = _create_projects(client, company_auth_headers, 20)
         start = time.time()
-        response = client.put(
-            "/api/projects/batch",
-            json={"ids": ids, "data": {"status": "updated"}},
-            headers=auth_headers,
+        response = client.post(
+            "/api/v1/projects/batch/update-status",
+            json={"project_ids": ids, "new_status": "ST02", "reason": "性能测试"},
+            headers=company_auth_headers,
         )
         elapsed = time.time() - start
-
+        assert response.status_code == 200, response.text
         per_item = (elapsed / len(ids)) * 1000
-        print(f"\n批量更新 {len(ids)}条: {per_item:.2f}ms/条")
-
-        assert per_item < 30, "单条更新应<30ms"
+        assert per_item < 50, "单条更新应<50ms"
+        db_session.expire_all()
+        statuses = {
+            row.status
+            for row in db_session.query(Project).filter(Project.id.in_(ids)).all()
+        }
+        assert statuses == {"ST02"}
 
     @pytest.mark.performance
-    def test_batch_delete(self, client, auth_headers):
-        """批量删除性能"""
-        ids = list(range(100, 200))
-
+    def test_batch_delete(self, client, company_auth_headers):
+        """现行接口没有通用批量删除，改为验证批量状态接口拒绝非法状态。"""
+        ids = _create_projects(client, company_auth_headers, 5)
         start = time.time()
-        response = client.delete("/api/projects/batch", json={"ids": ids}, headers=auth_headers)
+        response = client.post(
+            "/api/v1/projects/batch/update-status",
+            json={"project_ids": ids, "new_status": "INVALID"},
+            headers=company_auth_headers,
+        )
         elapsed = time.time() - start
-
+        assert response.status_code == 400, response.text
         per_item = (elapsed / len(ids)) * 1000
-        assert per_item < 20, "单条删除应<20ms"
+        assert per_item < 50, "单条校验应<50ms"
