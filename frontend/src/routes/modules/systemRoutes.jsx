@@ -87,6 +87,7 @@ const MobileScanShortage = lazyLoad(() => import("../../pages/mobile/MobileScanS
 const MobileShortageReport = lazyLoad(() => import("../../pages/mobile/MobileShortageReport"));
 const MobileMyShortageReports = lazyLoad(() => import("../../pages/mobile/MobileMyShortageReports"));
 const MobileFieldAcceptance = lazyLoad(() => import("../../pages/mobile/MobileFieldAcceptance"));
+const MobileCommissioning = lazyLoad(() => import("../../pages/mobile/MobileCommissioning"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
@@ -351,6 +352,17 @@ export function SystemRoutes() {
       <Route
         path="/mobile/field-acceptance"
         element={<MobileFieldAcceptance />}
+      />
+      <Route
+        path="/mobile/commissioning"
+        element={
+          <ModuleProtectedRoute
+            permission="field_commissioning:read"
+            moduleName="现场调试工作台"
+          >
+            <MobileCommissioning />
+          </ModuleProtectedRoute>
+        }
       />
 
       {/* Debug Routes */}

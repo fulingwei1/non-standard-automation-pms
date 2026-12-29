@@ -1,13 +1,10 @@
 # -*- coding: utf-8 -*-
-"""
-Field Commissioning 模块路由
-这是一个兼容性文件，用于导入对应的路由
-"""
+"""现场调试兼容接口（保留 /field/* 路径与直接函数调用契约）。"""
 
 from datetime import date, datetime
 from typing import Any, Optional
 
-from fastapi import Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -17,24 +14,7 @@ from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask
 from app.models.user import User
 from app.schemas.common import ResponseModel
 
-try:
-    # Attempt different possible locations for field_commissioning
-    from .fieldcommissioning import router
-except ImportError:
-    try:
-        from .field import router
-    except ImportError:
-        try:
-            from .common.field_commissioning import router
-        except ImportError:
-            try:
-                from .admin.field_commissioning import router
-            except ImportError:
-                from fastapi import APIRouter
-
-                router = APIRouter()
-
-__all__ = ['router']
+router = APIRouter(tags=["field-commissioning-legacy"])
 
 
 def _dt(value: Any) -> Optional[str]:
@@ -49,9 +29,13 @@ def _task_to_dict(task: FieldTask) -> dict[str, Any]:
         "task_no": task.task_no,
         "customer_name": task.customer_name,
         "project_name": task.project_name,
+        "project_id": task.project_id,
+        "machine_id": task.machine_id,
+        "phase": task.phase,
         "address": task.address,
         "status": task.status,
         "assigned_to": task.assigned_to,
+        "assigned_user_id": task.assigned_user_id,
         "scheduled_date": _dt(task.scheduled_date),
         "progress": task.progress or 0,
         "progress_note": task.progress_note,
@@ -62,8 +46,11 @@ def _task_to_dict(task: FieldTask) -> dict[str, Any]:
     }
 
 
-def _get_task_or_404(db: Session, task_id: int) -> FieldTask:
-    task = db.query(FieldTask).filter(FieldTask.id == task_id).first()
+def _get_task_or_404(db: Session, task_id: int, tenant_id: Optional[int] = None) -> FieldTask:
+    query = db.query(FieldTask).filter(FieldTask.id == task_id)
+    if tenant_id is not None:
+        query = query.filter(FieldTask.tenant_id == tenant_id)
+    task = query.first()
     if not task:
         raise HTTPException(status_code=404, detail="现场调试任务不存在")
     return task
@@ -72,6 +59,10 @@ def _get_task_or_404(db: Session, task_id: int) -> FieldTask:
 def _current_user_key(current_user: User) -> str:
     value = getattr(current_user, "id", None) or getattr(current_user, "username", None)
     return str(value or "unknown")
+
+
+def _tenant_id(current_user: User) -> Optional[int]:
+    return getattr(current_user, "tenant_id", None)
 
 
 def _payload_float(data: dict, key: str) -> float:
@@ -120,10 +111,13 @@ def list_field_tasks(
     status: Optional[str] = Query(None, description="状态筛选"),
     assigned_to: Optional[str] = Query(None, description="负责人筛选"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:read")),
 ) -> list[dict]:
     """现场调试任务列表兼容接口。"""
     query = db.query(FieldTask)
+    tenant_id = _tenant_id(current_user)
+    if tenant_id is not None:
+        query = query.filter(FieldTask.tenant_id == tenant_id)
     if status:
         query = query.filter(FieldTask.status == status)
     if assigned_to:
@@ -135,24 +129,26 @@ def list_field_tasks(
 @router.get("/field/dashboard")
 def get_field_dashboard(
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:read")),
 ) -> dict:
     """现场调试概览兼容接口。"""
     today = date.today()
-    status_rows = db.query(FieldTask.status, func.count(FieldTask.id)).group_by(FieldTask.status).all()
+    query = db.query(FieldTask.status, func.count(FieldTask.id))
+    tenant_id = _tenant_id(current_user)
+    if tenant_id is not None:
+        query = query.filter(FieldTask.tenant_id == tenant_id)
+    status_rows = query.group_by(FieldTask.status).all()
     status_counts = {status or "pending": count for status, count in status_rows}
-    today_tasks = (
-        db.query(func.count(FieldTask.id))
-        .filter(FieldTask.scheduled_date == today)
-        .scalar()
-        or 0
+    today_q = db.query(func.count(FieldTask.id)).filter(FieldTask.scheduled_date == today)
+    if tenant_id is not None:
+        today_q = today_q.filter(FieldTask.tenant_id == tenant_id)
+    today_tasks = today_q.scalar() or 0
+    issue_q = db.query(func.count(FieldIssue.id)).filter(
+        FieldIssue.status.in_(("open", "in_progress"))
     )
-    open_issues = (
-        db.query(func.count(FieldIssue.id))
-        .filter(FieldIssue.status.in_(("open", "in_progress")))
-        .scalar()
-        or 0
-    )
+    if tenant_id is not None:
+        issue_q = issue_q.filter(FieldIssue.tenant_id == tenant_id)
+    open_issues = issue_q.scalar() or 0
     return {
         "today_tasks": today_tasks,
         "pending": status_counts.get("pending", 0),
@@ -168,9 +164,9 @@ def get_field_dashboard(
 def get_field_task(
     task_id: int,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:read")),
 ) -> dict:
-    task = _get_task_or_404(db, task_id)
+    task = _get_task_or_404(db, task_id, _tenant_id(current_user))
     return _task_to_dict(task)
 
 
@@ -179,11 +175,12 @@ def checkin_field_task(
     task_id: int,
     data: dict = Body(default_factory=dict),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:update")),
 ) -> Any:
-    task = _get_task_or_404(db, task_id)
+    task = _get_task_or_404(db, task_id, _tenant_id(current_user))
     now = datetime.now()
     checkin = FieldCheckin(
+        tenant_id=task.tenant_id or _tenant_id(current_user),
         task_id=task.id,
         user_id=_current_user_key(current_user),
         latitude=_payload_float(data, "latitude"),
@@ -214,9 +211,9 @@ def update_field_task_progress(
     task_id: int,
     data: dict = Body(default_factory=dict),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:update")),
 ) -> Any:
-    task = _get_task_or_404(db, task_id)
+    task = _get_task_or_404(db, task_id, _tenant_id(current_user))
     progress = _payload_progress(data)
     now = datetime.now()
     task.progress = progress
@@ -236,15 +233,16 @@ def report_field_task_issue(
     task_id: int,
     data: dict = Body(default_factory=dict),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:update")),
 ) -> Any:
-    task = _get_task_or_404(db, task_id)
+    task = _get_task_or_404(db, task_id, _tenant_id(current_user))
     severity = str(data.get("severity") or "medium").lower()
     if severity not in {"low", "medium", "high", "critical"}:
         raise HTTPException(status_code=400, detail="severity 必须是 low/medium/high/critical")
     now = datetime.now()
     description = _issue_description(data)
     issue = FieldIssue(
+        tenant_id=task.tenant_id or _tenant_id(current_user),
         task_id=task.id,
         description=description,
         photo_url=_photo_url(data),
@@ -252,6 +250,9 @@ def report_field_task_issue(
         status="open",
         reported_by=_current_user_key(current_user),
         reported_at=now,
+        category=str(data.get("category") or "MECHANICAL").upper(),
+        responsible_dept=data.get("responsible_dept"),
+        title=data.get("title"),
     )
     db.add(issue)
     task.progress_note = description
@@ -280,9 +281,9 @@ def complete_field_task(
     task_id: int,
     data: dict = Body(default_factory=dict),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("field_commissioning:update")),
 ) -> Any:
-    task = _get_task_or_404(db, task_id)
+    task = _get_task_or_404(db, task_id, _tenant_id(current_user))
     now = datetime.now()
     task.status = "completed"
     task.progress = 100
