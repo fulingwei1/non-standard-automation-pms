@@ -224,8 +224,12 @@ class WorkOrderService:
             progress=order.progress or 0,
             work_content=order.work_content,
             remark=order.remark,
-            special_approval_no=getattr(order, "special_approval_no", None),
-            exception_reason=getattr(order, "exception_reason", None),
+            special_approval_no=self._optional_str(
+                getattr(order, "special_approval_no", None)
+            ),
+            exception_reason=self._optional_str(
+                getattr(order, "exception_reason", None)
+            ),
             created_at=order.created_at,
             updated_at=order.updated_at,
         )
