@@ -52,6 +52,12 @@ const FixedAssetLifecyclePage = lazyLoad(
 const RelatedPartyControl = lazyLoad(
   () => import("../../pages/RelatedPartyControl")
 );
+const FeishuIntegration = lazyLoad(
+  () => import("../../pages/FeishuIntegration")
+);
+const FinanceVoucherExport = lazyLoad(
+  () => import("../../pages/FinanceVoucherExport")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -173,6 +179,18 @@ export function FinanceRoutes() {
           <RelatedPartyControl />,
           "related_party:read",
           "关联方管控"
+        )}
+      />
+      <Route
+        path="/integrations/feishu"
+        element={protect(<FeishuIntegration />, "feishu:config", "飞书消息通知")}
+      />
+      <Route
+        path="/finance/voucher-export"
+        element={protect(
+          <FinanceVoucherExport />,
+          "finance_voucher:read",
+          "财务凭证导出"
         )}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />

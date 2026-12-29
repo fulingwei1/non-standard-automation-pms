@@ -153,3 +153,5 @@ export * from "./api/shippedGoodsAudit.js";
 export * from "./api/projectProfitAccounting.js";
 export * from "./api/relatedPartyControl.js";
 export * from "./api/performanceLoop.js";
+export * from "./api/feishuIntegration.js";
+export * from "./api/financeVoucherExport.js";

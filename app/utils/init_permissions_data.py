@@ -360,6 +360,32 @@ API_PERMISSIONS = [
         "module": "HR",
         "action": "VIEW",
     },
+    # 飞书通知集成
+    {
+        "perm_code": "feishu:config",
+        "perm_name": "配置飞书消息通知",
+        "module": "INTEGRATION",
+        "action": "EDIT",
+    },
+    # 标准财务凭证导出
+    {
+        "perm_code": "finance_voucher:read",
+        "perm_name": "查看财务凭证导出",
+        "module": "FINANCE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "finance_voucher:config",
+        "perm_name": "配置财务凭证科目映射",
+        "module": "FINANCE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "finance_voucher:export",
+        "perm_name": "导出财务凭证",
+        "module": "FINANCE",
+        "action": "EXPORT",
+    },
     # 绩效闭环增强
     {
         "perm_code": "performance:loop:config",
@@ -675,6 +701,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:template:view",
         "approval:template:manage",
         "workbench:executive",
+        "feishu:config",
+        "finance_voucher:read",
+        "finance_voucher:config",
+        "finance_voucher:export",
         "performance:loop:config",
         "performance:goal:read",
         "performance:goal:write",
@@ -878,6 +908,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "feishu:config",
+        "finance_voucher:read",
+        "finance_voucher:config",
+        "finance_voucher:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -888,6 +922,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "feishu:config",
+        "finance_voucher:read",
+        "finance_voucher:config",
+        "finance_voucher:export",
     ],
 }
 

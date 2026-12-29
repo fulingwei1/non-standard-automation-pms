@@ -158,17 +158,36 @@ def assert_payment_retention_unlocked(
                 }
             )
     if blocked:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "message": (
-                    "带条件验收尾款仍处于锁定状态或存在未关闭阻塞整改项，"
-                    "禁止登记/释放对应回款；请完成遗留项闭环后再解锁"
-                ),
-                "error_code": "OPEN_BLOCKING_ITEMS",
-                "releases": blocked,
-            },
-        )
+        detail = {
+            "message": (
+                "带条件验收尾款仍处于锁定状态或存在未关闭阻塞整改项，"
+                "禁止登记/释放对应回款；请完成遗留项闭环后再解锁"
+            ),
+            "error_code": "OPEN_BLOCKING_ITEMS",
+            "releases": blocked,
+        }
+        # 飞书：IPO 拦截 + 终验/尾款催办（未启用时静默）
+        try:
+            from app.services.feishu_integration.hooks import notify_acceptance_payment
+            from app.services.ipo_entry_gates.feishu_notify import emit_ipo_block_feishu
+
+            emit_ipo_block_feishu(
+                db,
+                tenant_id,
+                control_code="OPEN_BLOCKING_ITEMS",
+                module="acceptance_payment",
+                message=detail["message"],
+            )
+            notify_acceptance_payment(
+                db,
+                tenant_id,
+                content=detail["message"],
+                amount=blocked[0].get("withheld_amount") if blocked else None,
+                source_id=project_id,
+            )
+        except Exception:
+            pass
+        raise HTTPException(status_code=400, detail=detail)
     return {"allowed": True, "message": "尾款锁定已解除"}
 
 
