@@ -1296,6 +1296,17 @@ def create_api_router() -> APIRouter:
     )
     api_router.include_router(credit_aging_provision_router)
 
+    # 回款风控与资金占用
+    try:
+        from app.api.v1.endpoints.cashflow_risk import router as cashflow_risk_router
+
+        api_router.include_router(cashflow_risk_router)
+        print("✓ 回款风控与资金占用模块加载成功")
+    except Exception as e:
+        print(f"✗ 回款风控与资金占用模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[cashflow-risk]: {e}") from e
+
     # 企业预算
     from app.api.v1.endpoints.enterprise_budget import router as enterprise_budget_router
     api_router.include_router(enterprise_budget_router)

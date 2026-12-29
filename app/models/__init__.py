@@ -843,6 +843,12 @@ from app.models.credit_aging_provision import (  # noqa: E402,F401
     CapProvisionWorksheetLine,
     CapCollectionRecord,
     )
+from app.models.cashflow_risk import (  # noqa: E402,F401
+    CfrTenantConfig,
+    CfrCapitalOccupationSnapshot,
+    CfrSpecialShipApproval,
+    CfrCollectionFollowup,
+    )
 from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetPlan,
     EnterpriseBudgetLine,

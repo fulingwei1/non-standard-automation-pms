@@ -457,6 +457,13 @@ export const defaultNavGroups = [
         permission: "finance:read",
         permissionLabel: "客户信用与应收账龄"
       },
+      {
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+        permission: "cashflow_risk:read",
+        permissionLabel: "现金流风险看板"
+      },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
       {
