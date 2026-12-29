@@ -312,6 +312,11 @@ __all__ = [
     "OutsourcingPayment",
     "OutsourcingEvaluation",
     "OutsourcingProgress",
+    "OutsourcingMachiningTrack",
+    "OutsourcingMachiningStageLog",
+    "OutsourcingIqcInspection",
+    "OutsourcingIqcDisposition",
+    "OutsourcingVendorPerfScore",
     # Alert
     "AlertRule",
     "AlertRecord",
@@ -872,6 +877,13 @@ from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     QualityCostEntry,
 
     )
+from app.models.outsourcing_iqc import (  # noqa: E402,F401
+    OutsourcingMachiningTrack,
+    OutsourcingMachiningStageLog,
+    OutsourcingIqcInspection,
+    OutsourcingIqcDisposition,
+    OutsourcingVendorPerfScore,
+)
 # 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
 from app.models.rd_tax_ledger import (  # noqa: E402,F401
     RdTaxConfig,
