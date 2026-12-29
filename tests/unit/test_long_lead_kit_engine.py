@@ -16,6 +16,7 @@ from app.services.long_lead_kit.engine import (
     calculate_delay_days,
     determine_countdown_alert,
     determine_item_traffic_light,
+    coerce_date,
     determine_project_traffic_light,
     early_lock_status_from_context,
     is_long_lead_material,
@@ -212,6 +213,22 @@ class TestKitRateHelpers:
         assert summary["critical_kit_rate"] == 0.5
         assert summary["stop_line_delay_days"] == 2
         assert summary["traffic_light"] == "RED"
+
+    def test_station_summary_accepts_iso_eta(self):
+        rows = [
+            {
+                "is_kitted": False,
+                "is_critical": True,
+                "is_long_lead": True,
+                "eta": "2026-12-30",
+                "traffic_light": "RED",
+            }
+        ]
+        summary = summarize_station_readiness(rows, start_date=date(2026, 12, 28))
+        assert summary["latest_kit_date"] == "2026-12-30"
+        assert summary["stop_line_delay_days"] == 2
+        assert coerce_date("2026-12-30") == date(2026, 12, 30)
+        assert calc_latest_kit_date(["2026-12-18", "2026-12-25"]) == date(2026, 12, 25)
 
 
 class TestEarlyLockStatus:

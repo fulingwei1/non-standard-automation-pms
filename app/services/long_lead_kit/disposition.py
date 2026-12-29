@@ -18,6 +18,37 @@ from app.models.material import BomItem, Material
 from app.models.project.financial import ProjectCost
 from app.services.long_lead_kit.helpers import tenant_filter, to_decimal
 
+
+def resolve_alternative_material(
+    db: Session,
+    *,
+    material_id: Optional[int] = None,
+    material_code: Optional[str] = None,
+    material_name: Optional[str] = None,
+    tenant_id: Optional[int] = None,
+) -> Optional[Material]:
+    """按 ID / 编码 / 名称解析替代物料主数据。"""
+    if material_id:
+        query = db.query(Material).filter(Material.id == material_id)
+        query = tenant_filter(query, Material, tenant_id)
+        return query.first()
+    code = (material_code or "").strip()
+    name = (material_name or "").strip()
+    if not code and not name:
+        return None
+    query = db.query(Material)
+    query = tenant_filter(query, Material, tenant_id)
+    if code:
+        found = query.filter(Material.material_code == code).first()
+        if found:
+            return found
+    if name:
+        found = query.filter(Material.material_name == name).first()
+        if found:
+            return found
+        return query.filter(Material.specification == name).first()
+    return None
+
 VALID_TYPES = ("SUBSTITUTE", "EXPEDITE")
 VALID_STATUSES = ("PENDING", "APPROVED", "REJECTED", "APPLIED")
 
@@ -86,21 +117,21 @@ def create_disposition(
         raise HTTPException(status_code=404, detail="物料不存在")
 
     if dtype == "SUBSTITUTE":
-        if alternative_material_id:
-            alt = (
-                db.query(Material)
-                .filter(Material.id == alternative_material_id)
-                .first()
-            )
-            if not alt:
-                raise HTTPException(status_code=404, detail="替代物料不存在")
-            alternative_material_code = alternative_material_code or alt.material_code
-            alternative_material_name = alternative_material_name or alt.material_name
-        if not (alternative_material_id or alternative_material_code or alternative_material_name):
+        alt = resolve_alternative_material(
+            db,
+            material_id=alternative_material_id,
+            material_code=alternative_material_code,
+            material_name=alternative_material_name,
+            tenant_id=tenant_id,
+        )
+        if not alt:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="替代料评审需指定替代物料/品牌型号",
+                detail="替代料评审需指定可解析的替代物料编码/名称",
             )
+        alternative_material_id = alt.id
+        alternative_material_code = alt.material_code
+        alternative_material_name = alt.material_name
     else:
         if not new_eta:
             raise HTTPException(
@@ -195,14 +226,25 @@ def list_dispositions(
 
 def _apply_substitute(db: Session, disp: LongLeadDisposition) -> None:
     """审批通过后：更新 BOM 需求物料，标记替代方案已应用。"""
-    if disp.bom_item_id and disp.alternative_material_id:
-        bom_item = db.query(BomItem).filter(BomItem.id == disp.bom_item_id).first()
-        alt = (
-            db.query(Material)
-            .filter(Material.id == disp.alternative_material_id)
-            .first()
+    alt = resolve_alternative_material(
+        db,
+        material_id=disp.alternative_material_id,
+        material_code=disp.alternative_material_code,
+        material_name=disp.alternative_material_name,
+        tenant_id=disp.tenant_id,
+    )
+    if not alt:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="无法解析替代物料，不能标记为已应用",
         )
-        if bom_item and alt:
+    disp.alternative_material_id = alt.id
+    disp.alternative_material_code = alt.material_code
+    disp.alternative_material_name = alt.material_name
+
+    if disp.bom_item_id:
+        bom_item = db.query(BomItem).filter(BomItem.id == disp.bom_item_id).first()
+        if bom_item:
             bom_item.material_id = alt.id
             bom_item.material_code = alt.material_code
             bom_item.material_name = alt.material_name
@@ -224,14 +266,11 @@ def _apply_substitute(db: Session, disp: LongLeadDisposition) -> None:
             .filter(LongLeadBottleneckItem.id == disp.bottleneck_item_id)
             .first()
         )
-        if bn and disp.alternative_material_id:
-            bn.material_id = disp.alternative_material_id
-            bn.material_code = disp.alternative_material_code or bn.material_code
-            bn.material_name = disp.alternative_material_name or bn.material_name
-            bn.alternative_plan = (
-                f"已应用替代: {disp.alternative_material_code or ''} "
-                f"{disp.alternative_material_name or ''}"
-            ).strip()
+        if bn:
+            bn.material_id = alt.id
+            bn.material_code = alt.material_code
+            bn.material_name = alt.material_name
+            bn.alternative_plan = f"已应用替代: {alt.material_code} {alt.material_name}"
 
 
 def _apply_expedite(db: Session, disp: LongLeadDisposition) -> Optional[int]:

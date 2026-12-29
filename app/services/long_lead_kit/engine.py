@@ -205,9 +205,23 @@ def calc_critical_kit_rate(critical_kitted: int, critical_total: int) -> float:
     return calc_physical_kit_rate(critical_kitted, critical_total)
 
 
+def coerce_date(value) -> Optional[date]:
+    """将 date / ISO 字符串统一为 date，无法解析则返回 None。"""
+    if value is None or value == "":
+        return None
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value[:10])
+        except ValueError:
+            return None
+    return None
+
+
 def calc_latest_kit_date(etas: Sequence[Optional[date]]) -> Optional[date]:
     """预计最晚齐套日：未到物料中最晚 ETA。"""
-    valid = [e for e in etas if e is not None]
+    valid = [d for d in (coerce_date(e) for e in etas) if d is not None]
     if not valid:
         return None
     return max(valid)
@@ -239,7 +253,9 @@ def summarize_station_readiness(
     critical_rows = [r for r in rows if r.get("is_critical") or r.get("is_long_lead")]
     critical_kitted = sum(1 for r in critical_rows if r.get("is_kitted"))
     pending_etas = [
-        r.get("eta") for r in rows if not r.get("is_kitted") and r.get("eta")
+        coerce_date(r.get("eta"))
+        for r in rows
+        if not r.get("is_kitted") and r.get("eta")
     ]
     latest = calc_latest_kit_date(pending_etas)
     lights = [r.get("traffic_light") for r in rows]

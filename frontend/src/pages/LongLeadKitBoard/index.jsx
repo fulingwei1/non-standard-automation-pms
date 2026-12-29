@@ -75,6 +75,7 @@ export default function LongLeadKitBoard() {
     reason: "",
   });
   const [saving, setSaving] = useState(false);
+  const [dispositionError, setDispositionError] = useState("");
 
   const projectOptions = useMemo(() => {
     const map = new Map();
@@ -144,6 +145,7 @@ export default function LongLeadKitBoard() {
   };
 
   const openDisposition = (item, type = "SUBSTITUTE") => {
+    setDispositionError("");
     setDispositionItem(item);
     setDispositionForm({
       disposition_type: type,
@@ -169,6 +171,8 @@ export default function LongLeadKitBoard() {
         workstation_code:
           dispositionItem.workstation_code || dispositionItem.assembly_stage_code,
         traffic_light: dispositionItem.traffic_light,
+        alternative_material_code:
+          dispositionForm.alternative_material_name || null,
         alternative_material_name:
           dispositionForm.alternative_material_name || null,
         tech_impact: dispositionForm.tech_impact || null,
@@ -180,8 +184,13 @@ export default function LongLeadKitBoard() {
         reason: dispositionForm.reason || null,
       });
       setDispositionItem(null);
+      setDispositionError("");
       reload();
     } catch (err) {
+      const detail = err?.response?.data?.detail;
+      setDispositionError(
+        typeof detail === "string" ? detail : "提交处置审批失败，请检查替代物料编码或名称"
+      );
       console.error("Failed to create disposition:", err);
     } finally {
       setSaving(false);
@@ -576,7 +585,7 @@ export default function LongLeadKitBoard() {
             {dispositionForm.disposition_type === "SUBSTITUTE" ? (
               <>
                 <Input
-                  placeholder="替代物料/品牌型号"
+                  placeholder="替代物料编码或名称"
                   value={dispositionForm.alternative_material_name}
                   onChange={(e) =>
                     setDispositionForm((prev) => ({
@@ -640,6 +649,9 @@ export default function LongLeadKitBoard() {
                 setDispositionForm((prev) => ({ ...prev, reason: e.target.value }))
               }
             />
+            {dispositionError ? (
+              <p className="text-sm text-red-600">{dispositionError}</p>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDispositionItem(null)}>
