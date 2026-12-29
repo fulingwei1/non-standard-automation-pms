@@ -250,6 +250,7 @@ export const defaultNavGroups = [
         permissionLabel: "现场资源"
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
+      { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
       { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" }
     ]
   },
