@@ -174,7 +174,9 @@ export const defaultNavGroups = [
     label: "研发管理",
     items: [
       { name: "研发项目", path: "/rd-projects", icon: "Briefcase", permission: "rd:project:read", permissionLabel: "研发项目" },
-      { name: "研发成本", path: "/rd-cost", icon: "DollarSign", permission: "rd:cost:read", permissionLabel: "研发成本" }
+      { name: "研发成本", path: "/rd-cost", icon: "DollarSign", permission: "rd:cost:read", permissionLabel: "研发成本" },
+      { name: "研发样机台账", path: "/rd-prototype-ledger", icon: "Cpu", permission: "rd_prototype:read", permissionLabel: "研发样机台账" },
+      { name: "研发报废处置", path: "/rd-scrap-disposal-ledger", icon: "Recycle", permission: "rd_prototype:read", permissionLabel: "研发报废处置" }
     ]
   },
   // 8. 采购管理

@@ -68,6 +68,8 @@ const RdProjectDocuments = lazyLoad(() => import("../../pages/RdProjectDocuments
 const RdCostEntry = lazyLoad(() => import("../../pages/RdCostEntry"));
 const RdCostSummary = lazyLoad(() => import("../../pages/RdCostSummary"));
 const RdCostReports = lazyLoad(() => import("../../pages/RdCostReports"));
+const RdPrototypeLedger = lazyLoad(() => import("../../pages/RdPrototypeLedger"));
+const RdScrapDisposalLedger = lazyLoad(() => import("../../pages/RdScrapDisposalLedger"));
 const TagManagement = lazyLoad(() => import("../../pages/TagManagement"));
 const EmployeeProfileList = lazyLoad(() => import("../../pages/EmployeeProfileList"));
 const EmployeeProfileDetail = lazyLoad(() => import("../../pages/EmployeeProfileDetail"));
@@ -202,6 +204,14 @@ export function SystemRoutes() {
       <Route path="/rd-cost-entry" element={<RdCostEntry />} />
       <Route path="/rd-cost-summary" element={<RdCostSummary />} />
       <Route path="/rd-cost-reports" element={<RdCostReports />} />
+      <Route
+        path="/rd-prototype-ledger"
+        element={protect(<RdPrototypeLedger />, "rd_prototype:read", "研发样机台账")}
+      />
+      <Route
+        path="/rd-scrap-disposal-ledger"
+        element={protect(<RdScrapDisposalLedger />, "rd_prototype:read", "研发报废处置")}
+      />
       <Route path="/rd-cost" element={<Navigate to="/rd-cost-summary" replace />} />
 
       {/* AI Staff Matching */}

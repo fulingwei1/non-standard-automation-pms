@@ -56,7 +56,9 @@ import {
   Gauge,
   GitBranch,
   Coins,
-  FileSignature
+  FileSignature,
+  Cpu,
+  Recycle,
 } from "lucide-react";
 
 // Icon mapping
@@ -114,5 +116,7 @@ export const iconMap = {
   Gauge,
   GitBranch,
   Coins,
-  FileSignature
+  FileSignature,
+  Cpu,
+  Recycle,
 };
