@@ -2,20 +2,16 @@
 """
 Tests for information_gap_analysis_service service
 Covers: app/services/information_gap_analysis_service.py
-Coverage Target: 0% → 60%+
-Current Coverage: 0%
-File Size: 125 lines
-Batch: 2
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock, Mock, patch
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models.sales import Lead, Opportunity, Quote
+from app.models.sales import Customer, Lead, Opportunity, Quote, QuoteItem, QuoteVersion
 from app.services.information_gap_analysis_service import InformationGapAnalysisService
 
 
@@ -23,6 +19,68 @@ from app.services.information_gap_analysis_service import InformationGapAnalysis
 def information_gap_analysis_service(db_session: Session):
     """创建 InformationGapAnalysisService 实例"""
     return InformationGapAnalysisService(db_session)
+
+
+def _unique_code(prefix: str) -> str:
+    return f"{prefix}{uuid4().hex[:8]}"[:20]
+
+
+def _create_customer_and_opportunity(db_session: Session):
+    suffix = uuid4().hex[:8]
+    customer = Customer(
+        customer_code=f"CU{suffix}",
+        customer_name="测试客户",
+    )
+    db_session.add(customer)
+    db_session.flush()
+
+    opportunity = Opportunity(
+        opp_code=f"OP{suffix}",
+        opp_name="测试商机",
+        customer_id=customer.id,
+    )
+    db_session.add(opportunity)
+    db_session.flush()
+    return customer, opportunity
+
+
+def _create_quote(
+    db_session: Session,
+    *,
+    complete: bool,
+) -> Quote:
+    customer, opportunity = _create_customer_and_opportunity(db_session)
+    quote = Quote(
+        quote_code=_unique_code("QT"),
+        opportunity_id=opportunity.id,
+        customer_id=customer.id,
+        valid_until=(date.today() + timedelta(days=30)) if complete else None,
+    )
+    db_session.add(quote)
+    db_session.flush()
+
+    if complete:
+        version = QuoteVersion(
+            quote_id=quote.id,
+            version_no="V1",
+            quote_code=quote.quote_code,
+            total_price=Decimal("100000.00"),
+        )
+        db_session.add(version)
+        db_session.flush()
+        db_session.add(
+            QuoteItem(
+                quote_version_id=version.id,
+                item_name="标准设备",
+                qty=Decimal("1"),
+                unit_price=Decimal("100000.00"),
+            )
+        )
+        quote.current_version_id = version.id
+
+    db_session.commit()
+    db_session.refresh(quote)
+    return quote
 
 
 @pytest.fixture
@@ -35,7 +93,7 @@ def test_lead_complete(db_session: Session):
         demand_summary="需求摘要",
         source="WEB",
         industry="制造业",
-        lead_code="LD-TEST-001",
+        lead_code=_unique_code("LD"),
     )
     db_session.add(lead)
     db_session.commit()
@@ -51,7 +109,7 @@ def test_lead_incomplete(db_session: Session):
         contact_name=None,
         contact_phone=None,
         demand_summary=None,
-        lead_code="LD-TEST-002",
+        lead_code=_unique_code("LD"),
     )
     db_session.add(lead)
     db_session.commit()
@@ -62,21 +120,13 @@ def test_lead_incomplete(db_session: Session):
 @pytest.fixture
 def test_quote_complete(db_session: Session):
     """创建完整信息的报价"""
-    quote = Quote(total_price=Decimal("100000.00"), valid_until=date.today() + timedelta(days=30))
-    db_session.add(quote)
-    db_session.commit()
-    db_session.refresh(quote)
-    return quote
+    return _create_quote(db_session, complete=True)
 
 
 @pytest.fixture
 def test_quote_incomplete(db_session: Session):
     """创建不完整信息的报价"""
-    quote = Quote(total_price=None, valid_until=None)
-    db_session.add(quote)
-    db_session.commit()
-    db_session.refresh(quote)
-    return quote
+    return _create_quote(db_session, complete=False)
 
 
 class TestInformationGapAnalysisService:
@@ -122,12 +172,11 @@ class TestInformationGapAnalysisService:
 
     def test_analyze_missing_lead_batch(self, information_gap_analysis_service, db_session):
         """测试批量分析线索信息缺失"""
-        # 创建多个线索
         for i in range(3):
             lead = Lead(
                 customer_name=f"客户{i}",
                 contact_name="联系人" if i % 2 == 0 else None,
-                lead_code=f"LD-TEST-BATCH-{i:03d}",
+                lead_code=_unique_code("LB"),
             )
             db_session.add(lead)
             db_session.commit()
@@ -149,6 +198,8 @@ class TestInformationGapAnalysisService:
         assert result is not None
         assert result["entity_type"] == "QUOTE"
         assert result["entity_id"] == test_quote_complete.id
+        assert result["missing_fields"] == []
+        assert result["completeness_score"] == 100
 
     def test_analyze_missing_quote_incomplete(
         self, information_gap_analysis_service, test_quote_incomplete
