@@ -10,6 +10,7 @@ const QualityIssues = lazyLoad(() => import("../../pages/quality/QualityIssues")
 const IssueDetail = lazyLoad(() => import("../../pages/quality/IssueDetail"));
 const AcceptanceList = lazyLoad(() => import("../../pages/quality/AcceptanceList"));
 const AcceptanceDetail = lazyLoad(() => import("../../pages/quality/AcceptanceDetail"));
+const AcceptanceCompliancePage = lazyLoad(() => import("../../pages/AcceptanceCompliancePage"));
 const QualityReports = lazyLoad(() => import("../../pages/quality/QualityReports"));
 const NCManagement = lazyLoad(() => import("../../pages/quality/NCManagement"));
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
@@ -111,6 +112,14 @@ export function QualityRoutes() {
         element={
           <QualityProtectedRoute>
             <AcceptanceDetail />
+          </QualityProtectedRoute>
+        }
+      />
+      <Route
+        path="/quality/acceptance-compliance"
+        element={
+          <QualityProtectedRoute>
+            <AcceptanceCompliancePage />
           </QualityProtectedRoute>
         }
       />

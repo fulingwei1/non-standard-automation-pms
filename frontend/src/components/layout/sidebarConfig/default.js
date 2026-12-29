@@ -261,6 +261,13 @@ export const defaultNavGroups = [
         icon: "ClipboardList",
         permissionAny: ["acceptance:read", "installation_dispatch:read"],
         permissionLabel: "交付验收中心"
+      },
+      {
+        name: "验收合规存证",
+        path: "/quality/acceptance-compliance",
+        icon: "ShieldCheck",
+        permissionAny: ["acceptance:read", "acceptance:manage"],
+        permissionLabel: "验收合规存证"
       }
     ]
   },
