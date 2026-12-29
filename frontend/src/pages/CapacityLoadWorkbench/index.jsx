@@ -58,6 +58,40 @@ function mondayIso(d = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
+function addDaysIso(iso, days) {
+  const date = new Date(`${iso}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function defaultSimForm() {
+  const start = mondayIso();
+  return {
+    discipline: "ELECTRICAL",
+    hours_per_week: "20",
+    start_week: start,
+    end_week: addDaysIso(start, 21),
+  };
+}
+
+function defaultStaffingForm() {
+  const start = mondayIso();
+  return {
+    request_type: "INTERNAL_TRANSFER",
+    discipline: "ELECTRICAL",
+    engineer_id: "",
+    from_project_id: "",
+    to_project_id: "",
+    week_start: start,
+    week_end: addDaysIso(start, 7),
+    hours_per_week: "16",
+    estimated_cost: "",
+    vendor_name: "",
+    reason: "",
+    conflict_id: "",
+  };
+}
+
 export default function CapacityLoadWorkbench() {
   const { hasPermission, isLoading } = usePermission();
   const canRead = hasPermission("capacity_load:read");
@@ -75,26 +109,8 @@ export default function CapacityLoadWorkbench() {
   const [staffing, setStaffing] = useState([]);
   const [message, setMessage] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [simForm, setSimForm] = useState({
-    discipline: "ELECTRICAL",
-    hours_per_week: "20",
-    start_week: mondayIso(),
-    end_week: mondayIso(new Date(Date.now() + 21 * 86400000)),
-  });
-  const [form, setForm] = useState({
-    request_type: "INTERNAL_TRANSFER",
-    discipline: "ELECTRICAL",
-    engineer_id: "",
-    from_project_id: "",
-    to_project_id: "",
-    week_start: mondayIso(),
-    week_end: mondayIso(new Date(Date.now() + 7 * 86400000)),
-    hours_per_week: "16",
-    estimated_cost: "",
-    vendor_name: "",
-    reason: "",
-    conflict_id: "",
-  });
+  const [simForm, setSimForm] = useState(defaultSimForm);
+  const [form, setForm] = useState(defaultStaffingForm);
 
   const loadHeatmap = async () => {
     const res = await capacityLoadApi.getHeatmap({
