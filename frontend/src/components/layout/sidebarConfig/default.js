@@ -285,6 +285,11 @@ export const defaultNavGroups = [
         icon: "PackageMinus",
         permission: "inventory:view",
         permissionLabel: "跨项目调拨与退料冲回"
+        name: "车间材料成本",
+        path: "/production/workshop-material-cost",
+        icon: "Package",
+        permission: "workshop_material:read",
+        permissionLabel: "车间材料成本"
       },
       {
         name: "现场资源",

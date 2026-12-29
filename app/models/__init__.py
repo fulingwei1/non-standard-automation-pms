@@ -866,6 +866,16 @@ from app.models.shipped_goods_audit import (  # noqa: E402,F401
     SgaStockCountLine,
     SgaStockCountVariance,
     SgaStockCountApprovalLog,
+from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
+    WmcBomQuota,
+    WmcIssue,
+    WmcIssueLine,
+    WmcReturn,
+    WmcReturnLine,
+    WmcOverIssue,
+    WmcCostPosting,
+    WmcCostTrace,
+    WmcAuditEvent,
 )
 
 __all__.extend(
@@ -927,6 +937,15 @@ __all__.extend(
         "PpfHistoryPrice",
         "PpfApproval",
         "PpfAuditLog",
+        "WmcBomQuota",
+        "WmcIssue",
+        "WmcIssueLine",
+        "WmcReturn",
+        "WmcReturnLine",
+        "WmcOverIssue",
+        "WmcCostPosting",
+        "WmcCostTrace",
+        "WmcAuditEvent",
     ]
 )
 
