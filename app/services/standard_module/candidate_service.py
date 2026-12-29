@@ -180,6 +180,13 @@ class CandidateService:
         cand.reviewed_at = datetime.now()
         self.db.commit()
         self.db.refresh(row)
+        comps = payload.get("typical_components") or []
+        if isinstance(comps, list) and comps:
+            from app.services.standard_module.content_service import ModuleContentService
+
+            ModuleContentService(self.db, self.tenant_id).copy_components_as_bom(
+                row.id, comps
+            )
         return {
             "module_id": mod.id,
             "version_id": row.id,

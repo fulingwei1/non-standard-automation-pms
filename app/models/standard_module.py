@@ -321,7 +321,7 @@ class ModuleUsage(Base, TimestampMixin):
     issue_links = relationship(
         "ModuleIssueLink",
         back_populates="module_usage",
-        lazy="selectin",
+        lazy="select",
     )
 
     __table_args__ = (
@@ -410,7 +410,7 @@ class ModuleIssueLink(Base, TimestampMixin):
         "ModuleCostAllocation",
         back_populates="issue_link",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="select",
     )
 
     __table_args__ = (

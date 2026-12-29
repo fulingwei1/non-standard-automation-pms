@@ -311,6 +311,10 @@ def create_api_router() -> APIRouter:
         api_router.include_router(sales_minutes_router)
         from app.api.v1.endpoints.ai_modules import router as ai_modules_router
         api_router.include_router(ai_modules_router)
+        from app.api.v1.endpoints.ai_modules_content import (
+            router as ai_modules_content_router,
+        )
+        api_router.include_router(ai_modules_content_router)
         from app.api.v1.endpoints.ai_delivery import router as ai_delivery_router
         api_router.include_router(ai_delivery_router)
         from app.api.v1.endpoints.otd import router as otd_router
