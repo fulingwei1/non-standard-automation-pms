@@ -231,6 +231,7 @@ function QuickActions() {
     { name: "记录问题", icon: AlertCircle, path: "/quality/issues/new", color: "from-amber-500 to-orange-600" },
     { name: "验收管理", icon: Award, path: "/quality/acceptance", color: "from-violet-500 to-purple-600" },
     { name: "质量报表", icon: TrendingUp, path: "/quality/reports", color: "from-emerald-500 to-teal-600" },
+    { name: "隔离MRB索赔", icon: Shield, path: "/quality/mrb-claim-bridge", color: "from-rose-500 to-red-600" },
   ];
 
   return (

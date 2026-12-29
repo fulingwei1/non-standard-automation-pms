@@ -265,6 +265,14 @@ export const PERMISSIONS = {
     APPROVE: 'budget:approve',
   },
 
+  // 公司级全面预算
+  ENTERPRISE_BUDGET: {
+    READ: 'enterprise_budget:read',
+    CREATE: 'enterprise_budget:create',
+    UPDATE: 'enterprise_budget:update',
+    APPROVE: 'enterprise_budget:approve',
+  },
+
   // 客户管理
   CUSTOMER: {
     READ: 'customer:read',

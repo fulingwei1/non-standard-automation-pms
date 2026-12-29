@@ -41,6 +41,11 @@ const TransferNew = lazyLoad(() => import("../../pages/TransferNew"));
 const ArrivalNew = lazyLoad(() => import("../../pages/ArrivalNew"));
 const SupplierPriceTrend = lazyLoad(() => import("../../pages/SupplierPriceTrend"));
 const TimeBasedKitRateBoard = lazyLoad(() => import("../../pages/TimeBasedKitRateBoard"));
+const LongLeadKitBoard = lazyLoad(() => import("../../pages/LongLeadKitBoard"));
+const SupplierPerformanceBoard = lazyLoad(() => import("../../pages/SupplierPerformanceBoard"));
+const ProcurementPriceFairness = lazyLoad(
+  () => import("../../pages/ProcurementPriceFairness")
+);
 const ProcurementExecutionCenter = lazyLoad(() => import("../../pages/ProcurementExecutionCenter"));
 const MaterialCenter = lazyLoad(() => import("../../pages/MaterialCenter"));
 const ProcurementAnalysisCenter = lazyLoad(() => import("../../pages/ProcurementAnalysisCenter"));
@@ -212,10 +217,26 @@ export function ProcurementRoutes() {
         }
       />
       <Route
+        path="/long-lead-kit"
+        element={
+          <ProcurementProtectedRoute>
+            <LongLeadKitBoard />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
         path="/projects/:projectId/time-based-kit-rate"
         element={
           <ProcurementProtectedRoute>
             <TimeBasedKitRateBoard />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
+        path="/projects/:projectId/long-lead-kit"
+        element={
+          <ProcurementProtectedRoute>
+            <LongLeadKitBoard />
           </ProcurementProtectedRoute>
         }
       />
@@ -261,6 +282,22 @@ export function ProcurementRoutes() {
         element={
           <ProcurementProtectedRoute>
             <SupplierOnboardingAvl />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
+        path="/supplier-performance"
+        element={
+          <ProcurementProtectedRoute>
+            <SupplierPerformanceBoard />
+          </ProcurementProtectedRoute>
+        }
+      />
+      <Route
+        path="/procurement-price-fairness"
+        element={
+          <ProcurementProtectedRoute>
+            <ProcurementPriceFairness />
           </ProcurementProtectedRoute>
         }
       />

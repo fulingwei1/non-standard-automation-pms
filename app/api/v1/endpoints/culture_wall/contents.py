@@ -31,7 +31,7 @@ router = APIRouter()
 
 def _can_manage_culture_content(user: User, content: CultureWallContent) -> bool:
     """作者或系统/租户管理员可管理内容。"""
-    if is_system_admin(user) or user.is_superuser:
+    if is_system_admin(user) or getattr(user, "is_superuser", False):
         return True
     return content.created_by == user.id
 
@@ -240,7 +240,7 @@ def review_culture_wall_content(
     """
     审核文化墙内容，审核通过后才发布到文化墙
     """
-    if not (is_system_admin(current_user) or current_user.is_superuser):
+    if not (is_system_admin(current_user) or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="仅管理员可审核文化墙内容")
     content = get_or_404(db, CultureWallContent, content_id, "内容不存在")
 

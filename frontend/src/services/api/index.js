@@ -4,6 +4,7 @@ export { api };
 export { presaleWorkbenchApi } from "./presaleWorkbench.js";
 export { technicalAssessmentApi } from "./engineering.js";
 export { sodAccessReviewApi } from "./sodAccessReview.js";
+export { ipoAuditPackApi } from "./ipoAuditPack.js";
 
 // AI销售助手API
 export const aiSalesApi = {
@@ -55,6 +56,8 @@ export const salesAutomationApi = {
     }),
   getReportSchedules: () => api.get("/sales/reports/schedules"),
 };
+
+export { salesExpenseComplianceApi } from "./salesExpenseCompliance.js";
 
 // 需求提取与工程师推荐 API
 export const requirementExtractionApi = {

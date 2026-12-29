@@ -1,5 +1,6 @@
 import { Route, Navigate } from "react-router-dom";
 import { FinanceProtectedRoute } from "../../components/common/ProtectedRoute";
+import { ModuleProtectedRoute } from "../../lib/permission";
 import { lazyLoad } from "../lazyLoad";
 import {
   PresalesCenterRedirect,
@@ -75,6 +76,7 @@ const OpenItemsManagement = lazyLoad(() => import("../../pages/OpenItemsManageme
 const RequirementFreezeManagement = lazyLoad(() => import("../../pages/RequirementFreezeManagement"));
 const AIClarificationChat = lazyLoad(() => import("../../pages/AIClarificationChat"));
 const PresaleExpenseManagement = lazyLoad(() => import("../../pages/PresaleExpenseManagement"));
+const SalesExpenseCompliance = lazyLoad(() => import("../../pages/SalesExpenseCompliance"));
 const BiddingDetail = lazyLoad(() => import("../../pages/BiddingDetail"));
 const SalesProjectTrack = lazyLoad(() => import("../../pages/SalesProjectTrack"));
 const SalesTemplateCenter = lazyLoad(() => import("../../pages/SalesTemplateCenter"));
@@ -209,6 +211,17 @@ export function SalesRoutes() {
       <Route path="/sales/cpq" element={<CpqConfigurator />} />
       <Route path="/sales/loss-analysis" element={<LossAnalysis />} />
       <Route path="/sales/presale-expenses" element={<PresaleExpenseManagement />} />
+      <Route
+        path="/sales/expense-compliance"
+        element={
+          <ModuleProtectedRoute
+            permission="sales_expense_compliance:read"
+            moduleName="销售费用与合规审查"
+          >
+            <SalesExpenseCompliance />
+          </ModuleProtectedRoute>
+        }
+      />
       <Route path="/sales/priority" element={<LeadPriorityManagement />} />
       <Route path="/sales/pipeline-break-analysis" element={<PipelineBreakAnalysis />} />
       <Route path="/sales/accountability-analysis" element={<AccountabilityAnalysis />} />
