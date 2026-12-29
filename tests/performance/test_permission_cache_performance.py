@@ -162,8 +162,9 @@ def measure_permission_query_time(
     if not isinstance(getattr(cache_service, "_cache", None), CacheService):
         cache_service._cache = CacheService()
 
-    # 清空缓存
+    # 清空缓存，并重置统计，避免同 worker 上先前用例的命中/未命中污染命中率
     cache_service.invalidate_all()
+    cache_service._cache.reset_stats()
 
     query_times: List[float] = []
     total_queries = len(user_ids) * iterations

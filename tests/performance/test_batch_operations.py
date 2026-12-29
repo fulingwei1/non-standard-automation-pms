@@ -33,9 +33,10 @@ def _create_projects(client, headers, count):
 class TestBatchOperations:
     """批量操作性能测试"""
 
+    @pytest.mark.timeout(600)
     @pytest.mark.performance
     def test_batch_create(self, client, company_auth_headers):
-        """批量创建性能"""
+        """批量创建性能：全量并行下 60 次创建可超过全局 300s 超时"""
         for size in (10, 50):
             start = time.time()
             ids = _create_projects(client, company_auth_headers, size)
