@@ -8,7 +8,7 @@ TestClient / factory_boy / 中间件各自 ``commit()`` 造成的跨用例污染
 策略：
 - 进程内全局状态重置（权限缓存、租户上下文、编号预约等）
 - API/集成：用 SQLite backup 从 session 级 baseline 快照恢复（避免每用例 bcrypt 重播种）
-- unit 空库：全表 truncate
+- unit 空库：先回放 baseline 重建可能被 DROP 的表，再全表 truncate
 """
 
 from __future__ import annotations
@@ -137,8 +137,19 @@ def reset_test_globals() -> None:
         pass
 
 
+def release_db_connections() -> None:
+    """关闭仍占用共享连接的 Session，避免 StaticPool 上的 SQLite backup 死等。"""
+    try:
+        from sqlalchemy.orm import close_all_sessions
+
+        close_all_sessions()
+    except Exception:
+        pass
+
+
 def _dbapi_connection(engine: Engine):
     """取得底层 DBAPI connection（兼容 SQLAlchemy 1.4/2.x）。"""
+    release_db_connections()
     sa_conn = engine.raw_connection()
     dbapi = getattr(sa_conn, "driver_connection", None) or getattr(sa_conn, "connection", sa_conn)
     return sa_conn, dbapi

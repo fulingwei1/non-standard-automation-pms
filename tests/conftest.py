@@ -422,7 +422,7 @@ def _init_test_database() -> None:
     - Creates tables based on SQLAlchemy models.
     - Seeds minimal baseline records to prevent "empty DB" skips in API tests.
 
-    Per-test isolation is handled by ``isolate_test_database`` (truncate + reseed),
+    Per-test isolation is handled by ``isolate_test_database`` (baseline restore),
     not by this session-scoped fixture alone.
     """
     _load_lazy_globals()
@@ -514,9 +514,9 @@ def isolate_module_database(request):
         from app.models.base import get_engine
 
         engine = get_engine()
-        if module_needs_baseline_seed(request):
-            restore_baseline_snapshot(engine)
-        else:
+        # 始终先回放 baseline：unit 用例若只 truncate，前序测试 DROP 掉的表不会被重建
+        restore_baseline_snapshot(engine)
+        if not module_needs_baseline_seed(request):
             truncate_all_tables(engine)
 
     yield
