@@ -298,17 +298,68 @@ def module_needs_db_isolation(request: Any) -> bool:
     return False
 
 
+# 这些模块会主动把全局引擎切到临时库；恢复动作必须避开它们自己的执行窗口。
+_ENGINE_HIJACK_MODULES = frozenset(
+    {
+        "tests.integration.test_ops_backup_and_security",
+        "tests.integration.test_db_zero_to_ready",
+    }
+)
+
+
+def shared_pytest_database_active() -> bool:
+    """当前进程是否仍指向 pytest 共享内存库。"""
+    database_url = os.environ.get("DATABASE_URL") or ""
+    sqlite_path = os.environ.get("SQLITE_DB_PATH") or ":memory:"
+    if database_url and ":memory:" not in database_url:
+        return False
+    if sqlite_path not in {":memory:", ""} and not str(sqlite_path).startswith(":memory:"):
+        return False
+    try:
+        from app.models.base import get_engine
+
+        url = str(get_engine().url)
+    except Exception:
+        return False
+    return ":memory:" in url or url in {"sqlite://", "sqlite:///"}
+
+
+def rebind_imported_session_factories() -> None:
+    """``reset_engine()`` 只清空 ``app.models.base.SessionLocal``。
+
+    其它模块若在导入时执行了 ``from app.models.base import SessionLocal``，
+    仍握着已 dispose 的旧工厂。内存库被 dispose 后，旧工厂会连到空库，
+    启动初始化就会报 ``no such table: stage_templates``。
+    """
+    import sys
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models.base import get_session_factory
+
+    factory = get_session_factory()
+    for module in list(sys.modules.values()):
+        if module is None or not hasattr(module, "SessionLocal"):
+            continue
+        current = getattr(module, "SessionLocal")
+        if current is None or isinstance(current, sessionmaker):
+            setattr(module, "SessionLocal", factory)
+
+
 def restore_shared_pytest_database() -> None:
     """把升级脚本改写过的全局引擎恢复到 pytest 共享内存库。
 
     ``get_upgrade_engine`` 会 ``reset_engine()`` 并改写 DATABASE_URL。
     pytest-xdist 同一 worker 上后续用例若继续连到临时库，外键检查会打开，
-    依赖空库的 unit 用例就会大面积 FOREIGN KEY 失败。
+    依赖空库的 unit 用例就会大面积 FOREIGN KEY 失败。超时中断时 fixture
+    teardown 可能来不及执行，因此恢复必须把 stage_templates 等启动依赖表建全。
     """
     os.environ.pop("DATABASE_URL", None)
     os.environ["SQLITE_DB_PATH"] = ":memory:"
 
+    import app.models  # noqa: F401  # 确保 create_all 覆盖全部模型表
     import app.models.base as base_module
+    import app.models.stage_template  # noqa: F401
     from app.models.base import get_engine, get_session, get_session_factory, init_db, reset_engine
 
     reset_engine()
@@ -321,10 +372,26 @@ def restore_shared_pytest_database() -> None:
     finally:
         db.close()
 
+    rebind_imported_session_factories()
+    from app.utils.init_data import init_all_data
+
+    init_all_data()
     engine = get_engine()
     save_baseline_snapshot(engine)
     base_module.SessionLocal = get_session_factory()
     base_module._SessionLocal = base_module.SessionLocal
+    rebind_imported_session_factories()
+
+
+def ensure_shared_pytest_database(request: Any = None) -> None:
+    """后续模块若发现引擎已被升级脚本劫持，立即恢复共享内存库。"""
+    module_name = ""
+    if request is not None:
+        module_name = getattr(getattr(request, "module", None), "__name__", "") or ""
+    if module_name in _ENGINE_HIJACK_MODULES:
+        return
+    if not shared_pytest_database_active():
+        restore_shared_pytest_database()
 
 
 def module_needs_baseline_seed(request: Any) -> bool:
