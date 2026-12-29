@@ -254,11 +254,18 @@ def _ensure_login_user(
         department=department,
         employee_role=employee_role,
     )
-    if user.is_superuser != is_superuser:
-        from app.models.user import User as _U
+    from app.models.user import User as _U
 
-        db.query(_U).filter(_U.id == user.id).update({"is_superuser": is_superuser})
+    updates = {}
+    if user.is_superuser != is_superuser:
+        updates["is_superuser"] = is_superuser
+    # 生产约束：超级管理员必须 tenant_id IS NULL
+    if is_superuser and user.tenant_id is not None:
+        updates["tenant_id"] = None
+    if updates:
+        db.query(_U).filter(_U.id == user.id).update(updates)
         db.commit()
+        db.refresh(user)
     return user
 
 
