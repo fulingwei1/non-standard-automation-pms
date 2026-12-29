@@ -20,6 +20,9 @@ import BasicInfoCard from "./BasicInfoCard";
 import ItemsCard from "./ItemsCard";
 import SummaryCard from "./SummaryCard";
 import MaterialDialog from "./MaterialDialog";
+import SlowMovingReuseAlertModal from "../../components/inventory/SlowMovingReuseAlertModal";
+import SlowMovingReuseBanner from "../../components/inventory/SlowMovingReuseBanner";
+import { useSlowMovingReuseCheck } from "../../components/inventory/useSlowMovingReuseCheck";
 import {
   calculateTotalAmount,
   filterMaterials,
@@ -60,6 +63,7 @@ export default function PurchaseRequestNew() {
   const [materialSearchQuery, setMaterialSearchQuery] = useState("");
   const [showMaterialDialog, setShowMaterialDialog] = useState(false);
   const [selectedItemIndex, setSelectedItemIndex] = useState(null);
+  const slowMoving = useSlowMovingReuseCheck();
 
   // Load projects
   useEffect(() => {
@@ -196,21 +200,25 @@ export default function PurchaseRequestNew() {
   };
 
   // Material selection
-  const handleSelectMaterial = (material) => {
-    if (selectedItemIndex !== null) {
-      const newItems = [...formData.items];
-      newItems[selectedItemIndex] = {
-        ...newItems[selectedItemIndex],
-        material_id: material.id,
-        material_code: material.material_code,
-        material_name: material.material_name,
-        unit: material.unit || "件",
-        unit_price: material.standard_price || material.last_price || 0,
-      };
-      setFormData({ ...formData, items: newItems });
-      setShowMaterialDialog(false);
-      setSelectedItemIndex(null);
-      setMaterialSearchQuery("");
+  const handleSelectMaterial = async (material) => {
+    if (selectedItemIndex === null) return;
+    const newItems = [...formData.items];
+    const qty = newItems[selectedItemIndex]?.quantity;
+    newItems[selectedItemIndex] = {
+      ...newItems[selectedItemIndex],
+      material_id: material.id,
+      material_code: material.material_code,
+      material_name: material.material_name,
+      unit: material.unit || "件",
+      unit_price: material.standard_price || material.last_price || 0,
+    };
+    setFormData({ ...formData, items: newItems });
+    setShowMaterialDialog(false);
+    setSelectedItemIndex(null);
+    setMaterialSearchQuery("");
+    const hit = await slowMoving.checkMaterial(material, qty);
+    if (hit) {
+      toast.warning("检测到可用呆滞料，请优先领用或填写不复用原因");
     }
   };
 
@@ -308,6 +316,11 @@ export default function PurchaseRequestNew() {
 
         {error && <ErrorMessage message={error} />}
 
+        <SlowMovingReuseBanner
+          candidates={slowMoving.candidates}
+          onOpen={() => slowMoving.setOpen(true)}
+        />
+
         <motion.div
           variants={fadeIn}
           className="grid grid-cols-1 lg:grid-cols-3 gap-6"
@@ -350,6 +363,21 @@ export default function PurchaseRequestNew() {
           onSearchChange={setMaterialSearchQuery}
           filteredMaterials={filteredMaterials}
           onSelectMaterial={handleSelectMaterial}
+        />
+
+        <SlowMovingReuseAlertModal
+          open={slowMoving.open}
+          onOpenChange={slowMoving.setOpen}
+          candidates={slowMoving.candidates}
+          demandMaterial={slowMoving.demandMaterial}
+          sourceType="purchase_request"
+          projectId={formData.project_id || null}
+          onReserved={() =>
+            toast.success("已预留呆滞料并计入降本台账，可减少对应采购数量")
+          }
+          onSkipped={() =>
+            toast.info("已记录不复用原因，可继续新购流程")
+          }
         />
       </div>
     </div>

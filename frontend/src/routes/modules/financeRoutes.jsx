@@ -19,6 +19,8 @@ const MarginCostRedlineDashboard = lazyLoad(
   () => import("../../pages/MarginCostRedlineDashboard")
 );
 const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEvidenceCenter"));
+const InventoryAgingImpairment = lazyLoad(
+  () => import("../../pages/InventoryAgingImpairment")
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -50,6 +52,12 @@ export function FinanceRoutes() {
       <Route
         path="/finance/ap-three-way-match"
         element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
+        path="/finance/inventory-aging-impairment"
+        element={protect(
+          <InventoryAgingImpairment />,
+          "inventory:view",
+          "存货库龄与跌价准备"
+        )}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />

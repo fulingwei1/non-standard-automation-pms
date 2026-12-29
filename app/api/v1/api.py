@@ -1238,6 +1238,10 @@ def create_api_router() -> APIRouter:
     api_router.include_router(design_review_gate_router)
     from app.api.v1.endpoints.bom_baseline import router as bom_baseline_router
     api_router.include_router(bom_baseline_router)
+    from app.api.v1.endpoints.inventory_aging_impairment import (
+        router as inventory_aging_impairment_router,
+    )
+    api_router.include_router(inventory_aging_impairment_router)
 
     # ==================== 资源辅助模块 ====================
     try:

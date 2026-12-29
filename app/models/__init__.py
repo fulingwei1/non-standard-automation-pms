@@ -736,7 +736,6 @@ from app.models.ap_three_way_match import (  # noqa: E402,F401
     ApPayableLedger,
     ApPaymentRequest,
     ApPaymentAllocation,
-)
 
 # 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
 from app.models.supplier_onboarding import (  # noqa: E402,F401
@@ -745,7 +744,6 @@ from app.models.supplier_onboarding import (  # noqa: E402,F401
     SupplierSampleReview,
     SupplierAvlEntry,
     SupplierOnboardingAuditLog,
-)
 
 __all__.extend(
     [
@@ -755,7 +753,6 @@ __all__.extend(
         "SupplierAvlEntry",
         "SupplierOnboardingAuditLog",
     ]
-)
 
 # 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.long_lead_kit import (  # noqa: E402,F401
@@ -766,7 +763,6 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadExpediteLog,
     LongLeadPromiseHistory,
     LongLeadAlternativePlan,
-)
 
 # 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
 from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
@@ -777,6 +773,14 @@ from app.models.supplier_performance import (  # noqa: E402,F401
     SupplierPerfProfile,
     SupplierPerfWeightConfig,
     SupplierPerfPeriodScore,
+from app.models.inventory_aging_impairment import (  # noqa: E402,F401
+    InvAgingPolicy,
+    InvAgingWorksheet,
+    InvAgingLine,
+    InvStaleItem,
+    InvAgingAuditLog,
+    InvStaleReuseReservation,
+    InvStaleSkipJustification,
 )
 
 __all__.extend(
