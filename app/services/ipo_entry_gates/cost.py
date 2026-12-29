@@ -7,7 +7,6 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
@@ -66,17 +65,24 @@ def assert_rd_cost_posting_allowed(
     )
     payload = result.model_dump() if hasattr(result, "model_dump") else dict(result)
     if raise_on_intercept and not payload.get("allowed", True):
-        raise HTTPException(
+        detail = {
+            "message": payload.get("message")
+            or "研发费用与合同履约成本隔离拦截：禁止将履约成本串入研发费用科目",
+            "error_code": "RD_CONTRACT_ISOLATION",
+            "forced_account": payload.get("forced_account"),
+            "requires_spinoff_approval": payload.get(
+                "requires_spinoff_approval", False
+            ),
+            "log_id": payload.get("log_id"),
+        }
+        from app.services.ipo_entry_gates.feishu_notify import raise_ipo_http_block
+
+        raise_ipo_http_block(
+            db,
+            tenant_id,
             status_code=409,
-            detail={
-                "message": payload.get("message")
-                or "研发费用与合同履约成本隔离拦截：禁止将履约成本串入研发费用科目",
-                "error_code": "RD_CONTRACT_ISOLATION",
-                "forced_account": payload.get("forced_account"),
-                "requires_spinoff_approval": payload.get(
-                    "requires_spinoff_approval", False
-                ),
-                "log_id": payload.get("log_id"),
-            },
+            detail=detail,
+            control_code="RD_CONTRACT_ISOLATION",
+            module="rd_cost",
         )
     return payload

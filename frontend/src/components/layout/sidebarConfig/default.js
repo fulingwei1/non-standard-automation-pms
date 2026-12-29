@@ -459,6 +459,8 @@ export const defaultNavGroups = [
         permissionLabel: "设备校准与研发折旧分摊"
       },
       { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
+      { name: "财务凭证导出", path: "/finance/voucher-export", icon: "FileText", permission: "finance_voucher:read", permissionLabel: "财务凭证导出" },
+      { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
       { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
       {
         name: "经销商/贸易IPO内控",

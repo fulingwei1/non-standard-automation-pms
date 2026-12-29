@@ -121,3 +121,48 @@ class SendNotificationMixin:
                 )
         except Exception as e:
             logger.error(f"发送审批通知异常: {e}", exc_info=True)
+
+        # 飞书审批待办钩子：未启用/未配置时静默跳过，不阻塞主业务
+        try:
+            ntype = (notification.get("type") or "").upper()
+            if ntype in {
+                "APPROVAL_PENDING",
+                "APPROVAL_TIMEOUT_WARNING",
+                "APPROVAL_REMIND",
+                "APPROVAL_TRANSFERRED",
+                "APPROVAL_DELEGATED",
+                "APPROVAL_ADD_APPROVER",
+            }:
+                from app.services.feishu_integration.hooks import notify_approval_todo
+
+                tenant_id = getattr(self, "tenant_id", None)
+                if tenant_id is None and hasattr(self, "db"):
+                    # 尝试从审批实例推断租户
+                    instance_id = notification.get("instance_id")
+                    if instance_id:
+                        try:
+                            from app.models.approval import ApprovalInstance
+
+                            inst = (
+                                self.db.query(ApprovalInstance)
+                                .filter(ApprovalInstance.id == instance_id)
+                                .first()
+                            )
+                            tenant_id = getattr(inst, "tenant_id", None)
+                        except Exception:
+                            tenant_id = None
+                notify_approval_todo(
+                    self.db,
+                    tenant_id,
+                    title=notification.get("title", "审批待办"),
+                    content=notification.get("content", ""),
+                    instance_id=notification.get("instance_id"),
+                    task_id=notification.get("task_id"),
+                    link_url=(
+                        f"/approvals/{notification.get('instance_id')}"
+                        if notification.get("instance_id")
+                        else None
+                    ),
+                )
+        except Exception as feishu_exc:  # noqa: BLE001
+            logger.warning("飞书审批待办钩子跳过: %s", feishu_exc)

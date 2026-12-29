@@ -1362,6 +1362,30 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.period_closing import router as period_closing_router
     api_router.include_router(period_closing_router)
 
+    # 飞书消息通知集成
+    try:
+        from app.api.v1.endpoints.feishu_integration import (
+            router as feishu_integration_router,
+        )
+        api_router.include_router(feishu_integration_router)
+        print("✓ 飞书消息通知集成模块加载成功")
+    except Exception as e:
+        print(f"✗ 飞书消息通知集成模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[feishu-integration]: {e}") from e
+
+    # 标准财务凭证导出（金蝶/用友/通用）
+    try:
+        from app.api.v1.endpoints.finance_voucher_export import (
+            router as finance_voucher_export_router,
+        )
+        api_router.include_router(finance_voucher_export_router)
+        print("✓ 标准财务凭证导出模块加载成功")
+    except Exception as e:
+        print(f"✗ 标准财务凭证导出模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[finance-voucher-export]: {e}") from e
+
     # 发出商品审计
     try:
         from app.api.v1.endpoints.shipped_goods_audit import (

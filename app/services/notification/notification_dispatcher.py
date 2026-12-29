@@ -402,6 +402,37 @@ class NotificationDispatcher:
             else:
                 failed += 1
 
+        # 飞书项目超期预警钩子：未启用时静默跳过
+        try:
+            alert_type = (
+                str(getattr(alert, "alert_type", "") or "")
+                + str(getattr(alert, "category", "") or "")
+                + str(notify_title or "")
+            ).upper()
+            if any(
+                token in alert_type
+                for token in ("OVERDUE", "超期", "延期", "DELAY", "SCHEDULE")
+            ):
+                from app.services.feishu_integration.hooks import notify_project_overdue
+
+                tenant_id = getattr(alert, "tenant_id", None)
+                notify_project_overdue(
+                    self.db,
+                    tenant_id,
+                    project_code=getattr(alert, "project_code", None),
+                    project_name=getattr(alert, "project_name", None),
+                    project_id=getattr(alert, "project_id", None)
+                    or getattr(alert, "source_id", None),
+                    content=notify_content,
+                    link_url=(
+                        f"/projects/{getattr(alert, 'project_id', None)}"
+                        if getattr(alert, "project_id", None)
+                        else None
+                    ),
+                )
+        except Exception as feishu_exc:  # noqa: BLE001
+            self.logger.warning("飞书超期预警钩子跳过: %s", feishu_exc)
+
         return {"created": created, "queued": queued, "sent": sent, "failed": failed}
 
 
