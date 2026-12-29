@@ -275,6 +275,38 @@ def _advance_project_status(project: Optional[Project], *, stage: str, status: s
         project.status = status
 
 
+def _ensure_fat_ready_for_shipment(db: Session, delivery_order: DeliveryOrder) -> None:
+    """发货前校验：项目须已具备待发货条件（ST23+）或已完成 FAT。"""
+    from app.models.acceptance import AcceptanceOrder
+
+    project = delivery_order.project
+    if not project:
+        raise HTTPException(status_code=400, detail="发货单未关联项目，不能发货")
+
+    current_rank = PROJECT_STATUS_RANK.get(project.status or "", 0)
+    ready_rank = PROJECT_STATUS_RANK["ST23"]
+    if current_rank >= ready_rank:
+        return
+
+    fat_passed = (
+        db.query(AcceptanceOrder.id)
+        .filter(
+            AcceptanceOrder.project_id == project.id,
+            AcceptanceOrder.acceptance_type == "FAT",
+            AcceptanceOrder.status == "COMPLETED",
+            AcceptanceOrder.overall_result == "PASSED",
+        )
+        .first()
+    )
+    if fat_passed:
+        return
+
+    raise HTTPException(
+        status_code=400,
+        detail="项目未完成FAT验收或未进入待发货状态，不能发货",
+    )
+
+
 def build_delivery_order_response(delivery_order: DeliveryOrder) -> DeliveryOrderResponse:
     """构建发货单响应对象"""
     return DeliveryOrderResponse(
@@ -736,6 +768,7 @@ def ship_delivery_order(
         _ensure_delivery_has_valid_items(delivery_order)
         _ensure_project_kitting_ready(delivery_order.project)
         _ensure_final_quality_passed(db, delivery_order)
+        _ensure_fat_ready_for_shipment(db, delivery_order)
 
         delivery_order.delivery_status = "shipped"
         delivery_order.ship_date = datetime.now()
@@ -780,6 +813,22 @@ def receive_delivery_order(
         delivery_order.delivery_status = "received"
         delivery_order.receive_date = date.today()
         _advance_project_status(delivery_order.project, stage="S8", status="ST25")
+
+        # 签收后幂等创建 SAT 草稿，打通发货→验收
+        try:
+            from app.services.cross_module_flow_service import CrossModuleFlowService
+
+            CrossModuleFlowService(db).ensure_sat_draft_after_receive(
+                delivery_order,
+                created_by=getattr(current_user, "id", None),
+            )
+        except Exception as sat_err:
+            # SAT 草稿失败不影响签收主流程
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "签收后创建 SAT 草稿失败: %s", sat_err, exc_info=True
+            )
 
         db.commit()
         db.refresh(delivery_order)

@@ -26,7 +26,10 @@ export const progressApi = {
   // Progress Reports
   reports: {
     list: (params) => api.get("/progress-reports", { params }),
-    create: (data) => api.post("/progress-reports", data),
+    create: () =>
+      Promise.reject(
+        new Error("进度报告保存接口暂未开通，请先更新任务进度"),
+      ),
     get: (id) => api.get(`/progress-reports/${id}`),
     getSummary: (projectId) =>
       api.get(`/projects/${projectId}/progress/summary`),

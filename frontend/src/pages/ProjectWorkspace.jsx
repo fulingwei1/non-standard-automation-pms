@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { projectWorkspaceApi } from "../services/api";
 import { formatDate, formatCurrency } from "../lib/utils";
+import { asArray } from "../utils/safeArray";
 import { PageHeader } from "../components/layout/PageHeader";
 import {
   Card,
@@ -704,7 +705,7 @@ export default function ProjectWorkspace() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-500">团队成员</p>
-                <p className="text-2xl font-bold">{team.length}</p>
+                <p className="text-2xl font-bold">{asArray(team).length}</p>
               </div>
               <Users className="h-8 w-8 text-purple-500" />
             </div>
@@ -1211,7 +1212,7 @@ export default function ProjectWorkspace() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {(team || []).map((member) =>
+                {asArray(team).map((member) =>
                 <div
                   key={member.user_id}
                   className="p-4 border rounded-lg hover:bg-gray-50 transition-colors">
@@ -1246,7 +1247,7 @@ export default function ProjectWorkspace() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {tasks.slice(0, 10).map((task) =>
+                {asArray(tasks).slice(0, 10).map((task) =>
                 <div
                   key={task.id}
                   className="flex items-center justify-between p-3 border rounded-lg">

@@ -132,9 +132,11 @@ def delete_employee(
     *,
     db: Session = Depends(deps.get_db),
     emp_id: int,
-    _current_user: User = Depends(security.require_permission("hr:update")),
+    current_user: User = Depends(security.require_permission("hr:update")),
 ) -> Any:
-    """软删除员工：保留历史资料，停用员工档案。"""
+    """软删除员工：停用档案，同步停用绑定账号并吊销令牌。"""
+    from app.services.hr_offboarding_service import deactivate_bound_users_and_revoke
+
     employee = db.query(Employee).filter(Employee.id == emp_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
@@ -142,6 +144,9 @@ def delete_employee(
     employee.is_active = False
     employee.employment_status = "resigned"
     db.add(employee)
+    deactivate_result = deactivate_bound_users_and_revoke(
+        db, employee_id=employee.id, actor_id=current_user.id
+    )
     db.commit()
 
     return success_response(
@@ -149,6 +154,8 @@ def delete_employee(
             "id": employee.id,
             "is_active": employee.is_active,
             "employment_status": employee.employment_status,
+            "deactivated_user_count": deactivate_result["deactivated_user_count"],
+            "revoked_session_count": deactivate_result["revoked_session_count"],
         },
         message="员工已停用",
     )

@@ -28,6 +28,7 @@ from . import (
     execution,
     impacts,
     integration,
+    linked_impact,
     material_impact,
     state_machine,
     statistics,
@@ -81,3 +82,6 @@ router.include_router(material_impact.router, tags=["ecn-material-impact"])
 
 # ECN成本影响跟踪路由（成本分析/执行跟踪/成本记录/预警）
 router.include_router(cost_impact.router, tags=["ecn-cost-impact"])
+
+# ECN成本/交期/呆滞料联动影响评估 + 客户签证
+router.include_router(linked_impact.router, tags=["ecn-linked-impact"])

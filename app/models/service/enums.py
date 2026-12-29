@@ -7,18 +7,34 @@ from typing import Optional, Union
 
 
 class ServiceTicketStatusEnum(str, Enum):
-    """服务工单状态"""
+    """服务工单状态
 
-    PENDING = "PENDING"  # 待分配
-    IN_PROGRESS = "IN_PROGRESS"  # 处理中
-    RESOLVED = "RESOLVED"  # 待验证
-    CLOSED = "CLOSED"  # 已关闭
+    闭环：受理(PENDING) → 派工(ASSIGNED) → 现场/远程处理(IN_PROGRESS)
+         → 客户确认(RESOLVED) → 结案复盘(CLOSED)
+    """
+
+    PENDING = "PENDING"  # 受理待派工
+    ASSIGNED = "ASSIGNED"  # 已派工
+    IN_PROGRESS = "IN_PROGRESS"  # 现场处理 / 远程解决
+    RESOLVED = "RESOLVED"  # 待客户确认
+    CLOSED = "CLOSED"  # 结案复盘
 
 
 SERVICE_TICKET_STATUS_TRANSITIONS: dict[str, list[str]] = {
-    ServiceTicketStatusEnum.PENDING.value: [ServiceTicketStatusEnum.IN_PROGRESS.value],
-    ServiceTicketStatusEnum.IN_PROGRESS.value: [ServiceTicketStatusEnum.RESOLVED.value],
-    ServiceTicketStatusEnum.RESOLVED.value: [ServiceTicketStatusEnum.CLOSED.value],
+    ServiceTicketStatusEnum.PENDING.value: [
+        ServiceTicketStatusEnum.ASSIGNED.value,
+        ServiceTicketStatusEnum.IN_PROGRESS.value,
+    ],
+    ServiceTicketStatusEnum.ASSIGNED.value: [
+        ServiceTicketStatusEnum.IN_PROGRESS.value,
+    ],
+    ServiceTicketStatusEnum.IN_PROGRESS.value: [
+        ServiceTicketStatusEnum.RESOLVED.value,
+    ],
+    ServiceTicketStatusEnum.RESOLVED.value: [
+        ServiceTicketStatusEnum.CLOSED.value,
+        ServiceTicketStatusEnum.IN_PROGRESS.value,  # 客户驳回后重新处理
+    ],
     ServiceTicketStatusEnum.CLOSED.value: [],
 }
 
@@ -33,12 +49,14 @@ class ServiceTicketUrgencyEnum(str, Enum):
 
 
 class ServiceTicketProblemTypeEnum(str, Enum):
-    """问题类型"""
+    """故障分类（反哺研发改进）"""
 
-    SOFTWARE = "SOFTWARE"  # 软件问题
-    MECHANICAL = "MECHANICAL"  # 机械问题
-    ELECTRICAL = "ELECTRICAL"  # 电气问题
+    SOFTWARE = "SOFTWARE"  # 软件
+    MECHANICAL = "MECHANICAL"  # 机械
+    ELECTRICAL = "ELECTRICAL"  # 电气
+    VISION = "VISION"  # 视觉
     OPERATION = "OPERATION"  # 操作问题
+    CUSTOMER_MISUSE = "CUSTOMER_MISUSE"  # 客户误操作
     OTHER = "OTHER"  # 其他
 
 
@@ -117,9 +135,15 @@ def normalize_service_ticket_status(value: Optional[Union[str, Enum]]) -> Option
         {
             "pending": ServiceTicketStatusEnum.PENDING.value,
             "draft": ServiceTicketStatusEnum.PENDING.value,
-            "assigned": ServiceTicketStatusEnum.IN_PROGRESS.value,
+            "accepted": ServiceTicketStatusEnum.PENDING.value,
+            "assigned": ServiceTicketStatusEnum.ASSIGNED.value,
+            "dispatched": ServiceTicketStatusEnum.ASSIGNED.value,
             "in_progress": ServiceTicketStatusEnum.IN_PROGRESS.value,
+            "onsite": ServiceTicketStatusEnum.IN_PROGRESS.value,
+            "remote": ServiceTicketStatusEnum.IN_PROGRESS.value,
             "active": ServiceTicketStatusEnum.IN_PROGRESS.value,
+            "pending_verify": ServiceTicketStatusEnum.RESOLVED.value,
+            "customer_confirm": ServiceTicketStatusEnum.RESOLVED.value,
             "resolved": ServiceTicketStatusEnum.RESOLVED.value,
             "approved": ServiceTicketStatusEnum.RESOLVED.value,
             "closed": ServiceTicketStatusEnum.CLOSED.value,

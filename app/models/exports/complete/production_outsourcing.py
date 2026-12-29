@@ -14,6 +14,14 @@ from ...outsourcing import (
     OutsourcingPayment,
     OutsourcingProgress,
 )
+from ...outsourcing_closed_loop import (
+    OutsourcingMaterialIssue,
+    OutsourcingMaterialIssueItem,
+    OutsourcingQcInbound,
+    OutsourcingQcInboundItem,
+    OutsourcingReconciliation,
+    OutsourcingReconciliationItem,
+)
 
 # 生产管理
 from ...production import (
@@ -58,4 +66,10 @@ __all__ = [
     "OutsourcingPayment",
     "OutsourcingEvaluation",
     "OutsourcingProgress",
+    "OutsourcingMaterialIssue",
+    "OutsourcingMaterialIssueItem",
+    "OutsourcingQcInbound",
+    "OutsourcingQcInboundItem",
+    "OutsourcingReconciliation",
+    "OutsourcingReconciliationItem",
 ]

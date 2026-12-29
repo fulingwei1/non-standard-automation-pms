@@ -187,7 +187,9 @@ function App() {
                   <AuthProvider>
                     <PermissionProvider>
                       <MainLayout onLogout={handleLogout}>
-                          <AppRoutes />
+                          <ErrorBoundary>
+                            <AppRoutes />
+                          </ErrorBoundary>
                       </MainLayout>
                     </PermissionProvider>
                   </AuthProvider>

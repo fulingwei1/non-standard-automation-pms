@@ -33,6 +33,8 @@ import { ApiIntegrationError } from "../components/ui";
 // Mock notification data - 已移除，使用真实API
 
 import { confirmAction } from "@/lib/confirmAction";
+import { extractItems } from "../utils/responseFormatter";
+import { asArray } from "../utils/safeArray";
 const notificationTypes = [
 { value: "all", label: "全部", icon: Bell },
 { value: "alert", label: "预警", icon: AlertTriangle },
@@ -264,10 +266,10 @@ export default function NotificationCenter() {
       };
       const response = await notificationApi.list(params);
       const data = response.data || response;
-      const notificationsData = data.items || data || [];
+      const notificationsData = extractItems(data?.data ?? data);
 
       // Format notifications for display
-      const formattedNotifications = (notificationsData || []).map(formatNotification);
+      const formattedNotifications = asArray(notificationsData).map(formatNotification);
       setNotifications(formattedNotifications);
       setTotal(data.total || formattedNotifications.length);
     } catch (err) {

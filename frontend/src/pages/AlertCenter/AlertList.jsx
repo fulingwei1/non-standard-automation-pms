@@ -50,7 +50,7 @@ export default function AlertList({
             description={searchQuery || selectedLevel !== "ALL" || selectedStatus !== "ALL" ? "没有找到匹配的预警" : "系统运行正常，暂无预警"}
             action={
             <Button
-              onClick={() => navigate('/alerts/create')}
+              onClick={() => navigate('/alert-rules')}
               className="mt-4">
 
                   <AlertTriangle className="h-4 w-4 mr-2" />

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, Table, Button, Modal, Form, Rate, Input, Select, Tag, Space, message, Tabs } from 'antd';
 import { TeamOutlined } from '@ant-design/icons';
 import api from '../services/api';
+import { asArray } from '../utils/safeArray';
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -29,7 +30,7 @@ const EngineerCollaboration = () => {
     try {
       const response = await api.get('/api/v1/engineer-performance/collaboration/pending');
       if (response.data.code === 200) {
-        setPendingList(response.data.data);
+        setPendingList(asArray(response.data.data));
       }
     } catch (error) {
       console.error('获取待评价列表失败:', error);
@@ -48,7 +49,7 @@ const EngineerCollaboration = () => {
 
       const response = await api.get(`/api/v1/engineer-performance/collaboration/received/${currentUserId}`);
       if (response.data.code === 200) {
-        setReceivedRatings(response.data.data.items);
+        setReceivedRatings(asArray(response.data.data?.items));
       }
     } catch (error) {
       console.error('获取收到的评价失败:', error);
@@ -69,7 +70,7 @@ const EngineerCollaboration = () => {
 
       const response = await api.get(`/api/v1/engineer-performance/collaboration/given/${currentUserId}`);
       if (response.data.code === 200) {
-        setGivenRatings(response.data.data.items);
+        setGivenRatings(asArray(response.data.data?.items));
       }
     } catch (error) {
       console.error('获取给出的评价失败:', error);

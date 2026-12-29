@@ -75,7 +75,7 @@ export default function PurchaseOrderDetail() {
                   label: "\u7f16\u8f91",
                   icon: Edit,
                   onClick: () => {
-                    navigate(`/purchase-orders?action=edit&id=${po.id}`);
+                    navigate(`/purchases/${po.id}`);
                   },
                 }
               : null

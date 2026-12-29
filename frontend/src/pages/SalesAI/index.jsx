@@ -84,8 +84,9 @@ function ScriptRecommendation() {
     setLoading(true);
     try {
       const res = await aiSalesApi.recommendScripts(customerId, null, scenario);
-      setScripts(res.recommended_scripts || []);
-      setMeta(res);
+      const payload = res.data || {};
+      setScripts(payload.recommended_scripts || []);
+      setMeta(payload);
     } catch (error) {
       console.error("获取话术失败:", error);
     } finally {
@@ -160,7 +161,7 @@ function ProposalGeneration() {
     setLoading(true);
     try {
       const res = await aiSalesApi.generateProposal(opportunityId, proposalType);
-      setProposal(res);
+      setProposal(res.data || null);
     } catch (error) {
       console.error("生成方案失败:", error);
     } finally {
@@ -230,7 +231,7 @@ function CompetitorAnalysis() {
     if (!competitorName) return;
     try {
       const res = await aiSalesApi.analyzeCompetitor(competitorName);
-      setAnalysis(res);
+      setAnalysis(res.data || null);
     } catch (error) {
       console.error("分析失败:", error);
     }
@@ -266,19 +267,19 @@ function CompetitorAnalysis() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <div className="text-sm text-slate-400">总交锋</div>
-                  <div className="text-2xl font-bold">{analysis.competitor_info.encounter_count}</div>
+                  <div className="text-2xl font-bold">{analysis.competitor_info?.encounter_count}</div>
                 </div>
                 <div>
                   <div className="text-sm text-slate-400">我们赢单</div>
-                  <div className="text-2xl font-bold text-green-500">{analysis.competitor_info.our_wins}</div>
+                  <div className="text-2xl font-bold text-green-500">{analysis.competitor_info?.our_wins}</div>
                 </div>
                 <div>
                   <div className="text-sm text-slate-400">对手赢单</div>
-                  <div className="text-2xl font-bold text-red-500">{analysis.competitor_info.our_losses}</div>
+                  <div className="text-2xl font-bold text-red-500">{analysis.competitor_info?.our_losses}</div>
                 </div>
                 <div>
                   <div className="text-sm text-slate-400">胜率</div>
-                  <div className="text-2xl font-bold text-blue-500">{analysis.competitor_info.win_rate}%</div>
+                  <div className="text-2xl font-bold text-blue-500">{analysis.competitor_info?.win_rate}%</div>
                 </div>
               </div>
             </CardContent>
@@ -293,7 +294,7 @@ function CompetitorAnalysis() {
             </CardHeader>
             <CardContent>
               <ul className="space-y-2">
-                {analysis.our_advantages.map((adv, idx) => (
+                {(analysis.our_advantages || []).map((adv, idx) => (
                   <li key={idx} className="flex items-start gap-2 text-sm">
                     <ChevronRight className="w-4 h-4 text-green-500 mt-0.5" />
                     {adv}
@@ -309,7 +310,7 @@ function CompetitorAnalysis() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {analysis.recommended_strategy.map((strategy, idx) => (
+                {(analysis.recommended_strategy || []).map((strategy, idx) => (
                   <Alert key={idx}>
                     <Lightbulb className="h-4 w-4" />
                     <AlertDescription>{strategy}</AlertDescription>
@@ -334,8 +335,9 @@ function ChurnRisk() {
     setLoading(true);
     try {
       const res = await aiSalesApi.getChurnRiskList();
-      setRiskList(res.risk_list || []);
-      setListMeta(res);
+      const payload = res.data || {};
+      setRiskList(payload.risk_list || []);
+      setListMeta(payload);
     } catch (error) {
       console.error("获取风险列表失败:", error);
     } finally {

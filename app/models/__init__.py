@@ -52,12 +52,14 @@ from .engineer_performance import (  # noqa: F401
     TestBugRecord,
 )
 from .after_sales import (  # noqa: F401
+    AfterSalesCostEntry,
     AfterSalesFeedback,
     AfterSalesFieldService,
     AfterSalesKnowledge,
     AfterSalesMaintenance,
     AfterSalesSLA,
     AfterSalesSatisfaction,
+    AfterSalesSpareIssue,
     AfterSalesSparePart,
     AfterSalesWarranty,
 )
@@ -80,6 +82,12 @@ from .login_attempt import LoginAttempt  # noqa: F401
 
 # Kitting Optimization (expedite, alternatives)
 from .kitting_optimization import ExpediteRecord, MaterialAlternative  # noqa: F401
+
+# Mobile workshop (scan / expedite / exception photos)
+from .mobile_workshop import (  # noqa: F401
+    MobileExceptionPhoto,
+    MobileWorkshopExpediteRequest,
+)
 
 # Material Shortage (from material.py)
 from .material import MaterialShortage  # noqa: F401
@@ -274,6 +282,7 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
     # Issue
     "Issue",
     "IssueFollowUpRecord",
@@ -462,6 +471,8 @@ __all__ = [
     "AfterSalesMaintenance",
     "AfterSalesWarranty",
     "AfterSalesSparePart",
+    "AfterSalesSpareIssue",
+    "AfterSalesCostEntry",
     "AfterSalesFieldService",
     "AfterSalesSLA",
     "AfterSalesSatisfaction",
@@ -493,6 +504,11 @@ __all__ = [
     "RdCost",
     "RdCostAllocationRule",
     "RdReportRecord",
+    # RD Prototype Ledger
+    "RdPrototype",
+    "RdPrototypeStatusLog",
+    "RdPrototypeMovement",
+    "RdScrapDisposal",
     # Project Review
     "ProjectReview",
     "ProjectLesson",
@@ -697,6 +713,45 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 # 现场调试：历史库中已有 field_* 表，注册模型后隔离测试库也能 create_all
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
+from app.models.sod_access_review import (  # noqa: E402,F401
+    SodAccessReviewCampaign,
+    SodAccessReviewItem,
+    SodConflictRule,
+    SodExemptionRecord,
+    SodHandoverAuditLog,
+)
+
+# 采购三单匹配（PO-入库-发票-应付付款），独立命名空间，隔离测试库 create_all 需要
+from app.models.ap_three_way_match import (  # noqa: E402,F401
+    ApMatchConfig,
+    ApVendorInvoice,
+    ApVendorInvoiceLine,
+    ApMatchRecord,
+    ApMatchVariance,
+    ApExceptionApproval,
+    ApPayableLedger,
+    ApPaymentRequest,
+    ApPaymentAllocation,
+)
+
+# 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
+from app.models.supplier_onboarding import (  # noqa: E402,F401
+    SupplierOnboardingApplication,
+    SupplierQualificationDoc,
+    SupplierSampleReview,
+    SupplierAvlEntry,
+    SupplierOnboardingAuditLog,
+)
+
+__all__.extend(
+    [
+        "SupplierOnboardingApplication",
+        "SupplierQualificationDoc",
+        "SupplierSampleReview",
+        "SupplierAvlEntry",
+        "SupplierOnboardingAuditLog",
+    ]
+)
 
 # 北交所 IPO 内控：关联方及关联交易管控 + 母子公司资金往来红线（ZG-123~129、ZG-157）
 from app.models.related_party_control import (  # noqa: E402,F401
@@ -724,6 +779,11 @@ __all__.extend(
         "IntercompanyFundLedger",
         "FundOccupationAlert",
         "RelatedPartyControlConfig",
+        "SodConflictRule",
+        "SodExemptionRecord",
+        "SodAccessReviewCampaign",
+        "SodAccessReviewItem",
+        "SodHandoverAuditLog",
     ]
 )
 

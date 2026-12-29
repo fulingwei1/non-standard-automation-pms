@@ -8,14 +8,17 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import desc, text
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.common.pagination import PaginationParams, get_pagination_query
 from app.common.query_filters import apply_keyword_filter
+from app.core import security
 from app.models.business_support import Reconciliation
-from app.models.project import Customer
+from app.models.project import Customer, Project
+from app.models.project.financial import ProjectPaymentPlan
+from app.models.sales import Contract
 from app.models.user import User
 from app.schemas.business_support import (
     ReconciliationCreate,
@@ -23,11 +26,85 @@ from app.schemas.business_support import (
     ReconciliationUpdate,
 )
 from app.schemas.common import PaginatedResponse, ResponseModel
+from app.services.sales.ar_reconciliation import money
 from app.utils.db_helpers import get_or_404
 
 from .utils import _send_department_notification, generate_reconciliation_no
 
 router = APIRouter()
+
+
+def _tenant_id(current_user: User) -> Optional[int]:
+    return getattr(current_user, "tenant_id", None)
+
+
+def _customer_project_ids(db: Session, customer_id: int, tenant_id: Optional[int]):
+    query = db.query(Project.id).filter(Project.customer_id == customer_id)
+    if tenant_id is not None and hasattr(Project, "tenant_id"):
+        query = query.filter(
+            (Project.tenant_id == tenant_id) | (Project.tenant_id.is_(None))
+        )
+    return [row[0] for row in query.all()]
+
+
+def _calc_opening_balance(
+    db: Session, project_ids: list[int], period_start: date, tenant_id: Optional[int]
+) -> Decimal:
+    if not project_ids:
+        return money(0)
+    query = db.query(
+        func.coalesce(
+            func.sum(ProjectPaymentPlan.planned_amount - ProjectPaymentPlan.actual_amount),
+            0,
+        )
+    ).filter(
+        ProjectPaymentPlan.project_id.in_(project_ids),
+        ProjectPaymentPlan.planned_date < period_start,
+        ProjectPaymentPlan.status.in_(["PENDING", "PARTIAL", "INVOICED"]),
+    )
+    if tenant_id is not None:
+        query = query.filter(
+            (ProjectPaymentPlan.tenant_id == tenant_id)
+            | (ProjectPaymentPlan.tenant_id.is_(None))
+        )
+    return money(query.scalar() or 0)
+
+
+def _calc_period_sales(
+    db: Session, customer_id: int, period_start: date, period_end: date, tenant_id: Optional[int]
+) -> Decimal:
+    # 使用 signing_date（模型字段），不再用错误的 signed_date
+    query = db.query(func.coalesce(func.sum(Contract.total_amount), 0)).filter(
+        Contract.customer_id == customer_id,
+        Contract.signing_date >= period_start,
+        Contract.signing_date <= period_end,
+        Contract.status.in_(["SIGNED", "ACTIVE", "EXECUTING", "COMPLETED"]),
+    )
+    if tenant_id is not None:
+        query = query.filter(
+            (Contract.tenant_id == tenant_id) | (Contract.tenant_id.is_(None))
+        )
+    return money(query.scalar() or 0)
+
+
+def _calc_period_receipt(
+    db: Session, project_ids: list[int], period_start: date, period_end: date, tenant_id: Optional[int]
+) -> Decimal:
+    if not project_ids:
+        return money(0)
+    # 按实际回款日 actual_date，而非 planned_date
+    query = db.query(func.coalesce(func.sum(ProjectPaymentPlan.actual_amount), 0)).filter(
+        ProjectPaymentPlan.project_id.in_(project_ids),
+        ProjectPaymentPlan.actual_date >= period_start,
+        ProjectPaymentPlan.actual_date <= period_end,
+        ProjectPaymentPlan.actual_amount > 0,
+    )
+    if tenant_id is not None:
+        query = query.filter(
+            (ProjectPaymentPlan.tenant_id == tenant_id)
+            | (ProjectPaymentPlan.tenant_id.is_(None))
+        )
+    return money(query.scalar() or 0)
 
 
 # ==================== 客户对账单 ====================
@@ -41,95 +118,39 @@ router = APIRouter()
 def create_reconciliation(
     reconciliation_data: ReconciliationCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.get_current_user),
+    current_user: User = Depends(security.require_permission("finance:create")),
 ):
-    """生成客户对账单"""
+    """生成客户对账单（ORM + tenant_id 隔离，禁止裸 SQL 跨租户）"""
     try:
         # 检查客户是否存在
         customer = db.query(Customer).filter(Customer.id == reconciliation_data.customer_id).first()
         if not customer:
             raise HTTPException(status_code=404, detail="客户不存在")
 
+        tenant_id = _tenant_id(current_user)
+        project_ids = _customer_project_ids(db, reconciliation_data.customer_id, tenant_id)
+
+        opening_balance = _calc_opening_balance(
+            db, project_ids, reconciliation_data.period_start, tenant_id
+        )
+        period_sales = _calc_period_sales(
+            db,
+            reconciliation_data.customer_id,
+            reconciliation_data.period_start,
+            reconciliation_data.period_end,
+            tenant_id,
+        )
+        period_receipt = _calc_period_receipt(
+            db,
+            project_ids,
+            reconciliation_data.period_start,
+            reconciliation_data.period_end,
+            tenant_id,
+        )
+        closing_balance = money(opening_balance + period_sales - period_receipt)
+
         # 生成对账单号
         reconciliation_no = generate_reconciliation_no(db)
-
-        # 计算对账期间的数据
-        # 1. 期初余额 = 对账开始日期之前的应收余额
-        opening_result = db.execute(
-            text(
-                """
-            SELECT COALESCE(SUM(planned_amount - actual_amount), 0) as balance
-            FROM project_payment_plans
-            WHERE project_id IN (
-                SELECT id FROM projects WHERE customer_id = :customer_id
-            )
-            AND planned_date < :period_start
-            AND status IN ('PENDING', 'PARTIAL', 'INVOICED')
-        """
-            ),
-            {
-                "customer_id": reconciliation_data.customer_id,
-                "period_start": reconciliation_data.period_start.strftime("%Y-%m-%d"),
-            },
-        ).fetchone()
-        opening_balance = (
-            Decimal(str(opening_result[0]))
-            if opening_result and opening_result[0]
-            else Decimal("0")
-        )
-
-        # 2. 本期销售 = 对账期间内签订的合同金额
-        period_sales_result = db.execute(
-            text(
-                """
-            SELECT COALESCE(SUM(total_amount), 0) as sales
-            FROM contracts
-            WHERE customer_id = :customer_id
-            AND signed_date >= :period_start
-            AND signed_date <= :period_end
-            AND status IN ('SIGNED', 'EXECUTING')
-        """
-            ),
-            {
-                "customer_id": reconciliation_data.customer_id,
-                "period_start": reconciliation_data.period_start.strftime("%Y-%m-%d"),
-                "period_end": reconciliation_data.period_end.strftime("%Y-%m-%d"),
-            },
-        ).fetchone()
-        period_sales = (
-            Decimal(str(period_sales_result[0]))
-            if period_sales_result and period_sales_result[0]
-            else Decimal("0")
-        )
-
-        # 3. 本期回款 = 对账期间内的实际回款金额
-        period_receipt_result = db.execute(
-            text(
-                """
-            SELECT COALESCE(SUM(actual_amount), 0) as receipt
-            FROM project_payment_plans
-            WHERE project_id IN (
-                SELECT id FROM projects WHERE customer_id = :customer_id
-            )
-            AND planned_date >= :period_start
-            AND planned_date <= :period_end
-            AND actual_amount > 0
-        """
-            ),
-            {
-                "customer_id": reconciliation_data.customer_id,
-                "period_start": reconciliation_data.period_start.strftime("%Y-%m-%d"),
-                "period_end": reconciliation_data.period_end.strftime("%Y-%m-%d"),
-            },
-        ).fetchone()
-        period_receipt = (
-            Decimal(str(period_receipt_result[0]))
-            if period_receipt_result and period_receipt_result[0]
-            else Decimal("0")
-        )
-
-        # 4. 期末余额 = 期初余额 + 本期销售 - 本期回款
-        closing_balance = opening_balance + period_sales - period_receipt
 
         # 创建对账单
         reconciliation = Reconciliation(

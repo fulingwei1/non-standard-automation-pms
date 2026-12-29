@@ -15,6 +15,20 @@ import { Button } from "@/components/ui/button";
 import { ProjectTimeline } from "@/components/project/timeline";
 import { projectApi, stageApi } from "@/services/api";
 
+function extractStageList(stagesRes) {
+  const payload = stagesRes?.data ?? stagesRes;
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (Array.isArray(payload?.items)) {
+    return payload.items;
+  }
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+  return [];
+}
+
 export default function ProjectTimelineView() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -35,7 +49,7 @@ export default function ProjectTimelineView() {
 
         // 获取项目阶段
         const stagesRes = await stageApi.list(id);
-        project.stages = stagesRes.data?.items || stagesRes.items || [];
+        project.stages = extractStageList(stagesRes);
 
         // 获取里程碑（如果有 API）
         // const milestonesRes = await milestoneApi.list(id);
@@ -52,7 +66,7 @@ export default function ProjectTimelineView() {
           (projectList || []).map(async (project) => {
             try {
               const stagesRes = await stageApi.list(project.id);
-              project.stages = stagesRes.data?.items || stagesRes.items || [];
+              project.stages = extractStageList(stagesRes);
             } catch {
               project.stages = [];
             }
@@ -142,7 +156,7 @@ export default function ProjectTimelineView() {
     if (type === "project") {
       navigate(`/projects/${item.id}`);
     } else if (type === "stage") {
-      navigate(`/projects/${project.id}/stages/${item.id}`);
+      navigate(`/projects/${project.id}`);
     } else if (type === "milestone") {
       // 打开里程碑详情
     }

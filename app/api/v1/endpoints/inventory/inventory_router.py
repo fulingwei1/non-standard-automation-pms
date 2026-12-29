@@ -114,6 +114,11 @@ class IssueMaterialRequest(BaseModel):
     reservation_id: Optional[int] = Field(None, description="预留单ID")
     cost_method: str = Field("FIFO", description="成本核算方法: FIFO/LIFO/WEIGHTED_AVG")
     remark: Optional[str] = Field(None, description="备注")
+    exception_type: Optional[str] = Field(
+        None, description="终验后例外类型：AFTER_SALES/SPECIAL_APPROVAL/REWORK"
+    )
+    special_approval_no: Optional[str] = Field(None, description="特批/返工审批单号")
+    exception_reason: Optional[str] = Field(None, description="终验后发料例外原因")
 
 
 class ReturnMaterialRequest(BaseModel):
@@ -340,6 +345,16 @@ def issue_material(
     - **reservation_id**: 预留单ID (可选)
     - **cost_method**: 成本核算方法 (FIFO/LIFO/WEIGHTED_AVG)
     """
+    from app.services.project_final_acceptance_guard import assert_can_issue_inventory
+
+    assert_can_issue_inventory(
+        db,
+        request.project_id,
+        exception_type=request.exception_type,
+        special_approval_no=request.special_approval_no,
+        exception_reason=request.exception_reason,
+    )
+
     service = InventoryManagementService(db, current_user.tenant_id)
 
     try:

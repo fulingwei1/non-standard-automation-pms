@@ -17,17 +17,20 @@ const CONTRACT_STATUS_COLORS = {
 const CustomerContractHistory = ({ contracts = [], loading = false }) => {
   const columns = useMemo(() => {
     return [
-      { title: '合同号', dataIndex: 'id', key: 'id', width: 160 },
-      { title: '合同名称', dataIndex: 'title', key: 'title', ellipsis: true },
+      { title: '合同号', dataIndex: 'contract_code', key: 'contract_code', width: 160,
+        render: (value, record) => value || record.contract_id || record.id },
+      { title: '合同名称', dataIndex: 'title', key: 'title', ellipsis: true,
+        render: (value, record) => value || record.contract_code || '-' },
       { title: '类型', dataIndex: 'type', key: 'type', width: 120 },
       {
         title: '金额',
-        dataIndex: 'amount',
-        key: 'amount',
+        dataIndex: 'contract_amount',
+        key: 'contract_amount',
         width: 140,
-        render: (value) => <span style={{ color: CHART_COLORS.PURPLE }}>¥{Number(value || 0).toLocaleString()}</span>
+        render: (value, record) => <span style={{ color: CHART_COLORS.PURPLE }}>¥{Number(value ?? record.amount ?? 0).toLocaleString()}</span>
       },
-      { title: '开始日期', dataIndex: 'startDate', key: 'startDate', width: 120 },
+      { title: '签订日期', dataIndex: 'signed_date', key: 'signed_date', width: 120,
+        render: (value, record) => value || record.startDate || '-' },
       { title: '结束日期', dataIndex: 'endDate', key: 'endDate', width: 120 },
       {
         title: '状态',
@@ -42,7 +45,7 @@ const CustomerContractHistory = ({ contracts = [], loading = false }) => {
   return (
     <Card title="合同历史" loading={loading}>
       <Table
-        rowKey="id"
+        rowKey={(record) => record.contract_id || record.id}
         columns={columns}
         dataSource={contracts}
         pagination={TABLE_CONFIG.pagination}

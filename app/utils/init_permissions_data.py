@@ -211,12 +211,16 @@ API_PERMISSIONS = [
     {"perm_code": "hr:read", "perm_name": "查看HR数据", "module": "HR", "action": "VIEW"},
     {"perm_code": "hr:create", "perm_name": "创建HR数据", "module": "HR", "action": "CREATE"},
     {"perm_code": "hr:update", "perm_name": "编辑HR数据", "module": "HR", "action": "UPDATE"},
+    {"perm_code": "hr:approve", "perm_name": "审批人事事务", "module": "HR", "action": "APPROVE"},
     {
         "perm_code": "hr:read_sensitive",
         "perm_name": "查看HR敏感数据",
         "module": "HR",
         "action": "VIEW",
     },
+    # SOD 不相容岗位分离与权限复核
+    {"perm_code": "sod:read", "perm_name": "查看SOD与权限复核", "module": "SOD", "action": "VIEW"},
+    {"perm_code": "sod:manage", "perm_name": "管理SOD规则与权限复核", "module": "SOD", "action": "EDIT"},
     # 奖金发放权限
     {"perm_code": "bonus:read", "perm_name": "查看奖金发放", "module": "BONUS", "action": "VIEW"},
     {
@@ -231,6 +235,20 @@ API_PERMISSIONS = [
         "perm_name": "管理全部奖金发放",
         "module": "BONUS",
         "action": "EDIT",
+    },
+    # 外协闭环权限
+    {"perm_code": "outsourcing:read", "perm_name": "查看外协", "module": "OUTSOURCING", "action": "VIEW"},
+    {
+        "perm_code": "outsourcing:create",
+        "perm_name": "创建外协单据",
+        "module": "OUTSOURCING",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "outsourcing:approve",
+        "perm_name": "确认外协对账",
+        "module": "OUTSOURCING",
+        "action": "APPROVE",
     },
     # 审批管理权限
     {"perm_code": "approval:view", "perm_name": "查看审批", "module": "APPROVAL", "action": "VIEW"},
@@ -271,6 +289,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance:view",
         "warehouse:view",
         "inventory:view",
+        "outsourcing:read",
+        "outsourcing:approve",
         "approval:view",
         "approval:create",
         "approval:approve",
@@ -292,6 +312,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "task_center:update",
         "task_center:assign",
         "contract:view",
+        "outsourcing:read",
+        "outsourcing:create",
         "approval:view",
         "approval:create",
         "approval:approve",
@@ -329,6 +351,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "task_center:update",
         "task_center:assign",
         "contract:view",
+        "outsourcing:read",
+        "outsourcing:create",
         "approval:view",
         "approval:create",
         "approval:approve",
@@ -393,12 +417,14 @@ ROLE_PERMISSIONS_MAPPING = {
         "hr:read",
         "hr:create",
         "hr:update",
+        "hr:approve",
         "hr:read_sensitive",
     ],
     "HR_MGR": [
         "hr:read",
         "hr:create",
         "hr:update",
+        "hr:approve",
         "hr:read_sensitive",
     ],
     # 财务/奖金管理员 - 奖金发放操作入口

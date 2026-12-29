@@ -29,6 +29,7 @@ const AssemblyKitBoard = lazyLoad(() => import("../../pages/AssemblyKitBoard"));
 const BomAssemblyAttrs = lazyLoad(() => import("../../pages/BomAssemblyAttrs"));
 const ArrivalManagement = lazyLoad(() => import("../../pages/ArrivalManagement"));
 const SupplierManagement = lazyLoad(() => import("../../pages/SupplierManagement"));
+const SupplierOnboardingAvl = lazyLoad(() => import("../../pages/SupplierOnboardingAvl"));
 const ShortageManagement = lazyLoad(() => import("../../pages/ShortageManagement"));
 const ShortageReportNew = lazyLoad(() => import("../../pages/ShortageReportNew"));
 const ShortageReportDetail = lazyLoad(() => import("../../pages/ShortageReportDetail"));
@@ -255,6 +256,14 @@ export function ProcurementRoutes() {
         element={<Navigate to="/arrival-tracking" replace />}
       />
       <Route path="/suppliers" element={<SupplierManagement />} />
+      <Route
+        path="/supplier-onboarding-avl"
+        element={
+          <ProcurementProtectedRoute>
+            <SupplierOnboardingAvl />
+          </ProcurementProtectedRoute>
+        }
+      />
       <Route
         path="/supplier-price"
         element={
