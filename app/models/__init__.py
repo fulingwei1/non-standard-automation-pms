@@ -869,6 +869,14 @@ from app.models.acceptance_loss_prevention import (  # noqa: E402,F401
     TechAgreementMetric,
 )
 
+# 车间装配联调 + 装箱发运签收闭环
+from app.models.assembly_shipping import (  # noqa: E402,F401
+    AssemblyBlocker,
+    AssemblyCommissioningTask,
+    ShipmentOrder,
+    ShipmentPackingItem,
+)
+
 # 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.supplier_performance import (  # noqa: E402,F401
     SupplierPerfProfile,
@@ -1124,6 +1132,10 @@ __all__.extend(
         "LongLeadAlternativePlan",
         "LongLeadEarlyLock",
         "LongLeadDisposition",
+        "AssemblyCommissioningTask",
+        "AssemblyBlocker",
+        "ShipmentOrder",
+        "ShipmentPackingItem",
         "DesignReviewGate",
         "DesignReviewSignoff",
         "BomBaseline",

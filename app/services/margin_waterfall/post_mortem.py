@@ -38,8 +38,8 @@ def _delay_reasons(db: Session, project: Project) -> List[Dict[str, Any]]:
         rows = (
             db.query(Issue)
             .filter(
-                Issue.tenant_id == project.tenant_id,
                 Issue.project_id == project.id,
+                (Issue.tenant_id == project.tenant_id) | (Issue.tenant_id.is_(None)),
             )
             .order_by(Issue.id.desc())
             .limit(20)
@@ -66,8 +66,9 @@ def _delay_reasons(db: Session, project: Project) -> List[Dict[str, Any]]:
             late = (
                 db.query(ProjectMilestone)
                 .filter(
-                    ProjectMilestone.tenant_id == project.tenant_id,
                     ProjectMilestone.project_id == project.id,
+                    (ProjectMilestone.tenant_id == project.tenant_id)
+                    | (ProjectMilestone.tenant_id.is_(None)),
                 )
                 .all()
             )
