@@ -31,6 +31,7 @@ import { cn } from "../lib/utils";
 import { fadeIn, staggerContainer } from "../lib/animations";
 import { bonusApi } from "../services/api";
 import { formatDate } from "../lib/utils";
+import { parseStoredUser } from "../utils/parseStoredUser";
 
 const bonusTypeConfig = {
   PERFORMANCE_BASED: {
@@ -98,10 +99,11 @@ export default function MyBonus() {
   const [activeTab, setActiveTab] = useState("overview"); // overview, calculations, distributions
 
   // 获取当前用户信息
-  const _currentUser = JSON.parse(
-    localStorage.getItem("user") ||
-    '{"name":"用户","department":"未知部门","position":"未知职位"}'
-  );
+  const _currentUser = parseStoredUser({
+    name: "用户",
+    department: "未知部门",
+    position: "未知职位",
+  });
 
   // 加载我的奖金数据
   const loadMyBonus = async () => {

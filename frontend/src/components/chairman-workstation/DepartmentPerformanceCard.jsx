@@ -22,7 +22,7 @@ export const DepartmentPerformanceCard = ({ departmentPerformance }) => {
               className="text-xs text-primary"
               asChild>
 
-              <Link to="/departments">
+              <Link to="/department-management">
                 部门管理 <ChevronRight className="w-3 h-3 ml-1" />
               </Link>
             </Button>

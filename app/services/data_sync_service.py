@@ -58,8 +58,16 @@ class DataSyncService:
                 setattr(project, field_name, value)
                 updated_fields.append(field_name)
 
+        # 修复双向外键漂移：合同已挂项目时，项目必须回链合同
+        if project.contract_id != contract.id:
+            project.contract_id = contract.id
+            updated_fields.append("contract_id")
+
         # 同步合同金额
         sync_field("contract_amount", contract.contract_amount)
+
+        # 同步合同编号
+        sync_field("contract_no", contract.contract_code)
 
         # 同步合同日期
         sync_field("contract_date", contract.signing_date)

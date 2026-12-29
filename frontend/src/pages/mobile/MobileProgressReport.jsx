@@ -10,6 +10,7 @@ import { Input } from "../../components/ui/input";
 import { Card, CardContent } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { productionApi } from "../../services/api";
+import { extractErrorMessage, unwrapApiData } from "./mobileScanHelpers";
 
 export default function MobileProgressReport() {
   const navigate = useNavigate();
@@ -35,10 +36,9 @@ export default function MobileProgressReport() {
   const fetchWorkOrder = async () => {
     try {
       const res = await productionApi.workOrders.get(workOrderId);
-      const order = res.data;
+      const order = unwrapApiData(res);
       setWorkOrder(order);
 
-      // 自动填充当前进度和工时
       const autoProgress = order.progress || 0;
       const autoHours = order.actual_start_time
         ? calculateWorkHours(order.actual_start_time)
@@ -49,9 +49,9 @@ export default function MobileProgressReport() {
         work_hours: autoHours,
         report_note: "",
       });
-    } catch (error) {
-      console.error("Failed to fetch work order:", error);
-      setError("获取工单信息失败");
+    } catch (err) {
+      console.error("Failed to fetch work order:", err);
+      setError("获取工单信息失败: " + extractErrorMessage(err));
     }
   };
 
@@ -74,7 +74,7 @@ export default function MobileProgressReport() {
       setLoading(true);
       setError("");
       await productionApi.workReports.progress({
-        work_order_id: workOrderId,
+        work_order_id: parseInt(workOrderId, 10),
         progress_percent: formData.progress_percent,
         work_hours: formData.work_hours,
         report_note: formData.report_note,
@@ -83,11 +83,9 @@ export default function MobileProgressReport() {
       setTimeout(() => {
         navigate("/mobile/tasks");
       }, 1500);
-    } catch (error) {
-      console.error("Failed to report progress:", error);
-      setError(
-        "进度上报失败: " + (error.response?.data?.detail || error.message),
-      );
+    } catch (err) {
+      console.error("Failed to report progress:", err);
+      setError("进度上报失败: " + extractErrorMessage(err));
     } finally {
       setLoading(false);
     }

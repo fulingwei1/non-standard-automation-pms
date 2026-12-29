@@ -24,7 +24,7 @@ def download_allocation_sheet(
     *,
     db: Session = Depends(deps.get_db),
     sheet_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("bonus:read")),
 ) -> Any:
     """
     下载已上传的分配明细表Excel文件，便于复核和留档

@@ -238,6 +238,7 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
     # Other modules (from other_modules)
     "AlertRule",
     "AlertRecord",
@@ -352,6 +353,10 @@ __all__ = [
     "RdCost",
     "RdCostAllocationRule",
     "RdReportRecord",
+    "RdPrototype",
+    "RdPrototypeStatusLog",
+    "RdPrototypeMovement",
+    "RdScrapDisposal",
     "BonusRule",
     "BonusCalculation",
     "BonusDistribution",

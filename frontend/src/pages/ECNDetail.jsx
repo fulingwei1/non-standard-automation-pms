@@ -22,6 +22,7 @@ import {
   ECNApprovalFlow,
   ECNTaskBoard,
   ECNImpactAnalysis,
+  ECNLinkedImpactPanel,
   ECNChangeLog,
   tabConfigs,
   getStatusConfig,
@@ -386,6 +387,12 @@ export default function ECNDetail() {
 
           {/* 影响分析 */}
           <TabsContent value="affected" className="space-y-4">
+            <ECNLinkedImpactPanel
+              ecn={ecn}
+              onAssessed={() => {
+                loadECN();
+              }}
+            />
             <ECNImpactAnalysis
               ecn={ecn}
               bomImpactSummary={bomImpactSummary}

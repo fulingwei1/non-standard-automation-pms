@@ -11,6 +11,11 @@ import {
 import { PageHeader } from "../../components/layout";
 import { Button } from "../../components/ui/button";
 import { qualityApi } from "../../services/api/quality";
+import {
+  mapQualityPareto,
+  mapQualityStatistics,
+  mapQualityTrend,
+} from "../../utils/qualityStatsMapper";
 
 function StatCard({ title, value, subtitle, icon: Icon, color, bgColor }) {
   return (
@@ -63,9 +68,15 @@ export default function QualityReports() {
         }),
       ]);
 
-      if (statsRes.status === "fulfilled") setStatistics(statsRes.value.data || statsRes.value);
-      if (trendRes.status === "fulfilled") setTrendData(trendRes.value.data || trendRes.value);
-      if (paretoRes.status === "fulfilled") setParetoData(paretoRes.value.data || paretoRes.value);
+      if (statsRes.status === "fulfilled") {
+        setStatistics(mapQualityStatistics(statsRes.value.data || statsRes.value));
+      }
+      if (trendRes.status === "fulfilled") {
+        setTrendData(mapQualityTrend(trendRes.value.data || trendRes.value));
+      }
+      if (paretoRes.status === "fulfilled") {
+        setParetoData(mapQualityPareto(paretoRes.value.data || paretoRes.value));
+      }
     } catch (err) {
       setError(err.message || "加载失败");
     } finally {
@@ -115,7 +126,7 @@ export default function QualityReports() {
                 />
                 <StatCard
                   title="合格率"
-                  value={`${(statistics.pass_rate ?? statistics.overall_pass_rate ?? 0).toFixed(1)}%`}
+                  value={`${Number(statistics.pass_rate ?? 0).toFixed(1)}%`}
                   subtitle={statistics.pass_rate_trend || ""}
                   icon={CheckCircle}
                   color="text-emerald-400"
@@ -123,7 +134,7 @@ export default function QualityReports() {
                 />
                 <StatCard
                   title="不良品数"
-                  value={statistics.total_defects ?? statistics.defect_count ?? "-"}
+                  value={statistics.total_defect_qty ?? "-"}
                   subtitle="最近30天"
                   icon={AlertTriangle}
                   color="text-red-400"
@@ -131,7 +142,7 @@ export default function QualityReports() {
                 />
                 <StatCard
                   title="返工单数"
-                  value={statistics.rework_count ?? statistics.total_rework ?? "-"}
+                  value={statistics.pending_rework_count ?? statistics.rework_orders_count ?? "-"}
                   subtitle="进行中"
                   icon={BarChart3}
                   color="text-amber-400"
@@ -156,7 +167,7 @@ export default function QualityReports() {
                 </select>
               </div>
 
-              {trendData?.data_points?.length > 0 ? (
+              {trendData?.trend_data?.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
@@ -169,7 +180,7 @@ export default function QualityReports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(trendData.data_points || []).map((point, idx) => (
+                      {(trendData.trend_data || []).map((point, idx) => (
                         <tr key={idx} className="border-b border-white/5">
                           <td className="px-4 py-2 text-text-primary">{point.date || point.period}</td>
                           <td className="px-4 py-2 text-right text-text-primary">{point.total_qty ?? point.inspection_count ?? "-"}</td>
@@ -177,7 +188,7 @@ export default function QualityReports() {
                           <td className="px-4 py-2 text-right text-red-400">{point.defect_qty ?? point.fail_count ?? "-"}</td>
                           <td className="px-4 py-2 text-right">
                             <span className={`${(point.defect_rate ?? point.fail_rate ?? 0) > 5 ? "text-red-400" : "text-emerald-400"}`}>
-                              {(point.defect_rate ?? point.fail_rate ?? 0).toFixed(1)}%
+                              {Number(point.defect_rate ?? point.fail_rate ?? 0).toFixed(1)}%
                             </span>
                           </td>
                         </tr>
@@ -199,24 +210,24 @@ export default function QualityReports() {
                 <h3 className="text-lg font-semibold text-text-primary">帕累托分析 (Top 不良类型)</h3>
               </div>
 
-              {paretoData?.items?.length > 0 ? (
+              {paretoData?.data_points?.length > 0 ? (
                 <div className="space-y-3">
-                  {(paretoData.items || []).map((item, idx) => {
-                    const maxCount = paretoData.items[0]?.count || 1;
-                    const widthPct = Math.max(5, (item.count / maxCount) * 100);
+                  {(paretoData.data_points || []).map((item, idx) => {
+                    const maxCount = paretoData.data_points[0]?.defect_qty || 1;
+                    const widthPct = Math.max(5, (item.defect_qty / maxCount) * 100);
                     return (
                       <div key={idx} className="flex items-center gap-3">
-                        <span className="text-sm text-text-muted w-32 truncate">{item.defect_type || item.name}</span>
+                        <span className="text-sm text-text-muted w-32 truncate">{item.defect_type}</span>
                         <div className="flex-1 bg-surface-300 rounded-full h-6 overflow-hidden">
                           <div
                             className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full flex items-center justify-end pr-2"
                             style={{ width: `${widthPct}%` }}
                           >
-                            <span className="text-xs text-white font-medium">{item.count}</span>
+                            <span className="text-xs text-white font-medium">{item.defect_qty}</span>
                           </div>
                         </div>
                         <span className="text-sm text-text-muted w-16 text-right">
-                          {(item.cumulative_percentage ?? item.percentage ?? 0).toFixed(1)}%
+                          {Number(item.cumulative_rate ?? 0).toFixed(1)}%
                         </span>
                       </div>
                     );

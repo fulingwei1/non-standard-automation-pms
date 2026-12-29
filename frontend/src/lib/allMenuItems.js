@@ -42,7 +42,7 @@ export const allMenuGroups = [
       {
         id: "business-reports",
         name: "经营报表",
-        path: "/business-reports",
+        path: "/financial-reports",
         icon: "BarChart3",
       },
       {
@@ -253,6 +253,12 @@ export const allMenuGroups = [
         icon: "FileCheck",
       },
       {
+        id: "design-review-bom-baseline",
+        name: "设计评审门禁/BOM基线",
+        path: "/design-review-bom-baseline",
+        icon: "GitCompare",
+      },
+      {
         id: "solutions",
         name: "方案设计",
         path: "/presales/technical-solutions?tab=solutions",
@@ -294,8 +300,26 @@ export const allMenuGroups = [
         path: "/suppliers",
         icon: "Building2",
       },
+      {
+        id: "supplier-performance",
+        name: "供应商绩效与IPO核查",
+        path: "/supplier-performance",
+        icon: "BarChart3",
+      },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
+      {
+        id: "long-lead-kit",
+        name: "长交期齐套红绿灯",
+        path: "/long-lead-kit",
+        icon: "Gauge",
+      },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
+      {
+        id: "procurement-price-fairness",
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+      },
     ],
   },
   {
@@ -467,7 +491,7 @@ export const allMenuGroups = [
       {
         id: "departments",
         name: "部门管理",
-        path: "/departments",
+        path: "/department-management",
         icon: "Building2",
       },
       { id: "employees", name: "人员管理", path: "/employees", icon: "Users" },

@@ -28,15 +28,17 @@ def get_timeline_view(
     project_id: int,
     db: Session = Depends(deps.get_db),
     include_nodes: bool = Query(True, description="是否包含节点详情"),
-    current_user: User = Depends(security.get_current_user),
+    current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """
     时间轴视图 - 单项目甘特图
 
     返回单个项目的阶段和节点时间线，用于查看项目时间规划。
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
 
     project = get_or_404(db, Project, project_id, detail="项目不存在")
+    check_project_access_or_raise(db, current_user, project_id)
 
     stages = (
         db.query(ProjectStageInstance)

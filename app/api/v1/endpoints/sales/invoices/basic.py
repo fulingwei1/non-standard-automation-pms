@@ -10,7 +10,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import desc, func
+from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
 from app.api import deps
@@ -29,6 +29,11 @@ from app.schemas.sales import (
     InvoiceUpdate,
 )
 from app.services.approval_engine import ApprovalEngineService
+from app.services.sales.ar_reconciliation import (
+    ArValidationError,
+    compute_tax_fields,
+    validate_invoice_against_contract,
+)
 from app.services.sales.invoice_operation_audit import (
     invoice_audit_value,
     log_invoice_operation,
@@ -52,10 +57,6 @@ def _json_number(value: Decimal) -> int | float:
     return float(rounded)
 
 
-def _decimal_money(value: Any) -> Decimal:
-    return Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
 def _ensure_contract_can_be_invoiced(contract: Contract) -> None:
     status = (contract.status or "").upper()
     if status not in INVOICEABLE_CONTRACT_STATUSES:
@@ -69,32 +70,13 @@ def _ensure_invoice_amount_within_contract(
     *,
     exclude_invoice_id: int | None = None,
 ) -> None:
-    new_amount = _decimal_money(amount)
-    if new_amount <= 0:
-        raise HTTPException(status_code=400, detail="发票金额必须大于0")
-
-    contract_amount = (
-        _decimal_money(contract.total_amount) if contract.total_amount is not None else None
-    )
-    if not contract_amount or contract_amount <= 0:
-        return
-
-    query = db.query(func.coalesce(func.sum(Invoice.amount), 0)).filter(
-        Invoice.contract_id == contract.id,
-        func.upper(func.coalesce(Invoice.status, "")) != InvoiceStatusEnum.CANCELLED.value,
-        func.upper(func.coalesce(Invoice.invoice_type, "")) != "RED_CREDIT",
-        Invoice.amount > 0,
-    )
-    if exclude_invoice_id is not None:
-        query = query.filter(Invoice.id != exclude_invoice_id)
-
-    invoiced = _decimal_money(query.scalar() or 0)
-    total_after = invoiced + new_amount
-    if total_after > contract_amount:
-        raise HTTPException(
-            status_code=400,
-            detail=f"累计开票金额({total_after})超过合同金额({contract_amount})",
+    """累计开票含税总额不得超过合同含税总额（允许红冲冲减）。"""
+    try:
+        validate_invoice_against_contract(
+            db, contract, amount, exclude_invoice_id=exclude_invoice_id
         )
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 def _reject_direct_status_change(invoice: Invoice, requested_status: Any) -> None:
@@ -283,8 +265,29 @@ def _create_invoice_logic(
         raise HTTPException(status_code=404, detail="合同不存在")
     _ensure_contract_can_be_invoiced(contract)
 
-    # F3: 累计开票金额不得超过合同金额（排除已作废发票）
-    _ensure_invoice_amount_within_contract(db, contract, invoice_data.get("amount"))
+    # 补齐税额 / 价税合计（Decimal）
+    base, tax, total = compute_tax_fields(
+        invoice_data.get("amount"),
+        invoice_data.get("tax_rate"),
+        tax_amount=invoice_data.get("tax_amount"),
+        total_amount=invoice_data.get("total_amount"),
+    )
+    if base <= 0:
+        raise HTTPException(status_code=400, detail="发票金额必须大于0")
+    invoice_data["amount"] = base
+    invoice_data["tax_amount"] = tax
+    invoice_data["total_amount"] = total
+
+    # 禁止客户端直接写入 ISSUED 绕过审批
+    requested_status = (invoice_data.get("status") or "").upper()
+    if requested_status in {InvoiceStatusEnum.ISSUED.value, "PAID"}:
+        raise HTTPException(
+            status_code=400,
+            detail="发票状态不能直接设为已开票，请走审批与开票流程",
+        )
+
+    # 累计开票含税不得超过合同含税总额
+    _ensure_invoice_amount_within_contract(db, contract, total)
 
     invoice = Invoice(**invoice_data)
     db.add(invoice)
@@ -393,12 +396,25 @@ def update_invoice(
     if "status" in invoice_data:
         _reject_direct_status_change(invoice, invoice_data.pop("status"))
 
-    if "amount" in invoice_data:
-        invoice_data["amount"] = _decimal_money(invoice_data["amount"])
+    amount_touched = any(
+        key in invoice_data for key in ("amount", "tax_rate", "tax_amount", "total_amount")
+    )
+    if amount_touched:
+        base, tax, total = compute_tax_fields(
+            invoice_data.get("amount", invoice.amount),
+            invoice_data.get("tax_rate", invoice.tax_rate),
+            tax_amount=invoice_data.get("tax_amount", invoice.tax_amount),
+            total_amount=invoice_data.get("total_amount"),
+        )
+        if base <= 0:
+            raise HTTPException(status_code=400, detail="发票金额必须大于0")
+        invoice_data["amount"] = base
+        invoice_data["tax_amount"] = tax
+        invoice_data["total_amount"] = total
         _ensure_invoice_amount_within_contract(
             db,
             invoice.contract,
-            invoice_data["amount"],
+            total,
             exclude_invoice_id=invoice.id,
         )
 

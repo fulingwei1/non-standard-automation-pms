@@ -524,11 +524,30 @@ class CostDashboardService:
         )
         invoiced_amount = float(invoiced_amount_data.total or 0)
 
-        # 毛利润和利润率
-        gross_profit = contract_amount - actual_cost
-        profit_margin = (
-            (gross_profit / contract_amount * 100) if contract_amount > 0 else 0
-        )
+        # 毛利润/净利润：统一不含税收入 + 终验前 COGS 口径
+        from app.services.project_profit_accounting import calculate_project_profit
+
+        unified = calculate_project_profit(self.db, project_id, project.tenant_id)
+        if not unified.get("error"):
+            contract_amount = float(unified["revenue_ex_tax"])
+            actual_cost = float(unified["cogs_amount"])
+            gross_profit = float(unified["gross_profit"])
+            profit_margin = float(unified["gross_margin_rate"])
+            net_profit = float(unified["net_profit"])
+            net_margin_rate = float(unified["net_margin_rate"])
+            revenue_basis = unified["revenue_basis"]
+            tax_rate = unified["tax_rate"]
+            cutoff = unified.get("final_acceptance_cutoff_date")
+        else:
+            gross_profit = contract_amount - actual_cost
+            profit_margin = (
+                (gross_profit / contract_amount * 100) if contract_amount > 0 else 0
+            )
+            net_profit = gross_profit
+            net_margin_rate = profit_margin
+            revenue_basis = None
+            tax_rate = None
+            cutoff = None
 
         return {
             "project_id": project_id,
@@ -536,7 +555,11 @@ class CostDashboardService:
             "project_name": project.project_name,
             "budget_amount": round(budget_amount, 2),
             "actual_cost": round(actual_cost, 2),
+            "cogs_amount": round(actual_cost, 2),
             "contract_amount": round(contract_amount, 2),
+            "revenue_ex_tax": round(contract_amount, 2),
+            "revenue_basis": revenue_basis,
+            "tax_rate": tax_rate,
             "variance": round(variance, 2),
             "variance_pct": round(variance_pct, 2),
             "cost_breakdown": cost_breakdown,
@@ -546,4 +569,8 @@ class CostDashboardService:
             "invoiced_amount": round(invoiced_amount, 2),
             "gross_profit": round(gross_profit, 2),
             "profit_margin": round(profit_margin, 2),
+            "gross_margin_rate": round(profit_margin, 2),
+            "net_profit": round(net_profit, 2),
+            "net_margin_rate": round(net_margin_rate, 2),
+            "final_acceptance_cutoff_date": cutoff,
         }
