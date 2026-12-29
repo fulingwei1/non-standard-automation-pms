@@ -26,6 +26,8 @@ from app.services.procurement_price_fairness.helpers import money, unit_price
 
 SOURCE_PRESALE = "PRESALE"
 PENDING_LABEL = "待询价"
+# 核价行中非物料 kind（人工/服务）；BOM source_type（如 PURCHASE）视为物料
+NON_MATERIAL_KINDS = frozenset({"labor", "service", "LABOR", "SERVICE"})
 
 
 class PendingLine(BaseModel):
@@ -39,6 +41,8 @@ class PendingLine(BaseModel):
     station_group: str = Field(default="", max_length=100)
     estimated_amount: Decimal = Field(default=Decimal(0), ge=0)
     cost_line_key: str = Field(min_length=1, max_length=120)
+    # 前端 pendingInquiry 回传字段；兼容保留，不参与业务逻辑
+    price_status: Optional[str] = Field(default=None, max_length=40)
 
 
 class CreatePresaleRfqsRequest(BaseModel):
@@ -78,8 +82,13 @@ def cost_line_key(
 
 
 def is_pending_inquiry(line: dict) -> bool:
-    """既无有效采购价、又无有效标准成本的物料行。"""
-    if line.get("kind") and line.get("kind") not in ("material", "CONCEPT"):
+    """既无有效采购价、又无有效标准成本的物料行。
+
+    plan.materials 中的 kind 可能是核价 kind（material/CONCEPT）或 BOM
+    source_type（默认 PURCHASE）；仅排除明确的人工/服务行。
+    """
+    kind = line.get("kind")
+    if kind and kind in NON_MATERIAL_KINDS:
         return False
     if line.get("unit_cost") not in (None, "", 0, "0"):
         source = line.get("source")
@@ -136,17 +145,24 @@ def _require_perm(db: Session, user: User, code: str) -> None:
 
 
 def _next_rfq_no(db: Session, tenant_id: Optional[int]) -> str:
+    """按租户+时间戳生成唯一 RFQ 编号；同秒内递增后缀防撞。"""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     base = f"RFQ{stamp}"
-    # 同秒冲突时追加序号
-    exists = (
-        db.query(PpfRfq.id)
-        .filter(PpfRfq.tenant_id == tenant_id, PpfRfq.rfq_no == base)
-        .first()
-    )
-    if not exists:
+    existing = {
+        row[0]
+        for row in db.query(PpfRfq.rfq_no)
+        .filter(
+            PpfRfq.tenant_id == tenant_id,
+            PpfRfq.rfq_no.like(f"{base}%"),
+        )
+        .all()
+    }
+    if base not in existing:
         return base
-    return f"{base}-{exists[0]}"
+    seq = 1
+    while f"{base}-{seq}" in existing:
+        seq += 1
+    return f"{base}-{seq}"
 
 
 def create_rfqs_for_ticket(

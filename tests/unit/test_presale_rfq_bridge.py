@@ -53,6 +53,16 @@ def test_pending_inquiry_detection():
         {"name": "新传感器", "source": "estimate", "unit_cost": None, "kind": "material"}
     )
     assert bridge.is_pending_inquiry({"name": "X", "price_status": "待询价", "kind": "CONCEPT"})
+    # BOM source_type 默认 PURCHASE：无单价时应进入待询价
+    assert bridge.is_pending_inquiry(
+        {
+            "name": "外购阀岛",
+            "source": "estimate",
+            "unit_cost": None,
+            "kind": "PURCHASE",
+            "price_status": "待询价",
+        }
+    )
     assert not bridge.is_pending_inquiry(
         {
             "name": "有价",
@@ -64,6 +74,16 @@ def test_pending_inquiry_detection():
     )
     assert not bridge.is_pending_inquiry(
         {"name": "工时", "source": "estimate", "unit_cost": None, "kind": "labor"}
+    )
+    # 已有明确单价的外购件不误伤
+    assert not bridge.is_pending_inquiry(
+        {
+            "name": "有价外购",
+            "source": "purchase",
+            "unit_cost": "88",
+            "purchase": {"id": 2, "price": "88"},
+            "kind": "PURCHASE",
+        }
     )
 
 
@@ -92,6 +112,18 @@ def test_collect_pending_from_plan():
                 "code": "",
             },
             {
+                "name": "外购传感器",
+                "unit": "件",
+                "quantity": "1",
+                "source": "estimate",
+                "unit_cost": None,
+                "kind": "PURCHASE",
+                "price_status": "待询价",
+                "group": "检测站",
+                "specification": "PNP",
+                "code": "SNS-1",
+            },
+            {
                 "name": "标准气缸",
                 "unit": "件",
                 "quantity": "2",
@@ -104,10 +136,29 @@ def test_collect_pending_from_plan():
         ]
     }
     pending = bridge.collect_pending_from_plan(plan)
-    assert len(pending) == 1
-    assert pending[0]["name"] == "新阀岛"
-    assert pending[0]["station_group"] == "气动单元"
-    assert pending[0]["price_status"] == "待询价"
+    assert len(pending) == 2
+    names = {p["name"] for p in pending}
+    assert names == {"新阀岛", "外购传感器"}
+    valve = next(p for p in pending if p["name"] == "新阀岛")
+    assert valve["station_group"] == "气动单元"
+    assert valve["price_status"] == "待询价"
+
+
+@pytest.mark.unit
+def test_pending_line_accepts_price_status():
+    """发起 RFQ 时前端回传 price_status 不应 422。"""
+    key = bridge.cost_line_key(name="相机", unit="台", material_code="CAM")
+    line = bridge.PendingLine(
+        line_index=0,
+        name="相机",
+        unit="台",
+        quantity=Decimal("1"),
+        material_code="CAM",
+        cost_line_key=key,
+        price_status="待询价",
+    )
+    body = bridge.CreatePresaleRfqsRequest(lines=[line])
+    assert body.lines[0].price_status == "待询价"
 
 
 @pytest.mark.unit
@@ -234,3 +285,72 @@ def test_permission_denied_for_normal_user(db_session: Session):
     with pytest.raises(HTTPException) as exc:
         bridge.list_ticket_rfqs(db_session, user, ticket.id)
     assert exc.value.status_code == 403
+
+
+@pytest.mark.unit
+def test_create_rfq_with_price_status_passes(db_session: Session):
+    user = _user(db_session, 1, "priced")
+    ticket = _ticket(db_session, user)
+    key = bridge.cost_line_key(name="光源", unit="套", material_code="LED-1")
+    created = bridge.create_rfqs_for_ticket(
+        db_session,
+        user,
+        ticket.id,
+        bridge.CreatePresaleRfqsRequest(
+            lines=[
+                bridge.PendingLine(
+                    line_index=0,
+                    name="光源",
+                    quantity=Decimal("1"),
+                    material_code="LED-1",
+                    cost_line_key=key,
+                    price_status="待询价",
+                )
+            ]
+        ),
+    )
+    assert len(created) == 1
+    assert created[0]["material_name"] == "光源"
+
+
+@pytest.mark.unit
+def test_next_rfq_no_no_collision_same_second(db_session: Session, monkeypatch):
+    """同秒连续生成 ≥5 张 RFQ 编号互不碰撞。"""
+    from datetime import datetime as real_datetime
+    from datetime import timezone as tz
+
+    fixed = real_datetime(2026, 12, 29, 12, 0, 0, tzinfo=tz.utc)
+
+    class _FrozenDatetime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: A002 — 对齐 datetime.now 签名
+            return fixed
+
+    monkeypatch.setattr(bridge, "datetime", _FrozenDatetime)
+
+    user = _user(db_session, 1, "burst")
+    ticket = _ticket(db_session, user)
+    lines = []
+    for i in range(5):
+        key = bridge.cost_line_key(
+            name=f"物料{i}", unit="件", material_code=f"M-{i}", line_index=i
+        )
+        lines.append(
+            bridge.PendingLine(
+                line_index=i,
+                name=f"物料{i}",
+                quantity=Decimal("1"),
+                material_code=f"M-{i}",
+                cost_line_key=key,
+            )
+        )
+    created = bridge.create_rfqs_for_ticket(
+        db_session,
+        user,
+        ticket.id,
+        bridge.CreatePresaleRfqsRequest(lines=lines),
+    )
+    nos = [item["rfq_no"] for item in created]
+    assert len(nos) == 5
+    assert len(set(nos)) == 5
+    assert all(no.startswith("RFQ20261229120000") for no in nos)
