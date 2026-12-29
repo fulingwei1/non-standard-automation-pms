@@ -138,13 +138,22 @@ def reset_test_globals() -> None:
 
 
 def release_db_connections() -> None:
-    """关闭仍占用共享连接的 Session，避免 StaticPool 上的 SQLite backup 死等。"""
-    try:
-        from sqlalchemy.orm import close_all_sessions
+    """回滚未结束的事务，让 StaticPool 连接回到池中，供 SQLite backup 使用。
 
-        close_all_sessions()
+    不能 close_all_sessions()：部分模块级 fixture 会一直持有 Session 和 ORM 对象，
+    关闭后后续用例会 DetachedInstanceError。
+    """
+    try:
+        from sqlalchemy.orm.session import _sessions
     except Exception:
-        pass
+        return
+
+    for sess in list(_sessions.values()):
+        try:
+            if sess.in_transaction():
+                sess.rollback()
+        except Exception:
+            pass
 
 
 def _dbapi_connection(engine: Engine):
