@@ -343,6 +343,13 @@ export const defaultNavGroups = [
       },
       { name: "定时任务", path: "/scheduler-monitoring", icon: "Activity", permission: "system:scheduler:read", permissionLabel: "定时任务" },
       { name: "审计日志", path: "/audit-logs", icon: "FileText", permission: "AUDIT_VIEW", permissionLabel: "审计日志" },
+      {
+        name: "SOD权限复核",
+        path: "/system/sod-access-review",
+        icon: "Shield",
+        permission: "sod:read",
+        permissionLabel: "SOD权限复核"
+      },
       { name: "数据导入导出", path: "/data-import-export", icon: "Archive", permission: "system:data:manage", permissionLabel: "数据导入导出" }
     ],
     roles: ["admin", "super_admin"]

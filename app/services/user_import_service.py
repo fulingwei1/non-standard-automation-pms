@@ -229,12 +229,23 @@ class UserImportService:
             "tenant_id": tenant_id,
         }
 
-        # 处理密码（如果未提供，使用默认密码）
+        # 处理密码：未提供则生成高强度随机初始密码，并强制首次登录修改
+        from app.schemas.auth import validate_password_strength
+        from app.utils.pinyin_utils import generate_initial_password
+
         password = row.get("password")
+        must_change = False
         if pd.isna(password) or str(password).strip() == "":
-            # TODO(security): 弱默认密码存在安全风险，生产环境应通过随机生成初始密码或强制首次登录修改密码，当前保留以兼容批量导入逻辑
-            password = "123456"  # 默认密码
-        user_data["password_hash"] = get_password_hash(str(password))
+            password = generate_initial_password()
+            must_change = True
+        else:
+            password = str(password).strip()
+            try:
+                validate_password_strength(password)
+            except ValueError as exc:
+                raise ValueError(f"用户 {user_data.get('username')} 密码不符合复杂度要求: {exc}") from exc
+        user_data["password_hash"] = get_password_hash(password)
+        user_data["must_change_password"] = must_change
 
         # 处理is_active字段
         is_active = row.get("is_active")
