@@ -366,6 +366,18 @@ def create_payment_record(
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在、无权访问或已全部收清")
 
+    # IPO 内控：带条件验收尾款锁定检查（优先请求体 project_id，否则取发票/合同关联项目）
+    from app.services.ipo_entry_gates import assert_payment_retention_unlocked
+
+    retention_project_id = getattr(record_data, "project_id", None) or getattr(
+        invoice, "project_id", None
+    )
+    assert_payment_retention_unlocked(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        project_id=retention_project_id,
+    )
+
     old_value = _invoice_audit_value(invoice)
     payment_note = f"收款记录：{record_data.payment_date}, 金额：{record_data.amount}"
     if record_data.payment_method:

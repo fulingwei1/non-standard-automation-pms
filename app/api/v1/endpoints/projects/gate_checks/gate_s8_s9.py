@@ -38,6 +38,29 @@ def check_gate_s8_to_s9(db: Session, project: Project) -> Tuple[bool, List[str]]
         .all()
     )
 
+    # IPO 内控：终验须正式完成（签署证据齐备），禁止无存证过 S9 门
+    if final_orders:
+        from app.services.acceptance_signed_evidence import (
+            has_valid_customer_signed_evidence,
+        )
+
+        officially_done = [
+            o
+            for o in final_orders
+            if getattr(o, "is_officially_completed", False)
+            and has_valid_customer_signed_evidence(o)
+        ]
+        if not officially_done:
+            # 兼容：字段尚未迁移/历史数据无 is_officially_completed 时，
+            # 若任一终验已具备完整签署证据则放行；否则拦截。
+            with_evidence = [
+                o for o in final_orders if has_valid_customer_signed_evidence(o)
+            ]
+            if not with_evidence:
+                missing.append(
+                    "终验签署证据未齐备（须上传客户签署件后方可进入 S9/结项）"
+                )
+
     if not final_orders:
         sat_orders = (
             db.query(AcceptanceOrder)

@@ -45,6 +45,17 @@ def release_bom(
     if item_count == 0:
         raise HTTPException(status_code=400, detail="BOM没有明细，无法发布")
 
+    # IPO 内控：设计评审通过门禁（租户/项目未启用时兼容放行）
+    from app.services.ipo_entry_gates import assert_bom_release_allowed
+
+    assert_bom_release_allowed(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        actor=current_user,
+        bom=bom,
+        design_review_id=None,
+    )
+
     # 将同一BOM编号的其他版本标记为非最新版本
     db.query(BomHeader).filter(BomHeader.bom_no == bom.bom_no, BomHeader.id != bom_id).update(
         {"is_latest": False}
