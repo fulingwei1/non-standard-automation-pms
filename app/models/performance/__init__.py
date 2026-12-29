@@ -5,17 +5,34 @@
 聚合所有绩效管理相关的模型，保持向后兼容
 """
 from .appeal_adjustment import PerformanceAdjustmentHistory, PerformanceAppeal
+from .coaching import CoachingActionItem, PerformanceCoachingSession
 from .contribution_ranking import PerformanceRankingSnapshot, ProjectContribution
 from .contract import PerformanceContract, PerformanceContractItem
 from .enums import (
+    CalibrationSessionStatusEnum,
+    CoachingSessionTypeEnum,
     EvaluationStatusEnum,
     EvaluatorTypeEnum,
+    ForcedDistributionLevelEnum,
+    GoalAlignmentTypeEnum,
+    GoalConfidenceStatusEnum,
     IndicatorTypeEnum,
+    InterviewStatusEnum,
     MonthlySummaryStatusEnum,
     PerformanceLevelEnum,
     PerformancePeriodTypeEnum,
     PerformanceStatusEnum,
+    PIPOutcomeEnum,
+    PIPStatusEnum,
 )
+from .forced_distribution import (
+    CalibrationAdjustment,
+    CalibrationSession,
+    ForcedDistributionRule,
+)
+from .goal_alignment import GoalAlignmentLink, GoalConfidenceRecord
+from .interview_pip import PerformanceInterview, PerformancePIP, PIPMilestone
+from .loop_settings import PerformanceLoopSettings
 from .monthly_system import (
     EvaluationWeightConfig,
     MonthlyWorkSummary,
@@ -33,6 +50,14 @@ __all__ = [
     "MonthlySummaryStatusEnum",
     "EvaluatorTypeEnum",
     "EvaluationStatusEnum",
+    "ForcedDistributionLevelEnum",
+    "GoalAlignmentTypeEnum",
+    "GoalConfidenceStatusEnum",
+    "CoachingSessionTypeEnum",
+    "CalibrationSessionStatusEnum",
+    "InterviewStatusEnum",
+    "PIPStatusEnum",
+    "PIPOutcomeEnum",
     # Period and Indicator
     "PerformanceContract",
     "PerformanceContractItem",
@@ -51,4 +76,16 @@ __all__ = [
     "MonthlyWorkSummary",
     "PerformanceEvaluationRecord",
     "EvaluationWeightConfig",
+    # Performance Loop Enhancement
+    "PerformanceLoopSettings",
+    "GoalAlignmentLink",
+    "GoalConfidenceRecord",
+    "PerformanceCoachingSession",
+    "CoachingActionItem",
+    "ForcedDistributionRule",
+    "CalibrationSession",
+    "CalibrationAdjustment",
+    "PerformanceInterview",
+    "PerformancePIP",
+    "PIPMilestone",
 ]

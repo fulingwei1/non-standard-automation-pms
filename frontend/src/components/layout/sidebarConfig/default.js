@@ -498,7 +498,16 @@ export const defaultNavGroups = [
         name: "绩效中心",
         path: "/hr/performance-center",
         icon: "TrendingUp",
-        permissionAny: ["performance:manage", "evaluation:config:manage"],
+        permissionAny: [
+          "performance:manage",
+          "evaluation:config:manage",
+          "performance:loop:config",
+          "performance:goal:read",
+          "performance:coaching:read",
+          "performance:distribution:manage",
+          "performance:interview:read",
+          "performance:pip:manage",
+        ],
         permissionLabel: "绩效中心"
       },
       { name: "资质管理", path: "/qualifications", icon: "Award", permission: "qualification:read", permissionLabel: "资质管理" },
