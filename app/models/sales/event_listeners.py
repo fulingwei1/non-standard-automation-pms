@@ -163,13 +163,18 @@ def update_contract_payment_stats_on_invoice(mapper, connection, target):
 
         if contract:
             contract.received_amount = paid_sum
+            contract_total = contract.total_amount or Decimal("0")
+            unreceived = contract_total - paid_sum
+            if unreceived < Decimal("0"):
+                unreceived = Decimal("0")
+            contract.unreceived_amount = unreceived
             # 计算收款进度（仅用于日志，Contract 模型无 payment_progress 字段）
             progress = Decimal("0")
             if contract.total_amount and contract.total_amount > 0:
                 progress = min((paid_sum / contract.total_amount) * 100, Decimal("100"))
             logger.info(
                 f"合同收款同步: Contract {contract.id} "
-                f"已收款 {paid_sum}, 进度 {progress:.1f}%"
+                f"已收款 {paid_sum}, 未收款 {unreceived}, 进度 {progress:.1f}%"
             )
     except Exception as e:
         logger.error(f"同步合同收款统计失败: {e}")
