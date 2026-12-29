@@ -21,6 +21,7 @@
 from .acceptance import AcceptanceOrderApprovalAdapter
 from .base import ApprovalAdapter
 from .budget import ProjectBudgetApprovalAdapter
+from .capacity_staffing import CapacityStaffingApprovalAdapter
 from .contract import ContractApprovalAdapter
 from .delivery_order import DeliveryOrderApprovalAdapter
 from .ecn import EcnApprovalAdapter
@@ -44,10 +45,11 @@ __all__ = [
     "AcceptanceOrderApprovalAdapter",
     "DeliveryOrderApprovalAdapter",
     "ProjectBudgetApprovalAdapter",
+    "CapacityStaffingApprovalAdapter",
 ]
 
 
-# 适配器注册���
+# 适配器注册表
 ADAPTER_REGISTRY = {
     "QUOTE": QuoteApprovalAdapter,
     "CONTRACT": ContractApprovalAdapter,
@@ -60,6 +62,7 @@ ADAPTER_REGISTRY = {
     "ACCEPTANCE_ORDER": AcceptanceOrderApprovalAdapter,
     "DELIVERY_ORDER": DeliveryOrderApprovalAdapter,
     "PROJECT_BUDGET": ProjectBudgetApprovalAdapter,
+    "CAPACITY_STAFFING": CapacityStaffingApprovalAdapter,
 }
 
 

@@ -676,6 +676,30 @@ API_PERMISSIONS = [
         "action": "EXPORT",
     },
     {
+        "perm_code": "capacity_load:read",
+        "perm_name": "查看工程师产能负荷热力图与冲突",
+        "module": "CAPACITY_LOAD",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "capacity_load:write",
+        "perm_name": "维护产能分配/可用工时并检测冲突",
+        "module": "CAPACITY_LOAD",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "capacity_load:request",
+        "perm_name": "发起借调/外包补位申请",
+        "module": "CAPACITY_LOAD",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "capacity_load:approve",
+        "perm_name": "审批借调/外包补位申请",
+        "module": "CAPACITY_LOAD",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "sales_expense_compliance:read",
         "perm_name": "查看销售费用合规",
         "module": "SALES_EXPENSE_COMPLIANCE",
@@ -811,6 +835,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "capacity_load:read",
+        "capacity_load:write",
+        "capacity_load:request",
+        "capacity_load:approve",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -843,6 +871,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "capacity_load:read",
+        "capacity_load:write",
+        "capacity_load:request",
     ],
     "PMC": [
         "project:read",
@@ -851,6 +882,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "task:update",
         "task_center:read",
         "workbench:pm",
+        "capacity_load:read",
+        "capacity_load:write",
+        "capacity_load:request",
+        "capacity_load:approve",
     ],
     "CHAIRMAN": [
         "project:read",

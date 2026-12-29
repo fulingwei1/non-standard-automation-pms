@@ -334,6 +334,13 @@ export const defaultNavGroups = [
       { name: "生产看板", path: "/production-board", icon: "Kanban", permission: "production:board:read", permissionLabel: "生产看板" },
       { name: "产能分析", path: "/production/capacity-analysis", icon: "BarChart3", permission: "production:board:read", permissionLabel: "产能分析" },
       {
+        name: "工程师产能负荷工作台",
+        path: "/resources/capacity-load",
+        icon: "Activity",
+        permission: "capacity_load:read",
+        permissionLabel: "工程师产能负荷与防冲突"
+      },
+      {
         name: "生产执行中心",
         path: "/production/execution-center",
         icon: "ClipboardList",
