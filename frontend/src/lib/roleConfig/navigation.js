@@ -195,6 +195,7 @@ export const ROLE_NAV_CONFIGS = {
       items: [
         { name: "线索评估", path: "/lead-assessment", icon: "Target" },
         { name: "报价管理", path: "/sales/quotes", icon: "Calculator" },
+        { name: "毛利率预警", path: "/sales/margin-alerts", icon: "AlertTriangle" },
         { name: "CPQ配置报价", path: "/sales/cpq", icon: "Calculator" },
         { name: "合同管理", path: "/sales/contracts", icon: "FileCheck" },
         { name: "回款跟踪", path: "/payments", icon: "CreditCard" },

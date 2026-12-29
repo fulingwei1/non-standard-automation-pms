@@ -37,7 +37,74 @@ from app.services.sales.quote_operation_audit import (
 )
 from .access import demand, opportunity_for, approval_access
 from .engineering import expect, move, recheck_price, solution_for
-from .planning import margin_policy
+from app.services.sales.margin_alert_service import MarginAlertService
+
+
+def _low_margin_detail(
+    *,
+    code: str,
+    message: str,
+    gross_margin: float,
+    policy: dict,
+    alert_level: str,
+) -> dict:
+    return {
+        "code": code,
+        "message": message,
+        "gross_margin": float(gross_margin),
+        "level": policy["level"],
+        "alert_level": alert_level,
+        "thresholds": {
+            "minimum": float(policy["minimum"]),
+            "warning": float(policy["warning"]),
+        },
+        "options": ["return_to_pricing", "request_special_approval"],
+        "requires_justification": True,
+    }
+
+
+def _require_or_request_margin_gate(
+    db,
+    user,
+    *,
+    gross_margin,
+    quote_id: int | None = None,
+    request_special_approval: bool = False,
+    justification: str | None = None,
+    allow_create_alert: bool = False,
+    pending_code: str = "LOW_MARGIN_SPECIAL_APPROVAL_REQUIRED",
+    pending_message: str = (
+        "毛利率低于红线，可退回重新核价或提交低毛利特批申请（须填战略/商务理由）"
+    ),
+):
+    """
+    毛利红线门禁：绿灯放行；黄/红灯需有效特批或发起特批申请。
+
+    返回 (policy, alert_record_or_None, should_create_alert)。
+    """
+    service = MarginAlertService(db, tenant_id=getattr(user, "tenant_id", None))
+    policy = service.evaluate_policy_level(gross_margin)
+    if policy["level"] == "normal":
+        return policy, None, False
+
+    if quote_id is not None:
+        approved = service.get_valid_approved_alert(quote_id)
+        if approved is not None:
+            return policy, approved, False
+
+    if allow_create_alert and request_special_approval and justification:
+        return policy, None, True
+
+    raise HTTPException(
+        status_code=400,
+        detail=_low_margin_detail(
+            code=pending_code,
+            message=pending_message,
+            gross_margin=policy["gross_margin"],
+            policy=policy,
+            alert_level=policy["alert_level"],
+        ),
+    )
 
 
 class BoundApprovalEngine(ApprovalEngineService):
@@ -177,15 +244,29 @@ def quote_pair(db, flow):
     return q, v
 
 
-def create_quote(db, user, ticket, flow):
+def create_quote(db, user, ticket, flow, cmd=None):
     expect(flow, "ENGINEERED")
     demand(db, user, "cost:read", "quote:create")
     opportunity_for(db, user, ticket)
     solution = solution_for(db, flow, approved=True)
     request = recheck_price(db, user, ticket, flow)
     pricing = flow.data["estimate"]["pricing"]
-    if margin_policy((Decimal(pricing["subtotal"])-Decimal(pricing["cost_total"]))*100/Decimal(pricing["subtotal"]))["level"] == "below":
-        raise ValueError("当前毛利低于系统要求，请退回核价")
+    gross_margin = (
+        (Decimal(pricing["subtotal"]) - Decimal(pricing["cost_total"]))
+        * 100
+        / Decimal(pricing["subtotal"])
+    )
+    request_special = bool(getattr(cmd, "request_special_approval", False))
+    justification = getattr(cmd, "justification", None)
+    policy, _approved, should_create_alert = _require_or_request_margin_gate(
+        db,
+        user,
+        gross_margin=gross_margin,
+        quote_id=None,
+        request_special_approval=request_special,
+        justification=justification,
+        allow_create_alert=True,
+    )
     body = costed_quote.SaveRequest(
         **request.model_dump(), request_id=uuid4(), confirmed=True
     )
@@ -223,6 +304,49 @@ def create_quote(db, user, ticket, flow):
         valid_until=quote.valid_until.isoformat(),
         source=draft["number"],
     )
+    if should_create_alert:
+        alert_service = MarginAlertService(
+            db, tenant_id=getattr(user, "tenant_id", None) or flow.tenant_id
+        )
+        alert_payload = {
+            "quote_id": quote.id,
+            "quote_version_id": version.id,
+            "total_price": float(version.total_price or 0),
+            "total_cost": float(version.cost_total or 0),
+            "gross_margin": float(version.gross_margin or policy["gross_margin"]),
+            "alert_level": policy["alert_level"],
+            "alert_required": True,
+            "thresholds": {
+                "standard": policy["warning"],
+                "warning": policy["minimum"],
+                "alert": policy["minimum"],
+                "minimum": policy["minimum"],
+            },
+        }
+        alert = alert_service.create_alert_record(
+            quote_id=quote.id,
+            requested_by=user.id,
+            justification=justification,
+            quote_version_id=version.id,
+            commit=False,
+            check_result=alert_payload,
+        )
+        flow.data["margin_alert"] = dict(
+            record_id=alert.id,
+            alert_level=alert.alert_level,
+            status=alert.status,
+            gross_margin=float(alert.gross_margin or policy["gross_margin"]),
+            level=policy["level"],
+        )
+        version.risk_terms = "\n".join(
+            filter(
+                None,
+                [
+                    version.risk_terms or "",
+                    f"低毛利特批申请 #{alert.id}（{alert.alert_level}）待审批",
+                ],
+            )
+        )
     db.flush()
     log_quote_operation(
         db,
@@ -489,8 +613,17 @@ def create_contract(db, user, ticket, flow, cmd, create_from_quote):
     solution_for(db, flow, approved=True)
     approval(db, flow, "QUOTE", passed=True)
     q, v = quote_pair(db, flow)
-    if margin_policy(v.gross_margin)["level"] == "below":
-        raise ValueError("未税毛利率低于现行阶段门要求")
+    _require_or_request_margin_gate(
+        db,
+        user,
+        gross_margin=v.gross_margin,
+        quote_id=q.id,
+        allow_create_alert=False,
+        pending_code="LOW_MARGIN_APPROVAL_PENDING",
+        pending_message=(
+            "低毛利特批尚未通过，报价不能进入签约环节；请等待审批或退回重新核价"
+        ),
+    )
     if q.valid_until and q.valid_until < date.today():
         raise ValueError("报价已过期，请重新核对")
     if flow.status == "CONTRACT":

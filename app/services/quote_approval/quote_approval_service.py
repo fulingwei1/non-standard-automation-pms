@@ -544,7 +544,16 @@ class QuoteApprovalService:
         return version
 
     def _build_form_data(self, quote: Quote, version: QuoteVersion) -> Dict[str, Any]:
-        """构建审批表单数据"""
+        """构建审批表单数据（毛利率统一为百分数 0–100）。"""
+        from app.services.sales.margin_alert_service import normalize_margin_percent
+
+        raw_margin = float(version.gross_margin) if version.gross_margin else 0
+        # 售前核价版本已存百分数；仅对疑似小数口径做兼容转换
+        gross_margin = (
+            normalize_margin_percent(raw_margin)
+            if 0 < raw_margin <= 1
+            else raw_margin
+        )
         return {
             "quote_id": quote.id,
             "quote_code": quote.quote_code,
@@ -552,7 +561,7 @@ class QuoteApprovalService:
             "version_no": version.version_no,
             "total_price": float(version.total_price) if version.total_price else 0,
             "cost_total": float(version.cost_total) if version.cost_total else 0,
-            "gross_margin": float(version.gross_margin) if version.gross_margin else 0,
+            "gross_margin": float(gross_margin or 0),
             "customer_id": quote.customer_id,
             "customer_name": quote.customer.name if quote.customer else None,
             "lead_time_days": version.lead_time_days,

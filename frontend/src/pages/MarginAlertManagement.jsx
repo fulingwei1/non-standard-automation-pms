@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import {
   CheckCircle,
   XCircle,
@@ -14,9 +15,21 @@ import {
   Settings,
   Search,
   TrendingDown,
+  Plus,
+  Eye,
+  AlertTriangle,
 } from "lucide-react";
+import { PageHeader } from "../components/layout";
 import { staggerContainer, fadeIn } from "../lib/animations";
 import { marginAlertApi } from "../services/api/marginAlert";
+
+function unwrapList(res) {
+  const body = res?.formatted ?? res?.data ?? res;
+  if (Array.isArray(body)) return body;
+  if (Array.isArray(body?.items)) return body.items;
+  if (Array.isArray(body?.data)) return body.data;
+  return [];
+}
 
 // 预警级别颜色映射
 const LEVEL_COLORS = {
@@ -84,9 +97,9 @@ export default function MarginAlertManagement() {
           marginAlertApi.listRecords({ page_size: 50 }).catch(() => ({ data: [] })),
           marginAlertApi.listConfigs().catch(() => ({ data: [] })),
         ]);
-        setPendingAlerts(pending.data || pending.items || []);
-        setHistoryAlerts(history.data || history.items || []);
-        setConfigs(configList.data || configList.items || []);
+        setPendingAlerts(unwrapList(pending));
+        setHistoryAlerts(unwrapList(history));
+        setConfigs(unwrapList(configList));
       } catch (err) {
         console.error("Failed to load margin alerts:", err);
       } finally {
