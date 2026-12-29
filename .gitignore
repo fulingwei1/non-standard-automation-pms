@@ -88,6 +88,10 @@ htmlcov/
 frontend/test-results/
 frontend/playwright-report/
 
+# verify-pms 真浏览器验收临时产物（截图/录屏/报告/临时库）
+artifacts/
+artifacts/verify-pms/
+
 # Temporary files
 *.tmp
 *.temp

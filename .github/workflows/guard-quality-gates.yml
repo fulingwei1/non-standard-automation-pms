@@ -1,9 +1,11 @@
 name: guard-quality-gates
 
-# 质量门禁三件套（棘轮机制：只许升不许降）
+# 质量门禁（棘轮机制：只许升不许降 / 只许减不许增）
 # - 权限覆盖率：NONE 端点不得新增，PERMISSION 占比不得回退
 # - 幽灵表：不得新增"有模型无业务写入方"的表
 # - AI mock 闸：调 AI 且写库的文件必须引用 is_mock_response
+# - 租户隔离：不得新增「带 tenant_id 模型查询却无过滤」遗漏
+# - 代码卫生：单号固定后缀反模式必须为 0；extra=forbid 未测覆盖只许减
 # 基线收紧：各脚本 --update-baseline
 
 on:
@@ -34,3 +36,7 @@ jobs:
         run: python scripts/ci_guard_ghost_tables.py
       - name: AI mock 写库闸
         run: python scripts/ci_guard_ai_mock.py
+      - name: 租户隔离棘轮
+        run: python scripts/ci_guard_tenant_isolation.py
+      - name: 代码卫生硬规则
+        run: python scripts/ci_guard_code_hygiene.py

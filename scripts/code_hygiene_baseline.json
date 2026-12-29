@@ -1,0 +1,13 @@
+{
+  "fixed_suffix_codegen": [],
+  "untested_forbid_schemas": [
+    "app/api/v1/endpoints/inventory_aging_impairment.py::StrictModel",
+    "app/api/v1/endpoints/inventory_aging_slow_moving.py::StrictModel",
+    "app/modules/presale/services/costed_quote.py::CostLine",
+    "app/modules/presale/services/lifecycle/commands.py::Payload",
+    "app/modules/presale/services/presale_rfq_bridge.py::ApplyRfqRequest",
+    "app/modules/presale/services/presale_rfq_bridge.py::CreatePresaleRfqsRequest",
+    "app/modules/presale/services/presale_rfq_bridge.py::PendingLine",
+    "app/services/payroll_cost/rules.py::Input"
+  ]
+}
