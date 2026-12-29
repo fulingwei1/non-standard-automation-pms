@@ -336,6 +336,21 @@ def reconcile(db, tid, batch):
                     ("P", row.id, row.source_no, str(row.amount), row.cost_basis)
                 )
                 continue
+        # 工时审批桥接按 TCRB#工时单 入账，月结须替换，避免与核定工资重复。
+        if row.source_type == "TCRB_LABOR" and (row.source_no or "").startswith("TCRB#"):
+            key = row.source_no[5:]
+            t = by_id.get(int(key)) if key.isascii() and key.isdigit() else None
+            if (
+                t
+                and row.source_id == t["id"]
+                and t["destination"]
+                and t["destination"].split(":M:")[0] == "P:" + str(row.project_id)
+                and t["date"] == str(row.cost_date)
+            ):
+                replaced.append(
+                    ("T", row.id, row.source_no, str(row.amount), row.cost_basis)
+                )
+                continue
         conflicts.append("项目成本#" + str(row.id))
     for row in scoped(FinancialProjectCost).filter(is_labor(FinancialProjectCost)):
         if row.source_type != "VOID_IMPORT":
@@ -351,9 +366,10 @@ def reconcile(db, tid, batch):
             continue
         if row.source_type == "TIMESHEET":
             t = by_id.get(row.source_id)
+            mark = marks.get("TIME:" + str(row.source_id))
             if (
                 t
-                and marks.get("TIME:" + str(row.source_id)) == row.id
+                and (mark is None or mark == row.id)
                 and t["destination"] == "R:" + str(row.rd_project_id)
                 and t["user_id"] == row.user_id
                 and t["date"] == str(row.cost_date)

@@ -66,7 +66,7 @@ class ApprovalSubmitMixin:
         ):
             raise ValueError("请在人工核算页发起月结或冲销")
         if entity_type in {"QUOTE", "CONTRACT"}:
-            from app.modules.presale.services.lifecycle.guards import binding
+            from app.services.presale_approval_bridge import binding
 
             bound = binding(self.db, entity_type, entity_id)
             if bound and bound.id != getattr(getattr(self, "flow_record", None), "id", None):

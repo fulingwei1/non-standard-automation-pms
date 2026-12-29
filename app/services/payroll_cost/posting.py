@@ -48,7 +48,7 @@ def rd_total(db, project_id):
 
 def _replaced_groups(snapshot):
     """按类型分组快照中的被替换行，并保留冲销时要恢复的原状态。"""
-    groups = {k: {} for k in ("P", "R", "W")}
+    groups = {k: {} for k in ("P", "R", "W", "T")}
     for item in snapshot.get("replaced") or []:
         kind, row_id, *_rest = item
         prior = item[4] if len(item) > 4 else None
@@ -80,6 +80,16 @@ def _restore_replaced(db, tid, start, end, snapshot, touched, research):
     ):
         prior = groups["W"].get(cost.id) or "ACTUAL"
         cost.cost_basis = prior if prior else "ACTUAL"
+        touched.add(cost.project_id)
+    for cost in db.query(ProjectCost).filter(
+        ProjectCost.tenant_id == tid,
+        ProjectCost.id.in_(groups["T"] or {-1}),
+        ProjectCost.source_type == "TCRB_LABOR",
+        ProjectCost.cost_date.between(start, end),
+        ProjectCost.cost_basis == "REPLACED",
+    ):
+        prior = groups["T"].get(cost.id) or "ACTUAL"
+        cost.cost_basis = prior if prior in ("ACTUAL", "PLAN") else "ACTUAL"
         touched.add(cost.project_id)
     for row in db.query(RdCost).filter(
         RdCost.tenant_id == tid,
@@ -127,6 +137,15 @@ def post(db, period, run, snapshot, actor, reverse=False):
                 ProjectCost.id.in_(groups["W"] or {-1}),
                 ProjectCost.source_type == "WORK_ORDER",
                 ProjectCost.cost_date.between(start, end),
+            ):
+                cost.cost_basis = "REPLACED"
+                touched.add(cost.project_id)
+            for cost in db.query(ProjectCost).filter(
+                ProjectCost.tenant_id == tid,
+                ProjectCost.id.in_(groups["T"] or {-1}),
+                ProjectCost.source_type == "TCRB_LABOR",
+                ProjectCost.cost_date.between(start, end),
+                ProjectCost.cost_basis.in_(["ACTUAL", "PLAN"]),
             ):
                 cost.cost_basis = "REPLACED"
                 touched.add(cost.project_id)

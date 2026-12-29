@@ -25,6 +25,8 @@ class _User:
     id = 901
     real_name = "测试用户"
     role_codes = ["admin"]
+    is_superuser = True
+    tenant_id = None
 
 
 def _make_session():

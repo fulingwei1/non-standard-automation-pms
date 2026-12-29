@@ -1385,7 +1385,7 @@ def test_machine(test_project: Project) -> Machine:
     """创建测试机台，关联到 test_project"""
     from tests.factories import MachineFactory
 
-    return MachineFactory(project_id=test_project.id)
+    return MachineFactory(project=test_project)
 
 
 @pytest.fixture(scope="function")

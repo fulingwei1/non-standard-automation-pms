@@ -44,7 +44,7 @@ def insert_approval(db, tenant_id, kind, uid):
 
 
 @pytest.fixture
-def flow_sample(db_session, admin_auth_headers, archive, client):
+def flow_sample(db_session, archive, client):
     db = db_session
     user = archive["user"]
     # 与其他用例提交的同名测试项目区分，确保查询使用本次询盘型号。
@@ -73,7 +73,7 @@ def flow_sample(db_session, admin_auth_headers, archive, client):
     people = {}
     for role in ("engineer", "approver"):
         actor = User(
-            tenant_id=user.tenant_id,
+            tenant_id=archive["p"].tenant_id,
             username=role + archive["suffix"],
             real_name="测试" + role,
             password_hash=user.password_hash,
@@ -104,11 +104,11 @@ def flow_sample(db_session, admin_auth_headers, archive, client):
         {"task_name": "装配调试"}
     )
     nodes = {
-        kind: insert_approval(db, user.tenant_id, kind, people["approver"].id)
+        kind: insert_approval(db, archive["p"].tenant_id, kind, people["approver"].id)
         for kind in ("QUOTE", "CONTRACT")
     }
     db.commit()
-    headers = {"owner": admin_auth_headers}
+    headers = {"owner": archive["headers"]}
     for role, actor in people.items():
         response = client.post(
             "/api/v1/auth/login",
@@ -675,8 +675,10 @@ def _employee(db, client, sample, role, codes):
     )
 
     owner = sample["archive"]["user"]
+    project = sample["archive"].get("p")
+    tenant_id = project.tenant_id if project is not None else sample["archive"]["tenant_id"]
     actor = User(
-        tenant_id=owner.tenant_id,
+        tenant_id=tenant_id,
         username=role + sample["archive"]["suffix"],
         real_name="模拟" + role,
         password_hash=owner.password_hash,

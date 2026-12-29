@@ -21,7 +21,7 @@ PRESALE_TICKET_CRUD_PATH = (
 def _current_user_default(function_name: str) -> ast.AST:
     module = ast.parse(SOURCE_PATH.read_text(encoding="utf-8"))
     for node in module.body:
-        if not isinstance(node, ast.AsyncFunctionDef) or node.name != function_name:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node.name != function_name:
             continue
 
         positional_args_with_defaults = node.args.args[-len(node.args.defaults) :]

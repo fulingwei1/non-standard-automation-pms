@@ -49,7 +49,7 @@ class ApprovalTimeoutMixin:
             if getattr(instance, "entity_type", None) in ("PAYROLL_CLOSE","TIMESHEET"):
                 continue
             if getattr(instance, "entity_type", None) in ("QUOTE", "CONTRACT"):
-                from app.modules.presale.services.lifecycle.guards import binding
+                from app.services.presale_approval_bridge import binding
 
                 if binding(self.db, instance.entity_type, instance.entity_id):
                     # 受控报价和合同仍可提醒，不允许超时策略替代真人核对原单。

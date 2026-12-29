@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.models.approval import (
     ApprovalFlowDefinition,
     ApprovalNodeDefinition,
+    ApprovalTask,
     ApprovalTemplate,
 )
 from app.models.project import Project
@@ -132,19 +133,16 @@ class TestProjectApprovalSmoke:
         project_for_approval = db_session.get(Project, project_for_approval.id)
 
         submit_resp = client.post(
-            f"{settings.API_V1_PREFIX}/projects/{project_for_approval.id}/approvals/submit",
+            f"{settings.API_V1_PREFIX}/approvals/instances/submit",
             headers=headers,
+            json={
+                "template_code": PROJECT_TEMPLATE_CODE,
+                "entity_type": "PROJECT",
+                "entity_id": project_for_approval.id,
+                "form_data": {"pm_id": admin_user.id},
+            },
         )
-        # 已知问题: Project.approval_record_id FK 指向 approval_records 而非
-        # approval_instances，SQLite 下 FK 约束导致 500。
-        # 200 = 正常通过; 500 = FK 约束已知问题; 400/422 = 业务验证
-        if submit_resp.status_code == 500:
-            # FK 约束已知问题，验证端点可达即可
-            return
-        assert submit_resp.status_code in (200, 400, 422), submit_resp.text
-        if submit_resp.status_code != 200:
-            # 业务验证失败，跳过后续断言
-            return
+        assert submit_resp.status_code == 200, submit_resp.text
 
         db_session.expire_all()
         project_after_submit = db_session.get(Project, project_for_approval.id)
@@ -154,15 +152,22 @@ class TestProjectApprovalSmoke:
         assert project_after_submit.approval_record_id is not None
         instance_id = project_after_submit.approval_record_id
         submit_payload = submit_resp.json()
-        assert submit_payload["data"]["approval_instance_id"] == instance_id
+        assert submit_payload["id"] == instance_id
 
-        approve_resp = client.post(
-            f"{settings.API_V1_PREFIX}/projects/{project_for_approval.id}/approvals/action",
-            headers=headers,
-            params={"decision": "APPROVE", "comment": "Smoke approval"},
+        task = (
+            db_session.query(ApprovalTask)
+            .filter(
+                ApprovalTask.instance_id == instance_id,
+                ApprovalTask.status == "PENDING",
+            )
+            .first()
         )
-        if approve_resp.status_code in (400, 500):
-            return
+        assert task is not None
+        approve_resp = client.post(
+            f"{settings.API_V1_PREFIX}/approvals/tasks/{task.id}/approve",
+            headers=headers,
+            json={"comment": "Smoke approval"},
+        )
         assert approve_resp.status_code == 200, approve_resp.text
 
         db_session.expire_all()
@@ -177,25 +182,29 @@ class TestProjectApprovalSmoke:
         project_for_withdraw = db_session.get(Project, project_for_withdraw.id)
 
         withdraw_submit_resp = client.post(
-            f"{settings.API_V1_PREFIX}/projects/{project_for_withdraw.id}/approvals/submit",
+            f"{settings.API_V1_PREFIX}/approvals/instances/submit",
             headers=headers,
+            json={
+                "template_code": PROJECT_TEMPLATE_CODE,
+                "entity_type": "PROJECT",
+                "entity_id": project_for_withdraw.id,
+                "form_data": {"pm_id": admin_user.id},
+            },
         )
-        if withdraw_submit_resp.status_code in (400, 500):
-            return
         assert withdraw_submit_resp.status_code == 200, withdraw_submit_resp.text
 
         db_session.expire_all()
         pending_project = db_session.get(Project, project_for_withdraw.id)
         assert pending_project is not None
         assert pending_project.approval_status == "PENDING"
+        withdraw_instance_id = pending_project.approval_record_id
+        assert withdraw_instance_id is not None
 
         withdraw_resp = client.post(
-            f"{settings.API_V1_PREFIX}/projects/{project_for_withdraw.id}/approvals/withdraw",
+            f"{settings.API_V1_PREFIX}/approvals/instances/{withdraw_instance_id}/withdraw",
             headers=headers,
             params={"comment": "Smoke withdraw"},
         )
-        if withdraw_resp.status_code in (400, 500):
-            return
         assert withdraw_resp.status_code == 200, withdraw_resp.text
 
         db_session.expire_all()

@@ -222,7 +222,7 @@ class TestDemandForecastPerformance:
         start_time = time.time()
 
         # 指数平滑预测
-        alpha = 0.3  # 平滑系数
+        alpha = Decimal("0.3")  # 平滑系数
         forecast = historical_data[-1]
 
         for i in range(30):

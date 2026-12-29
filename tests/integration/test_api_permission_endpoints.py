@@ -615,7 +615,7 @@ class TestUserManagementPermissions:
         helper = APITestHelper(client)
         user_data = {
             "username": f"new_user_{datetime.now().timestamp()}",
-            "password": "password123",
+            "password": "Password123",
             "real_name": "新用户",
             "email": f"new_user_{datetime.now().timestamp()}@test.com",
         }

@@ -8,6 +8,7 @@ import pytest
 from app.api.v1.endpoints.business_support_orders.delivery_orders.crud import (
     ship_delivery_order,
 )
+from app.models.acceptance import AcceptanceOrder
 from app.models.business_support import (
     DeliveryOrder,
     DeliveryOrderItem,
@@ -40,8 +41,8 @@ def test_shipping_delivery_order_creates_delivery_payment_invoice_request(db_ses
         customer_name=customer.customer_name,
         planned_start_date=today,
         planned_end_date=today + timedelta(days=120),
-        stage="S6",
-        status="ST06",
+        stage="S7",
+        status="ST23",
         health="H1",
         material_status="齐套",
         kitting_rate=Decimal("100.0"),
@@ -49,6 +50,16 @@ def test_shipping_delivery_order_creates_delivery_payment_invoice_request(db_ses
     )
     db_session.add(project)
     db_session.flush()
+    db_session.add(
+        AcceptanceOrder(
+            order_no=f"FAT-DEL-{suffix}",
+            project_id=project.id,
+            acceptance_type="FAT",
+            status="COMPLETED",
+            overall_result="PASSED",
+            actual_end_date=datetime.now(),
+        )
+    )
 
     contract = Contract(
         contract_code=f"CON-DEL-{suffix}",

@@ -1134,6 +1134,7 @@ def init_api_permissions_data(db: Session) -> dict:
                 logger.warning(f"角色 {role_code} 不存在，跳过权限分配")
                 continue
 
+            assigned_permission_ids = set()
             for perm_code in perm_codes:
                 perm_code = canonicalize_permission_code(perm_code)
                 if perm_code not in permission_map:
@@ -1141,6 +1142,10 @@ def init_api_permissions_data(db: Session) -> dict:
                     continue
 
                 permission_id = permission_map[perm_code]
+                # finance:view 与 finance:read 会规范成同一权限，未 flush 时二次插入会撞唯一约束。
+                if permission_id in assigned_permission_ids:
+                    result["role_mappings_existing"] += 1
+                    continue
 
                 # 检查映射是否已存在
                 existing_mapping = (
@@ -1158,7 +1163,9 @@ def init_api_permissions_data(db: Session) -> dict:
                     # 创建映射
                     new_mapping = RoleApiPermission(role_id=role.id, permission_id=permission_id)
                     db.add(new_mapping)
+                    db.flush()
                     result["role_mappings_created"] += 1
+                assigned_permission_ids.add(permission_id)
 
         db.commit()
         logger.info(

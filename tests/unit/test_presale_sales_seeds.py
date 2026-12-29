@@ -38,9 +38,9 @@ def test_sales_seeds_legacy_active_only_without_changing_company_status(db_sessi
         )
         .all()
     )
-    assert len(flows) == 6
+    assert len(flows) == 8
     assert {flow.tenant_id for flow in flows} == {c.id for c in companies[:2]}
-    assert sum(len(flow.nodes) for flow in flows) == 18
+    assert sum(len(flow.nodes) for flow in flows) == 22
     assert all(n.tenant_id == f.tenant_id for f in flows for n in f.nodes)
     db.expire_all()
     assert [c.status for c in companies] == [
@@ -86,13 +86,13 @@ def test_empty_boot_then_tenant_init(db_session):
         .filter(ApprovalFlowDefinition.template_id.in_([h.id for h in heads]))
         .all()
     )
-    assert len(routes) == 3 and all(f.tenant_id == org.id for f in routes)
+    assert len(routes) == 4 and all(f.tenant_id == org.id for f in routes)
     nodes = (
         db.query(ApprovalNodeDefinition)
         .filter(ApprovalNodeDefinition.flow_id.in_([f.id for f in routes]))
         .all()
     )
-    assert len(nodes) == 9 and all(
+    assert len(nodes) == 11 and all(
         n.tenant_id == org.id and n.approver_config["user_ids"] == [user.id]
         for n in nodes
     )
@@ -101,7 +101,7 @@ def test_empty_boot_then_tenant_init(db_session):
         db.query(ApprovalNodeDefinition)
         .filter(ApprovalNodeDefinition.flow_id.in_([f.id for f in routes]))
         .count()
-        == 9
+        == 11
     )
 
 

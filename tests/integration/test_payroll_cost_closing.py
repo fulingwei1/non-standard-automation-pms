@@ -25,15 +25,53 @@ def period_case(client, db_session, admin_auth_headers, monkeypatch):
     )
     db = db_session
     admin = db.query(User).filter_by(username="admin").one()
+    # 系统超管 tenant_id 必须为 NULL；薪酬用例落到默认租户。
     tid = admin.tenant_id
+    if tid is None:
+        from app.models.tenant import Tenant
+
+        tenant = db.query(Tenant).order_by(Tenant.id.asc()).first()
+        assert tenant is not None
+        tid = tenant.id
+    from app.models.timesheet_cost_rd_bridge import LaborBurdenRate
+
+    if (
+        db.query(LaborBurdenRate)
+        .filter(
+            LaborBurdenRate.tenant_id == tid,
+            LaborBurdenRate.scope_type == "DEFAULT",
+            LaborBurdenRate.is_active.is_(True),
+        )
+        .first()
+        is None
+    ):
+        db.add(
+            LaborBurdenRate(
+                tenant_id=tid,
+                scope_type="DEFAULT",
+                base_hourly_rate=Decimal("100.00"),
+                burden_factor=Decimal("1.4000"),
+                effective_from=date(2020, 1, 1),
+                is_active=True,
+                created_by=admin.id,
+            )
+        )
+        db.flush()
     k = uuid4().hex[:8]
-    sample = dict(archive=dict(user=admin, suffix=k), headers={}, people={})
+    sample = dict(
+        archive=dict(user=admin, suffix=k, tenant_id=tid), headers={}, people={}
+    )
     maker = _employee(
         db,
         client,
         sample,
         "maker",
-        ["cost:accounting:read", "cost:manage", "hr:read_sensitive"],
+        [
+            "cost:accounting:read",
+            "cost:manage",
+            "hr:read_sensitive",
+            "timesheet:create",
+        ],
     )
     auditor = _employee(
         db,
@@ -87,7 +125,7 @@ def period_case(client, db_session, admin_auth_headers, monkeypatch):
         initiation_date=date(2026, 1, 1),
         status="IN_PROGRESS",
         approval_status="APPROVED",
-        approved_by=admin.id,
+        approved_by=auditor.id,
         approved_at=datetime(2026, 1, 1),
     )
     from sqlalchemy import extract
@@ -159,7 +197,7 @@ def period_case(client, db_session, admin_auth_headers, monkeypatch):
                 task_name="工序" + n,
                 status="APPROVED",
                 created_by=a.id,
-                approver_id=admin.id,
+                approver_id=auditor.id,
                 approve_time=datetime(year, 3, 31),
             )
             clock[a.employee_no, str(day), typ] = dict(
@@ -471,9 +509,7 @@ def test_missing_or_duplicate_direct_fails_closed(client, period_case):
     assert not get()["current"]["issues"]
 
 
-def test_fallback_accrual_is_replaced_once_and_locked(
-    client, period_case, admin_auth_headers
-):
+def test_fallback_accrual_is_replaced_once_and_locked(client, period_case):
     from app.services.payroll_cost.accrual import project_time, research_time
     from app.services.payroll_cost.locking import ensure_open
     from fastapi import HTTPException
@@ -528,7 +564,7 @@ def test_fallback_accrual_is_replaced_once_and_locked(
     db.rollback()
     trial = client.post(
         "/api/v1/timesheet/records",
-        headers=admin_auth_headers,
+        headers=c["hdr"]["maker"],
         json=dict(
             project_id=p.id, work_hours=2, work_date=locked_day, description="冲突模拟"
         ),
@@ -536,7 +572,7 @@ def test_fallback_accrual_is_replaced_once_and_locked(
     assert trial.status_code == 409
     sync = client.post(
         "/api/v1/timesheet/sync",
-        headers=admin_auth_headers,
+        headers=c["hdr"]["maker"],
         params=dict(year=int(locked_day[:4]), month=3),
     )
     assert sync.status_code == 409
@@ -854,7 +890,7 @@ def test_published_payroll_reverified_without_mutating_source(
 
 
 def test_time_work_order_link_overlap_and_research_authorization(
-    period_case, client, admin_auth_headers
+    period_case, client
 ):
     from app.models.production.work_order import WorkOrder
     from app.models.production.worker import Worker
@@ -867,7 +903,9 @@ def test_time_work_order_link_overlap_and_research_authorization(
     tid = c["tid"]
     admin = db.query(User).filter_by(username="admin").one()
     sample = dict(
-        archive=dict(user=admin, suffix=uuid4().hex[:7]), headers={}, people={}
+        archive=dict(user=admin, suffix=uuid4().hex[:7], tenant_id=tid),
+        headers={},
+        people={},
     )
     person = _employee(
         db,
@@ -882,6 +920,19 @@ def test_time_work_order_link_overlap_and_research_authorization(
             "timesheet:update",
         ],
     )
+    from app.core.security import create_access_token, get_password_hash
+
+    reviewer = User(
+        tenant_id=tid,
+        username="ts_reviewer_" + uuid4().hex[:6],
+        password_hash=get_password_hash("admin123"),
+        real_name="工时公司审批人",
+        is_active=True,
+        is_superuser=False,
+        is_tenant_admin=True,
+    )
+    db.add(reviewer)
+    db.flush()
     init_timesheet_approval_seeds(db, tenant_id=tid)
     person.employee_no = "WORK" + str(person.id)
     worker = Worker(
@@ -975,7 +1026,10 @@ def test_time_work_order_link_overlap_and_research_authorization(
         == ins.tenant_id
         == ins.flow.tenant_id
     )
-    assert task.assignee_id == admin.id
+    reviewer_headers = {
+        "Authorization": "Bearer " + create_access_token(data={"sub": str(reviewer.id)})
+    }
+    assert task.assignee_id == reviewer.id
     assert (
         client.post(
             url + f"workflow/tasks/{task.id}/action",
@@ -985,18 +1039,18 @@ def test_time_work_order_link_overlap_and_research_authorization(
         == 403
     )
     items = client.get(
-        url + "pending/pending-approval", headers=admin_auth_headers
+        url + "pending/pending-approval", headers=reviewer_headers
     ).json()["items"]
     assert any(t["id"] == row["id"] for t in items)
     finish = client.post(
         url + f"workflow/tasks/{task.id}/action",
-        headers=admin_auth_headers,
+        headers=reviewer_headers,
         json=dict(action="APPROVE"),
     )
     assert finish.status_code == 200, finish.text[:120]
     db.expire_all()
     ts = db.get(Timesheet, row["id"])
-    assert ts.status == "APPROVED" and ts.approver_id == admin.id and ts.approve_time
+    assert ts.status == "APPROVED" and ts.approver_id == reviewer.id and ts.approve_time
     assert db.query(LaborTimeLink).filter_by(timesheet_id=ts.id).count() == 1
     c["data"]["payroll"].append(
         dict(
@@ -1153,7 +1207,7 @@ def test_full_roster_many_people_and_rounding(period_case, client):
     pay = data["payroll"]
     clock = data["attendance"]
     expected = Counter()
-    reviewed = db.query(User).filter_by(username="admin").one()
+    reviewed = c["auditor"]
     projects = c["projects"]
     for i in range(126):
         code = f"U{c['maker'].id:05}-{i:03}"
