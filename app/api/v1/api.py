@@ -1357,6 +1357,12 @@ def create_api_router() -> APIRouter:
         router_load_failures.append(f"sod-access-review: {e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[sod-access-review]: {e}") from e
+    # ==================== IPO 审计证据包（只读聚合） ====================
+        from app.api.v1.endpoints.ipo_audit_pack import router as ipo_audit_pack_router
+        api_router.include_router(ipo_audit_pack_router, tags=["ipo-audit-pack"])
+        print("✓ IPO审计证据包模块加载成功")
+        print(f"✗ IPO审计证据包模块加载失败：{e}")
+            raise RuntimeError(f"关键模块加载失败[ipo-audit-pack]: {e}") from e
 
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:

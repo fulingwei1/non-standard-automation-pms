@@ -204,6 +204,19 @@ API_PERMISSIONS = [
     },
     # 成本管理权限
     {"perm_code": "cost:read", "perm_name": "查看成本", "module": "COST", "action": "READ"},
+    # IPO 审计证据包（只读聚合）
+    {
+        "perm_code": "ipo_audit:read",
+        "perm_name": "查看IPO审计证据",
+        "module": "IPO_AUDIT",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "ipo_audit:export",
+        "perm_name": "导出IPO审计证据包",
+        "module": "IPO_AUDIT",
+        "action": "EXPORT",
+    },
     # 预警管理权限
     {"perm_code": "alert:read", "perm_name": "查看预警", "module": "ALERT", "action": "VIEW"},
     {"perm_code": "alert:manage", "perm_name": "管理预警规则", "module": "ALERT", "action": "EDIT"},
@@ -437,6 +450,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "ipo_audit:read",
+        "ipo_audit:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -447,6 +462,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:distribute",
         "bonus:pay",
         "bonus:manage",
+        "ipo_audit:read",
+        "ipo_audit:export",
     ],
 }
 

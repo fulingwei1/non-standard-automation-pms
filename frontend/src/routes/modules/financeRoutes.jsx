@@ -18,6 +18,7 @@ const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPa
 const MarginCostRedlineDashboard = lazyLoad(
   () => import("../../pages/MarginCostRedlineDashboard")
 );
+const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEvidenceCenter"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -65,6 +66,10 @@ export function FinanceRoutes() {
       <Route
         path="/finance/analytics-dashboard"
         element={protect(<AnalyticsDashboard />, "finance:report:read", "财务分析")}
+      />
+      <Route
+        path="/ipo-audit-evidence"
+        element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
       />
     </>
   );
