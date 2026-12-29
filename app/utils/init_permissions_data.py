@@ -568,6 +568,36 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "field_commissioning:read",
+        "perm_name": "查看现场调试任务",
+        "module": "FIELD_COMMISSIONING",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "field_commissioning:create",
+        "perm_name": "创建现场调试任务",
+        "module": "FIELD_COMMISSIONING",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "field_commissioning:update",
+        "perm_name": "更新现场调试任务/问题上报/工时差旅",
+        "module": "FIELD_COMMISSIONING",
+        "action": "UPDATE",
+    },
+    {
+        "perm_code": "field_commissioning:manage",
+        "perm_name": "管理现场调试配置",
+        "module": "FIELD_COMMISSIONING",
+        "action": "MANAGE",
+    },
+    {
+        "perm_code": "field_commissioning:sign",
+        "perm_name": "现场客户签字确认",
+        "module": "FIELD_COMMISSIONING",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -712,6 +742,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "performance:distribution:manage",
         "performance:interview:read",
         "performance:pip:manage",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:manage",
+        "field_commissioning:sign",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -740,6 +775,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "performance:coaching:write",
         "performance:interview:read",
         "performance:interview:write",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:sign",
     ],
     "PMC": [
         "project:read",
@@ -805,6 +844,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "workbench:engineer",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:sign",
     ],
     # 机械工程师
     "ME": [
@@ -815,6 +858,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "workbench:engineer",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:sign",
     ],
     # 电气工程师
     "EE": [
@@ -825,6 +872,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "workbench:engineer",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:sign",
     ],
     # 软件工程师
     "SW": [
@@ -835,6 +886,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "workbench:engineer",
+        "field_commissioning:read",
+        "field_commissioning:create",
+        "field_commissioning:update",
+        "field_commissioning:sign",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [

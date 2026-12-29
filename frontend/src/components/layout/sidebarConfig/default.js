@@ -188,7 +188,8 @@ export const defaultNavGroups = [
           { name: "项目收尾", path: "/project/management-center?tab=closing", icon: "CheckCircle2", permission: "project:close", permissionLabel: "项目收尾" },
           { name: "长交期齐套红绿灯", path: "/long-lead-kit", icon: "AlertTriangle", permission: "purchase:read", permissionLabel: "长交期齐套红绿灯" },
           { name: "毛利成本红线", path: "/finance/margin-cost-redline", icon: "AlertTriangle", permissionAny: ["cost:read", "cost:accounting:read", "finance:report:read"], permissionLabel: "毛利成本红线看板" },
-          { name: "交付验收中心", path: "/delivery/acceptance-center", icon: "ClipboardList", permissionAny: ["acceptance:read", "installation_dispatch:read"], permissionLabel: "交付验收中心" }
+          { name: "交付验收中心", path: "/delivery/acceptance-center", icon: "ClipboardList", permissionAny: ["acceptance:read", "installation_dispatch:read"], permissionLabel: "交付验收中心" },
+          { name: "现场调试工作台", path: "/mobile/commissioning", icon: "Wrench", permission: "field_commissioning:read", permissionLabel: "现场调试工作台" }
         ]
       },
       {

@@ -8,67 +8,20 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints import field_commissioning
+from app.models.base import Base
+from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask
 
 
 def _ensure_field_tables(db: Session) -> None:
-    """Create the legacy field tables used by the production SQLite DB."""
-    db.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS field_tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                task_no TEXT UNIQUE NOT NULL,
-                customer_name TEXT NOT NULL,
-                project_name TEXT NOT NULL,
-                address TEXT NOT NULL,
-                status TEXT DEFAULT 'pending',
-                assigned_to TEXT,
-                scheduled_date DATE,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                progress INTEGER DEFAULT 0,
-                progress_note TEXT,
-                completion_signature TEXT,
-                completion_time TIMESTAMP
-            )
-            """
-        )
-    )
-    db.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS field_checkins (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                task_id INTEGER NOT NULL,
-                user_id TEXT NOT NULL,
-                latitude REAL NOT NULL,
-                longitude REAL NOT NULL,
-                checkin_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-    )
-    db.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS field_issues (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                task_id INTEGER NOT NULL,
-                description TEXT NOT NULL,
-                photo_url TEXT,
-                severity TEXT DEFAULT 'medium',
-                status TEXT DEFAULT 'open',
-                reported_by TEXT,
-                reported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                resolved_at TIMESTAMP,
-                resolution_note TEXT,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
+    """确保现场调试相关表存在（含 F13 扩展列）。"""
+    bind = db.get_bind()
+    Base.metadata.create_all(
+        bind=bind,
+        tables=[
+            FieldTask.__table__,
+            FieldCheckin.__table__,
+            FieldIssue.__table__,
+        ],
     )
     db.commit()
 
@@ -85,6 +38,7 @@ def _create_field_task(db: Session) -> int:
                 address,
                 status,
                 progress,
+                phase,
                 created_at,
                 updated_at
             )
@@ -95,6 +49,7 @@ def _create_field_task(db: Session) -> int:
                 '测试现场',
                 'pending',
                 0,
+                'SAT',
                 CURRENT_TIMESTAMP,
                 CURRENT_TIMESTAMP
             )
@@ -106,7 +61,9 @@ def _create_field_task(db: Session) -> int:
 
 
 def _call_endpoint(func, task_id: int, payload: dict, db: Session):
-    current_user = SimpleNamespace(id=7, username="field_api_test", is_superuser=True)
+    current_user = SimpleNamespace(
+        id=7, username="field_api_test", is_superuser=True, tenant_id=None
+    )
     kwargs = {
         "task_id": task_id,
         "data": payload,
