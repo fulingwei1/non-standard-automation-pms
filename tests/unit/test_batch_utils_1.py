@@ -467,15 +467,14 @@ class TestPinyinUtils:
             result = generate_unique_username("", mock_db)
             assert result == "user"
 
-    @patch("app.utils.pinyin_utils.secrets.token_urlsafe")
-    def test_generate_initial_password(self, mock_token_urlsafe):
+    def test_generate_initial_password(self):
         """Test generating initial password"""
-        mock_token_urlsafe.return_value = "AbCd1234EfGh5678"
-
         result = generate_initial_password("username", "id123", "EMP001")
 
-        assert len(result) == 16
-        mock_token_urlsafe.assert_called_once_with(12)
+        assert len(result) >= 12
+        assert any(c.isupper() for c in result)
+        assert any(c.islower() for c in result)
+        assert any(c.isdigit() for c in result)
 
     def test_batch_generate_pinyin_for_employees(self):
         """Test batch generating pinyin for employees"""
@@ -564,7 +563,9 @@ class TestRedisClient:
             mock_settings.REDIS_URL = "redis://localhost:6379"
 
             from redis.exceptions import ConnectionError
+            import app.utils.redis_client as redis_module
 
+            redis_module._redis_client = None
             mock_redis.from_url.side_effect = ConnectionError("Connection failed")
 
             result = get_redis_client()
@@ -632,7 +633,8 @@ class TestScheduler:
     @patch("app.utils.scheduler.time.time")
     def test_wrap_job_callable_success(self, mock_time):
         """Test wrapping job callable on success"""
-        mock_time.side_effect = [0.0, 0.5]
+        ticks = iter([0.0, 0.5, 1.0, 1.5, 2.0, 2.5])
+        mock_time.side_effect = lambda: next(ticks, 3.0)
 
         task = {
             "id": "test_job",
@@ -652,7 +654,8 @@ class TestScheduler:
     @patch("app.utils.scheduler.time.time")
     def test_wrap_job_callable_failure(self, mock_time):
         """Test wrapping job callable on failure"""
-        mock_time.side_effect = [0.0, 0.5]
+        ticks = iter([0.0, 0.5, 1.0, 1.5, 2.0, 2.5])
+        mock_time.side_effect = lambda: next(ticks, 3.0)
 
         task = {
             "id": "test_job",
@@ -1021,7 +1024,7 @@ class TestSpecExtractor:
         mock_db = Mock()
         mock_db.flush = Mock()
 
-        with patch("app.utils.spec_extractor.TechnicalSpecRequirement") as MockReq:
+        with patch("app.utils.spec_extractor.utils.TechnicalSpecRequirement") as MockReq:
             mock_req = Mock()
             MockReq.return_value = mock_req
 
@@ -1155,21 +1158,21 @@ class TestSpecMatchService:
         mock_db.query.return_value = mock_query
         mock_query.filter.return_value = mock_query
         mock_query.first.return_value = None
+        mock_query.count.return_value = 0
 
         mock_req = Mock()
         mock_req.id = 1
         mock_req.material_name = "Test Material"
+        mock_req.specification = "220V"
 
         mock_result = Mock()
         mock_result.match_score = Decimal("60")
         mock_result.differences = {}
 
-        with patch("app.utils.spec_match_service.AlertRule"):
-            with patch("app.utils.spec_match_service.AlertRecord"):
-                service._create_alert(mock_db, 1, 1, mock_req, mock_result)
+        service._create_alert(mock_db, 1, 1, mock_req, mock_result)
 
-                # Should add both rule and alert
-        assert mock_db.add.call_count >= 1
+        # 规则不存在时应同时写入规则和预警
+        assert mock_db.add.call_count >= 2
 
 
 # ============================================================================
@@ -1294,7 +1297,8 @@ class TestSpecMatcher:
         """Test comparing parameters with numeric difference"""
         matcher = SpecMatcher()
 
-        result = matcher._compare_parameters({"voltage": "220"}, {"voltage": "230"})
+        # 现行比较允许 5% 相对误差；220 与 240 超出该阈值
+        result = matcher._compare_parameters({"voltage": "220"}, {"voltage": "240"})
 
         assert "voltage" in result
         assert "deviation" in result["voltage"]

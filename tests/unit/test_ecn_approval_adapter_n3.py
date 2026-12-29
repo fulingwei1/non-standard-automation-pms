@@ -530,44 +530,25 @@ class TestUpdateEcnApprovalFromAction:
         task.instance.entity = MagicMock()
         return task
 
-    def test_returns_none_when_approval_not_found(self, adapter, mock_db):
-        task = self._make_task()
-        node = MagicMock()
-        node.node_order = 1
-        # node query returns node, approval query returns None
-        mock_db.query.return_value.filter.return_value.first.side_effect = [node, None]
-        result = adapter.update_ecn_approval_from_action(task, "APPROVE")
-        assert result is None
-
     def test_approve_action_sets_correct_fields(self, adapter, mock_db):
         task = self._make_task()
-        node = MagicMock()
-        node.node_order = 1
-        approval = MagicMock()
-        approval.ecn_id = 1
-        approval.approval_level = 1
-        mock_db.query.return_value.filter.return_value.first.side_effect = [node, approval]
         result = adapter.update_ecn_approval_from_action(task, "APPROVE", comment="同意")
-        assert approval.approval_result == "APPROVED"
-        assert approval.status == "APPROVED"
-        assert approval.approval_opinion == "同意"
+        assert result is task
+        assert task.action == "APPROVE"
+        assert task.status == "COMPLETED"
+        assert task.comment == "同意"
+        mock_db.add.assert_called_with(task)
+        mock_db.commit.assert_called()
 
     def test_reject_action_sets_rejected(self, adapter, mock_db):
         task = self._make_task()
-        node = MagicMock()
-        node.node_order = 1
-        approval = MagicMock()
-        mock_db.query.return_value.filter.return_value.first.side_effect = [node, approval]
         adapter.update_ecn_approval_from_action(task, "REJECT", comment="不同意")
-        assert approval.approval_result == "REJECTED"
-        assert approval.status == "REJECTED"
+        assert task.action == "REJECT"
+        assert task.status == "COMPLETED"
+        assert task.comment == "不同意"
 
     def test_withdraw_action_sets_cancelled(self, adapter, mock_db):
         task = self._make_task()
-        node = MagicMock()
-        node.node_order = 1
-        approval = MagicMock()
-        mock_db.query.return_value.filter.return_value.first.side_effect = [node, approval]
         adapter.update_ecn_approval_from_action(task, "WITHDRAW")
-        assert approval.approval_result == "WITHDRAWN"
-        assert approval.status == "CANCELLED"
+        assert task.action == "WITHDRAW"
+        assert task.status == "CANCELLED"

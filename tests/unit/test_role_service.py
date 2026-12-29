@@ -15,14 +15,13 @@
 
 import unittest
 from datetime import datetime
-from typing import Any, List
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock
 
-from sqlalchemy.engine import Result, Row
+from sqlalchemy.engine import Result
 from sqlalchemy.orm import Session
 
 from app.models.user import Role
-from app.schemas.role import RoleCreate, RoleResponse, RoleUpdate
+from app.schemas.role import RoleResponse
 from app.services.role_service import RoleService
 
 
@@ -282,8 +281,40 @@ class TestRoleServiceListRoles(unittest.TestCase):
         self.mock_db = MagicMock(spec=Session)
         self.service = RoleService(db=self.mock_db)
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_basic(self, mock_list):
+    def _stub_list_query(self, roles, total=None, parents=None, perm_rows=None):
+        """按现行 list_roles 查询链 stub：query.count / order_by / offset / limit / all。"""
+        if total is None:
+            total = len(roles)
+        if parents is None:
+            parents = []
+        if perm_rows is None:
+            perm_rows = []
+
+        list_query = MagicMock()
+        list_query.filter.return_value = list_query
+        list_query.count.return_value = total
+        list_query.order_by.return_value = list_query
+        list_query.offset.return_value = list_query
+        list_query.limit.return_value = list_query
+        list_query.all.return_value = roles
+
+        parent_query = MagicMock()
+        parent_query.filter.return_value = parent_query
+        parent_query.all.return_value = parents
+
+        def query_side_effect(*args, **kwargs):
+            if len(args) == 1:
+                return list_query
+            return parent_query
+
+        self.mock_db.query.side_effect = query_side_effect
+
+        perm_result = MagicMock(spec=Result)
+        perm_result.fetchall.return_value = perm_rows
+        self.mock_db.execute.return_value = perm_result
+        return list_query
+
+    def test_list_roles_basic(self):
         """测试基本列表功能"""
         # 准备测试数据
         role1 = Role(
@@ -313,34 +344,19 @@ class TestRoleServiceListRoles(unittest.TestCase):
             updated_at=None,
         )
 
-        # Mock list方法返回
-        mock_result = MagicMock()
-        mock_result.items = [role1, role2]
-        mock_result.total = 2
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = [
-            (1, "user:create"),
-            (1, "user:edit"),
-            (2, "task:view"),
-        ]
-
-        # Mock父角色查询
         parent_mock = MagicMock()
         parent_mock.id = 1
         parent_mock.role_name = "管理员"
-
-        parent_query = MagicMock()
-        parent_filter = MagicMock()
-        parent_query.filter.return_value = parent_filter
-        parent_filter.all.return_value = [parent_mock]
-
-        self.mock_db.execute.return_value = perm_result
-        self.mock_db.query.return_value = parent_query
+        self._stub_list_query(
+            [role1, role2],
+            total=2,
+            parents=[parent_mock],
+            perm_rows=[
+                (1, "user:create"),
+                (1, "user:edit"),
+                (2, "task:view"),
+            ],
+        )
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20)
@@ -371,8 +387,7 @@ class TestRoleServiceListRoles(unittest.TestCase):
         self.assertEqual(item2.permissions[0], "task:view")
         self.assertEqual(item2.parent_name, "管理员")
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_with_keyword_search(self, mock_list):
+    def test_list_roles_with_keyword_search(self):
         """测试关键词搜索"""
         role = Role(
             id=3,
@@ -388,34 +403,17 @@ class TestRoleServiceListRoles(unittest.TestCase):
             updated_at=None,
         )
 
-        mock_result = MagicMock()
-        mock_result.items = [role]
-        mock_result.total = 1
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限和父角色查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = []
-        self.mock_db.execute.return_value = perm_result
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-        self.mock_db.query.return_value = parent_query
+        list_query = self._stub_list_query([role], total=1)
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20, keyword="项目")
 
-        # 验证list方法被正确调用
-        call_args = mock_list.call_args
-        params = call_args[0][0]
-        self.assertEqual(params.search, "项目")
-        self.assertIn("role_code", params.search_fields)
-        self.assertIn("role_name", params.search_fields)
+        # 现行实现直接在 query 上做关键词过滤
+        self.assertTrue(list_query.filter.called)
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items"][0].role_code, "PM")
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_with_is_active_filter(self, mock_list):
+    def test_list_roles_with_is_active_filter(self):
         """测试is_active过滤"""
         role = Role(
             id=4,
@@ -431,32 +429,16 @@ class TestRoleServiceListRoles(unittest.TestCase):
             updated_at=None,
         )
 
-        mock_result = MagicMock()
-        mock_result.items = [role]
-        mock_result.total = 1
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限和父角色查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = []
-        self.mock_db.execute.return_value = perm_result
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-        self.mock_db.query.return_value = parent_query
+        list_query = self._stub_list_query([role], total=1)
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20, is_active=False)
 
-        # 验证list方法被正确调用
-        call_args = mock_list.call_args
-        params = call_args[0][0]
-        self.assertEqual(params.filters.get("is_active"), False)
+        self.assertTrue(list_query.filter.called)
+        self.assertEqual(result["total"], 1)
+        self.assertFalse(result["items"][0].is_active)
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_pagination(self, mock_list):
+    def test_list_roles_pagination(self):
         """测试分页功能"""
         roles = [
             Role(
@@ -475,24 +457,13 @@ class TestRoleServiceListRoles(unittest.TestCase):
             for i in range(11, 21)  # 第2页，10条记录
         ]
 
-        mock_result = MagicMock()
-        mock_result.items = roles
-        mock_result.total = 25  # 总共25条
-        mock_result.page = 2
-        mock_result.page_size = 10
-        mock_list.return_value = mock_result
-
-        # Mock权限和父角色查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = []
-        self.mock_db.execute.return_value = perm_result
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-        self.mock_db.query.return_value = parent_query
+        list_query = self._stub_list_query(roles, total=25)
 
         # 执行测试
         result = self.service.list_roles(page=2, page_size=10)
+
+        list_query.offset.assert_called_with(10)
+        list_query.limit.assert_called_with(10)
 
         # 验证分页结果
         self.assertEqual(result["total"], 25)
@@ -501,24 +472,9 @@ class TestRoleServiceListRoles(unittest.TestCase):
         self.assertEqual(result["pages"], 3)  # (25 + 10 - 1) // 10 = 3
         self.assertEqual(len(result["items"]), 10)
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_empty_result(self, mock_list):
+    def test_list_roles_empty_result(self):
         """测试空结果"""
-        mock_result = MagicMock()
-        mock_result.items = []
-        mock_result.total = 0
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限和父角色查询（虽然不会用到）
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = []
-        self.mock_db.execute.return_value = perm_result
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-        self.mock_db.query.return_value = parent_query
+        self._stub_list_query([], total=0)
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20)
@@ -528,8 +484,7 @@ class TestRoleServiceListRoles(unittest.TestCase):
         self.assertEqual(result["pages"], 0)
         self.assertEqual(len(result["items"]), 0)
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_batch_permissions_loading(self, mock_list):
+    def test_list_roles_batch_permissions_loading(self):
         """测试批量权限预加载（N+1查询优化）"""
         roles = [
             Role(
@@ -548,30 +503,19 @@ class TestRoleServiceListRoles(unittest.TestCase):
             for i in range(1, 6)
         ]
 
-        mock_result = MagicMock()
-        mock_result.items = roles
-        mock_result.total = 5
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock批量权限查询（一次性返回所有角色的权限）
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = [
-            (1, "perm1"),
-            (1, "perm2"),
-            (2, "perm3"),
-            (3, "perm4"),
-            (3, "perm5"),
-            (3, "perm6"),
-            # 角色4和5没有权限
-        ]
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-
-        self.mock_db.execute.return_value = perm_result
-        self.mock_db.query.return_value = parent_query
+        self._stub_list_query(
+            roles,
+            total=5,
+            perm_rows=[
+                (1, "perm1"),
+                (1, "perm2"),
+                (2, "perm3"),
+                (3, "perm4"),
+                (3, "perm5"),
+                (3, "perm6"),
+                # 角色4和5没有权限
+            ],
+        )
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20)
@@ -587,8 +531,7 @@ class TestRoleServiceListRoles(unittest.TestCase):
         # 验证db.execute只被调用一次（批量查询）
         self.assertEqual(self.mock_db.execute.call_count, 1)
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_batch_parent_loading(self, mock_list):
+    def test_list_roles_batch_parent_loading(self):
         """测试批量父角色预加载（N+1查询优化）"""
         roles = [
             Role(
@@ -632,29 +575,10 @@ class TestRoleServiceListRoles(unittest.TestCase):
             ),
         ]
 
-        mock_result = MagicMock()
-        mock_result.items = roles
-        mock_result.total = 3
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = []
-        self.mock_db.execute.return_value = perm_result
-
-        # Mock批量父角色查询
         parent_mock = MagicMock()
         parent_mock.id = 1
         parent_mock.role_name = "父角色1"
-
-        parent_query = MagicMock()
-        parent_filter = MagicMock()
-        parent_query.filter.return_value = parent_filter
-        parent_filter.all.return_value = [parent_mock]
-
-        self.mock_db.query.return_value = parent_query
+        self._stub_list_query(roles, total=3, parents=[parent_mock])
 
         # 执行测试
         result = self.service.list_roles(page=1, page_size=20)
@@ -665,8 +589,7 @@ class TestRoleServiceListRoles(unittest.TestCase):
         self.assertEqual(items[1].parent_name, "父角色1")  # 第二个角色的父角色
         self.assertEqual(items[2].parent_name, "父角色1")  # 第三个角色的父角色
 
-    @patch.object(RoleService, "list")
-    def test_list_roles_combined_filters(self, mock_list):
+    def test_list_roles_combined_filters(self):
         """测试组合过滤条件"""
         role = Role(
             id=10,
@@ -682,32 +605,14 @@ class TestRoleServiceListRoles(unittest.TestCase):
             updated_at=None,
         )
 
-        mock_result = MagicMock()
-        mock_result.items = [role]
-        mock_result.total = 1
-        mock_result.page = 1
-        mock_result.page_size = 20
-        mock_list.return_value = mock_result
-
-        # Mock权限和父角色查询
-        perm_result = MagicMock(spec=Result)
-        perm_result.fetchall.return_value = [(10, "project:manage")]
-        self.mock_db.execute.return_value = perm_result
-
-        parent_query = MagicMock()
-        parent_query.all.return_value = []
-        self.mock_db.query.return_value = parent_query
+        list_query = self._stub_list_query(
+            [role], total=1, perm_rows=[(10, "project:manage")]
+        )
 
         # 执行测试（同时使用关键词和is_active过滤）
         result = self.service.list_roles(page=1, page_size=20, keyword="项目", is_active=True)
 
-        # 验证list方法被正确调用
-        call_args = mock_list.call_args
-        params = call_args[0][0]
-        self.assertEqual(params.search, "项目")
-        self.assertEqual(params.filters.get("is_active"), True)
-
-        # 验证结果
+        self.assertGreaterEqual(list_query.filter.call_count, 2)
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["items"][0].role_code, "ACTIVE_PM")
 

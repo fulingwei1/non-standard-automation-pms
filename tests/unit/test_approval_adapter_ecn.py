@@ -716,14 +716,14 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
             task=mock_task, action="APPROVE", comment="同意"
         )
 
-        # 验证结果
-        self.assertEqual(result, mock_approval)
-        self.assertEqual(mock_approval.approval_result, "APPROVED")
-        self.assertEqual(mock_approval.approval_opinion, "同意")
-        self.assertEqual(mock_approval.status, "APPROVED")
-        self.assertIsNotNone(mock_approval.approved_at)
+        # 现行实现更新统一审批任务，不再回写旧 EcnApproval 字段
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.action, "APPROVE")
+        self.assertEqual(mock_task.comment, "同意")
+        self.assertEqual(mock_task.status, "COMPLETED")
+        self.assertIsNotNone(mock_task.completed_at)
 
-        self.mock_db.add.assert_called_with(mock_approval)
+        self.mock_db.add.assert_called_with(mock_task)
         self.mock_db.commit.assert_called_once()
 
     def test_update_approval_reject(self):
@@ -752,8 +752,10 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
             task=mock_task, action="REJECT", comment="不同意"
         )
 
-        self.assertEqual(mock_approval.approval_result, "REJECTED")
-        self.assertEqual(mock_approval.status, "REJECTED")
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.action, "REJECT")
+        self.assertEqual(mock_task.comment, "不同意")
+        self.assertEqual(mock_task.status, "COMPLETED")
 
     def test_update_approval_not_found(self):
         """测试审批记录不存在"""
@@ -778,8 +780,9 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
 
         result = self.adapter.update_ecn_approval_from_action(task=mock_task, action="APPROVE")
 
-        # 应该返回None
-        self.assertIsNone(result)
+        # 现行实现直接更新任务，即使旧审批记录不存在也返回任务
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.status, "COMPLETED")
 
 
 class TestEcnApprovalAdapterEvaluators(unittest.TestCase):

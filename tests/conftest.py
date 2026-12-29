@@ -11,9 +11,23 @@ try:
 except Exception:
     _REAL_REDIS_ASYNC = None
 
+class _RedisError(Exception):
+    """测试用 Redis 异常基类，保证 except 子句能捕获真实异常。"""
+
+
+class _RedisConnectionError(_RedisError):
+    """测试用 Redis 连接异常。"""
+
+
+redis_exceptions = MagicMock()
+redis_exceptions.RedisError = _RedisError
+redis_exceptions.ConnectionError = _RedisConnectionError
+redis_exceptions.TimeoutError = type("TimeoutError", (_RedisError,), {})
+
 redis_mock = MagicMock()
+redis_mock.exceptions = redis_exceptions
 sys.modules["redis"] = redis_mock
-sys.modules["redis.exceptions"] = MagicMock()
+sys.modules["redis.exceptions"] = redis_exceptions
 
 import os
 

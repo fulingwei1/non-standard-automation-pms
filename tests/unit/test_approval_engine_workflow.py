@@ -204,7 +204,9 @@ class TestSubmitApproval:
         mock_db = MagicMock()
 
         # Mock 实例和节点
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(
+            spec=["id", "status", "current_node_id", "total_nodes", "completed_nodes", "completed_at"]
+        )
         mock_instance.id = 1
         mock_instance.status = ApprovalStatus.IN_PROGRESS
         mock_instance.current_node_id = 10
@@ -254,10 +256,13 @@ class TestSubmitApproval:
         """测试驳回审批"""
         mock_db = MagicMock()
 
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(
+            spec=["id", "status", "current_node_id", "completed_nodes", "completed_at"]
+        )
         mock_instance.id = 1
         mock_instance.status = ApprovalStatus.IN_PROGRESS
         mock_instance.current_node_id = 10
+        mock_instance.completed_nodes = 0
 
         mock_node = MagicMock()
         mock_node.id = 10
@@ -573,7 +578,9 @@ class TestWorkflowEngineIntegration:
         """测试多级审批流程"""
         mock_db = MagicMock()
 
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(
+            spec=["id", "status", "current_node_id", "completed_nodes", "total_nodes", "completed_at"]
+        )
         mock_instance.id = 1
         mock_instance.status = ApprovalStatus.IN_PROGRESS
         mock_instance.current_node_id = 10
