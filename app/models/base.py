@@ -1428,9 +1428,11 @@ SessionLocal = get_session_factory()
 def get_session() -> Session:
     """获取数据库会话。
 
-    始终经由 get_session_factory()，避免 reset_engine() 后仍绑定到已 dispose 的旧工厂。
+    继续走模块级 SessionLocal，以便测试可以 patch 该工厂。
+    get_session_factory() 会在 reset_engine() 后把 SessionLocal 重新绑定到新引擎。
     """
-    return get_session_factory()()
+    get_session_factory()
+    return SessionLocal()
 
 
 def get_db():
@@ -1508,8 +1510,9 @@ def reset_engine():
     清空单例后，下一次 get_session_factory()/get_session() 会重建引擎并
     重新绑定模块级 SessionLocal。
     """
-    global _engine, _SessionLocal
+    global _engine, _SessionLocal, SessionLocal
     if _engine:
         _engine.dispose()
     _engine = None
     _SessionLocal = None
+    SessionLocal = None

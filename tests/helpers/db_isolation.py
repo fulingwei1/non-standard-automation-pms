@@ -144,14 +144,8 @@ def _dbapi_connection(engine: Engine):
     return sa_conn, dbapi
 
 
-def save_baseline_snapshot(engine: Engine) -> str:
-    """把当前引擎内容备份为 baseline 文件，供后续用例快速恢复。"""
-    global _BASELINE_SNAPSHOT_PATH
-
-    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
-    fd, path = tempfile.mkstemp(prefix=f"pytest-baseline-{worker}-", suffix=".db")
-    os.close(fd)
-
+def backup_engine_to_file(engine: Engine, path: str) -> None:
+    """把当前共享库备份到指定 SQLite 文件。"""
     sa_conn, dbapi = _dbapi_connection(engine)
     try:
         dest = sqlite3.connect(path)
@@ -162,6 +156,16 @@ def save_baseline_snapshot(engine: Engine) -> str:
             dest.close()
     finally:
         sa_conn.close()
+
+
+def save_baseline_snapshot(engine: Engine) -> str:
+    """把当前引擎内容备份为 baseline 文件，供后续用例快速恢复。"""
+    global _BASELINE_SNAPSHOT_PATH
+
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    fd, path = tempfile.mkstemp(prefix=f"pytest-baseline-{worker}-", suffix=".db")
+    os.close(fd)
+    backup_engine_to_file(engine, path)
 
     if _BASELINE_SNAPSHOT_PATH and os.path.exists(_BASELINE_SNAPSHOT_PATH):
         try:
@@ -187,6 +191,18 @@ def restore_baseline_snapshot(engine: Engine, snapshot_path: Optional[str] = Non
             src.close()
     finally:
         sa_conn.close()
+
+
+def save_module_snapshot(engine: Engine, module_key: str) -> str:
+    """保存模块级 fixture 就绪后的库状态，供同模块后续用例回放。"""
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    safe_key = "".join(ch if ch.isalnum() else "_" for ch in module_key)[-80:]
+    fd, path = tempfile.mkstemp(
+        prefix=f"pytest-module-{worker}-{safe_key}-", suffix=".db"
+    )
+    os.close(fd)
+    backup_engine_to_file(engine, path)
+    return path
 
 
 def truncate_all_tables(engine: Engine, table_names: Optional[Iterable[str]] = None) -> None:
@@ -247,3 +263,29 @@ def test_needs_baseline_seed(request: Any) -> bool:
         }
         return bool(names & login_related)
     return True
+
+
+def module_needs_db_isolation(request: Any) -> bool:
+    """模块内任一用例需要表级隔离时，整模块都做隔离。"""
+    module = getattr(request, "module", None)
+    session = getattr(request, "session", None)
+    items = getattr(session, "items", None) if session is not None else None
+    if module is None or not items:
+        return test_needs_db_isolation(request)
+    for item in items:
+        if getattr(item, "module", None) is module and test_needs_db_isolation(item):
+            return True
+    return False
+
+
+def module_needs_baseline_seed(request: Any) -> bool:
+    """模块内任一用例需要 baseline 种子时，整模块按种子库恢复。"""
+    module = getattr(request, "module", None)
+    session = getattr(request, "session", None)
+    items = getattr(session, "items", None) if session is not None else None
+    if module is None or not items:
+        return test_needs_baseline_seed(request)
+    for item in items:
+        if getattr(item, "module", None) is module and test_needs_baseline_seed(item):
+            return True
+    return False

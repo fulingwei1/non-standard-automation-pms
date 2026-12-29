@@ -475,38 +475,89 @@ def _init_test_database() -> None:
     save_baseline_snapshot(engine)
 
 
-@pytest.fixture(scope="function", autouse=True)
-def isolate_test_database(request):
-    """每个用例前清理共享库已提交数据与进程内全局状态。
+# 模块级 fixture（client / admin_token / created_lead 等）写入的数据必须跨用例保留。
+# 模块开始时回到 baseline/空库；module fixture 就绪后拍快照；用例结束回放到快照。
+_MODULE_DB_SNAPSHOTS: Dict[str, str] = {}
 
-    TestClient / factory_boy / 认证中间件都会在独立 Session 上 commit，
-    因此不能只靠 db_session.rollback()。需要种子的用例从 baseline 快照恢复；
-    需要空库的 unit 用例只做 truncate。
-    """
+
+def _module_key(request) -> str:
+    module = getattr(request, "module", None)
+    return getattr(module, "__name__", "") or ""
+
+
+def _replace_module_snapshot(engine, module_key: str) -> None:
+    from tests.helpers.db_isolation import save_module_snapshot
+
+    old = _MODULE_DB_SNAPSHOTS.get(module_key)
+    new = save_module_snapshot(engine, module_key)
+    _MODULE_DB_SNAPSHOTS[module_key] = new
+    if old and old != new and os.path.exists(old):
+        try:
+            os.unlink(old)
+        except OSError:
+            pass
+
+
+@pytest.fixture(scope="module", autouse=True)
+def isolate_module_database(request):
+    """模块开始时重置共享库，让随后的 module fixture 在干净库上创建登录态。"""
     from tests.helpers.db_isolation import (
+        module_needs_baseline_seed,
+        module_needs_db_isolation,
         reset_test_globals,
         restore_baseline_snapshot,
-        test_needs_baseline_seed,
-        test_needs_db_isolation,
         truncate_all_tables,
     )
 
     reset_test_globals()
+    if module_needs_db_isolation(request):
+        from app.models.base import get_engine
 
-    if not test_needs_db_isolation(request):
-        yield
-        reset_test_globals()
-        return
-
-    from app.models.base import get_engine
-
-    engine = get_engine()
-    if test_needs_baseline_seed(request):
-        restore_baseline_snapshot(engine)
-    else:
-        truncate_all_tables(engine)
+        engine = get_engine()
+        if module_needs_baseline_seed(request):
+            restore_baseline_snapshot(engine)
+        else:
+            truncate_all_tables(engine)
 
     yield
+    reset_test_globals()
+    snap = _MODULE_DB_SNAPSHOTS.pop(_module_key(request), None)
+    if snap and os.path.exists(snap):
+        try:
+            os.unlink(snap)
+        except OSError:
+            pass
+
+
+@pytest.fixture(scope="function", autouse=True)
+def isolate_test_database(request, isolate_module_database):
+    """在 module fixture 就绪后刷新快照，用例结束后回放，清掉本用例提交的数据。
+
+    TestClient / factory_boy / 认证中间件都会在独立 Session 上 commit，
+    因此不能只靠 db_session.rollback()。回放放在 teardown，避免 setup 阶段
+    冲掉本用例才首次创建的 module fixture。
+    """
+    from tests.helpers.db_isolation import (
+        module_needs_db_isolation,
+        reset_test_globals,
+        restore_baseline_snapshot,
+    )
+
+    reset_test_globals()
+    engine = None
+    module_key = _module_key(request)
+    needs_db = module_needs_db_isolation(request)
+    if needs_db:
+        from app.models.base import get_engine
+
+        engine = get_engine()
+        _replace_module_snapshot(engine, module_key)
+
+    yield
+    if needs_db and engine is not None:
+        snapshot = _MODULE_DB_SNAPSHOTS.get(module_key)
+        if snapshot:
+            restore_baseline_snapshot(engine, snapshot)
     reset_test_globals()
 
 
