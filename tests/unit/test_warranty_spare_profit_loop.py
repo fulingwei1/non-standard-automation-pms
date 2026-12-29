@@ -183,6 +183,23 @@ def test_sync_equipment_warranty_from_final_acceptance(session, seeded):
     assert ledger.status == STATUS_OUT_OF_WARRANTY
 
 
+def test_warranty_start_honors_contractual_date_over_earlier_machine_sat(
+    session, seeded
+):
+    """设备 SAT 早于合同质保起算日时，台账必须按合同/终验日起算。"""
+    seeded["machine"].actual_end_date = date(2025, 11, 1)
+    seeded["machine"].sat_date = date(2025, 11, 15)
+    session.commit()
+    svc = EquipmentWarrantyService(session, seeded["tenant"].id)
+    ledger = svc.upsert_for_machine(
+        seeded["machine"], seeded["project"], as_of=date(2026, 6, 1)
+    )
+    session.commit()
+    assert ledger.warranty_start == date(2026, 1, 1)
+    assert ledger.source == "project_warranty_start"
+    assert ledger.warranty_end == date(2027, 1, 1)
+
+
 def test_ticket_boundary_evaluation(session, seeded):
     svc = EquipmentWarrantyService(session, seeded["tenant"].id)
     svc.sync_project_machines(seeded["project"].id, as_of=date(2026, 6, 1))
@@ -305,10 +322,22 @@ def test_paid_quote_margin_and_fulfillment_ledger(session, seeded):
         == 0
     )
 
-    svc.record_payment(quote.id, Decimal("4100.00"))
+    svc.record_payment(quote.id, Decimal("1600.00"))
+    session.commit()
+    partial = svc.get(quote.id)
+    assert partial.payment_status == "PARTIAL"
+    assert Decimal(str(partial.paid_amount)) == Decimal("1600.00")
+
+    # 第二次收款只能记未结余额，超收与重复收款均拒绝
+    with pytest.raises(ValueError):
+        svc.record_payment(quote.id, Decimal("4100.00"))
+    svc.record_payment(quote.id, Decimal("2500.00"))
     session.commit()
     refreshed = svc.get(quote.id)
     assert refreshed.payment_status == "PAID"
+    assert Decimal(str(refreshed.paid_amount)) == Decimal("4100.00")
+    with pytest.raises(ValueError):
+        svc.record_payment(quote.id, Decimal("1.00"))
 
 
 def test_wear_part_30day_reminder(session, seeded):
@@ -370,6 +399,58 @@ def test_dashboard_and_tenant_isolation(session, seeded):
     other = ProfitDashboardService(session, tenant_id=999).summary()
     assert other["warranty"]["in_warranty"] == 0
     assert other["finance"]["free_warranty_expense"] == 0.0
+
+
+def test_dashboard_does_not_treat_draft_quotes_as_recognized_revenue(
+    session, seeded
+):
+    """草稿/已发送报价只是估算，不能计入已确认售后收入或净毛利。"""
+    quote_svc = PaidQuoteService(session, seeded["tenant"].id)
+    quote = quote_svc.create_quote(
+        {
+            "project_id": seeded["project"].id,
+            "machine_id": seeded["machine"].id,
+            "customer_id": seeded["customer"].id,
+            "charge_boundary": CHARGE_BILLABLE_OUT_OF_WARRANTY,
+            "title": "draft quote",
+        },
+        [
+            {
+                "line_type": "SPARE_PART",
+                "item_name": "Belt",
+                "quantity": 1,
+                "unit_sale_price": 1000,
+                "unit_cost": 400,
+            }
+        ],
+        created_by=seeded["user"].id,
+    )
+    session.commit()
+    dash = ProfitDashboardService(session, seeded["tenant"].id).summary(
+        project_id=seeded["project"].id
+    )
+    assert dash["finance"]["paid_after_sales_revenue"] == 0.0
+    assert dash["finance"]["paid_after_sales_cost"] == 0.0
+    assert dash["finance"]["net_gross_profit"] == 0.0
+    assert dash["quotes"]["count"] == 0
+
+    quote_svc.send(quote.id)
+    quote_svc.confirm(quote.id)
+    session.commit()
+    confirmed = ProfitDashboardService(session, seeded["tenant"].id).summary(
+        project_id=seeded["project"].id
+    )
+    assert confirmed["quotes"]["sale_amount"] == 1000.0
+    assert confirmed["finance"]["paid_after_sales_revenue"] == 0.0
+
+    quote_svc.fulfill(quote.id, actor_id=seeded["user"].id)
+    session.commit()
+    posted = ProfitDashboardService(session, seeded["tenant"].id).summary(
+        project_id=seeded["project"].id
+    )
+    assert posted["finance"]["paid_after_sales_revenue"] == 1000.0
+    assert posted["finance"]["paid_after_sales_cost"] == 400.0
+    assert posted["finance"]["net_gross_profit"] == 600.0
 
 
 def test_cannot_create_warranty_free_paid_quote(session, seeded):

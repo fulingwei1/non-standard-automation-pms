@@ -28,6 +28,31 @@ from app.services.after_sales.warranty_calculator import (
 )
 
 
+def resolve_machine_warranty_start(
+    db: Session,
+    machine: Machine,
+    project: Project,
+    *,
+    warranty_months: int,
+) -> tuple[date, str]:
+    """合同/项目终验起算优先，设备完工日仅作回退。"""
+    contractual = resolve_acceptance_start_date(db, project)
+    if contractual:
+        source = (
+            "project_warranty_start"
+            if project.warranty_start_date
+            else "project_final_acceptance"
+        )
+        return contractual, source
+
+    machine_end = machine.actual_end_date or machine.sat_date
+    if machine_end:
+        return machine_end, "machine_acceptance"
+
+    window = compute_warranty_window(db, project, warranty_months=warranty_months)
+    return window["warranty_start"], window.get("source") or "computed"
+
+
 def classify_warranty_status(
     warranty_end: date,
     *,
@@ -168,20 +193,9 @@ class EquipmentWarrantyService:
             start = start_override
             source = "manual_override"
         else:
-            machine_end = machine.actual_end_date or machine.sat_date
-            if machine_end:
-                start = machine_end
-                source = "machine_acceptance"
-            else:
-                start = resolve_acceptance_start_date(self.db, project)
-                if start:
-                    source = "project_final_acceptance"
-                else:
-                    window = compute_warranty_window(
-                        self.db, project, warranty_months=months
-                    )
-                    start = window["warranty_start"]
-                    source = window.get("source") or "computed"
+            start, source = resolve_machine_warranty_start(
+                self.db, machine, project, warranty_months=months
+            )
 
         end = add_months(start, months)
         status, days = classify_warranty_status(end, as_of=as_of)

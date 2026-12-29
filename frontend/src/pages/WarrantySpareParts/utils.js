@@ -27,6 +27,13 @@ export const warrantyLabel = (status) => {
   return map[status] || status || "-";
 };
 
+export const outstandingBalance = (quote) => {
+  const total = Number(quote?.total_sale_amount || 0);
+  const paid = Number(quote?.paid_amount || 0);
+  const left = Math.round((total - paid) * 100) / 100;
+  return left > 0 ? left : 0;
+};
+
 export const quoteStatusLabel = (status) => {
   const map = {
     DRAFT: "Draft",

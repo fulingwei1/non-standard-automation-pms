@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import WarrantySparePartsWorkbench from "./index";
 import { warrantySparePartsApi } from "../../services/api/warrantySpareParts";
+import { outstandingBalance } from "./utils";
 
 vi.mock("../../services/api/warrantySpareParts", () => ({
   warrantySparePartsApi: {
@@ -59,9 +60,10 @@ describe("WarrantySparePartsWorkbench", () => {
           {
             id: 9,
             quote_no: "ASQ202606010001",
-            status: "DRAFT",
-            payment_status: "UNPAID",
+            status: "CONFIRMED",
+            payment_status: "PARTIAL",
             total_sale_amount: 4100,
+            paid_amount: 1600,
             total_cost_amount: 2340,
             gross_margin_pct: 42.93,
             lines: [],
@@ -71,6 +73,9 @@ describe("WarrantySparePartsWorkbench", () => {
     });
     warrantySparePartsApi.listReminders.mockResolvedValue({
       data: { items: [] },
+    });
+    warrantySparePartsApi.recordPayment.mockResolvedValue({
+      data: { id: 9, payment_status: "PAID", paid_amount: 4100 },
     });
   });
 
@@ -83,5 +88,28 @@ describe("WarrantySparePartsWorkbench", () => {
       expect(screen.getByText("3")).toBeInTheDocument();
     });
     expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("pays only the outstanding quote balance", async () => {
+    render(<WarrantySparePartsWorkbench />);
+    await screen.findByText("Warranty & Spare Parts Profit Desk");
+    fireEvent.click(await screen.findByRole("tab", { name: "Paid Quotes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pay" }));
+    await waitFor(() => {
+      expect(warrantySparePartsApi.recordPayment).toHaveBeenCalledWith(9, {
+        amount: 2500,
+      });
+    });
+  });
+});
+
+describe("outstandingBalance", () => {
+  it("returns remaining sale amount after partial payment", () => {
+    expect(
+      outstandingBalance({ total_sale_amount: 4100, paid_amount: 1600 })
+    ).toBe(2500);
+    expect(
+      outstandingBalance({ total_sale_amount: 4100, paid_amount: 4100 })
+    ).toBe(0);
   });
 });

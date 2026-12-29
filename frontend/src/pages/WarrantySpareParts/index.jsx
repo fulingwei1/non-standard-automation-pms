@@ -13,6 +13,7 @@ import {
 import { warrantySparePartsApi } from "../../services/api/warrantySpareParts";
 import {
   money,
+  outstandingBalance,
   quoteStatusLabel,
   unwrapList,
   warrantyLabel,
@@ -155,9 +156,12 @@ export default function WarrantySparePartsWorkbench() {
       if (action === "fulfill") res = await warrantySparePartsApi.fulfillQuote(id);
       if (action === "pay") {
         const quote = quotes.find((q) => q.id === id);
-        res = await warrantySparePartsApi.recordPayment(id, {
-          amount: Number(quote?.total_sale_amount || 0),
-        });
+        const amount = outstandingBalance(quote);
+        if (amount <= 0) {
+          setError("No outstanding balance to collect");
+          return;
+        }
+        res = await warrantySparePartsApi.recordPayment(id, { amount });
       }
       setSelectedQuote(res?.data || res || null);
       setMessage(`Quote ${action} ok`);
@@ -334,7 +338,14 @@ export default function WarrantySparePartsWorkbench() {
                         <Button size="sm" variant="outline" onClick={() => runQuoteAction("send", q.id)}>Send</Button>
                         <Button size="sm" variant="outline" onClick={() => runQuoteAction("confirm", q.id)}>Confirm</Button>
                         <Button size="sm" variant="outline" onClick={() => runQuoteAction("fulfill", q.id)}>Fulfill</Button>
-                        <Button size="sm" variant="outline" onClick={() => runQuoteAction("pay", q.id)}>Pay</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={outstandingBalance(q) <= 0 || q.status === "CANCELLED"}
+                          onClick={() => runQuoteAction("pay", q.id)}
+                        >
+                          Pay
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => setSelectedQuote(q)}>Detail</Button>
                       </div>
                     </td>

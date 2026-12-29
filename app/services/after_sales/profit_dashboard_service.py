@@ -19,7 +19,8 @@ from app.models.warranty_spare_profit import (
 )
 from app.services.after_sales.constants import (
     MONEY_QUANT,
-    QUOTE_CANCELLED,
+    QUOTE_CONFIRMED,
+    QUOTE_FULFILLED,
     REMINDER_OPEN,
     STATUS_EXPIRING_SOON,
     STATUS_IN_WARRANTY,
@@ -137,11 +138,11 @@ class ProfitDashboardService:
             else:
                 after_sales_expense += amt
 
-        # 有偿报价（已确认/已履约）
+        # 有偿报价估算（仅已确认/已履约，不计入已确认收入）
         quote_q = self.db.query(AfterSalesPaidQuote).filter(
             AfterSalesPaidQuote.tenant_id == self.tenant_id,
             AfterSalesPaidQuote.is_active.is_(True),
-            AfterSalesPaidQuote.status != QUOTE_CANCELLED,
+            AfterSalesPaidQuote.status.in_([QUOTE_CONFIRMED, QUOTE_FULFILLED]),
         )
         if project_id:
             quote_q = quote_q.filter(AfterSalesPaidQuote.project_id == project_id)
@@ -160,9 +161,9 @@ class ProfitDashboardService:
             quote_sale += _d(quote.total_sale_amount)
             quote_cost += _d(quote.total_cost_amount)
 
-        # 优先用独立台账收入；若无台账则回退报价售价
-        paid_revenue = after_sales_revenue if after_sales_revenue > 0 else quote_sale
-        paid_cost = after_sales_expense if after_sales_expense > 0 else quote_cost
+        # 财务 KPI 只用已入账售后台账，报价估算单独暴露在 quotes
+        paid_revenue = after_sales_revenue
+        paid_cost = after_sales_expense
         net_gross = _d(paid_revenue - paid_cost)
 
         # 易损件待跟进

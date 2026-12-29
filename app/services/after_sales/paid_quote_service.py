@@ -298,8 +298,14 @@ class PaidQuoteService:
         pay = _d(amount)
         if pay <= 0:
             raise ValueError("收款金额须大于 0")
-        quote.paid_amount = _money(_d(quote.paid_amount) + pay)
         total = _d(quote.total_sale_amount)
+        already = _d(quote.paid_amount)
+        outstanding = _d(total - already)
+        if outstanding <= 0:
+            raise ValueError("该报价已收齐，不可重复收款")
+        if pay > outstanding:
+            raise ValueError("收款金额不可超过未结余额")
+        quote.paid_amount = _money(already + pay)
         if quote.paid_amount >= total and total > 0:
             quote.payment_status = PAYMENT_PAID
             quote.paid_at = datetime.utcnow()
