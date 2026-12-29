@@ -343,7 +343,10 @@ class TestPermissionCacheOptimization:
         mock_cache_svc.get_user_permissions.return_value = {"read_project", "write_project"}
 
         with patch(
-            "app.services.permission_service.get_permission_cache_service",
+            "app.core.permission_engine._current_permission_cache_revision",
+            return_value=0,
+        ), patch(
+            "app.services.permission_management.permission_cache_service.get_permission_cache_service",
             return_value=mock_cache_svc,
         ):
             # 连续检查3次同一权限，传入 user 对象绕过 DB 查询 user
@@ -375,13 +378,20 @@ class TestPermissionCacheOptimization:
 
         with (
             patch(
-                "app.services.permission_service.get_permission_cache_service",
+                "app.core.permission_engine._current_permission_cache_revision",
+                return_value=0,
+            ),
+            patch(
+                "app.services.permission_management.permission_cache_service.get_permission_cache_service",
                 return_value=mock_cache_svc,
             ),
-            patch("app.services.permission_service.text"),
+            patch(
+                "app.core.permission_engine._load_permissions_from_db",
+                return_value=set(),
+            ),
         ):
             # 缓存 miss 后执行 SQL，DB 异常正常捕获降级
-            has_perm = PermissionService.check_permission(db, user_id, "admin_access")
+            has_perm = PermissionService.check_permission(db, user_id, "admin:access")
 
         assert has_perm is False
 
@@ -399,16 +409,16 @@ class TestPermissionCacheOptimization:
         mock_cache_svc = MagicMock()
 
         with patch(
-            "app.services.permission_service.get_permission_cache_service",
-            return_value=mock_cache_svc,
-        ):
+            "app.core.permission_engine.load_permissions",
+            return_value=set(),
+        ) as mock_load:
             result = PermissionService.check_permission(
                 db, user_id=1, permission_code="any_permission", user=user
             )
 
         assert result is True
         # 超级管理员不查缓存
-        mock_cache_svc.get_user_permissions.assert_not_called()
+        mock_load.assert_not_called()
         db.query.assert_not_called()
 
     def test_permission_cache_ttl_key_isolation(self):

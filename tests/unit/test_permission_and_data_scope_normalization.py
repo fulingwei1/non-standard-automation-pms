@@ -50,12 +50,17 @@ def test_permission_service_get_user_permissions_canonicalizes_cached_view_codes
     cache_service.get_user_permissions.return_value = {"project:view", "task:view"}
 
     with patch(
-        "app.services.permission_service.get_permission_cache_service",
-        return_value=cache_service,
+        "app.core.permission_engine.load_permissions",
+        return_value={"project:view", "task:view"},
     ):
         permissions = PermissionService.get_user_permissions(db, user_id=1, tenant_id=10)
+        user = _build_user()
+        allowed = PermissionService.check_permission(
+            db, 1, "project:read", user=user, tenant_id=10
+        )
 
-    assert set(permissions) == {"project:read", "task:read"}
+    assert set(permissions) == {"project:view", "task:view"}
+    assert allowed is True
 
 
 def test_user_scope_normalizes_department_alias():

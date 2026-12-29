@@ -213,11 +213,11 @@ class TestGetUserPermissions:
         db.execute.return_value = [mock_row]
 
         with patch(
-            "app.services.permission_service.get_permission_cache_service", return_value=mock_cache
+            "app.core.permission_engine.load_permissions", return_value={"project:read"}
         ):
             result = PermissionService.get_user_permissions(db, user_id=1)
 
-        db.execute.assert_called()
+        assert "project:read" in result
 
     def test_returns_empty_on_db_error(self):
         db = MagicMock()
@@ -230,11 +230,11 @@ class TestGetUserPermissions:
         db.execute.side_effect = Exception("DB error")
 
         with patch(
-            "app.services.permission_service.get_permission_cache_service", return_value=mock_cache
+            "app.core.permission_engine.load_permissions", return_value=set()
         ):
             result = PermissionService.get_user_permissions(db, user_id=1)
 
-        assert isinstance(result, list)
+        assert result == []
 
 
 class TestGetUserDataScopes:

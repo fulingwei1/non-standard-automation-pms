@@ -6,9 +6,9 @@ import pytest
 
 
 class TestNotifySyncFailure:
-    @patch("app.services.timesheet_reminder.sync_reminders.create_timesheet_notification")
+    @patch("app.services.timesheet.reminder.sync_reminders.create_timesheet_notification")
     def test_no_approved_timesheets(self, mock_notify):
-        from app.services.timesheet_reminder.sync_reminders import notify_sync_failure
+        from app.services.timesheet.reminder.sync_reminders import notify_sync_failure
 
         db = MagicMock()
         db.query.return_value.filter.return_value.all.return_value = []
@@ -16,9 +16,9 @@ class TestNotifySyncFailure:
         assert result == 0
         mock_notify.assert_not_called()
 
-    @patch("app.services.timesheet_reminder.sync_reminders.create_timesheet_notification")
+    @patch("app.services.timesheet.reminder.sync_reminders.create_timesheet_notification")
     def test_with_sync_failure(self, mock_notify):
-        from app.services.timesheet_reminder.sync_reminders import notify_sync_failure
+        from app.services.timesheet.reminder.sync_reminders import notify_sync_failure
 
         db = MagicMock()
         ts = MagicMock()
@@ -32,9 +32,9 @@ class TestNotifySyncFailure:
         assert result == 1
         mock_notify.assert_called_once()
 
-    @patch("app.services.timesheet_reminder.sync_reminders.create_timesheet_notification")
+    @patch("app.services.timesheet.reminder.sync_reminders.create_timesheet_notification")
     def test_already_notified(self, mock_notify):
-        from app.services.timesheet_reminder.sync_reminders import notify_sync_failure
+        from app.services.timesheet.reminder.sync_reminders import notify_sync_failure
 
         db = MagicMock()
         ts = MagicMock()
