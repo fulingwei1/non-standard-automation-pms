@@ -21,10 +21,20 @@ from app.models.sales import Contract, Invoice
 from app.models.sales.operation_log import SalesOperationType
 from app.models.user import User
 from app.schemas.common import PaginatedResponse, ResponseModel
-from app.services.sales.invoice_operation_audit import (
-    invoice_audit_value as _invoice_audit_value,
+from app.services.sales.ar_reconciliation import (
+    ArValidationError,
+    apply_payment_to_invoice,
+    clear_invoice_payment,
+    ensure_not_already_paid,
     invoice_paid as _invoice_paid,
     invoice_total as _invoice_total,
+    invoice_unpaid as _invoice_unpaid,
+    money,
+    sync_contract_from_invoices,
+    sync_payment_plan_from_invoice,
+)
+from app.services.sales.invoice_operation_audit import (
+    invoice_audit_value as _invoice_audit_value,
     log_invoice_operation,
 )
 
@@ -62,22 +72,6 @@ def _apply_invoice_scope(query, current_user: User, db: Session):
         Contract,
         "sales_owner_id",
     )
-
-
-def _invoice_unpaid(invoice: Invoice) -> Decimal:
-    return _invoice_total(invoice) - _invoice_paid(invoice)
-
-
-def _sync_invoice_payment_status(invoice: Invoice) -> None:
-    paid = _invoice_paid(invoice)
-    total = _invoice_total(invoice)
-
-    if paid >= total and total > Decimal("0"):
-        invoice.payment_status = "PAID"
-    elif paid > Decimal("0"):
-        invoice.payment_status = "PARTIAL"
-    else:
-        invoice.payment_status = "PENDING"
 
 
 def _get_scoped_invoice(db: Session, invoice_id: int, current_user: User) -> Invoice:
@@ -316,11 +310,9 @@ def get_payment_records(
                 "customer_name": (
                     contract.customer.customer_name if contract and contract.customer else None
                 ),
-                "invoice_amount": float(invoice.total_amount or invoice.amount or 0),
-                "paid_amount": float(invoice.paid_amount or 0),
-                "unpaid_amount": float(
-                    (invoice.total_amount or invoice.amount or 0) - (invoice.paid_amount or 0)
-                ),
+                "invoice_amount": float(money(invoice.total_amount or invoice.amount or 0)),
+                "paid_amount": float(money(invoice.paid_amount or 0)),
+                "unpaid_amount": float(_invoice_unpaid(invoice)),
                 "payment_status": invoice.payment_status,
                 "issue_date": invoice.issue_date,
                 "due_date": invoice.due_date,
@@ -349,10 +341,10 @@ def create_payment_record(
     *,
     db: Session = Depends(deps.get_db),
     record_data: PaymentRecordCreate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:update")),
 ) -> Any:
     """
-    登记回款
+    登记回款（超额硬拦截，同步合同与收款计划）
     """
     # 根据合同 ID 查找第一张仍有未收金额的已开票发票
     invoices = (
@@ -367,27 +359,26 @@ def create_payment_record(
         .order_by(Invoice.due_date, Invoice.id)
         .all()
     )
-    invoice = next((item for item in invoices if _invoice_unpaid(item) > Decimal("0")), None)
+    invoice = next(
+        (item for item in invoices if _invoice_unpaid(item) > money(0)), None
+    )
 
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在、无权访问或已全部收清")
 
-    # 更新收款信息
-    unpaid = _invoice_unpaid(invoice)
-    if record_data.amount > unpaid:
-        raise HTTPException(status_code=400, detail=f"回款金额不能超过未收金额 {unpaid}")
+    # IPO 内控：带条件验收尾款锁定检查（优先请求体 project_id，否则取发票/合同关联项目）
+    from app.services.ipo_entry_gates import assert_payment_retention_unlocked
+
+    retention_project_id = getattr(record_data, "project_id", None) or getattr(
+        invoice, "project_id", None
+    )
+    assert_payment_retention_unlocked(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        project_id=retention_project_id,
+    )
 
     old_value = _invoice_audit_value(invoice)
-    current_paid = _invoice_paid(invoice)
-    new_paid = current_paid + record_data.amount
-    invoice.paid_amount = new_paid
-    invoice.paid_date = record_data.payment_date
-
-    # 更新收款状态
-    total = _invoice_total(invoice)
-    _sync_invoice_payment_status(invoice)
-
-    # 更新备注
     payment_note = f"收款记录：{record_data.payment_date}, 金额：{record_data.amount}"
     if record_data.payment_method:
         payment_note += f", 方式：{record_data.payment_method}"
@@ -396,7 +387,16 @@ def create_payment_record(
     if record_data.remarks:
         payment_note += f", 备注：{record_data.remarks}"
 
-    invoice.remark = (invoice.remark or "") + f"\n{payment_note}"
+    try:
+        invoice = apply_payment_to_invoice(
+            db,
+            invoice,
+            record_data.amount,
+            record_data.payment_date,
+            remark=payment_note,
+        )
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     _log_invoice_payment_operation(
         db,
@@ -410,6 +410,8 @@ def create_payment_record(
     )
     db.commit()
 
+    new_paid = _invoice_paid(invoice)
+    total = _invoice_total(invoice)
     return ResponseModel(
         code=200,
         message="回款登记成功",
@@ -417,7 +419,7 @@ def create_payment_record(
             "invoice_id": invoice.id,
             "paid_amount": float(new_paid),
             "payment_status": invoice.payment_status,
-            "unpaid_amount": float(total - new_paid),
+            "unpaid_amount": float(money(total - new_paid)),
         },
     )
 
@@ -491,26 +493,13 @@ def update_payment_record(
     db: Session = Depends(deps.get_db),
     payment_id: int,
     record_data: PaymentRecordUpdate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:update")),
 ) -> Any:
     """更新回款记录（当前以发票收款字段承载）。"""
     invoice = _get_scoped_invoice(db, payment_id, current_user)
     old_value = _invoice_audit_value(invoice)
 
     update_data = record_data.model_dump(exclude_unset=True)
-    if "amount" in update_data and update_data["amount"] is not None:
-        total = _invoice_total(invoice)
-        if update_data["amount"] > total:
-            raise HTTPException(status_code=400, detail=f"已收款金额不能超过发票金额 {total}")
-        invoice.paid_amount = update_data["amount"]
-        if not update_data.get("payment_status"):
-            _sync_invoice_payment_status(invoice)
-
-    if update_data.get("payment_date"):
-        invoice.paid_date = update_data["payment_date"]
-    if update_data.get("payment_status"):
-        invoice.payment_status = update_data["payment_status"]
-
     note_parts = []
     if update_data.get("payment_method"):
         note_parts.append(f"方式：{update_data['payment_method']}")
@@ -518,8 +507,27 @@ def update_payment_record(
         note_parts.append(f"交易号：{update_data['transaction_no']}")
     if update_data.get("remarks"):
         note_parts.append(f"备注：{update_data['remarks']}")
-    if note_parts:
-        invoice.remark = (invoice.remark or "") + "\n回款记录更新：" + "，".join(note_parts)
+    remark = ("回款记录更新：" + "，".join(note_parts)) if note_parts else None
+
+    try:
+        if "amount" in update_data and update_data["amount"] is not None:
+            paid_date = update_data.get("payment_date") or invoice.paid_date or date.today()
+            invoice = apply_payment_to_invoice(
+                db,
+                invoice,
+                update_data["amount"],
+                paid_date,
+                remark=remark,
+                replace=True,
+            )
+        elif update_data.get("payment_date"):
+            invoice.paid_date = update_data["payment_date"]
+            sync_contract_from_invoices(db, invoice.contract_id)
+            sync_payment_plan_from_invoice(db, invoice)
+        if update_data.get("payment_status") and "amount" not in update_data:
+            invoice.payment_status = update_data["payment_status"]
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     _log_invoice_payment_operation(
         db,
@@ -534,8 +542,8 @@ def update_payment_record(
     db.commit()
     db.refresh(invoice)
 
-    total = invoice.total_amount or invoice.amount or Decimal("0")
-    paid = invoice.paid_amount or Decimal("0")
+    total = _invoice_total(invoice)
+    paid = _invoice_paid(invoice)
     return ResponseModel(
         code=200,
         message="回款记录更新成功",
@@ -544,7 +552,7 @@ def update_payment_record(
             "invoice_id": invoice.id,
             "paid_amount": float(paid),
             "payment_status": invoice.payment_status,
-            "unpaid_amount": float(total - paid),
+            "unpaid_amount": float(money(total - paid)),
             "paid_date": invoice.paid_date,
         },
     )
@@ -561,9 +569,10 @@ def delete_payment_record(
     invoice = _get_scoped_invoice(db, payment_id, current_user)
     old_value = _invoice_audit_value(invoice)
 
-    invoice.paid_amount = Decimal("0")
-    invoice.paid_date = None
-    invoice.payment_status = "PENDING"
+    try:
+        invoice = clear_invoice_payment(db, invoice)
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     invoice.remark = (invoice.remark or "") + "\n回款记录已删除"
     _log_invoice_payment_operation(
         db,
@@ -591,7 +600,7 @@ def match_payment_to_invoice(
     payment_id: int,
     invoice_id: int = Query(..., description="发票ID"),
     match_amount: Optional[Decimal] = Query(None, description="核销金额，不指定则核销全部未收金额"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("finance:update")),
 ) -> Any:
     """
     核销发票（将回款记录与发票关联）
@@ -605,26 +614,25 @@ def match_payment_to_invoice(
     if invoice.status != "ISSUED":
         raise HTTPException(status_code=400, detail="只有已开票的发票才能核销")
 
+    try:
+        ensure_not_already_paid(invoice)
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     old_value = _invoice_audit_value(invoice)
-    total = _invoice_total(invoice)
-    current_paid = _invoice_paid(invoice)
-    unpaid = total - current_paid
+    unpaid = _invoice_unpaid(invoice)
+    amount_to_apply = match_amount if match_amount is not None else unpaid
 
-    if match_amount:
-        if match_amount <= Decimal("0"):
-            raise HTTPException(status_code=400, detail="核销金额必须大于0")
-        if match_amount > unpaid:
-            raise HTTPException(status_code=400, detail=f"核销金额不能超过未收金额 {unpaid}")
-        new_paid = current_paid + match_amount
-    else:
-        # 核销全部未收金额
-        new_paid = total
-
-    invoice.paid_amount = new_paid
-    invoice.paid_date = date.today()
-
-    # 更新收款状态
-    _sync_invoice_payment_status(invoice)
+    try:
+        invoice = apply_payment_to_invoice(
+            db,
+            invoice,
+            amount_to_apply,
+            date.today(),
+            remark=f"发票核销 matched_amount={amount_to_apply}",
+        )
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     _log_invoice_payment_operation(
         db,
@@ -634,7 +642,7 @@ def match_payment_to_invoice(
         old_value,
         _invoice_audit_value(invoice),
         f"发票核销：{old_value.get('payment_status')} → {invoice.payment_status}",
-        remark=f"matched_amount={match_amount or unpaid}",
+        remark=f"matched_amount={amount_to_apply}",
     )
     db.commit()
 
@@ -643,8 +651,8 @@ def match_payment_to_invoice(
         message="发票核销成功",
         data={
             "invoice_id": invoice.id,
-            "matched_amount": float(match_amount or unpaid),
-            "paid_amount": float(new_paid),
+            "matched_amount": float(money(amount_to_apply)),
+            "paid_amount": float(_invoice_paid(invoice)),
             "payment_status": invoice.payment_status,
         },
     )

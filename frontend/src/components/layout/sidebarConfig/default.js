@@ -8,11 +8,38 @@
  */
 
 export const defaultNavGroups = [
-  // 1. 概览
+  // 1. 概览 — 三大角色工作台为一级核心入口（按角色/权限严格隔离，无权限时隐藏）
   {
     label: "概览",
     items: [
-      { name: "工作台", path: "/dashboard", icon: "LayoutDashboard", badge: null },
+      {
+        name: "项目经理工作台",
+        path: "/workbench/pm",
+        icon: "Briefcase",
+        workbenchKey: "pm",
+        permission: "workbench:pm",
+        hideWhenDenied: true,
+        permissionLabel: "项目经理工作台"
+      },
+      {
+        name: "研发工程师工作台",
+        path: "/workbench/engineer",
+        icon: "Cpu",
+        workbenchKey: "engineer",
+        permission: "workbench:engineer",
+        hideWhenDenied: true,
+        permissionLabel: "研发工程师工作台"
+      },
+      {
+        name: "老板/PMO异常总览",
+        path: "/workbench/executive",
+        icon: "Gauge",
+        workbenchKey: "executive",
+        permission: "workbench:executive",
+        hideWhenDenied: true,
+        permissionLabel: "老板/PMO异常总览"
+      },
+      { name: "通用工作台", path: "/dashboard", icon: "LayoutDashboard", badge: null },
       { name: "运营大屏", path: "/operation", icon: "BarChart3", permission: "operation:dashboard:read", permissionLabel: "运营大屏" },
       { name: "通知中心", path: "/notifications", icon: "Bell", badge: null },
       { name: "审批中心", path: "/approvals", icon: "ClipboardCheck", badge: "2", permission: "approval:read", permissionLabel: "审批查看" },
@@ -81,7 +108,14 @@ export const defaultNavGroups = [
         permissionAny: ["sales:team:read", "sales:opportunity:read"],
         permissionLabel: "销售团队"
       },
-      { name: "数据质量", path: "/sales/data-quality", icon: "Star", permission: "sales:opportunity:read", permissionLabel: "数据质量" }
+      { name: "数据质量", path: "/sales/data-quality", icon: "Star", permission: "sales:opportunity:read", permissionLabel: "数据质量" },
+      {
+        name: "销售费用与合规审查",
+        path: "/sales/expense-compliance",
+        icon: "ShieldAlert",
+        permission: "sales_expense_compliance:read",
+        permissionLabel: "销售费用与合规审查"
+      }
     ]
   },
   // 4. 售前技术
@@ -118,10 +152,19 @@ export const defaultNavGroups = [
       { name: "数据分析", path: "/presales/presale-analytics", icon: "BarChart3", permission: "sales:funnel:read", permissionLabel: "售前数据分析" }
     ]
   },
-  // 5. 项目管理
+  // 5. 项目管理 — 工作台入口 + 明细页二级折叠
   {
     label: "项目管理",
     items: [
+      {
+        name: "项目经理工作台",
+        path: "/workbench/pm",
+        icon: "Monitor",
+        workbenchKey: "pm",
+        permission: "workbench:pm",
+        hideWhenDenied: true,
+        permissionLabel: "项目经理工作台"
+      },
       {
         name: "项目管理中心",
         path: "/project/management-center",
@@ -129,36 +172,53 @@ export const defaultNavGroups = [
         permission: "project:project:read",
         permissionLabel: "项目管理中心"
       },
-      { name: "项目任务", path: "/project/management-center?tab=tasks", icon: "ListTodo", permission: "project:project:read", permissionLabel: "项目任务" },
-      { name: "计划与资源", path: "/project/management-center?tab=planning", icon: "GitBranch", permission: "project:read", permissionLabel: "计划与资源" },
       {
-        name: "成本毛利",
-        path: "/project/management-center?tab=cost",
-        icon: "CreditCard",
-        permissionAny: ["budget:read", "cost:accounting:read"],
-        permissionLabel: "成本毛利"
+        name: "项目明细",
+        icon: "Layers",
+        children: [
+          { name: "项目任务", path: "/project/management-center?tab=tasks", icon: "ListTodo", permission: "project:project:read", permissionLabel: "项目任务" },
+          { name: "计划与资源", path: "/project/management-center?tab=planning", icon: "GitBranch", permission: "project:read", permissionLabel: "计划与资源" },
+          {
+            name: "成本毛利",
+            path: "/project/management-center?tab=cost",
+            icon: "CreditCard",
+            permissionAny: ["budget:read", "cost:accounting:read"],
+            permissionLabel: "成本毛利"
+          },
+          { name: "项目收尾", path: "/project/management-center?tab=closing", icon: "CheckCircle2", permission: "project:close", permissionLabel: "项目收尾" },
+          { name: "长交期齐套红绿灯", path: "/long-lead-kit", icon: "AlertTriangle", permission: "purchase:read", permissionLabel: "长交期齐套红绿灯" },
+          { name: "毛利成本红线", path: "/finance/margin-cost-redline", icon: "AlertTriangle", permissionAny: ["cost:read", "cost:accounting:read", "finance:report:read"], permissionLabel: "毛利成本红线看板" },
+          { name: "交付验收中心", path: "/delivery/acceptance-center", icon: "ClipboardList", permissionAny: ["acceptance:read", "installation_dispatch:read"], permissionLabel: "交付验收中心" }
+        ]
       },
-      { name: "项目收尾", path: "/project/management-center?tab=closing", icon: "CheckCircle2", permission: "project:close", permissionLabel: "项目收尾" }
+      {
+        name: "交付智能体明细",
+        icon: "ShieldCheck",
+        children: [
+          { name: "OTD 风险看板", path: "/otd/dashboard", icon: "ShieldCheck", permission: "project:project:read", permissionLabel: "OTD 风险看板" },
+          { name: "毛利率看板", path: "/otd/margin-dashboard", icon: "DollarSign", permission: "project:project:read", permissionLabel: "毛利率看板" },
+          { name: "7 核心指标", path: "/otd/metrics", icon: "BarChart3", permission: "project:project:read", permissionLabel: "OTD 核心指标" },
+          { name: "对比分析", path: "/otd/compare", icon: "GitCompare", permission: "project:project:read", permissionLabel: "对比分析" },
+          { name: "PM 月度自检", path: "/otd/pm-check", icon: "ClipboardList", permission: "project:project:read", permissionLabel: "PM 月度自检" },
+          { name: "BOM 成本检查", path: "/otd/bom-check", icon: "Package", permission: "project:project:read", permissionLabel: "BOM 成本检查" },
+          { name: "阈值配置", path: "/otd/thresholds", icon: "Settings2", permission: "project:project:read", permissionLabel: "阈值配置" }
+        ]
+      }
     ]
   },
-  // 5.5 OTD 智能体
-  {
-    label: "交付智能体",
-    items: [
-      { name: "OTD 风险看板", path: "/otd/dashboard", icon: "ShieldCheck", permission: "project:project:read", permissionLabel: "OTD 风险看板" },
-      { name: "项目风险详情", path: "/otd/scan", icon: "AlertTriangle", permission: "project:project:read", permissionLabel: "项目风险详情" },
-      { name: "毛利率看板", path: "/otd/margin-dashboard", icon: "DollarSign", permission: "project:project:read", permissionLabel: "毛利率看板" },
-      { name: "7 核心指标", path: "/otd/metrics", icon: "BarChart3", permission: "project:project:read", permissionLabel: "OTD 核心指标" },
-      { name: "对比分析", path: "/otd/compare", icon: "GitCompare", permission: "project:project:read", permissionLabel: "对比分析" },
-      { name: "PM 月度自检", path: "/otd/pm-check", icon: "ClipboardList", permission: "project:project:read", permissionLabel: "PM 月度自检" },
-      { name: "BOM 成本检查", path: "/otd/bom-check", icon: "Package", permission: "project:project:read", permissionLabel: "BOM 成本检查" },
-      { name: "阈值配置", path: "/otd/thresholds", icon: "Settings2", permission: "project:project:read", permissionLabel: "阈值配置" }
-    ]
-  },
-  // 6. 工程技术
+  // 6. 工程技术 — 工程师工作台 + 明细折叠
   {
     label: "工程技术",
     items: [
+      {
+        name: "研发工程师工作台",
+        path: "/workbench/engineer",
+        icon: "Monitor",
+        workbenchKey: "engineer",
+        permission: "workbench:engineer",
+        hideWhenDenied: true,
+        permissionLabel: "研发工程师工作台"
+      },
       {
         name: "ECN中心",
         path: "/change-management/ecn-center",
@@ -166,15 +226,41 @@ export const defaultNavGroups = [
         permissionAny: ["ecn:read", "ecn:type:read", "ecn:statistics:read"],
         permissionLabel: "ECN中心"
       },
-      { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" }
+      {
+        name: "工程明细",
+        icon: "Layers",
+        children: [
+          { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" },
+          {
+            name: "设计评审门禁/BOM基线",
+            path: "/design-review-bom-baseline",
+            icon: "GitCompare",
+            permission: "bom:read",
+            permissionLabel: "设计评审门禁与BOM基线"
+          },
+          { name: "BOM 管理", path: "/bom", icon: "Package", permission: "bom:read", permissionLabel: "BOM 管理" },
+          { name: "工时填报", path: "/timesheet", icon: "Clock" },
+          { name: "物料中心", path: "/procurement/material-center", icon: "Layers", permissionAny: ["bom:read", "material:read", "material:demand:read"], permissionLabel: "物料中心" }
+        ]
+      }
     ]
   },
-  // 7. 研发管理
+  // 7. 研发管理 — 明细折叠
   {
     label: "研发管理",
     items: [
       { name: "研发项目", path: "/rd-projects", icon: "Briefcase", permission: "rd:project:read", permissionLabel: "研发项目" },
-      { name: "研发成本", path: "/rd-cost", icon: "DollarSign", permission: "rd:cost:read", permissionLabel: "研发成本" }
+      {
+        name: "研发明细",
+        icon: "Layers",
+        children: [
+          { name: "研发成本", path: "/rd-cost", icon: "DollarSign", permission: "rd:cost:read", permissionLabel: "研发成本" },
+          { name: "研发成本硬隔离", path: "/rd-cost-isolation", icon: "Shield", permission: "rd:cost:read", permissionLabel: "研发成本硬隔离" },
+          { name: "研发税务辅助账", path: "/rd-tax-ledger", icon: "Calculator", permission: "rd_tax_ledger:read", permissionLabel: "研发税务辅助账" },
+          { name: "研发样机台账", path: "/rd-prototype-ledger", icon: "Cpu", permission: "rd_prototype:read", permissionLabel: "研发样机台账" },
+          { name: "研发报废处置", path: "/rd-scrap-disposal-ledger", icon: "Recycle", permission: "rd_prototype:read", permissionLabel: "研发报废处置" }
+        ]
+      }
     ]
   },
   // 8. 采购管理
@@ -189,6 +275,34 @@ export const defaultNavGroups = [
         permissionLabel: "采购执行中心"
       },
       { name: "供应商管理", path: "/suppliers", icon: "Building2", permission: "supplier:read", permissionLabel: "供应商管理" },
+      {
+        name: "供应商准入与AVL",
+        path: "/supplier-onboarding-avl",
+        icon: "Shield",
+        permission: "supplier:read",
+        permissionLabel: "供应商准入与AVL"
+      },
+      {
+        name: "供应商绩效与IPO核查",
+        path: "/supplier-performance",
+        icon: "BarChart3",
+        permission: "supplier:read",
+        permissionLabel: "供应商绩效与IPO核查"
+      },
+      {
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+        permission: "purchase:read",
+        permissionLabel: "采购比价公允性"
+      },
+      {
+        name: "长交期齐套红绿灯",
+        path: "/long-lead-kit",
+        icon: "AlertTriangle",
+        permission: "purchase:read",
+        permissionLabel: "长交期齐套红绿灯"
+      },
       {
         name: "物料中心",
         path: "/procurement/material-center",
@@ -241,7 +355,29 @@ export const defaultNavGroups = [
         permissionLabel: "现场资源"
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
-      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" }
+      { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
+      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
+      {
+        name: "发出商品审计",
+        path: "/shipped-goods-audit",
+        icon: "ClipboardCheck",
+        permission: "shipped_goods_audit:read",
+        permissionLabel: "发出商品审计"
+      },
+      {
+        name: "车间材料成本",
+        path: "/production/workshop-material-cost",
+        icon: "Package",
+        permission: "workshop_material:read",
+        permissionLabel: "车间材料成本"
+      },
+      {
+        name: "跨项目调拨与退料冲回",
+        path: "/cross-project-transfers",
+        icon: "PackageMinus",
+        permission: "inventory:view",
+        permissionLabel: "跨项目调拨与退料冲回"
+      }
     ]
   },
   // 10. 客服验收
@@ -261,6 +397,20 @@ export const defaultNavGroups = [
         icon: "ClipboardList",
         permissionAny: ["acceptance:read", "installation_dispatch:read"],
         permissionLabel: "交付验收中心"
+      },
+      {
+        name: "验收合规存证",
+        path: "/quality/acceptance-compliance",
+        icon: "ShieldCheck",
+        permissionAny: ["acceptance:read", "acceptance:manage"],
+        permissionLabel: "验收合规存证"
+      },
+      {
+        name: "FAT/SAT调试点检",
+        path: "/quality/fat-sat-checklist",
+        icon: "ClipboardCheck",
+        permission: "fat_sat_checklist:read",
+        permissionLabel: "FAT/SAT调试点检"
       }
     ]
   },
@@ -276,6 +426,65 @@ export const defaultNavGroups = [
         permissionLabel: "成本中心"
       },
       { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
+      { name: "三单匹配", path: "/finance/ap-three-way-match", icon: "ClipboardCheck", permission: "ap_three_way_match:read", permissionLabel: "采购三单匹配" },
+      {
+        name: "毛利成本红线看板",
+        path: "/finance/margin-cost-redline",
+        icon: "AlertTriangle",
+        permissionAny: ["cost:read", "cost:accounting:read", "finance:report:read"],
+        permissionLabel: "毛利成本红线看板"
+      },
+      {
+        name: "IPO审计证据中心",
+        path: "/ipo-audit-evidence",
+        icon: "FileSearch",
+        permission: "ipo_audit:read",
+        permissionLabel: "IPO审计证据中心"
+      },
+      { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
+      {
+        name: "客户信用与应收账龄",
+        path: "/finance/credit-aging-provision",
+        icon: "CreditCard",
+        permission: "finance:read",
+        permissionLabel: "客户信用与应收账龄"
+      },
+      { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
+      { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
+      {
+        name: "设备校准与研发折旧分摊",
+        path: "/finance/equipment-calibration-depreciation",
+        icon: "Calculator",
+        permission: "equipment_calibration:read",
+        permissionLabel: "设备校准与研发折旧分摊"
+      },
+      { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
+      { name: "财务凭证导出", path: "/finance/voucher-export", icon: "FileText", permission: "finance_voucher:read", permissionLabel: "财务凭证导出" },
+      { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
+      { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
+      {
+        name: "经销商/贸易IPO内控",
+        path: "/finance/distributor-trade-control",
+        icon: "ShieldCheck",
+        permission: "distributor_trade:read",
+        permissionLabel: "经销商/贸易IPO内控"
+      },
+      { name: "ITGC与集团合并", path: "/finance/itgc-group-consolidation", icon: "Shield", permission: "finance:report:read", permissionLabel: "ITGC与集团合并" },
+      {
+        name: "固定资产全生命周期",
+        path: "/finance/fixed-asset-lifecycle",
+        icon: "Building2",
+        permission: "fixed_asset_lifecycle:read",
+        permissionLabel: "固定资产全生命周期"
+      },
+      {
+        name: "关联方管控",
+        path: "/finance/related-party-control",
+        icon: "Shield",
+        permission: "related_party:read",
+        permissionAny: ["related_party:read", "related_party:write", "finance:report:read"],
+        permissionLabel: "关联方管控"
+      },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },
@@ -291,7 +500,16 @@ export const defaultNavGroups = [
         name: "绩效中心",
         path: "/hr/performance-center",
         icon: "TrendingUp",
-        permissionAny: ["performance:manage", "evaluation:config:manage"],
+        permissionAny: [
+          "performance:manage",
+          "evaluation:config:manage",
+          "performance:loop:config",
+          "performance:goal:read",
+          "performance:coaching:read",
+          "performance:distribution:manage",
+          "performance:interview:read",
+          "performance:pip:manage",
+        ],
         permissionLabel: "绩效中心"
       },
       { name: "资质管理", path: "/qualifications", icon: "Award", permission: "qualification:read", permissionLabel: "资质管理" },
@@ -343,6 +561,13 @@ export const defaultNavGroups = [
       },
       { name: "定时任务", path: "/scheduler-monitoring", icon: "Activity", permission: "system:scheduler:read", permissionLabel: "定时任务" },
       { name: "审计日志", path: "/audit-logs", icon: "FileText", permission: "AUDIT_VIEW", permissionLabel: "审计日志" },
+      {
+        name: "SOD权限复核",
+        path: "/system/sod-access-review",
+        icon: "Shield",
+        permission: "sod:read",
+        permissionLabel: "SOD权限复核"
+      },
       { name: "数据导入导出", path: "/data-import-export", icon: "Archive", permission: "system:data:manage", permissionLabel: "数据导入导出" }
     ],
     roles: ["admin", "super_admin"]

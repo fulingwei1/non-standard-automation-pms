@@ -1,0 +1,205 @@
+# -*- coding: utf-8 -*-
+"""财务凭证导出常量与中国企业会计准则默认科目映射。"""
+
+from app.services.project_profit_accounting.constants import (
+    SCHEME_SIMPLE_REVENUE,
+    SCHEME_STANDARD_SCIENTIFIC,
+)
+
+FORMAT_KINGDEE = "kingdee"
+FORMAT_YONYOU = "yonyou"
+FORMAT_GENERIC = "generic"
+SUPPORTED_FORMATS = {FORMAT_KINGDEE, FORMAT_YONYOU, FORMAT_GENERIC}
+
+# 默认科目映射：非标自动化制造企业常用口径
+# is_post_acceptance=True 的科目严禁冲减主营业务成本/毛利
+DEFAULT_ACCOUNT_MAPPINGS = [
+    {
+        "mapping_key": "material",
+        "account_code": "1403",
+        "account_name": "原材料",
+        "account_side": "credit",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "材料领用贷方（出库）",
+    },
+    {
+        "mapping_key": "material_out",
+        "account_code": "5001.01",
+        "account_name": "生产成本-直接材料",
+        "account_side": "debit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "项目直接材料借方",
+    },
+    {
+        "mapping_key": "labor",
+        "account_code": "2211",
+        "account_name": "应付职工薪酬",
+        "account_side": "credit",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "人工结转贷方",
+    },
+    {
+        "mapping_key": "labor_cost",
+        "account_code": "5001.02",
+        "account_name": "生产成本-直接人工",
+        "account_side": "debit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "项目直接人工借方",
+    },
+    {
+        "mapping_key": "manufacturing_overhead",
+        "account_code": "5001.03",
+        "account_name": "生产成本-制造费用",
+        "account_side": "debit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "项目制造费用借方",
+    },
+    {
+        "mapping_key": "manufacturing_overhead_credit",
+        "account_code": "5101",
+        "account_name": "制造费用",
+        "account_side": "credit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "制造费用结转贷方",
+    },
+    {
+        "mapping_key": "wip",
+        "account_code": "1405",
+        "account_name": "合同履约成本",
+        "account_side": "both",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "在制品/合同履约成本",
+    },
+    {
+        "mapping_key": "project_cost",
+        "account_code": "5401",
+        "account_name": "主营业务成本",
+        "account_side": "debit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "终验前项目成本结转（可影响毛利）",
+    },
+    {
+        "mapping_key": "after_sales",
+        "account_code": "6601.08",
+        "account_name": "销售费用-售后服务/质保费",
+        "account_side": "debit",
+        "category": "period_expense",
+        "is_post_acceptance": True,
+        "description": "终验后领料与费用：只进期间费用，绝不冲减主营业务成本",
+    },
+    {
+        "mapping_key": "rd_expense",
+        "account_code": "5301",
+        "account_name": "研发费用",
+        "account_side": "debit",
+        "category": "rd",
+        "is_post_acceptance": False,
+        "description": "研发费用（与履约成本硬隔离）",
+    },
+    {
+        "mapping_key": "rd_expense_credit",
+        "account_code": "1002",
+        "account_name": "银行存款",
+        "account_side": "credit",
+        "category": "rd",
+        "is_post_acceptance": False,
+        "description": "研发费用对应贷方（简化）",
+    },
+    {
+        "mapping_key": "selling_expense",
+        "account_code": "6601",
+        "account_name": "销售费用",
+        "account_side": "debit",
+        "category": "allocation",
+        "is_post_acceptance": False,
+        "description": "三费分摊-销售费用",
+    },
+    {
+        "mapping_key": "admin_expense",
+        "account_code": "6602",
+        "account_name": "管理费用",
+        "account_side": "debit",
+        "category": "allocation",
+        "is_post_acceptance": False,
+        "description": "三费分摊-管理费用",
+    },
+    {
+        "mapping_key": "finance_expense",
+        "account_code": "6603",
+        "account_name": "财务费用",
+        "account_side": "debit",
+        "category": "allocation",
+        "is_post_acceptance": False,
+        "description": "三费分摊-财务费用",
+    },
+    {
+        "mapping_key": "allocation_clearing",
+        "account_code": "2241",
+        "account_name": "其他应付款-三费待摊",
+        "account_side": "credit",
+        "category": "allocation",
+        "is_post_acceptance": False,
+        "description": "三费公共池结转贷方",
+    },
+    {
+        "mapping_key": "revenue",
+        "account_code": "6001",
+        "account_name": "主营业务收入",
+        "account_side": "credit",
+        "category": "project",
+        "is_post_acceptance": False,
+        "description": "收入确认贷方",
+    },
+    {
+        "mapping_key": "ar",
+        "account_code": "1122",
+        "account_name": "应收账款",
+        "account_side": "both",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "应收账款",
+    },
+    {
+        "mapping_key": "tax",
+        "account_code": "2221.01",
+        "account_name": "应交税费-应交增值税(销项税额)",
+        "account_side": "credit",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "销项税",
+    },
+    {
+        "mapping_key": "bank",
+        "account_code": "1002",
+        "account_name": "银行存款",
+        "account_side": "debit",
+        "category": "balance_sheet",
+        "is_post_acceptance": False,
+        "description": "收款借方",
+    },
+]
+
+ALLOCATION_SCHEMES = {SCHEME_STANDARD_SCIENTIFIC, SCHEME_SIMPLE_REVENUE}
+
+# 金蝶 / 用友 / 通用字段说明
+FIELD_DESCRIPTIONS = [
+    {"field": "voucher_no", "label": "凭证号", "kingdee": "凭证字号", "yonyou": "凭证号", "generic": "凭证号"},
+    {"field": "voucher_date", "label": "凭证日期", "kingdee": "日期", "yonyou": "凭证日期", "generic": "凭证日期"},
+    {"field": "summary", "label": "摘要", "kingdee": "摘要", "yonyou": "摘要", "generic": "摘要"},
+    {"field": "account_code", "label": "科目编码", "kingdee": "科目代码", "yonyou": "科目编码", "generic": "科目编码"},
+    {"field": "account_name", "label": "科目名称", "kingdee": "科目名称", "yonyou": "科目名称", "generic": "科目名称"},
+    {"field": "debit", "label": "借方金额", "kingdee": "借方", "yonyou": "借方金额", "generic": "借方金额"},
+    {"field": "credit", "label": "贷方金额", "kingdee": "贷方", "yonyou": "贷方金额", "generic": "贷方金额"},
+    {"field": "project_code", "label": "项目编码", "kingdee": "核算项目", "yonyou": "项目", "generic": "项目编码"},
+    {"field": "department", "label": "部门", "kingdee": "部门", "yonyou": "部门", "generic": "部门"},
+    {"field": "customer_name", "label": "客户", "kingdee": "客户", "yonyou": "客户", "generic": "客户"},
+    {"field": "supplier_name", "label": "供应商", "kingdee": "供应商", "yonyou": "供应商", "generic": "供应商"},
+]

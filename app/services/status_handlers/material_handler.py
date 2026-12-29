@@ -61,7 +61,7 @@ class MaterialStatusHandler:
             old_status=old_status,
             new_status="ST12",
             change_type="BOM_PUBLISHED",
-            change_reason="BOM发布完成，自动推进至采购阶段",
+            change_reason="BOM发布完成，自动推进至装配调试阶段",
             log_status_change=log_status_change,
         )
 

@@ -289,6 +289,9 @@ def login(
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             "refresh_expires_in": 7 * 24 * 3600,  # 7天
+            "must_change_password": bool(
+                user_dict.get("must_change_password") or False
+            ),
         }
     finally:
         # 确保在函数退出时回滚任何未提交的更改
@@ -463,29 +466,17 @@ def get_me(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
 
     # 直接通过 JOIN 查询角色与权限，避免懒加载触发 SQLite 旧库的字段映射问题
+    # 仅依据真实 is_superuser 下发全量权限；禁止按可自定义角色名/编码提权
     role_rows = (
-        db.query(Role.id, Role.role_name, Role.role_code)
+        db.query(Role.id, Role.role_name, Role.role_code, Role.is_system)
         .join(UserRole, UserRole.role_id == Role.id)
         .filter(UserRole.user_id == db_user.id)
         .all()
     )
     role_ids = [row.id for row in role_rows]
-    [row.role_name for row in role_rows]
-
-    # 检查是否为系统管理员（使用已查询的角色数据，避免N+1查询）
-    admin_role_codes = {"admin", "super_admin", "system_admin"}
-    admin_role_names = {"系统管理员", "超级管理员", "管理员"}
-    is_admin = any(
-        (row.role_code or "").lower() in admin_role_codes or
-        (row.role_name or "") in admin_role_names
-        for row in role_rows
-    )
-
-    # 构建响应数据（避免直接修改ORM对象）
-    is_superuser = db_user.is_superuser or is_admin
 
     # 超级管理员获得所有权限，普通用户通过角色获取权限
-    if is_superuser:
+    if db_user.is_superuser:
         permission_rows = (
             db.query(ApiPermission.perm_code)
             .filter(ApiPermission.is_active)
@@ -503,6 +494,16 @@ def get_me(
     permission_codes = sorted(
         canonicalize_permission_codes(row.perm_code for row in permission_rows if row.perm_code)
     )
+    security_warnings = []
+    try:
+        from app.services.tenant_security_policy import get_admin_2fa_warning
+
+        warning = get_admin_2fa_warning(db, db_user)
+        if warning:
+            security_warnings.append(warning)
+    except Exception:
+        pass
+
     user_data = {
         "id": db_user.id,
         "username": db_user.username,
@@ -514,11 +515,14 @@ def get_me(
         "position": db_user.position,
         "avatar": db_user.avatar,
         "is_active": db_user.is_active,
-        "is_superuser": is_superuser,
+        "is_superuser": bool(db_user.is_superuser),
+        "must_change_password": bool(getattr(db_user, "must_change_password", False)),
+        "two_factor_enabled": bool(getattr(db_user, "two_factor_enabled", False)),
         "last_login_at": db_user.last_login_at,
         "roles": [{"role_code": row.role_code, "role_name": row.role_name} for row in role_rows],
         "role_ids": role_ids,
         "permissions": permission_codes,
+        "security_warnings": security_warnings,
         "created_at": db_user.created_at,
         "updated_at": db_user.updated_at,
     }
@@ -552,8 +556,10 @@ def change_password(
             status_code=status.HTTP_400_BAD_REQUEST, detail="原密码错误"
         )
 
-    # 更新密码
+    # 更新密码并清除强制改密标记
     db_user.password_hash = security.get_password_hash(password_data.new_password)
+    if hasattr(db_user, "must_change_password"):
+        db_user.must_change_password = False
     db.add(db_user)
     db.commit()
 

@@ -233,7 +233,7 @@ function TicketBoard({ select, initialTab, rights }) {
             </form>
           )}
           <Feedback request={request} />
-          {request.data?.items.map((t) => (
+          {(request.data?.items ?? []).map((t) => (
             <button
               key={t.task_id || t.id}
               className="sl-ticket"

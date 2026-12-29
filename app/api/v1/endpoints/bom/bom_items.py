@@ -35,6 +35,16 @@ def add_bom_item(
     if bom.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只有草稿状态的BOM才能添加明细")
 
+    # IPO 内控：已冻结基线禁止直接改明细，须走 ECN
+    from app.services.ipo_entry_gates import assert_bom_mutation_allowed
+
+    assert_bom_mutation_allowed(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        bom=bom,
+        ecn_id=getattr(item_in, "ecn_id", None),
+    )
+
     # 如果提供了物料ID，获取物料信息
     if item_in.material_id:
         material = db.query(Material).filter(Material.id == item_in.material_id).first()
@@ -152,6 +162,16 @@ def update_bom_item(
     # 只有草稿状态才能更新明细
     if bom.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只有草稿状态的BOM才能更新明细")
+
+    # IPO 内控：已冻结基线禁止直接覆盖，须走 ECN
+    from app.services.ipo_entry_gates import assert_bom_mutation_allowed
+
+    assert_bom_mutation_allowed(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        bom=bom,
+        ecn_id=getattr(item_in, "ecn_id", None),
+    )
 
     # 如果提供了物料ID，获取物料信息
     if item_in.material_id:

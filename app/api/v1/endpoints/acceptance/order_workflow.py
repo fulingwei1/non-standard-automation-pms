@@ -132,6 +132,16 @@ def complete_acceptance(
     if order.status != "IN_PROGRESS":
         raise HTTPException(status_code=400, detail="只能完成进行中状态的验收单")
 
+    # IPO 内控：终验通过必须具备客户签署证据（堵住老入口无存证终验）
+    from app.services.ipo_entry_gates import (
+        apply_final_evidence_after_complete,
+        assert_final_acceptance_evidence,
+    )
+
+    assert_final_acceptance_evidence(
+        order, overall_result=complete_in.overall_result, hard_block=True
+    )
+
     # AR005: 检查是否所有必检项都已检查
     validate_required_check_items(db, order_id)
 
@@ -142,6 +152,42 @@ def complete_acceptance(
     update_acceptance_order_status(
         db, order, complete_in.overall_result, complete_in.conclusion, complete_in.conditions
     )
+
+    # 终验正式完成标记（证据齐备时）
+    apply_final_evidence_after_complete(order)
+
+    # IPO 内控：带条件验收自动建立尾款锁定（无租户/已存在记录时不阻断完成）
+    if complete_in.overall_result == "CONDITIONAL" and getattr(
+        current_user, "tenant_id", None
+    ):
+        try:
+            from decimal import Decimal
+
+            from app.services.acceptance_compliance_conditional import (
+                create_conditional_release,
+            )
+
+            create_conditional_release(
+                db,
+                current_user,
+                acceptance_order_id=order.id,
+                acceptance_mode="CONDITIONAL",
+                withheld_amount=Decimal("0.00"),
+                project_id=order.project_id,
+                items=[
+                    {
+                        "title": complete_in.conditions or "带条件验收遗留项",
+                        "description": complete_in.conclusion,
+                        "is_blocking": True,
+                        "status": "OPEN",
+                    }
+                ],
+            )
+        except HTTPException as exc:
+            if exc.status_code not in (400, 409):
+                raise
+        except Exception as exc:
+            logger.warning("带条件验收尾款锁定创建失败（不阻断完成）: %s", exc)
 
     # Issue 7.4: 如果验收通过，检查是否有绑定的收款计划，自动触发开票
     if auto_trigger_invoice and complete_in.overall_result == "PASSED":

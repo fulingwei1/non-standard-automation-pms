@@ -1,0 +1,17 @@
+[Unit]
+Description=PMS monthly restore drill (isolated target)
+After=network.target
+
+[Service]
+Type=oneshot
+User=pms
+Group=pms
+WorkingDirectory=/opt/pms
+Environment=ENABLE_SCHEDULER=false
+Environment=DEBUG=true
+EnvironmentFile=-/etc/pms/pms.env
+# 取最新备份目录做隔离恢复演练；失败非零退出便于监控告警
+ExecStart=/bin/bash -c 'BACKUP=$(ls -dt /var/backups/pms/pms_* 2>/dev/null | head -1); test -n "$BACKUP" && /opt/pms/.venv/bin/python /opt/pms/scripts/db_restore_verify.py --backup-dir "$BACKUP"'
+
+[Install]
+WantedBy=multi-user.target

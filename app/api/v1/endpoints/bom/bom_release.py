@@ -45,6 +45,17 @@ def release_bom(
     if item_count == 0:
         raise HTTPException(status_code=400, detail="BOM没有明细，无法发布")
 
+    # IPO 内控：设计评审通过门禁（租户/项目未启用时兼容放行）
+    from app.services.ipo_entry_gates import assert_bom_release_allowed
+
+    assert_bom_release_allowed(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        actor=current_user,
+        bom=bom,
+        design_review_id=None,
+    )
+
     # 将同一BOM编号的其他版本标记为非最新版本
     db.query(BomHeader).filter(BomHeader.bom_no == bom.bom_no, BomHeader.id != bom_id).update(
         {"is_latest": False}
@@ -101,7 +112,11 @@ def release_bom(
     # BOM发布后自动触发阶段流转检查（S4→S5）
     if bom.project_id:
         try:
+            from app.services.cross_module_flow_service import CrossModuleFlowService
             from app.services.status_transition_service import StatusTransitionService
+
+            # 若仍停在 S3 且合同已签，先补齐 S3→S4，避免 BOM 发布后阶段写回失败
+            CrossModuleFlowService(db).ensure_project_ready_for_bom_release(bom.project_id)
 
             transition_service = StatusTransitionService(db)
 
@@ -116,16 +131,12 @@ def release_bom(
                 )
 
                 if auto_transition_result.get("auto_advanced"):
-                    import logging
-
                     transition_logger = logging.getLogger(__name__)
                     transition_logger.info(
                         f"BOM发布后自动推进项目 {bom.project_id} 至 {auto_transition_result.get('target_stage')} 阶段"
                     )
         except Exception as e:
             # 自动流转失败不影响BOM发布，记录日志
-            import logging
-
             logging.warning(f"BOM发布后自动阶段流转失败：{str(e)}")
 
     db.commit()

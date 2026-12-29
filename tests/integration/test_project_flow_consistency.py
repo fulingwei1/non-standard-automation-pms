@@ -358,6 +358,8 @@ def test_final_acceptance_auto_handover(
         )
     )
     db_session.commit()
+    from datetime import datetime as dt
+
     for kind, result in [
         ("SAT", "PASSED"),
         ("FINAL", "FAILED"),
@@ -370,6 +372,12 @@ def test_final_acceptance_auto_handover(
             acceptance_type=kind,
             status="IN_PROGRESS",
         )
+        # 终验通过须具备签署证据（IPO 内控硬门槛）
+        if kind == "FINAL" and result == "PASSED":
+            order.customer_signed_file_path = "/tmp/signed-final.pdf"
+            order.evidence_type = "FINAL_REPORT"
+            order.seal_type = "CUSTOMER_OFFICIAL"
+            order.customer_signed_at = dt(2026, 7, 1, 10, 0, 0)
         db_session.add(order)
         db_session.commit()
         response = client.put(

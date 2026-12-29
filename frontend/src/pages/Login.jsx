@@ -98,6 +98,10 @@ export default function Login({ onLoginSuccess }) {
             return;
           }
 
+          const mustChangePassword = Boolean(
+            userData.must_change_password ?? data?.must_change_password
+          );
+
           const frontendUser = {
             id: userData.id,
             username: userData.username,
@@ -110,10 +114,19 @@ export default function Login({ onLoginSuccess }) {
             is_superuser: userData.is_superuser || false,
             department: userData.department_name || userData.department || null,
             avatar: userData.avatar || null,
+            must_change_password: mustChangePassword,
           };
 
           localStorage.setItem("user", JSON.stringify(frontendUser));
           logger.debug("[Login] 登录成功:", frontendUser.username, "角色:", userRole);
+
+          if (mustChangePassword) {
+            setError("首次登录或密码已重置，请先修改密码后再继续使用系统");
+            // 仍完成登录，由路由守卫引导至个人设置改密
+            localStorage.setItem("must_change_password", "1");
+          } else {
+            localStorage.removeItem("must_change_password");
+          }
         }
       } catch (userErr) {
         logger.error("获取用户信息失败:", userErr);

@@ -1,5 +1,10 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { getWorkstationPath } from "../../config/roleDashboardMap";
+import {
+  getPrimaryWorkbenchPath,
+  getUserRoleCodes,
+  readStoredUser,
+} from "../../lib/workbenchAccess";
 
 /**
  * 角色未配置错误组件
@@ -32,39 +37,54 @@ function RoleNotConfiguredError({ role }) {
  */
 export function AppProtectedRoute({ children }) {
   const location = useLocation();
+  const user = readStoredUser();
 
-  // 检查用户是否应该被重定向到角色特定的工作台
-  const userStr = localStorage.getItem("user");
+  // 强制改密：除登录与个人设置外，其余路由先引导去改密
+  const mustChange =
+    Boolean(user?.must_change_password) ||
+    localStorage.getItem("must_change_password") === "1";
+  const allowWhileMustChange =
+    location.pathname === "/login" ||
+    location.pathname.startsWith("/settings");
+  if (user && mustChange && !allowWhileMustChange) {
+    return (
+      <Navigate
+        to="/settings?section=security&forcePasswordChange=1"
+        replace
+        state={{ from: location, mustChangePassword: true }}
+      />
+    );
+  }
 
-  // 只在根路径时重定向
-  if (location.pathname === "/" && userStr) {
-    let user;
-    let role;
-
-    try {
-      user = JSON.parse(userStr);
-      role = user?.role;
-    } catch (e) {
-      // 忽略解析错误，但清除无效的用户数据
-      console.warn("Invalid user data in localStorage:", e);
-      localStorage.removeItem("user");
-      return <Navigate to="/login" replace />;
+  // 只在根路径时按角色/权限分流到主工作台
+  if (location.pathname === "/" && user) {
+    const roleCodes = getUserRoleCodes(user);
+    const primaryRole = roleCodes[0] || user.role || "";
+    if (!primaryRole && !user.is_superuser) {
+      return <RoleNotConfiguredError role="(未设置)" />;
     }
 
-    if (role) {
-      // 使用 getWorkstationPath 函数，它会自动处理大小写转换
-      // 兼容前端旧格式（sales_director）和数据库新格式（SALES_DIR）
-      const dashboardPath = getWorkstationPath(role);
-      if (dashboardPath) {
-        // 使用 replace 确保不会在历史记录中留下 '/' 路径
-        return <Navigate to={dashboardPath} replace />;
-      } else {
-        // 角色未配置，显示错误页面
-        return <RoleNotConfiguredError role={role} />;
+    const legacyHome = primaryRole
+      ? getWorkstationPath(primaryRole) || "/workstation/management"
+      : "/workstation/management";
+    const target = getPrimaryWorkbenchPath(
+      user,
+      user.permissions || [],
+      legacyHome,
+    );
+    return <Navigate to={target} replace />;
+  }
+
+  if (location.pathname === "/" && !user) {
+    const userStr = localStorage.getItem("user");
+    if (userStr) {
+      try {
+        JSON.parse(userStr);
+      } catch (e) {
+        console.warn("Invalid user data in localStorage:", e);
+        localStorage.removeItem("user");
+        return <Navigate to="/login" replace />;
       }
-    } else {
-      // 用户没有角色信息
-      return <RoleNotConfiguredError role="(未设置)" />;
     }
   }
 

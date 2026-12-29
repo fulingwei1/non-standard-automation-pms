@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import {
   DashboardRoutes,
+  RoleWorkbenchRoutes,
   ProjectRoutes,
   SalesRoutes,
   ProcurementRoutes,
@@ -13,7 +14,10 @@ import {
   StrategyRoutes,
   WarehouseRoutes,
   QualityRoutes,
-  OTDRoutes
+  OTDRoutes,
+  RdTaxLedgerRoutes,
+  ContractSealGuardRoutes,
+  ShippedGoodsAuditRoutes,
 } from "./modules";
 import AfterSalesCenter from '../pages/AfterSales/AfterSalesCenter';
 import ProjectOverviewDashboard from '../pages/ProjectOverviewDashboard';
@@ -21,17 +25,19 @@ import ProjectDeliveryScheduleList from "../pages/ProjectDeliverySchedule/Schedu
 import ProjectDeliveryScheduleGantt from "../pages/ProjectDeliverySchedule/ScheduleGantt";
 import ProjectDeliveryScheduleCreate from "../pages/ProjectDeliverySchedule/ScheduleCreate";
 import ProjectDeliveryScheduleTaskFill from "../pages/ProjectDeliverySchedule/TaskFill";
+import HomeRedirect from "./HomeRedirect";
 import { lazyLoad } from "./lazyLoad";
 const SalesFunnel = lazyLoad(() => import("../pages/SalesFunnel"));
 
 export function AppRoutes() {
   return (
     <Routes>
-      {/* 根路径重定向到工作台 */}
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      {/* 根路径：按登录人角色/权限自动分流到主工作台 */}
+      <Route path="/" element={<HomeRedirect />} />
       {/* 销售漏斗：显式声明确保优先匹配 */}
       <Route path="/sales/funnel" element={<SalesFunnel />} />
       {DashboardRoutes()}
+      {RoleWorkbenchRoutes()}
       {ProjectRoutes()}
       {SalesRoutes()}
       {ProcurementRoutes()}
@@ -45,6 +51,9 @@ export function AppRoutes() {
       {WarehouseRoutes()}
       {QualityRoutes()}
       {OTDRoutes()}
+      {RdTaxLedgerRoutes()}
+      {ContractSealGuardRoutes()}
+      {ShippedGoodsAuditRoutes()}
       {/* 项目总览 */}
       <Route path="/projects/:projectId/overview-dashboard" element={<ProjectOverviewDashboard />} />
       {/* 售后服务 */}

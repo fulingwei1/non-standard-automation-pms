@@ -63,7 +63,7 @@ export default function StageTemplateEditor() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => navigate("/system/stage-templates")}
+              onClick={() => navigate("/stage-templates")}
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
@@ -84,10 +84,10 @@ export default function StageTemplateEditor() {
         icon={Settings}
         actions={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/system/stage-templates")}>
+            <Button variant="outline" onClick={() => navigate("/stage-templates")}>
               取消
             </Button>
-            <Button onClick={() => navigate("/system/stage-templates")}>
+            <Button onClick={() => navigate("/stage-templates")}>
               <Save className="h-4 w-4 mr-2" />
               保存
             </Button>

@@ -93,6 +93,18 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
             if getattr(instance, "final_approver_id", None):
                 timesheet.approver_id = instance.final_approver_id
             self.db.flush()
+            # 客户项目/研发课题人工成本幂等入账（独立联动模块）
+            if timesheet.project_id or timesheet.rd_project_id:
+                from app.services.timesheet_cost_rd_bridge.service import (
+                    on_timesheet_approved,
+                )
+
+                on_timesheet_approved(
+                    self.db,
+                    timesheet.id,
+                    tenant_id=timesheet.tenant_id,
+                    actor_id=getattr(instance, "final_approver_id", None),
+                )
 
     def on_rejected(self, entity_id: int, instance: ApprovalInstance) -> None:
         """审批驳回时的回调"""
@@ -100,6 +112,15 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
         if timesheet:
             timesheet.status = "REJECTED"
             self.db.flush()
+            from app.services.timesheet_cost_rd_bridge.service import on_timesheet_voided
+
+            on_timesheet_voided(
+                self.db,
+                timesheet.id,
+                tenant_id=timesheet.tenant_id,
+                actor_id=getattr(instance, "final_approver_id", None),
+                remark="审批驳回冲销",
+            )
 
     def on_withdrawn(self, entity_id: int, instance: ApprovalInstance) -> None:
         """撤回审批时的回调"""
@@ -108,6 +129,14 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
             timesheet.status = "DRAFT"
             timesheet.submit_time = None
             self.db.flush()
+            from app.services.timesheet_cost_rd_bridge.service import on_timesheet_voided
+
+            on_timesheet_voided(
+                self.db,
+                timesheet.id,
+                tenant_id=timesheet.tenant_id,
+                remark="撤回冲销",
+            )
 
     def get_title(self, entity_id: int) -> str:
         """生成审批标题"""
@@ -151,5 +180,50 @@ class TimesheetApprovalAdapter(ApprovalAdapter):
 
         if not timesheet.work_date:
             return False, "请填写工作日期"
+
+        if timesheet.tenant_id:
+            from fastapi import HTTPException
+            from app.services.timesheet_cost_rd_bridge.hours_guard import (
+                check_daily_hours,
+            )
+
+            try:
+                check_daily_hours(
+                    self.db,
+                    timesheet.tenant_id,
+                    timesheet.user_id,
+                    timesheet.work_date,
+                    extra_hours=timesheet.hours,
+                    exclude_id=timesheet.id,
+                    hard_block=True,
+                )
+            except HTTPException as exc:
+                return False, str(exc.detail)
+
+            # IPO 内控：研发与履约成本硬隔离（提交工时时拦截串科目）
+            try:
+                from app.services.ipo_entry_gates import assert_rd_cost_posting_allowed
+
+                assert_rd_cost_posting_allowed(
+                    self.db,
+                    tenant_id=timesheet.tenant_id,
+                    project_id=timesheet.project_id,
+                    project_code=timesheet.project_code,
+                    attempt_type="TIMESHEET",
+                    amount=timesheet.hours or 0,
+                    attempted_account="6604",
+                    attempt_at=None,
+                    source_ref=f"TIMESHEET:{timesheet.id}",
+                    description=timesheet.work_content,
+                    spinoff_approval_id=getattr(
+                        timesheet, "spinoff_approval_id", None
+                    ),
+                    user_id=timesheet.user_id,
+                )
+            except HTTPException as exc:
+                detail = exc.detail
+                if isinstance(detail, dict):
+                    return False, detail.get("message") or str(detail)
+                return False, str(detail)
 
         return True, ""

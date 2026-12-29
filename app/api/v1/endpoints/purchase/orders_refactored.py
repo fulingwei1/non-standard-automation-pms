@@ -180,6 +180,8 @@ def create_purchase_order(
     if not supplier:
         raise HTTPException(status_code=404, detail="供应商不存在")
 
+    tenant_id = getattr(current_user, "tenant_id", None) or getattr(supplier, "tenant_id", None)
+
     items_payload = payload.get("items") or []
     if not items_payload:
         status_code = 422 if payload.get("order_no") else 400
@@ -227,6 +229,19 @@ def create_purchase_order(
                 "amount_with_tax": amount_with_tax,
             }
         )
+
+    # IPO 内控：AVL + 三方比价/公允 + 关联方（薄层挂接，租户未启用时兼容放行）
+    from app.services.ipo_entry_gates import assert_purchase_order_gates
+
+    first_unit_price = item_rows[0]["unit_price"] if item_rows else None
+    assert_purchase_order_gates(
+        db,
+        tenant_id=int(tenant_id) if tenant_id is not None else None,
+        vendor_id=supplier.id,
+        estimated_amount=total_amount,
+        payload=payload,
+        award_unit_price=first_unit_price,
+    )
 
     project_id = payload.get("project_id")
     budget_guard = None
@@ -372,6 +387,19 @@ def submit_purchase_order(
         items_count = 0
     if items_count == 0:
         raise HTTPException(status_code=400, detail="采购订单没有明细")
+
+    # IPO 内控：提交前复检 AVL / 比价 / 关联方
+    from app.services.ipo_entry_gates import assert_purchase_order_gates
+
+    tenant_id = getattr(current_user, "tenant_id", None) or getattr(order, "tenant_id", None)
+    assert_purchase_order_gates(
+        db,
+        tenant_id=int(tenant_id) if tenant_id is not None else None,
+        vendor_id=order.supplier_id,
+        estimated_amount=order.total_amount or 0,
+        payload={},
+    )
+
     try:
         transition_purchase_order_status(order, "SUBMITTED")
     except ValueError as exc:
@@ -398,6 +426,21 @@ def approve_purchase_order(
         raise HTTPException(status_code=400, detail="只有已提交的订单可审批")
     if not _can_approve_purchase_order(db, order, current_user):
         raise HTTPException(status_code=403, detail="只有管理员或创建人的直属上级可以审批采购订单")
+
+    if approved:
+        # IPO 内控：审批通过前复检 AVL / 关联方
+        from app.services.ipo_entry_gates import assert_purchase_order_gates
+
+        tenant_id = getattr(current_user, "tenant_id", None) or getattr(
+            order, "tenant_id", None
+        )
+        assert_purchase_order_gates(
+            db,
+            tenant_id=int(tenant_id) if tenant_id is not None else None,
+            vendor_id=order.supplier_id,
+            estimated_amount=order.total_amount or 0,
+            payload={},
+        )
 
     order.approved_by = current_user.id
     order.approved_at = datetime.now()
@@ -538,6 +581,23 @@ def create_purchase_orders_from_bom(
     
     # 获取 BOM
     bom = get_or_404(db, BomHeader, bom_id, "BOM 不存在")
+
+    # IPO 内控：引用 BOM 须校验正式基线（未启用模块时兼容放行）
+    from app.services.ipo_entry_gates import (
+        assert_bom_reference_baseline,
+        assert_purchase_order_gates,
+    )
+
+    tenant_id = getattr(current_user, "tenant_id", None)
+    target_project_id = payload.get("project_id") or bom.project_id
+    assert_bom_reference_baseline(
+        db,
+        tenant_id=int(tenant_id) if tenant_id is not None else None,
+        actor=current_user,
+        bom_id=bom.id,
+        project_id=target_project_id,
+        machine_id=bom.machine_id,
+    )
     
     # 获取需要采购的物料项
     purchase_items = get_purchase_items_from_bom(db, bom)
@@ -549,7 +609,6 @@ def create_purchase_orders_from_bom(
     supplier_groups = group_items_by_supplier(db, purchase_items, default_supplier_id)
     
     # 为每个供应商创建订单
-    target_project_id = payload.get("project_id") or bom.project_id
     created_orders = []
     
     for supplier_id, items in supplier_groups.items():
@@ -570,6 +629,15 @@ def create_purchase_orders_from_bom(
         
         if not order_items:
             continue
+
+        # IPO 内控：from-bom 路径同样挂接 AVL / 关联方 / 比价
+        assert_purchase_order_gates(
+            db,
+            tenant_id=int(tenant_id) if tenant_id is not None else None,
+            vendor_id=supplier_id,
+            estimated_amount=total_amount,
+            payload=payload,
+        )
         
         # 生成预览
         order_preview = create_order_preview(

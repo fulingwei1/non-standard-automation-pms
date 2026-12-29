@@ -191,6 +191,9 @@ class TestAcceptanceOrderModel:
         assert columns["na_items"].default.arg == 0
         assert columns["pass_rate"].default.arg == 0
         assert columns["is_officially_completed"].default.arg is False
+        assert columns["pending_signed_document"].default.arg is False
+        assert "evidence_type" in columns
+        assert "seal_type" in columns
 
     def test_overall_result_values(self):
         """测试验收结论值"""

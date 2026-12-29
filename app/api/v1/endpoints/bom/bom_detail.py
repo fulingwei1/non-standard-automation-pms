@@ -128,6 +128,16 @@ def update_bom(
     if bom.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只有草稿状态的BOM才能更新")
 
+    # IPO 内控：已冻结基线禁止直接修改
+    from app.services.ipo_entry_gates import assert_bom_mutation_allowed
+
+    assert_bom_mutation_allowed(
+        db,
+        tenant_id=getattr(current_user, "tenant_id", None),
+        bom=bom,
+        ecn_id=getattr(bom_in, "ecn_id", None),
+    )
+
     update_data = bom_in.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(bom, field, value)

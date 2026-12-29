@@ -9,15 +9,12 @@ import {
   BarChart3,
   TrendingUp,
   AlertTriangle,
-  Calendar,
   Download,
   Filter,
   FileText,
   RefreshCw,
   Shield,
-  Activity,
-  Eye,
-  Edit } from
+  Activity } from
 "lucide-react";
 
 import {
@@ -25,15 +22,12 @@ import {
   Button,
   Input,
   Select,
-  DatePicker,
   Space,
   Tag,
   Row,
   Col,
   Typography,
   Tabs,
-  Modal,
-  Form,
   message } from
 "antd";
 
@@ -46,7 +40,6 @@ import {
   AlertDetails } from
 '../components/alert-statistics';
 
-import { CheckCircle } from "lucide-react";
 import {
   ALERT_TYPES,
   ALERT_LEVELS,
@@ -55,52 +48,19 @@ import {
 '@/lib/constants/alert';
 
 import { alertApi } from '@/services/api/alerts';
+import {
+  buildAlertListParams,
+  normalizeAlertList,
+} from '@/utils/alertFieldMapper';
 
 const { Title, Text } = Typography;
-const { RangePicker } = DatePicker;
 
 const AlertStatistics = () => {
-  const [_selectedAlert, setSelectedAlert] = useState(null);
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [editingAlert, setEditingAlert] = useState(null);
-  const [editLoading, setEditLoading] = useState(false);
-  const [editForm] = Form.useForm();
-
-  const handleEditAlert = (alert) => {
-    setEditingAlert(alert);
-    editForm.setFieldsValue({
-      title: alert.title,
-      description: alert.description,
-      type: alert.type,
-      level: alert.level,
-      status: alert.status,
-    });
-    setEditModalVisible(true);
-  };
-
-  const handleEditSubmit = async () => {
-    try {
-      const values = await editForm.validateFields();
-      setEditLoading(true);
-      await alertApi.rules.update(editingAlert.id, values);
-      message.success("告警规则更新成功");
-      setEditModalVisible(false);
-      setEditingAlert(null);
-      editForm.resetFields();
-      loadData();
-    } catch (error) {
-      if (error.errorFields) return; // form validation error
-      message.error("更新告警规则失败");
-    } finally {
-      setEditLoading(false);
-    }
-  };
   // 状态管理
   const [loading, setLoading] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [activeTab, setActiveTab] = useState('overview');
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [_selectedLayout, _setSelectedLayout] = useState('grid');
   const [searchText, setSearchText] = useState('');
 
   // API数据
@@ -119,10 +79,16 @@ const AlertStatistics = () => {
     setLoading(true);
     try {
       const [alertsRes, dashboardRes] = await Promise.all([
-        alertApi.list({ type: filters.type, level: filters.level, status: filters.status }),
+        alertApi.list(buildAlertListParams({
+          target_type: filters.type,
+          alert_level: filters.level,
+          status: filters.status,
+        })),
         alertApi.dashboard(),
       ]);
-      const alertsList = alertsRes.data?.items || alertsRes.data?.items || alertsRes.data || [];
+      const alertsList = normalizeAlertList(
+        alertsRes.data?.items || alertsRes.data?.items || alertsRes.data || [],
+      );
       setAlerts(alertsList);
       const db = dashboardRes.data || {};
       setDashboardData({
@@ -149,21 +115,16 @@ const AlertStatistics = () => {
     return (alerts || []).filter((alert) => {
       const searchLower = (searchText || "").toLowerCase();
     const matchesSearch = !searchText ||
-      (alert.title || "").toLowerCase().includes(searchLower) ||
-      (alert.description || "").toLowerCase().includes(searchLower);
+      (alert.alert_title || alert.title || "").toLowerCase().includes(searchLower) ||
+      (alert.alert_content || alert.description || "").toLowerCase().includes(searchLower);
 
-      const matchesType = !filters.type || alert.type === filters.type;
-      const matchesLevel = !filters.level || alert.level === filters.level;
+      const matchesType = !filters.type || (alert.target_type || alert.type) === filters.type;
+      const matchesLevel = !filters.level || (alert.alert_level || alert.level) === filters.level;
       const matchesStatus = !filters.status || alert.status === filters.status;
 
       return matchesSearch && matchesType && matchesLevel && matchesStatus;
     });
   }, [alerts, searchText, filters]);
-
-  // 事件处理
-  const _handleExport = (format) => {
-    message.success(`正在导出${format.label}格式报告...`);
-  };
 
   const handleRefresh = () => {
     loadData();
@@ -172,119 +133,6 @@ const AlertStatistics = () => {
   const handleConfigureRules = () => {
     setActiveTab('details');
   };
-
-  // 表格列配置
-  const _alertColumns = [
-  {
-    title: '告警信息',
-    key: 'info',
-    render: (_, record) =>
-    <div>
-          <div style={{ fontWeight: 'bold', cursor: 'pointer' }}>
-            <AlertTriangle size={16} style={{ marginRight: 8 }} />
-            {record.title}
-          </div>
-          <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>
-            {record.description?.substring(0, 60)}...
-          </div>
-          <div style={{ marginTop: 8 }}>
-            {record.tags?.map((tag) =>
-        <Tag key={tag} size="small" style={{ marginRight: 4 }}>
-                {tag}
-        </Tag>
-        )}
-          </div>
-    </div>
-
-  },
-  {
-    title: '类型',
-    dataIndex: 'type',
-    key: 'type',
-    render: (type) => {
-      const config = ALERT_TYPES[type?.toUpperCase()];
-      return (
-        <Tag color={config?.color}>
-            {config?.icon} {config?.label}
-        </Tag>);
-
-    }
-  },
-  {
-    title: '级别',
-    dataIndex: 'level',
-    key: 'level',
-    render: (level) => {
-      const config = ALERT_LEVELS[level?.toUpperCase()];
-      return (
-        <Tag color={config?.color}>
-            {config?.label}
-        </Tag>);
-
-    }
-  },
-  {
-    title: '状态',
-    dataIndex: 'status',
-    key: 'status',
-    render: (status) => {
-      const config = ALERT_STATUS[status?.toUpperCase()];
-      return (
-        <Tag color={config?.color}>
-            {config?.label}
-        </Tag>);
-
-    }
-  },
-  {
-    title: '来源',
-    dataIndex: 'source',
-    key: 'source',
-    render: (source) =>
-    <Text code style={{ fontSize: 12 }}>{source}</Text>
-
-  },
-  {
-    title: '时间',
-    key: 'time',
-    render: (_, record) =>
-    <div>
-          <div style={{ fontSize: 12 }}>
-            <Calendar size={12} /> 创建: {record.createdAt}
-          </div>
-          {record.resolvedAt &&
-      <div style={{ fontSize: 12, color: '#52c41a' }}>
-              <CheckCircle size={12} /> 解决: {record.resolvedAt}
-      </div>
-      }
-    </div>
-
-  },
-  {
-    title: '操作',
-    key: 'actions',
-    render: (_, record) =>
-    <Space>
-          <Button
-        type="link"
-        icon={<Eye size={16} />}
-        onClick={() => setSelectedAlert(record)}>
-
-            查看
-          </Button>
-          {record.status === 'active' &&
-      <Button
-        type="link"
-        icon={<Edit size={16} />}
-        onClick={() => handleEditAlert(record)}>
-
-              处理
-      </Button>
-      }
-    </Space>
-
-  }];
-
 
   const tabItems = [
   {
@@ -453,51 +301,6 @@ const AlertStatistics = () => {
           }))}
         />
       </Card>
-
-      {/* 编辑告警规则弹窗 */}
-      <Modal
-        title="编辑告警规则"
-        open={editModalVisible}
-        onOk={handleEditSubmit}
-        onCancel={() => { setEditModalVisible(false); setEditingAlert(null); editForm.resetFields(); }}
-        confirmLoading={editLoading}
-        destroyOnHidden>
-        <Form form={editForm} layout="vertical">
-          <Form.Item name="title" label="告警标题" rules={[{ required: true, message: '请输入告警标题' }]}>
-            <Input placeholder="请输入告警标题" />
-          </Form.Item>
-          <Form.Item name="description" label="告警描述">
-            <Input.TextArea rows={3} placeholder="请输入告警描述" />
-          </Form.Item>
-          <Form.Item name="type" label="告警类型">
-            <Select placeholder="选择告警类型">
-              {Object.entries(ALERT_TYPES).map(([key, type]) =>
-                <Select.Option key={key} value={key}>
-                  {type.icon} {type.label}
-                </Select.Option>
-              )}
-            </Select>
-          </Form.Item>
-          <Form.Item name="level" label="告警级别">
-            <Select placeholder="选择告警级别">
-              {Object.entries(ALERT_LEVELS).map(([key, level]) =>
-                <Select.Option key={key} value={key}>
-                  <Tag color={level.color}>{level.label}</Tag>
-                </Select.Option>
-              )}
-            </Select>
-          </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select placeholder="选择状态">
-              {Object.entries(ALERT_STATUS).map(([key, status]) =>
-                <Select.Option key={key} value={key}>
-                  <Tag color={status.color}>{status.label}</Tag>
-                </Select.Option>
-              )}
-            </Select>
-          </Form.Item>
-        </Form>
-      </Modal>
     </motion.div>);
 
 };

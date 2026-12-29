@@ -30,27 +30,44 @@ export const roleDashboardMap = {
   // ============================================
   // 管理层角色 (Level 1)
   // ============================================
-  'GM': '/workstation/management',             // 总经理
+  'GM': '/workbench/executive',                // 总经理 → 异常总览
   'CFO': '/workstation/management',            // 财务总监
   'CTO': '/workstation/management',            // 技术总监
   'SALES_DIR': '/workstation/sales',           // 销售总监
+  'VP': '/workbench/executive',
+  'PMO_DIR': '/workbench/executive',
+  'PMO_DIRECTOR': '/workbench/executive',
+  'PROJECT_DEPT_MANAGER': '/workbench/executive',
 
   // ============================================
   // 主管级角色 (Level 2)
   // ============================================
-  'PM': '/workstation/project',                // 项目经理
-  'PMC': '/workstation/project',               // 计划管理
+  'PM': '/workbench/pm',                       // 项目经理 → 单屏工作台
+  'PMC': '/workbench/pm',                      // 计划管理 → 单屏工作台
   'QA_MGR': '/workstation/quality',            // 质量主管
   'PU_MGR': '/workstation/procurement',        // 采购主管
 
   // ============================================
   // 专员级角色 (Level 3)
   // ============================================
-  // 工程技术
-  'ME': '/workstation/engineering',            // 机械工程师
-  'EE': '/workstation/engineering',            // 电气工程师
-  'SW': '/workstation/engineering',            // 软件工程师
-  'DEBUG': '/workstation/engineering',         // 调试工程师
+  // 工程技术 → 研发工程师工作台
+  'ME': '/workbench/engineer',
+  'EE': '/workbench/engineer',
+  'SW': '/workbench/engineer',
+  'DEBUG': '/workbench/engineer',
+  'ENGINEER': '/workbench/engineer',
+  'RD_ENGINEER': '/workbench/engineer',
+  'ME_ENGINEER': '/workbench/engineer',
+  'EE_ENGINEER': '/workbench/engineer',
+  'SW_ENGINEER': '/workbench/engineer',
+  'TE_ENGINEER': '/workbench/engineer',
+  'ME_LEADER': '/workbench/engineer',
+  'EE_LEADER': '/workbench/engineer',
+  'TE_LEADER': '/workbench/engineer',
+  'TECH_DEV_MANAGER': '/workbench/engineer',
+  'ME_DEPT_MANAGER': '/workbench/engineer',
+  'EE_DEPT_MANAGER': '/workbench/engineer',
+  'TE_DEPT_MANAGER': '/workbench/engineer',
 
   // 质量
   'QA': '/workstation/quality',                // 质量工程师
@@ -77,9 +94,9 @@ export const roleDashboardMap = {
   // 扩展角色 (2026-01-22 新增)
   // ============================================
 
-  // 高管扩展
-  'CHAIRMAN': '/workstation/management',      // 董事长
-  'VICE_CHAIRMAN': '/workstation/management', // 副总经理
+  // 高管扩展 → 老板/PMO 异常总览
+  'CHAIRMAN': '/workbench/executive',
+  'VICE_CHAIRMAN': '/workbench/executive',
   'DONGMI': '/workstation/management',        // 董秘
 
   // 售前
@@ -118,7 +135,28 @@ const legacyRoleMap = {
   'sales': 'SA',
   'procurement_manager': 'PU_MGR',
   'procurement_engineer': 'PU',
+  'procurement': 'PU',
   'buyer': 'PU',
+  'pm': 'PM',
+  'pmc': 'PMC',
+  'finance_manager': 'CFO',
+  'finance': 'FI',
+  'vp': 'VP',
+  'pmo_dir': 'PMO_DIR',
+  'pmo_director': 'PMO_DIRECTOR',
+  'project_dept_manager': 'PROJECT_DEPT_MANAGER',
+  'rd_engineer': 'RD_ENGINEER',
+  'me_engineer': 'ME_ENGINEER',
+  'ee_engineer': 'EE_ENGINEER',
+  'sw_engineer': 'SW_ENGINEER',
+  'te_engineer': 'TE_ENGINEER',
+  'me_leader': 'ME_LEADER',
+  'ee_leader': 'EE_LEADER',
+  'te_leader': 'TE_LEADER',
+  'tech_dev_manager': 'TECH_DEV_MANAGER',
+  'me_dept_manager': 'ME_DEPT_MANAGER',
+  'ee_dept_manager': 'EE_DEPT_MANAGER',
+  'te_dept_manager': 'TE_DEPT_MANAGER',
 
   // 新增角色映射 (2026-01-22)
   'chairman': 'CHAIRMAN',
@@ -129,6 +167,7 @@ const legacyRoleMap = {
   'presales_mgr': 'PRESALES_MGR',
   'business_support': 'BUSINESS_SUPPORT',
   'customer_service': 'CUSTOMER_SERVICE',
+  'customer_service_engineer': 'CUSTOMER_SERVICE',
   'customer_service_manager': 'CUSTOMER_SERVICE_MGR',
   'customer_service_mgr': 'CUSTOMER_SERVICE_MGR',
   'hr_manager': 'HR_MGR',
@@ -137,8 +176,12 @@ const legacyRoleMap = {
   'warehouse_mgr': 'WAREHOUSE_MGR',
   'manufacturing_director': 'MANUFACTURING_DIR',
   'manufacturing_dir': 'MANUFACTURING_DIR',
+  'production_director': 'MANUFACTURING_DIR',
   'production_manager': 'PRODUCTION_MGR',
   'production_mgr': 'PRODUCTION_MGR',
+  'assembler': 'ASSEMBLER',
+  'assembler_mechanic': 'ASSEMBLER',
+  'assembler_electrician': 'ASSEMBLER',
 };
 
 /**

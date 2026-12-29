@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Card, CardContent } from "../../components/ui/card";
 import { productionApi } from "../../services/api";
+import { extractErrorMessage, unwrapApiData } from "./mobileScanHelpers";
 
 export default function MobileCompleteReport() {
   const navigate = useNavigate();
@@ -37,24 +38,23 @@ export default function MobileCompleteReport() {
   const fetchWorkOrder = async () => {
     try {
       const res = await productionApi.workOrders.get(workOrderId);
-      const order = res.data;
+      const order = unwrapApiData(res);
       setWorkOrder(order);
 
-      // 自动填充已完成数量和工时
-      const autoHours = order.actual_start_time ?
-      calculateWorkHours(order.actual_start_time) :
-      0;
+      const autoHours = order.actual_start_time
+        ? calculateWorkHours(order.actual_start_time)
+        : 0;
 
       setFormData({
         completed_qty: order.completed_qty || 0,
         qualified_qty: order.qualified_qty || order.completed_qty || 0,
         defect_qty: 0,
         work_hours: autoHours,
-        report_note: ""
+        report_note: "",
       });
-    } catch (error) {
-      console.error("Failed to fetch work order:", error);
-      setError("获取工单信息失败");
+    } catch (err) {
+      console.error("Failed to fetch work order:", err);
+      setError("获取工单信息失败: " + extractErrorMessage(err));
     }
   };
 
@@ -118,22 +118,20 @@ export default function MobileCompleteReport() {
       setLoading(true);
       setError("");
       await productionApi.workReports.complete({
-        work_order_id: workOrderId,
+        work_order_id: parseInt(workOrderId, 10),
         completed_qty: formData.completed_qty,
         qualified_qty: formData.qualified_qty,
         defect_qty: defectQty,
         work_hours: formData.work_hours,
-        report_note: formData.report_note
+        report_note: formData.report_note,
       });
       setSuccess(true);
       setTimeout(() => {
         navigate("/mobile/tasks");
       }, 1500);
-    } catch (error) {
-      console.error("Failed to complete work:", error);
-      setError(
-        "完工报工失败: " + (error.response?.data?.detail || error.message)
-      );
+    } catch (err) {
+      console.error("Failed to complete work:", err);
+      setError("完工报工失败: " + extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -209,7 +207,7 @@ export default function MobileCompleteReport() {
             <CheckCircle2 className="w-5 h-5 text-emerald-500" />
             <div className="flex-1">
               <div className="text-sm font-medium text-emerald-800">
-                完工报工成功！
+                完工报工已提交，待主管审批后生效！
               </div>
             </div>
         </div>

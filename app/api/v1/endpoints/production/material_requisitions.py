@@ -122,6 +122,9 @@ def _serialize_requisition(db: Session, requisition: MaterialRequisition) -> dic
         "approve_comment": requisition.approve_comment,
         "issued_by": requisition.issued_by,
         "issued_at": requisition.issued_at,
+        "exception_type": getattr(requisition, "exception_type", None),
+        "special_approval_no": getattr(requisition, "special_approval_no", None),
+        "exception_reason": getattr(requisition, "exception_reason", None),
         "items": items,
         "remark": requisition.remark,
         "created_at": requisition.created_at,
@@ -178,11 +181,49 @@ def create_material_requisition(
     work_order_id = data.get("work_order_id")
     project_id = data.get("project_id")
     work_order = None
+    project = None
     if work_order_id:
         work_order = get_or_404(db, WorkOrder, work_order_id, detail="工单不存在")
+        if project_id and work_order.project_id and int(project_id) != int(work_order.project_id):
+            raise HTTPException(
+                status_code=400,
+                detail="领料单项目与工单项目不一致，禁止跨项目领料",
+            )
         project_id = project_id or work_order.project_id
     if project_id:
-        get_or_404(db, Project, project_id, detail="项目不存在")
+        project = get_or_404(db, Project, project_id, detail="项目不存在")
+
+    from app.services.project_final_acceptance_guard import (
+        assert_can_create_or_issue_requisition,
+        exception_fields_from_mapping,
+    )
+
+    exception_fields = exception_fields_from_mapping(data)
+    assert_can_create_or_issue_requisition(
+        db,
+        project,
+        exception_type=exception_fields["exception_type"],
+        special_approval_no=exception_fields["special_approval_no"],
+        exception_reason=exception_fields["exception_reason"],
+    )
+
+    # IPO 内控：研发与履约成本硬隔离（未分类项目放行）
+    if project_id:
+        from app.services.ipo_entry_gates import assert_rd_cost_posting_allowed
+
+        assert_rd_cost_posting_allowed(
+            db,
+            tenant_id=getattr(current_user, "tenant_id", None),
+            project_id=project_id,
+            project_code=getattr(project, "project_code", None) if project else None,
+            attempt_type="MATERIAL",
+            amount=0,
+            attempted_account=data.get("attempted_account") or "6604",
+            source_ref="MATERIAL_REQUISITION",
+            description=data.get("apply_reason"),
+            spinoff_approval_id=data.get("spinoff_approval_id"),
+            user_id=current_user.id,
+        )
 
     items_payload = data.get("items") or []
     if not items_payload:
@@ -204,6 +245,9 @@ def create_material_requisition(
         apply_reason=data.get("apply_reason"),
         status="DRAFT",
         remark=data.get("remark"),
+        exception_type=exception_fields["exception_type"],
+        special_approval_no=exception_fields["special_approval_no"],
+        exception_reason=exception_fields["exception_reason"],
     )
     db.add(requisition)
     db.flush()
@@ -276,6 +320,38 @@ def issue_material_requisition(
         raise HTTPException(status_code=400, detail="领料单已发料，不能重复发料")
     if requisition.status != "APPROVED":
         raise HTTPException(status_code=400, detail="只有已审批领料单可以发料")
+
+    from app.services.project_final_acceptance_guard import (
+        assert_can_create_or_issue_requisition,
+        exception_fields_from_mapping,
+        resolve_project,
+    )
+
+    # 发料时可补充特批信息；否则沿用建单时写入的例外字段
+    issue_exception = exception_fields_from_mapping(data)
+    exception_type = (
+        issue_exception["exception_type"] or requisition.exception_type
+    )
+    special_approval_no = (
+        issue_exception["special_approval_no"] or requisition.special_approval_no
+    )
+    exception_reason = (
+        issue_exception["exception_reason"] or requisition.exception_reason
+    )
+    project = resolve_project(db, requisition.project_id)
+    assert_can_create_or_issue_requisition(
+        db,
+        project,
+        exception_type=exception_type,
+        special_approval_no=special_approval_no,
+        exception_reason=exception_reason,
+    )
+    if issue_exception["exception_type"]:
+        requisition.exception_type = exception_type
+    if issue_exception["special_approval_no"]:
+        requisition.special_approval_no = special_approval_no
+    if issue_exception["exception_reason"]:
+        requisition.exception_reason = exception_reason
 
     location = data.get("location") or DEFAULT_ISSUE_LOCATION
     work_order = requisition.work_order

@@ -62,7 +62,7 @@ def calculate_performance_bonus(
     *,
     db: Session = Depends(deps.get_db),
     request: CalculatePerformanceBonusRequest,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
     计算绩效奖金
@@ -111,7 +111,7 @@ def calculate_project_bonus(
     *,
     db: Session = Depends(deps.get_db),
     request: CalculateProjectBonusRequest,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
     计算项目奖金
@@ -165,7 +165,7 @@ def calculate_milestone_bonus(
     *,
     db: Session = Depends(deps.get_db),
     request: CalculateMilestoneBonusRequest,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
     计算里程碑奖金
@@ -214,7 +214,7 @@ def calculate_team_bonus(
     *,
     db: Session = Depends(deps.get_db),
     request: CalculateTeamBonusRequest,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
     计算团队奖金

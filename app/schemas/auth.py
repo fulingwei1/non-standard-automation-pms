@@ -40,6 +40,9 @@ class Token(BaseModel):
     access_token: str = Field(description="访问令牌")
     token_type: str = Field(default="bearer", description="令牌类型")
     expires_in: int = Field(description="过期时间(秒)")
+    must_change_password: bool = Field(
+        default=False, description="是否必须修改密码（首次登录/重置后）"
+    )
 
 
 class TokenData(BaseModel):
@@ -71,6 +74,11 @@ class UserCreate(BaseModel):
     department: Optional[str] = Field(default=None, max_length=100, description="部门")
     position: Optional[str] = Field(default=None, max_length=100, description="职位")
     role_ids: Optional[List[int]] = Field(default_factory=list, description="角色ID列表")
+
+    @field_validator("password")
+    @classmethod
+    def validate_create_password(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 
 class UserUpdate(BaseModel):
@@ -117,10 +125,15 @@ class UserResponse(TimestampSchema):
     avatar: Optional[str] = None
     is_active: bool = True
     is_superuser: bool = False
+    must_change_password: bool = False
+    two_factor_enabled: bool = False
     last_login_at: Optional[datetime] = None
     roles: List[Any] = Field(default_factory=list, description="角色列表")
     role_ids: List[int] = Field(default_factory=list, description="角色ID列表")
     permissions: List[str] = Field(default_factory=list)
+    security_warnings: List[Dict[str, Any]] = Field(
+        default_factory=list, description="安全策略预警（如管理员未开启2FA）"
+    )
 
 
 class UserOptionResponse(BaseModel):

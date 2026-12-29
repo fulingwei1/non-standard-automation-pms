@@ -21,6 +21,7 @@ from app.models.service.enums import (
 )
 from app.models.user import User
 from app.schemas.service import ServiceTicketClose, ServiceTicketResponse
+from app.services.after_sales.ticket_workflow import apply_ticket_audit_timestamps
 from app.services.status_update_service import StatusUpdateService
 
 from ..access import ensure_service_ticket_access_or_raise
@@ -98,6 +99,7 @@ def update_service_ticket_status(
         valid_statuses=[status_enum.value for status_enum in ServiceTicketStatusEnum],
         transition_rules=get_service_ticket_transition_rules(),
         timestamp_fields={
+            ServiceTicketStatusEnum.ASSIGNED.value: "assigned_time",
             ServiceTicketStatusEnum.RESOLVED.value: "resolved_time",
             ServiceTicketStatusEnum.CLOSED.value: "resolved_time",
             ServiceTicketStatusEnum.IN_PROGRESS.value: "response_time",
@@ -111,6 +113,15 @@ def update_service_ticket_status(
             status_code=400,
             detail="; ".join(result.errors) if result.errors else "状态更新失败",
         )
+
+    apply_ticket_audit_timestamps(
+        result.entity,
+        old_status=current_status,
+        new_status=normalized_status,
+    )
+    db.add(result.entity)
+    db.commit()
+    db.refresh(result.entity)
 
     try:
         from app.services.service.service_ticket_notifications import (
@@ -222,6 +233,15 @@ def close_service_ticket(
             status_code=400,
             detail="; ".join(result.errors) if result.errors else "关闭工单失败",
         )
+
+    apply_ticket_audit_timestamps(
+        result.entity,
+        old_status=current_status,
+        new_status=ServiceTicketStatusEnum.CLOSED.value,
+    )
+    db.add(result.entity)
+    db.commit()
+    db.refresh(result.entity)
 
     try:
         from app.services.service.service_ticket_notifications import (

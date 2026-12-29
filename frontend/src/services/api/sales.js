@@ -199,8 +199,16 @@ export const contractApi = {
   // Approval Workflow APIs (Sprint 2)
   startApproval: (id) => api.post("/sales/contracts/approval/submit", { contract_ids: [id] }),
   getApprovalStatus: (id) => api.get(`/sales/contracts/approval/status/${id}`),
-  approvalAction: (id, data) =>
-    api.post("/sales/contracts/approval/action", { ...data, contract_id: id }),
+  getPendingApprovals: (params) =>
+    api.get("/sales/contracts/approval/pending", { params }),
+  getApprovalHistoryList: (params) =>
+    api.get("/sales/contracts/approval/history", { params }),
+  approvalAction: (taskId, data = {}) =>
+    api.post("/sales/contracts/approval/action", {
+      task_id: data.task_id ?? taskId,
+      action: String(data.action || "").toLowerCase(),
+      comment: data.comment,
+    }),
   getApprovalHistory: (id) =>
     api.get("/sales/contracts/approval/history", { params: { contract_id: id } }),
 };
@@ -254,7 +262,8 @@ export const invoiceApi = {
 export const paymentApi = {
   list: (params) => api.get("/sales/payments/records", { params }),
   get: (id) => api.get(`/sales/payments/records/${id}`),
-  create: (params) => api.post("/sales/payments/records", null, { params }),
+  // 后端 PaymentRecordCreate 要求 JSON body：contract_id / amount / payment_date
+  create: (data) => api.post("/sales/payments/records", data),
   matchInvoice: (id, params) =>
     api.put(`/sales/payments/records/${id}/match-invoice`, null, { params }),
   // 新增API端点

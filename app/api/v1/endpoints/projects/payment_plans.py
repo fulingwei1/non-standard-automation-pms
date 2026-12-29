@@ -158,6 +158,42 @@ def update_project_payment_plan(
 
     update_data = plan_in.model_dump(exclude_unset=True)
 
+    from app.services.sales.ar_reconciliation import ArValidationError, money
+
+    # 实收不得超过计划金额
+    if "actual_amount" in update_data and update_data["actual_amount"] is not None:
+        actual = money(update_data["actual_amount"])
+        planned = money(
+            update_data.get("planned_amount", plan.planned_amount) or 0
+        )
+        if planned > 0 and actual > planned:
+            raise HTTPException(
+                status_code=400,
+                detail=f"实收金额({actual})不能超过计划金额({planned})",
+            )
+        update_data["actual_amount"] = actual
+
+    # 若改 planned_amount 且关联合同，校验节点合计不超合同
+    if "planned_amount" in update_data and plan.contract_id:
+        from app.models.sales import Contract
+        from app.services.sales.ar_reconciliation import (
+            existing_plan_amounts_for_contract,
+            validate_payment_plans_sum,
+        )
+
+        contract = db.query(Contract).filter(Contract.id == plan.contract_id).first()
+        if contract and contract.total_amount:
+            try:
+                others = existing_plan_amounts_for_contract(
+                    db, plan.contract_id, exclude_plan_id=plan.id
+                )
+                validate_payment_plans_sum(
+                    list(others) + [update_data["planned_amount"]],
+                    contract.total_amount,
+                )
+            except ArValidationError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     for field, value in update_data.items():
         if hasattr(plan, field):
             setattr(plan, field, value)
@@ -169,7 +205,7 @@ def update_project_payment_plan(
     # 如果实收金额等于或大于计划金额，自动更新状态为已收
     if plan.actual_amount and plan.planned_amount:
         if plan.actual_amount >= plan.planned_amount:
-            plan.status = "PAID"
+            plan.status = "COMPLETED"
             if not plan.actual_date:
                 plan.actual_date = date.today()
         elif plan.actual_amount > 0:

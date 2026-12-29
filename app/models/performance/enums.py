@@ -68,3 +68,75 @@ class EvaluationStatusEnum(str, Enum):
 
     PENDING = "PENDING"  # 待评价
     COMPLETED = "COMPLETED"  # 已完成
+
+
+class ForcedDistributionLevelEnum(str, Enum):
+    """强制分布等级（S/A/B/C/D）"""
+
+    S = "S"
+    A = "A"
+    B = "B"
+    C = "C"
+    D = "D"
+
+
+class GoalAlignmentTypeEnum(str, Enum):
+    """目标对齐类型"""
+
+    PARENT = "PARENT"  # 父子承接
+    LATERAL = "LATERAL"  # 横向协同
+
+
+class GoalConfidenceStatusEnum(str, Enum):
+    """目标信心状态"""
+
+    GREEN = "GREEN"
+    YELLOW = "YELLOW"
+    RED = "RED"
+
+
+class CoachingSessionTypeEnum(str, Enum):
+    """辅导会话类型"""
+
+    CHECKIN = "CHECKIN"
+    ONE_ON_ONE = "ONE_ON_ONE"
+
+
+class CalibrationSessionStatusEnum(str, Enum):
+    """校准会状态"""
+
+    DRAFT = "DRAFT"
+    IN_PROGRESS = "IN_PROGRESS"
+    CONFIRMED = "CONFIRMED"
+    PUBLISHED = "PUBLISHED"
+    CANCELLED = "CANCELLED"
+
+
+class InterviewStatusEnum(str, Enum):
+    """绩效面谈状态"""
+
+    DRAFT = "DRAFT"
+    SUBMITTED = "SUBMITTED"
+    EMPLOYEE_CONFIRMED = "EMPLOYEE_CONFIRMED"
+    APPEALED = "APPEALED"
+    CLOSED = "CLOSED"
+
+
+class PIPStatusEnum(str, Enum):
+    """PIP 状态"""
+
+    ACTIVE = "ACTIVE"
+    PASSED = "PASSED"
+    EXTENDED = "EXTENDED"
+    TRANSFERRED = "TRANSFERRED"
+    TERMINATED = "TERMINATED"
+    CANCELLED = "CANCELLED"
+
+
+class PIPOutcomeEnum(str, Enum):
+    """PIP 结案结论"""
+
+    PASSED = "PASSED"
+    EXTENDED = "EXTENDED"
+    TRANSFERRED = "TRANSFERRED"
+    TERMINATED = "TERMINATED"

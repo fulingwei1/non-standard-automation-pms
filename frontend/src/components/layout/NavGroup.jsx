@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "../../lib/utils";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import NavItem from "./NavItem";
+import NavSubmenu, { itemHasPermission } from "./NavSubmenu";
 
 const NavGroup = memo(function NavGroup({
   group,
@@ -64,36 +65,23 @@ const NavGroup = memo(function NavGroup({
             className="space-y-1 overflow-hidden"
           >
             {(group.items || []).map((item) => {
+              if (Array.isArray(item.children) && item.children.length > 0) {
+                return (
+                  <NavSubmenu
+                    key={item.name || item.path || item.children[0]?.path}
+                    item={item}
+                    iconMap={iconMap}
+                    collapsed={collapsed}
+                    favorites={favorites}
+                    onToggleFavorite={onToggleFavorite}
+                    activePath={activePath}
+                    checkPermission={checkPermission}
+                  />
+                );
+              }
+
               const isFavorite = (favorites || []).some((fav) => fav.path === item.path);
-
-              // 支持单权限或任一权限命中，便于合并同域菜单入口。
-              const hasPermission = (() => {
-                if (item.permissionAll?.some(code => !checkPermission?.(code))) {
-                  return false;
-                }
-                if (!item.permission && !item.permissionAny) {
-                  return true;
-                }
-
-                if (!checkPermission) {
-                  return true;
-                }
-
-                if (Array.isArray(item.permissionAny) && item.permissionAny.length > 0) {
-                  // 单项许可按“或”处理，组合许可内部必须全部满足。
-                  return item.permissionAny.some((code) =>
-                    Array.isArray(code)
-                      ? code.length > 0 && code.every((part) => checkPermission(part))
-                      : checkPermission(code)
-                  );
-                }
-
-                if (item.permission) {
-                  return checkPermission(item.permission);
-                }
-
-                return true;
-              })();
+              const hasPermission = itemHasPermission(item, checkPermission);
 
               return (
                 <NavItem
