@@ -41,9 +41,11 @@ from ...ecn import (
     EcnApproval,
     EcnApprovalMatrix,
     EcnEvaluation,
+    EcnExecutionChecklistItem,
     EcnLog,
     EcnResponsibility,
     EcnSolutionTemplate,
+    EcnSupplierChangeNotice,
     EcnTask,
     EcnType,
 )
@@ -75,6 +77,8 @@ __all__ = [
     "EcnApprovalMatrix",
     "EcnResponsibility",
     "EcnSolutionTemplate",
+    "EcnSupplierChangeNotice",
+    "EcnExecutionChecklistItem",
     # Acceptance
     "AcceptanceTemplate",
     "TemplateCategory",

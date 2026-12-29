@@ -90,6 +90,18 @@ def verify_ecn(
     if pending_tasks > 0:
         raise HTTPException(status_code=400, detail="还有未完成的任务，无法验证")
 
+    # 核销清单：老 ECN 无清单则放行；已初始化但未完成则拦截并提示
+    from app.modules.ecn.services.execution_checklist_service import (
+        ExecutionChecklistService,
+    )
+
+    checklist_gate = ExecutionChecklistService(db).assert_cleared_or_legacy(ecn_id)
+    if checklist_gate.get("blocking"):
+        raise HTTPException(
+            status_code=400,
+            detail=checklist_gate.get("message") or "核销清单未完成，无法验证",
+        )
+
     old_status = ecn.status
     if verify_in.verify_result == "PASS":
         ecn.status = "COMPLETED"

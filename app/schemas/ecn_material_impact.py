@@ -201,10 +201,22 @@ class MaterialDispositionRequest(BaseModel):
     """物料处置请求"""
 
     disposition: str = Field(
-        description="处置方式: CONTINUE_USE/REWORK/SCRAP/RETURN"
+        description=(
+            "处置方式: CONTINUE_USE/REWORK/SCRAP/RETURN/"
+            "RETURN_TO_SUPPLIER/TRANSFER_PROJECT"
+        )
     )
     disposition_reason: str = Field(description="处置原因")
     disposition_cost: Decimal = Field(default=0, description="处置成本")
+    residual_value: Decimal = Field(default=0, description="残值")
+    rework_cost: Decimal = Field(default=0, description="返工费")
+    return_credit: Decimal = Field(default=0, description="退货冲减额")
+    wip_quantity: Optional[Decimal] = Field(default=None, description="在制品数量")
+    stock_quantity: Optional[Decimal] = Field(default=None, description="库存旧料数量")
+    unit_price: Optional[Decimal] = Field(default=None, description="单价")
+    transfer_project_id: Optional[int] = Field(
+        default=None, description="跨项目挪用目标项目ID"
+    )
     remark: Optional[str] = None
 
 
@@ -213,16 +225,26 @@ class MaterialDispositionResponse(TimestampSchema):
 
     id: int
     ecn_id: int
+    material_id: Optional[int] = None
     material_code: str
     material_name: str
     specification: Optional[str] = None
     material_status: str
     affected_quantity: Decimal = 0
+    wip_quantity: Optional[Decimal] = 0
+    stock_quantity: Optional[Decimal] = 0
+    unit_price: Optional[Decimal] = 0
     potential_loss: Decimal = 0
     disposition: Optional[str] = None
     disposition_reason: Optional[str] = None
     disposition_cost: Decimal = 0
+    residual_value: Optional[Decimal] = 0
+    rework_cost: Optional[Decimal] = 0
+    return_credit: Optional[Decimal] = 0
+    net_pnl: Optional[Decimal] = 0
     actual_loss: Decimal = 0
+    cost_bucket: Optional[str] = None
+    transfer_project_id: Optional[int] = None
     status: str = "PENDING"
     decided_by: Optional[int] = None
     decided_at: Optional[datetime] = None
