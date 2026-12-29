@@ -71,6 +71,14 @@ describe("ecnBomApi", () => {
       affected_projects: [42],
       description: "客户验收标准变化",
       priority: "high",
+      module_id: 8,
+      module_version_id: 21,
+      mark_non_module: false,
+    });
+
+    expect(JSON.parse(mock.history.post[0].data)).toMatchObject({
+      module_id: 8,
+      module_version_id: 21,
     });
 
     expect(mock.history.post).toHaveLength(1);

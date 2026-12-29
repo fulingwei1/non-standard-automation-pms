@@ -46,9 +46,9 @@ class ModuleIssueLinkService:
             raise HTTPException(status_code=400, detail="source_type 必须是 ECN 或 FIELD_ISSUE")
 
         if mark_non_module:
-            # 公共/非模块问题：用 module_version_id=0 占位以满足唯一约束语义
-            module_version_id = module_version_id or 0
-            module_id = module_id or 0
+            # 非模块/公共问题：外键列保持空，禁止写入不存在的 0 号行
+            module_id = None
+            module_version_id = None
         else:
             if not module_id or not module_version_id:
                 raise HTTPException(
@@ -57,16 +57,18 @@ class ModuleIssueLinkService:
                 )
             self._assert_module_version(module_id, module_version_id)
 
-        existing = (
-            self.db.query(ModuleIssueLink)
-            .filter(
-                ModuleIssueLink.tenant_id == self.tenant_id,
-                ModuleIssueLink.source_type == st,
-                ModuleIssueLink.source_id == source_id,
-                ModuleIssueLink.module_version_id == module_version_id,
-            )
-            .first()
+        existing_q = self.db.query(ModuleIssueLink).filter(
+            ModuleIssueLink.tenant_id == self.tenant_id,
+            ModuleIssueLink.source_type == st,
+            ModuleIssueLink.source_id == source_id,
         )
+        if module_version_id is None:
+            existing_q = existing_q.filter(ModuleIssueLink.module_version_id.is_(None))
+        else:
+            existing_q = existing_q.filter(
+                ModuleIssueLink.module_version_id == module_version_id
+            )
+        existing = existing_q.first()
         if existing:
             # 现场转 ECN 时合并经验，避免重复计数
             if symptom:
@@ -117,6 +119,7 @@ class ModuleIssueLinkService:
         )
         merged = None
         for fl in field_links:
+            is_non_module = fl.module_id is None or fl.module_version_id is None
             merged = self.link_source(
                 source_type="ECN",
                 source_id=ecn_id,
@@ -128,7 +131,10 @@ class ModuleIssueLinkService:
                 symptom=fl.symptom,
                 prevention=fl.prevention,
                 conditions_json=fl.conditions_json,
+                mark_non_module=is_non_module,
             )
+            self._carry_verification(fl, merged)
+            self._rehome_allocations(fl.id, merged.id)
             fl.status = "MERGED_TO_ECN"
         self.db.commit()
         return merged
@@ -224,7 +230,7 @@ class ModuleIssueLinkService:
         if not mod:
             raise HTTPException(status_code=404, detail="标准模块不存在")
         link = self._get_link(link_id)
-        if link.module_id not in (module_id, 0):
+        if link.module_id is None or int(link.module_id) != int(module_id):
             raise HTTPException(status_code=400, detail="经验链接不属于该模块")
 
         link.status = "VERIFIED"
@@ -289,6 +295,45 @@ class ModuleIssueLinkService:
         self.db.add(pitfall)
         self.db.flush()
         return pitfall
+
+    def _carry_verification(
+        self, source: ModuleIssueLink, target: ModuleIssueLink
+    ) -> None:
+        if source.status != "VERIFIED":
+            return
+        target.status = "VERIFIED"
+        target.verified_by = source.verified_by
+        target.verified_at = source.verified_at
+        if source.pitfall_id:
+            target.pitfall_id = source.pitfall_id
+        if source.fixed_in_version_id and not target.fixed_in_version_id:
+            target.fixed_in_version_id = source.fixed_in_version_id
+
+    def _rehome_allocations(self, from_link_id: int, to_link_id: int) -> None:
+        if from_link_id == to_link_id:
+            return
+        existing_keys = {
+            row.canonical_cost_key
+            for row in self.db.query(ModuleCostAllocation)
+            .filter(
+                ModuleCostAllocation.tenant_id == self.tenant_id,
+                ModuleCostAllocation.issue_link_id == to_link_id,
+            )
+            .all()
+        }
+        rows = (
+            self.db.query(ModuleCostAllocation)
+            .filter(
+                ModuleCostAllocation.tenant_id == self.tenant_id,
+                ModuleCostAllocation.issue_link_id == from_link_id,
+            )
+            .all()
+        )
+        for row in rows:
+            if row.canonical_cost_key in existing_keys:
+                continue
+            row.issue_link_id = to_link_id
+            existing_keys.add(row.canonical_cost_key)
 
     def _get_link(self, link_id: int) -> ModuleIssueLink:
         link = (
