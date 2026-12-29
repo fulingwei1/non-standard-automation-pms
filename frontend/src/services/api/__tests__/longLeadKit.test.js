@@ -5,6 +5,7 @@ vi.mock("../client.js", () => ({
     get: vi.fn(),
     put: vi.fn(),
     post: vi.fn(),
+    patch: vi.fn(),
   },
 }));
 
@@ -36,5 +37,16 @@ describe("longLeadKitApi", () => {
       "/long-lead-kit/bottlenecks/12/expedite-logs",
       { content: "催料", promised_date: "2026-12-30" }
     );
+  });
+
+  it("calls kit readiness and disposition endpoints", () => {
+    longLeadKitApi.getKitReadiness(9);
+    expect(api.get).toHaveBeenCalledWith("/long-lead-kit/projects/9/kit-readiness");
+    longLeadKitApi.createDisposition({ disposition_type: "EXPEDITE", project_id: 1, material_id: 2 });
+    expect(api.post).toHaveBeenCalledWith("/long-lead-kit/dispositions", {
+      disposition_type: "EXPEDITE",
+      project_id: 1,
+      material_id: 2,
+    });
   });
 });

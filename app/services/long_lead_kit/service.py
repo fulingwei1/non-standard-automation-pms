@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.models.long_lead_kit import (
     LongLeadAlternativePlan,
     LongLeadBottleneckItem,
+    LongLeadDisposition,
+    LongLeadEarlyLock,
     LongLeadExpediteLog,
     LongLeadKitConfig,
     LongLeadMaterialMark,
@@ -21,11 +23,15 @@ from app.models.long_lead_kit import (
 )
 from app.models.material import Material
 from app.models.user import User
+from app.services.long_lead_kit import disposition as disposition_mod
+from app.services.long_lead_kit import early_lock as early_lock_mod
 from app.services.long_lead_kit import evaluate as evaluate_mod
 from app.services.long_lead_kit import expedite as expedite_mod
 from app.services.long_lead_kit.engine import (
     DEFAULT_BUFFER_DAYS,
     DEFAULT_LEAD_TIME_THRESHOLD_DAYS,
+    DEFAULT_T14_WARNING_DAYS,
+    DEFAULT_T7_CRITICAL_DAYS,
 )
 from app.services.long_lead_kit.helpers import tenant_filter
 
@@ -51,6 +57,8 @@ class LongLeadKitService:
             tenant_id=tid,
             lead_time_threshold_days=DEFAULT_LEAD_TIME_THRESHOLD_DAYS,
             buffer_days=DEFAULT_BUFFER_DAYS,
+            t14_warning_days=DEFAULT_T14_WARNING_DAYS,
+            t7_critical_days=DEFAULT_T7_CRITICAL_DAYS,
             assembly_stage_code="S5",
             is_active=True,
         )
@@ -64,6 +72,8 @@ class LongLeadKitService:
         *,
         lead_time_threshold_days: Optional[int] = None,
         buffer_days: Optional[int] = None,
+        t14_warning_days: Optional[int] = None,
+        t7_critical_days: Optional[int] = None,
         assembly_stage_code: Optional[str] = None,
         user_id: Optional[int] = None,
         tenant_id: Optional[int] = None,
@@ -83,6 +93,20 @@ class LongLeadKitService:
                     detail="缓冲天数不能为负",
                 )
             config.buffer_days = buffer_days
+        if t14_warning_days is not None:
+            if t14_warning_days < 1:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="T-14 天数必须 >= 1",
+                )
+            config.t14_warning_days = t14_warning_days
+        if t7_critical_days is not None:
+            if t7_critical_days < 1:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="T-7 天数必须 >= 1",
+                )
+            config.t7_critical_days = t7_critical_days
         if assembly_stage_code is not None:
             config.assembly_stage_code = assembly_stage_code
         if user_id is not None:
@@ -130,10 +154,12 @@ class LongLeadKitService:
         tenant_id: Optional[int] = None,
         persist: bool = True,
         today: Optional[date] = None,
+        auto_draft_locks: bool = False,
+        user_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         tid = tenant_id if tenant_id is not None else self.tenant_id
         config = self.get_or_create_config(tid)
-        return evaluate_mod.evaluate_project(
+        result = evaluate_mod.evaluate_project(
             self.db,
             project_id,
             config=config,
@@ -141,6 +167,16 @@ class LongLeadKitService:
             persist=persist,
             today=today,
         )
+        if auto_draft_locks:
+            locks = early_lock_mod.auto_identify_and_draft_locks(
+                self.db,
+                project_id=project_id,
+                long_lead_rows=result.get("long_lead_items") or [],
+                tenant_id=tid,
+                user_id=user_id,
+            )
+            result["auto_drafted_locks"] = len(locks)
+        return result
 
     def evaluate_board(
         self,
@@ -165,6 +201,34 @@ class LongLeadKitService:
             persist=persist,
             today=today,
         )
+
+    def kit_readiness(
+        self,
+        project_id: int,
+        *,
+        tenant_id: Optional[int] = None,
+        today: Optional[date] = None,
+    ) -> Dict[str, Any]:
+        """工站/整机齐套率与 T-14/T-7 倒排看板数据。"""
+        result = self.evaluate_project(
+            project_id, tenant_id=tenant_id, persist=False, today=today
+        )
+        return {
+            "project_id": result["project_id"],
+            "project_code": result.get("project_code"),
+            "project_name": result.get("project_name"),
+            "assembly_required_date": result.get("assembly_required_date"),
+            "machine_readiness": result.get("machine_readiness"),
+            "station_readiness": result.get("station_readiness") or [],
+            "physical_kit_rate": result.get("physical_kit_rate"),
+            "critical_kit_rate": result.get("critical_kit_rate"),
+            "latest_kit_date": result.get("latest_kit_date"),
+            "stop_line_delay_days": result.get("stop_line_delay_days"),
+            "t14_alerts": result.get("t14_alerts") or [],
+            "t7_alerts": result.get("t7_alerts") or [],
+            "bottlenecks": result.get("bottlenecks") or [],
+            "traffic_light": result.get("traffic_light"),
+        }
 
     def _get_bottleneck(
         self, item_id: int, tenant_id: Optional[int] = None
@@ -280,4 +344,58 @@ class LongLeadKitService:
             project_id=project_id,
             buyer_id=buyer_id,
             min_delay_days=min_delay_days,
+        )
+
+    # ---- Early Lock ----
+
+    def create_early_lock(self, **kwargs) -> LongLeadEarlyLock:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return early_lock_mod.create_early_lock(self.db, tenant_id=tid, **kwargs)
+
+    def list_early_locks(self, **kwargs) -> List[LongLeadEarlyLock]:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return early_lock_mod.list_early_locks(self.db, tenant_id=tid, **kwargs)
+
+    def update_early_lock_status(self, lock_id: int, **kwargs) -> LongLeadEarlyLock:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return early_lock_mod.update_early_lock_status(
+            self.db, lock_id, tenant_id=tid, **kwargs
+        )
+
+    def sync_early_lock(self, lock_id: int, **kwargs) -> LongLeadEarlyLock:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return early_lock_mod.sync_early_lock_from_purchase(
+            self.db, lock_id, tenant_id=tid, **kwargs
+        )
+
+    # ---- Disposition ----
+
+    def create_disposition(self, **kwargs) -> LongLeadDisposition:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return disposition_mod.create_disposition(self.db, tenant_id=tid, **kwargs)
+
+    def list_dispositions(self, **kwargs) -> List[LongLeadDisposition]:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return disposition_mod.list_dispositions(self.db, tenant_id=tid, **kwargs)
+
+    def decide_disposition(
+        self, disposition_id: int, *, approve: bool, **kwargs
+    ) -> LongLeadDisposition:
+        tid = kwargs.pop("tenant_id", None)
+        if tid is None:
+            tid = self.tenant_id
+        return disposition_mod.decide_disposition(
+            self.db, disposition_id, approve=approve, tenant_id=tid, **kwargs
         )
