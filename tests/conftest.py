@@ -502,6 +502,7 @@ def _replace_module_snapshot(engine, module_key: str) -> None:
 def isolate_module_database(request):
     """模块开始时重置共享库，让随后的 module fixture 在干净库上创建登录态。"""
     from tests.helpers.db_isolation import (
+        ensure_shared_pytest_database,
         module_needs_baseline_seed,
         module_needs_db_isolation,
         reset_test_globals,
@@ -510,6 +511,8 @@ def isolate_module_database(request):
     )
 
     reset_test_globals()
+    # 升级类集成测试超时后可能来不及 teardown，下一模块先把引擎拉回内存库
+    ensure_shared_pytest_database(request)
     if module_needs_db_isolation(request):
         from app.models.base import get_engine
 
@@ -538,12 +541,14 @@ def isolate_test_database(request, isolate_module_database):
     冲掉本用例才首次创建的 module fixture。
     """
     from tests.helpers.db_isolation import (
+        ensure_shared_pytest_database,
         module_needs_db_isolation,
         reset_test_globals,
         restore_baseline_snapshot,
     )
 
     reset_test_globals()
+    ensure_shared_pytest_database(request)
     engine = None
     module_key = _module_key(request)
     needs_db = module_needs_db_isolation(request)
@@ -562,9 +567,13 @@ def isolate_test_database(request, isolate_module_database):
 
 
 @pytest.fixture(scope="module")
-def client() -> Generator:
+def client(request) -> Generator:
     # Lazy import to avoid loading the full app during unit test collection
     from app.core.config import settings as _settings  # noqa: F401
+    from tests.helpers.db_isolation import ensure_shared_pytest_database
+
+    # 启动时 init_all_data 依赖共享库；若上一模块超时未恢复，先拉回内存库
+    ensure_shared_pytest_database(request)
     from app.main import app as _fastapi_app
     from app.models.base import SessionLocal, get_engine  # noqa: F401
 

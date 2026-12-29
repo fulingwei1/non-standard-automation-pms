@@ -26,6 +26,12 @@ VERSION_STATUSES = ["DRAFT", "REVIEWED", "RECOMMENDED", "DEPRECATED"]
 CANDIDATE_STATUSES = ["PENDING", "ADOPTED", "REJECTED"]
 ISSUE_SOURCE_TYPES = ["ECN", "FIELD_ISSUE"]
 
+REUSE_MODES = ["FULL_REUSE", "PARAM_TWEAK", "CUSTOM_NEW"]
+PUBLISHED_VERSION_STATUS = "RECOMMENDED"  # 产品口径 PUBLISHED
+DEFAULT_REUSE_THRESHOLD_PCT = 40.0
+OVERRIDE_STATUSES = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "WITHDRAWN"]
+BASELINE_STATUSES = ["ACTIVE", "SUPERSEDED"]
+
 
 class AiStandardModule(Base, TimestampMixin):
     """标准模块主数据（映射既有 ai_standard_modules 表）。"""
@@ -460,6 +466,104 @@ class ModuleCostAllocation(Base, TimestampMixin):
     )
 
 
+class ModuleReuseGateSetting(Base, TimestampMixin):
+    """租户级模块复用门禁阈值（默认关闭以兼容存量）。"""
+
+    __tablename__ = "module_reuse_gate_settings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(
+        Integer,
+        ForeignKey("tenants.id"),
+        nullable=False,
+        unique=True,
+        comment="租户ID",
+    )
+    enabled = Column(Boolean, nullable=False, default=False, comment="是否启用门禁")
+    station_threshold_pct = Column(
+        Numeric(5, 2),
+        nullable=False,
+        default=40,
+        comment="工位复用率阈值(%)",
+    )
+    amount_threshold_pct = Column(
+        Numeric(5, 2),
+        nullable=False,
+        default=40,
+        comment="金额复用率阈值(%)",
+    )
+    require_reason_for_custom_new = Column(
+        Boolean,
+        nullable=False,
+        default=True,
+        comment="全新定制是否必须填原因",
+    )
+
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+
+class ModuleSelectionBaseline(Base, TimestampMixin):
+    """售前选型冻结基线（按 flow 一条 ACTIVE）。"""
+
+    __tablename__ = "module_selection_baselines"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    flow_id = Column(Integer, nullable=False, comment="售前流程ID")
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=True, comment="关联项目")
+    status = Column(String(24), nullable=False, default="ACTIVE", comment="ACTIVE/SUPERSEDED")
+    snapshot_json = Column(JSON, nullable=True, comment="工位+模块版本+成本快照")
+    reuse_rate_station = Column(Numeric(8, 4), nullable=True, comment="工位复用率")
+    reuse_rate_amount = Column(Numeric(8, 4), nullable=True, comment="金额复用率")
+    total_cost = Column(Numeric(14, 2), nullable=True, comment="估算总成本")
+    max_lead_days = Column(Integer, nullable=True, comment="最大交期天数")
+    pending_quote_count = Column(Integer, nullable=True, comment="待询价行数")
+    frozen_by = Column(Integer, ForeignKey("users.id"), nullable=True, comment="冻结人")
+    frozen_at = Column(DateTime, nullable=True, comment="冻结时间")
+
+    __table_args__ = (
+        # ACTIVE 每 flow 唯一由服务层冻结时校验；索引便于查询
+        Index("ix_msb_tenant_flow_status", "tenant_id", "flow_id", "status"),
+        {"sqlite_autoincrement": True},
+    )
+
+
+class ModuleReuseOverrideRequest(Base, TimestampMixin):
+    """复用率未达标时的放行 override 审批单。"""
+
+    __tablename__ = "module_reuse_override_requests"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, comment="项目ID")
+    bom_id = Column(Integer, nullable=True, comment="BOM头ID")
+    machine_id = Column(Integer, ForeignKey("machines.id"), nullable=True, comment="机台ID")
+    status = Column(String(24), nullable=False, default="DRAFT", comment="审批状态")
+    reuse_rate_station = Column(Numeric(8, 4), nullable=True, comment="提交时工位复用率")
+    reuse_rate_amount = Column(Numeric(8, 4), nullable=True, comment="提交时金额复用率")
+    threshold_station = Column(Numeric(5, 2), nullable=True, comment="工位阈值快照")
+    threshold_amount = Column(Numeric(5, 2), nullable=True, comment="金额阈值快照")
+    custom_new_count = Column(Integer, nullable=True, comment="全新定制工位数")
+    technical_reason = Column(Text, nullable=False, comment="技术原因说明")
+    approval_instance_id = Column(
+        Integer,
+        ForeignKey("approval_instances.id"),
+        nullable=True,
+        comment="审批实例ID",
+    )
+    submitted_by = Column(Integer, ForeignKey("users.id"), nullable=True, comment="提交人")
+    submitted_at = Column(DateTime, nullable=True, comment="提交时间")
+    decided_by = Column(Integer, ForeignKey("users.id"), nullable=True, comment="决裁人")
+    decided_at = Column(DateTime, nullable=True, comment="决裁时间")
+    gate_snapshot_json = Column(JSON, nullable=True, comment="门禁计算快照")
+
+    __table_args__ = (
+        Index("ix_mror_tenant_project", "tenant_id", "project_id"),
+        Index("ix_mror_tenant_status", "tenant_id", "status"),
+        {"sqlite_autoincrement": True},
+    )
+
+
 # 兼容导出：激励模型独立文件，保持 from app.models.standard_module 可用
 from app.models.module_incentive import (  # noqa: E402
     DEFAULT_HIGH_REUSE_THRESHOLD,
@@ -478,6 +582,11 @@ __all__ = [
     "VERSION_STATUSES",
     "CANDIDATE_STATUSES",
     "ISSUE_SOURCE_TYPES",
+    "REUSE_MODES",
+    "PUBLISHED_VERSION_STATUS",
+    "DEFAULT_REUSE_THRESHOLD_PCT",
+    "OVERRIDE_STATUSES",
+    "BASELINE_STATUSES",
     "AiStandardModule",
     "AiModuleVersion",
     "AiModuleBomItem",
@@ -488,6 +597,9 @@ __all__ = [
     "ModuleUsageHistoryItem",
     "ModuleIssueLink",
     "ModuleCostAllocation",
+    "ModuleReuseGateSetting",
+    "ModuleSelectionBaseline",
+    "ModuleReuseOverrideRequest",
     "INCENTIVE_SCORE_TYPES",
     "DEFAULT_PUBLISH_POINTS",
     "DEFAULT_REUSE_POINTS",
@@ -497,3 +609,4 @@ __all__ = [
     "ModuleIncentiveRule",
     "ModuleContributionLedger",
 ]
+

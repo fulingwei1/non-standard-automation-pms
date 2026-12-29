@@ -19,6 +19,9 @@ const OutsourcingOrderDetail = lazyLoad(() => import("../../pages/OutsourcingOrd
 const OutsourcingClosedLoopWorkbench = lazyLoad(() =>
   import("../../pages/OutsourcingClosedLoopWorkbench"),
 );
+const OutsourcingIqcWorkbench = lazyLoad(() =>
+  import("../../pages/OutsourcingIqcWorkbench"),
+);
 const AcceptanceOrderList = lazyLoad(() => import("../../pages/AcceptanceOrderList"));
 const AcceptanceExecution = lazyLoad(() => import("../../pages/AcceptanceExecution"));
 const AcceptanceTemplateManagement = lazyLoad(() => import("../../pages/AcceptanceTemplateManagement"));
@@ -26,6 +29,9 @@ const ShortageManagementBoard = lazyLoad(() => import("../../pages/ShortageManag
 const ShortageReportList = lazyLoad(() => import("../../pages/ShortageReportList"));
 const ArrivalTrackingList = lazyLoad(() => import("../../pages/ArrivalTrackingList"));
 const WorkloadBoard = lazyLoad(() => import("../../pages/WorkloadBoard"));
+const CapacityLoadWorkbench = lazyLoad(
+  () => import("../../pages/CapacityLoadWorkbench"),
+);
 const WorkshopTaskBoard = lazyLoad(() => import("../../pages/WorkshopTaskBoard"));
 const AssemblyTemplateManagement = lazyLoad(() => import("../../pages/AssemblyTemplateManagement"));
 const ScheduleOptimization = lazyLoad(() => import("../../pages/ScheduleOptimization"));
@@ -76,6 +82,10 @@ export function ProductionRoutes() {
         path="/outsourcing-closed-loop"
         element={<OutsourcingClosedLoopWorkbench />}
       />
+      <Route
+        path="/supply-chain/outsourcing-iqc"
+        element={<OutsourcingIqcWorkbench />}
+      />
       <Route path="/acceptance-orders" element={<AcceptanceOrderList />} />
       <Route
         path="/acceptance-orders/:id/execute"
@@ -93,6 +103,7 @@ export function ProductionRoutes() {
       <Route path="/shortage-reports" element={<ShortageReportList />} />
       <Route path="/arrival-tracking" element={<ArrivalTrackingList />} />
       <Route path="/workload-board" element={<WorkloadBoard />} />
+      <Route path="/resources/capacity-load" element={<CapacityLoadWorkbench />} />
       <Route path="/workshops/:id/task-board" element={<WorkshopTaskBoard />} />
       <Route path="/production-board" element={<ProductionBoard />} />
       <Route

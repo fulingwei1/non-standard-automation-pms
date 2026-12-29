@@ -198,6 +198,43 @@ export const outsourcingClosedLoopApi = {
   },
 };
 
+const IQC_LOOP_PREFIX = "/outsourcing-iqc";
+
+/**
+ * 外协机加进度与 IQC 质检绩效 API
+ */
+export const outsourcingIqcApi = {
+  tracks: {
+    list: (params) => api.get(`${IQC_LOOP_PREFIX}/tracks`, { params }),
+    get: (id) => api.get(`${IQC_LOOP_PREFIX}/tracks/${id}`),
+    create: (data) => api.post(`${IQC_LOOP_PREFIX}/tracks`, data),
+    advance: (id, data) =>
+      api.post(`${IQC_LOOP_PREFIX}/tracks/${id}/advance`, data),
+    refreshAlerts: () => api.post(`${IQC_LOOP_PREFIX}/tracks/refresh-alerts`),
+  },
+  alerts: {
+    list: () => api.get(`${IQC_LOOP_PREFIX}/alerts`),
+  },
+  inspections: {
+    list: (params) => api.get(`${IQC_LOOP_PREFIX}/inspections`, { params }),
+    get: (id) => api.get(`${IQC_LOOP_PREFIX}/inspections/${id}`),
+    create: (data) => api.post(`${IQC_LOOP_PREFIX}/inspections`, data),
+    createDisposition: (id, data) =>
+      api.post(`${IQC_LOOP_PREFIX}/inspections/${id}/dispositions`, data),
+  },
+  dispositions: {
+    approveConcession: (id, data) =>
+      api.post(`${IQC_LOOP_PREFIX}/dispositions/${id}/approve-concession`, data),
+  },
+  performance: {
+    evaluate: (data) =>
+      api.post(`${IQC_LOOP_PREFIX}/performance/evaluate`, data),
+    leaderboard: (params) =>
+      api.get(`${IQC_LOOP_PREFIX}/performance/leaderboard`, { params }),
+  },
+  dashboard: (params) => api.get(`${IQC_LOOP_PREFIX}/dashboard`, { params }),
+};
+
 /**
  * 采购分析 API
  */

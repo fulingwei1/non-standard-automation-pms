@@ -75,6 +75,7 @@ def draft_components(values):
                     kind="CONCEPT",
                     group=name,
                     specification="",
+                    price_status="待询价",
                     selection_note=(
                         "按 " + interfaces + " 核对协议和通道数"
                         if part == "通信适配器"

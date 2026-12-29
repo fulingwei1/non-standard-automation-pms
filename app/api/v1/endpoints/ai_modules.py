@@ -159,7 +159,8 @@ def transition_version(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(security.require_permission("standard_module:review")),
 ) -> Any:
-    if body.target_status.upper() == "RECOMMENDED":
+    target = (body.target_status or "").upper().strip()
+    if target == "RECOMMENDED":
         if not PermissionService.check_permission(
             db, current_user.id, "standard_module:publish", current_user
         ):
@@ -168,7 +169,7 @@ def transition_version(
             )
     row = ModuleVersionService(db, require_tenant_id(current_user)).transition(
         vid,
-        target_status=body.target_status,
+        target_status=target,
         actor_id=current_user.id,
         replacement_module_id=body.replacement_module_id,
     )

@@ -7,3 +7,4 @@ export * from './SolutionEquipmentTab';
 export * from './SolutionCostTab';
 export * from './SolutionDeliverablesTab';
 export * from './SolutionHistoryTab';
+export * from './SolutionComparePanel';

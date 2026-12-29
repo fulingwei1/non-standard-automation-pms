@@ -23,6 +23,7 @@ import {
   ECNTaskBoard,
   ECNImpactAnalysis,
   ECNLinkedImpactPanel,
+  ECNAdvancedClosedLoopPanel,
   ECNChangeLog,
   tabConfigs,
   getStatusConfig,
@@ -329,7 +330,7 @@ export default function ECNDetail() {
 
       <div className="max-w-[1600px] mx-auto">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid grid-cols-8 w-full bg-slate-800/50 border border-slate-700">
+          <TabsList className="grid grid-cols-9 w-full bg-slate-800/50 border border-slate-700">
             {(tabConfigs || []).map((tab) =>
             <TabsTrigger
               key={tab.value}
@@ -403,6 +404,11 @@ export default function ECNDetail() {
               onRcaAnalysis={handleRcaAnalysis}
               analyzingBom={analyzingBom} />
 
+          </TabsContent>
+
+          {/* 进阶闭环 */}
+          <TabsContent value="closedloop" className="space-y-4">
+            <ECNAdvancedClosedLoopPanel ecn={ecn} />
           </TabsContent>
 
           {/* 知识库 */}

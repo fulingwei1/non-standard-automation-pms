@@ -89,6 +89,111 @@ class ModuleVersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ConfiguratorSelectionRequest(BaseModel):
+    station_code: str = Field(..., max_length=40)
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    decision: Optional[str] = Field(None, max_length=40)
+    risk_ack_json: Optional[Any] = None
+    parameters_json: Optional[Any] = None
+    quantity: Optional[Decimal] = None
+    nonreuse_reason: Optional[str] = None
+
+
+class ConfiguratorSelectionPatch(BaseModel):
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    decision: Optional[str] = Field(None, max_length=40)
+    risk_ack_json: Optional[Any] = None
+    parameters_json: Optional[Any] = None
+    quantity: Optional[Decimal] = None
+    nonreuse_reason: Optional[str] = None
+
+
+class ApplyBaselineToProjectRequest(BaseModel):
+    project_id: int
+
+
+class ReuseGateSettingsUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    station_threshold_pct: Optional[Decimal] = None
+    amount_threshold_pct: Optional[Decimal] = None
+    require_reason_for_custom_new: Optional[bool] = None
+
+
+class ReuseOverrideRequest(BaseModel):
+    technical_reason: str = Field(..., min_length=10)
+    bom_id: Optional[int] = None
+
+
+class AddSelectionRequest(BaseModel):
+    flow_id: int
+    station_code: Optional[str] = Field(None, max_length=40)
+    decision: str = Field(..., max_length=40)
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    project_id: Optional[int] = None
+    machine_id: Optional[int] = None
+    quantity: Optional[Decimal] = Field(default=Decimal("1"), gt=0)
+    parameters_json: Optional[Any] = None
+    nonreuse_reason: Optional[str] = None
+    risk_ack_json: Optional[Any] = None
+    delta_json: Optional[Any] = None
+    snapshot_json: Optional[Any] = None
+    candidate_for_library: bool = False
+
+
+class UpdateSelectionRequest(BaseModel):
+    decision: Optional[str] = Field(None, max_length=40)
+    module_version_id: Optional[int] = None
+    parameters_json: Optional[Any] = None
+    nonreuse_reason: Optional[str] = None
+    risk_ack_json: Optional[Any] = None
+    delta_json: Optional[Any] = None
+    quantity: Optional[Decimal] = Field(None, gt=0)
+    station_code: Optional[str] = Field(None, max_length=40)
+
+
+class FreezeBaselineRequest(BaseModel):
+    flow_id: int
+
+
+class ApplyBaselineRequest(BaseModel):
+    flow_id: int
+    project_id: int
+
+
+class PublishedModuleSearchQuery(BaseModel):
+    category: Optional[str] = None
+    industry: Optional[str] = None
+    keyword: Optional[str] = None
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=50, ge=1, le=100)
+
+
+class UpdateGateSettingsRequest(BaseModel):
+    enabled: Optional[bool] = None
+    station_threshold_pct: Optional[Decimal] = Field(None, ge=0, le=100)
+    amount_threshold_pct: Optional[Decimal] = Field(None, ge=0, le=100)
+    require_reason_for_custom_new: Optional[bool] = None
+
+
+class SubmitOverrideRequest(BaseModel):
+    project_id: int
+    technical_reason: str = Field(..., min_length=1)
+    bom_id: Optional[int] = None
+    machine_id: Optional[int] = None
+
+
+class FeedbackRequest(BaseModel):
+    usage_id: int
+
+
+class GateEvaluateRequest(BaseModel):
+    project_id: int
+    bom_id: Optional[int] = None
+
+
 class ModuleIssueLinkOut(BaseModel):
     id: int
     source_type: str

@@ -185,6 +185,7 @@ export const tabConfigs = [
  { value: "approvals", label: "审批流程", icon: "✅" },
  { value: "tasks", label: "执行任务", icon: "🔨" },
  { value: "affected", label: "影响分析", icon: "📈" },
+ { value: "closedloop", label: "进阶闭环", icon: "🔁" },
  { value: "knowledge", label: "知识库", icon: "📚" },
  { value: "integration", label: "模块集成", icon: "🔗" },
  { value: "logs", label: "变更日志", icon: "📜" },

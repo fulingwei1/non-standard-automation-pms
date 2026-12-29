@@ -335,6 +335,13 @@ export const defaultNavGroups = [
       { name: "生产看板", path: "/production-board", icon: "Kanban", permission: "production:board:read", permissionLabel: "生产看板" },
       { name: "产能分析", path: "/production/capacity-analysis", icon: "BarChart3", permission: "production:board:read", permissionLabel: "产能分析" },
       {
+        name: "工程师产能负荷工作台",
+        path: "/resources/capacity-load",
+        icon: "Activity",
+        permission: "capacity_load:read",
+        permissionLabel: "工程师产能负荷与防冲突"
+      },
+      {
         name: "生产执行中心",
         path: "/production/execution-center",
         icon: "ClipboardList",
@@ -358,6 +365,13 @@ export const defaultNavGroups = [
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
       { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
+      {
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+        permission: "outsourcing:read",
+        permissionLabel: "外协机加与IQC绩效",
+      },
       { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
       {
         name: "发出商品审计",
@@ -394,6 +408,13 @@ export const defaultNavGroups = [
         permissionLabel: "服务中心"
       },
       {
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
+        permission: "warranty_spare:read",
+        permissionLabel: "质保边界与售后备件盈利"
+      },
+      {
         name: "交付验收中心",
         path: "/delivery/acceptance-center",
         icon: "ClipboardList",
@@ -413,6 +434,13 @@ export const defaultNavGroups = [
         icon: "ClipboardCheck",
         permission: "fat_sat_checklist:read",
         permissionLabel: "FAT/SAT调试点检"
+      },
+      {
+        name: "验收止损闭环",
+        path: "/quality/acceptance-loss",
+        icon: "AlertTriangle",
+        permission: "acceptance_loss:read",
+        permissionLabel: "验收止损闭环"
       }
     ]
   },
@@ -450,6 +478,13 @@ export const defaultNavGroups = [
         icon: "CreditCard",
         permission: "finance:read",
         permissionLabel: "客户信用与应收账龄"
+      },
+      {
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+        permission: "cashflow_risk:read",
+        permissionLabel: "现金流风险看板"
       },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },

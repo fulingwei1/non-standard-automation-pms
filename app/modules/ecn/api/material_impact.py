@@ -161,6 +161,25 @@ def notify_stakeholders(
         )
 
 
+@router.get(
+    "/ecns/{ecn_id}/material-dispositions",
+    response_model=ResponseModel,
+    status_code=status.HTTP_200_OK,
+)
+def list_material_dispositions(
+    ecn_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("ecn:read")),
+) -> Any:
+    """旧料处置单列表（含净损益与费用口径）。"""
+    try:
+        service = EcnMaterialImpactService(db)
+        result = service.list_dispositions(ecn_id)
+        return ResponseModel(code=200, message="success", data=result)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
 @router.put(
     "/ecns/{ecn_id}/material/{material_id}/disposition",
     response_model=ResponseModel,
@@ -171,15 +190,13 @@ def update_material_disposition(
     material_id: int,
     request: MaterialDispositionRequest,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("ecn:disposition:write")),
 ) -> Any:
     """
     ECN物料处置工作流
 
-    - 物料处理决策（继续使用/返工/报废/退货）
-    - 记录处理原因和成本
-    - 更新执行进度
-    - 触发通知
+    - 支持 REWORK/SCRAP/RETURN_TO_SUPPLIER/TRANSFER_PROJECT
+    - 自动计算净损益并按终验状态切分费用口径
     """
     try:
         service = EcnMaterialImpactService(db)
@@ -191,10 +208,17 @@ def update_material_disposition(
             disposition_cost=request.disposition_cost,
             remark=request.remark,
             current_user_id=current_user.id,
+            residual_value=request.residual_value,
+            rework_cost=request.rework_cost,
+            return_credit=request.return_credit,
+            wip_quantity=request.wip_quantity,
+            stock_quantity=request.stock_quantity,
+            transfer_project_id=request.transfer_project_id,
+            unit_price=request.unit_price,
         )
         return ResponseModel(code=200, message="物料处置更新成功", data=result)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

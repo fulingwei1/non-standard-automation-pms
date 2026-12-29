@@ -13,7 +13,8 @@ from app.models.standard_module import AiModuleVersion, AiStandardModule
 
 IMMUTABLE_STATUSES = {"RECOMMENDED", "DEPRECATED"}
 ALLOWED_TRANSITIONS = {
-    "DRAFT": {"REVIEWED", "DEPRECATED"},
+    # 进入 REVIEWED 只能走 /submit，避免绕过 submitted_by
+    "DRAFT": {"DEPRECATED"},
     "REVIEWED": {"RECOMMENDED", "DRAFT", "DEPRECATED"},
     "RECOMMENDED": {"DEPRECATED"},
     "DEPRECATED": set(),
@@ -103,7 +104,12 @@ class ModuleVersionService:
 
         # 审核人不得是提交人（进入 RECOMMENDED / 从 REVIEWED 驳回等）
         if row.status == "REVIEWED" and target in {"RECOMMENDED", "DRAFT", "DEPRECATED"}:
-            if row.submitted_by is not None and int(row.submitted_by) == int(actor_id):
+            if row.submitted_by is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="版本尚未记录提交人，请先通过 /submit 提交审核",
+                )
+            if int(row.submitted_by) == int(actor_id):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="审核人不得是提交人",

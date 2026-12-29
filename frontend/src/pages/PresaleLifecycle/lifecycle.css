@@ -387,3 +387,31 @@
 .sl-page .sl-exports button {
   width: 100%;
 }
+.sl-page .sl-tier-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sl-page .sl-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.sl-page .sl-tier-card {
+  border: 1px solid var(--edge, #2a3b52);
+  border-radius: 10px;
+  padding: 12px;
+  background: #101b2b;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sl-page .sl-tier-card.is-selected {
+  border-color: #3d9b8f;
+  box-shadow: inset 0 0 0 1px #225950;
+}
+.sl-page .sl-tier-price {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}

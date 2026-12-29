@@ -133,10 +133,10 @@ class ModuleCostService:
         sql = text(
             f"""
             SELECT poi.unit_price AS unit_price,
-                   COALESCE(gr.received_date, po.updated_at, poi.updated_at) AS price_date
+                   COALESCE(gr.receipt_date, po.updated_at, poi.updated_at) AS price_date
             FROM purchase_order_items poi
-            LEFT JOIN purchase_orders po ON po.id = poi.po_id
-            LEFT JOIN goods_receipts gr ON gr.po_id = po.id
+            LEFT JOIN purchase_orders po ON po.id = poi.order_id
+            LEFT JOIN goods_receipts gr ON gr.order_id = po.id
             WHERE ({' AND '.join(clauses)})
               AND (po.tenant_id = :tenant_id OR po.tenant_id IS NULL)
             ORDER BY price_date DESC NULLS LAST, poi.id DESC
@@ -150,7 +150,7 @@ class ModuleCostService:
                 f"""
                 SELECT poi.unit_price AS unit_price, poi.updated_at AS price_date
                 FROM purchase_order_items poi
-                LEFT JOIN purchase_orders po ON po.id = poi.po_id
+                LEFT JOIN purchase_orders po ON po.id = poi.order_id
                 WHERE {' AND '.join(clauses)}
                   AND (po.tenant_id = :tenant_id OR po.tenant_id IS NULL)
                 ORDER BY poi.id DESC
