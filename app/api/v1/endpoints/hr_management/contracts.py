@@ -97,7 +97,7 @@ def get_contracts(
 def create_contract(
     contract_in: EmployeeContractCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:create")),
 ) -> Any:
     """创建员工合同"""
     # 验证员工存在
@@ -126,7 +126,7 @@ def update_contract(
     contract_id: int,
     contract_in: EmployeeContractUpdate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:update")),
 ) -> Any:
     """更新员工合同"""
     contract = db.query(EmployeeContract).filter(EmployeeContract.id == contract_id).first()
@@ -148,7 +148,7 @@ def renew_contract(
     new_end_date: date,
     duration_months: Optional[int] = None,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:update")),
 ) -> Dict[str, Any]:
     """续签合同"""
     old_contract = db.query(EmployeeContract).filter(EmployeeContract.id == contract_id).first()

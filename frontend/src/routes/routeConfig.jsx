@@ -13,7 +13,10 @@ import {
   StrategyRoutes,
   WarehouseRoutes,
   QualityRoutes,
-  OTDRoutes
+  OTDRoutes,
+  RdTaxLedgerRoutes,
+  ContractSealGuardRoutes,
+  ShippedGoodsAuditRoutes,
 } from "./modules";
 import AfterSalesCenter from '../pages/AfterSales/AfterSalesCenter';
 import ProjectOverviewDashboard from '../pages/ProjectOverviewDashboard';
@@ -45,6 +48,9 @@ export function AppRoutes() {
       {WarehouseRoutes()}
       {QualityRoutes()}
       {OTDRoutes()}
+      {RdTaxLedgerRoutes()}
+      {ContractSealGuardRoutes()}
+      {ShippedGoodsAuditRoutes()}
       {/* 项目总览 */}
       <Route path="/projects/:projectId/overview-dashboard" element={<ProjectOverviewDashboard />} />
       {/* 售后服务 */}

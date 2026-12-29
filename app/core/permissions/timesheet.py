@@ -24,25 +24,30 @@ from app.models.user import User
 
 def is_timesheet_admin(user: User) -> bool:
     """
-    检查用户是否具有工时管理/审批的全局权限（超级管理员或特定管理角色）
+    检查用户是否具有工时管理/审批的全局权限。
+
+    Fail-Closed：无角色默认拒绝；仅认可 is_superuser / 系统预置角色 / 明确权限码。
     """
     if is_superuser(user):
         return True
 
-    # 检查是否具有相关管理角色
+    # 明确权限码优先（避免按可自定义角色名提权）
+    try:
+        from app.core.auth import check_permission
+
+        if check_permission(user, "timesheet:manage"):
+            return True
+        if check_permission(user, "timesheet:admin"):
+            return True
+    except Exception:
+        pass
+
     admin_role_codes = {
         "admin",
         "super_admin",
         "system_admin",
         "hr_admin",
         "timesheet_admin",
-    }
-    admin_role_names = {
-        "系统管理员",
-        "超级管理员",
-        "管理员",
-        "人事管理员",
-        "工时管理员",
     }
 
     roles = getattr(user, "roles", None)
@@ -55,8 +60,9 @@ def is_timesheet_admin(user: User) -> bool:
     for user_role in roles:
         role = getattr(user_role, "role", user_role)
         role_code = (getattr(role, "role_code", "") or "").lower()
-        role_name = getattr(role, "role_name", "") or ""
-        if role_code in admin_role_codes or role_name in admin_role_names:
+        is_system = bool(getattr(role, "is_system", False))
+        # 仅系统预置角色编码可授予全局工时管理权；忽略可自定义角色名
+        if is_system and role_code in admin_role_codes:
             return True
 
     return False

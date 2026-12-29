@@ -74,6 +74,11 @@ class WorkOrder(Base, TimestampMixin):
     work_content = Column(Text, nullable=True, comment="工作内容")
     remark = Column(Text, nullable=True, comment="备注")
     pause_reason = Column(Text, nullable=True, comment="暂停原因")
+    # 终验后例外通道（售后/质保维修/特批返工）
+    special_approval_no = Column(
+        String(100), nullable=True, comment="特批/返工审批单号"
+    )
+    exception_reason = Column(String(200), nullable=True, comment="终验后建单例外原因")
     created_by = Column(Integer, ForeignKey("users.id"), nullable=True, comment="创建人ID")
 
     # 关系

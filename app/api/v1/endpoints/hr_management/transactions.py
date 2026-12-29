@@ -153,15 +153,30 @@ def approve_hr_transaction(
     transaction_id: int,
     approval_remark: Optional[str] = None,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("hr:approve")),
 ) -> Dict[str, Any]:
-    """审批人事事务"""
+    """审批人事事务（禁止申请人自审，超管例外并留痕）"""
+    from app.services.hr_offboarding_service import (
+        deactivate_bound_users_and_revoke,
+        transfer_pending_work,
+    )
+
     transaction = db.query(HrTransaction).filter(HrTransaction.id == transaction_id).first()
     if not transaction:
         raise HTTPException(status_code=404, detail="事务不存在")
 
     if transaction.status != "pending":
         raise HTTPException(status_code=400, detail="只能审批待处理的事务")
+
+    applicant_id = getattr(transaction, "applicant_id", None) or getattr(
+        transaction, "created_by", None
+    )
+    if applicant_id is not None and applicant_id == current_user.id:
+        if not getattr(current_user, "is_superuser", False):
+            raise HTTPException(status_code=403, detail="禁止审批自己提交的人事事务")
+        # 超管自审特批：写入审批备注审计
+        audit_note = f"[SELF_APPROVE_EXEMPT by superuser:{current_user.id}]"
+        approval_remark = f"{audit_note} {approval_remark or ''}".strip()
 
     transaction.status = "approved"
     transaction.approver_id = current_user.id
@@ -172,20 +187,27 @@ def approve_hr_transaction(
     employee = transaction.employee
     profile = employee.hr_profile
     deactivated_user_count = 0
+    revoked_session_count = 0
+    handover_summary: Dict[str, Any] = {}
 
     if transaction.transaction_type == "resignation":
         employee.is_active = False
         employee.employment_status = "resigned"
         if profile:
             profile.resignation_date = transaction.resignation_date
-        bound_users = (
-            db.query(User)
-            .filter(User.employee_id == employee.id, User.is_active.is_(True))
-            .all()
+        deactivate_result = deactivate_bound_users_and_revoke(
+            db, employee_id=employee.id, actor_id=current_user.id
         )
-        for user in bound_users:
-            user.is_active = False
-            deactivated_user_count += 1
+        deactivated_user_count = deactivate_result["deactivated_user_count"]
+        revoked_session_count = deactivate_result["revoked_session_count"]
+        handover_to = getattr(transaction, "handover_to", None)
+        if handover_to:
+            handover_summary = transfer_pending_work(
+                db,
+                from_employee_id=employee.id,
+                to_employee_id=handover_to,
+                actor_id=current_user.id,
+            )
 
     elif transaction.transaction_type == "confirmation":
         employee.employment_type = "regular"
@@ -219,6 +241,8 @@ def approve_hr_transaction(
         "success": True,
         "message": "事务审批完成",
         "deactivated_user_count": deactivated_user_count,
+        "revoked_session_count": revoked_session_count,
+        "handover_summary": handover_summary,
     }
 
 

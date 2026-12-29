@@ -111,6 +111,20 @@ def get_pending_budget_approval_task(
     )
 
 
+def get_scoped_budget_or_404(
+    db: Session, budget_id: int, current_user: User
+) -> ProjectBudget:
+    """按数据权限范围加载预算，防止列表可见范围外的 IDOR。"""
+    query = db.query(ProjectBudget).filter(ProjectBudget.id == budget_id)
+    query = DataScopeService.filter_by_scope(
+        db, query, ProjectBudget, current_user, BUDGET_DATA_SCOPE_CONFIG
+    )
+    budget = query.first()
+    if not budget:
+        raise HTTPException(status_code=404, detail="预算不存在")
+    return budget
+
+
 @router.get("/", response_model=PaginatedResponse[ProjectBudgetResponse])
 def list_budgets(
     db: Session = Depends(deps.get_db),
@@ -174,7 +188,10 @@ def get_project_budgets(
     """
     获取项目的预算列表
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
+
     project = get_or_404(db, Project, project_id, "项目不存在")
+    check_project_access_or_raise(db, current_user, project_id)
 
     query = db.query(ProjectBudget).filter(ProjectBudget.project_id == project_id)
     # 应用数据权限过滤（PERM-17）
@@ -216,9 +233,12 @@ def create_budget(
     """
     创建项目预算
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
+
     project = db.query(Project).filter(Project.id == budget_in.project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="项目不存在")
+    check_project_access_or_raise(db, current_user, budget_in.project_id)
 
     # 生成预算编号和版本号
     budget_no = generate_budget_no(db)
@@ -278,7 +298,7 @@ def get_budget(
     """
     获取预算详情
     """
-    budget = get_or_404(db, ProjectBudget, budget_id, "预算不存在")
+    budget = get_scoped_budget_or_404(db, budget_id, current_user)
 
     budget_dict = {
         **{c.name: getattr(budget, c.name) for c in budget.__table__.columns},
@@ -308,7 +328,7 @@ def update_budget(
     """
     更新预算（只能更新草稿状态的预算）
     """
-    budget = get_or_404(db, ProjectBudget, budget_id, "预算不存在")
+    budget = get_scoped_budget_or_404(db, budget_id, current_user)
 
     if budget.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只能更新草稿状态的预算")
@@ -347,7 +367,7 @@ def submit_budget(
     """
     提交预算审批
     """
-    budget = get_or_404(db, ProjectBudget, budget_id, "预算不存在")
+    budget = get_scoped_budget_or_404(db, budget_id, current_user)
 
     if budget.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只能提交草稿状态的预算")
@@ -390,7 +410,7 @@ def approve_budget(
     """
     审批预算
     """
-    budget = get_or_404(db, ProjectBudget, budget_id, "预算不存在")
+    budget = get_scoped_budget_or_404(db, budget_id, current_user)
 
     instance = get_active_budget_approval_instance(db, budget_id)
     if not instance:
@@ -436,7 +456,7 @@ def delete_budget(
     """
     删除预算（只能删除草稿状态的预算）
     """
-    budget = get_or_404(db, ProjectBudget, budget_id, "预算不存在")
+    budget = get_scoped_budget_or_404(db, budget_id, current_user)
 
     if budget.status != "DRAFT":
         raise HTTPException(status_code=400, detail="只能删除草稿状态的预算")

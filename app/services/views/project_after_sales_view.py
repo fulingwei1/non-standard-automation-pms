@@ -94,18 +94,43 @@ def get_project_after_sales_overview(db: Session, project_id: int) -> Dict[str, 
             return _empty_after_sales_overview()
         raise
     
-    active_warranty = next((w for w in warranties if w.status == "ACTIVE"), None)
+    today = date.today()
+    # 按日期判定质保有效性，避免 ACTIVE 但已过期仍显示在保
+    active_warranty = next(
+        (
+            w
+            for w in warranties
+            if w.status in {"ACTIVE", "EXTENDED"}
+            and w.warranty_start
+            and w.warranty_end
+            and w.warranty_start <= today <= w.warranty_end
+        ),
+        None,
+    )
+    if active_warranty is None:
+        # 回退：取最近一条有结束日的记录，按日期判断是否过期
+        dated = [w for w in warranties if w.warranty_end]
+        dated.sort(key=lambda item: item.warranty_end, reverse=True)
+        active_warranty = dated[0] if dated else None
     sla_total = len(sla_records)
     sat_total = len(satisfaction)
+    warranty_end = active_warranty.warranty_end if active_warranty else None
+    is_under_warranty = bool(
+        active_warranty
+        and active_warranty.status in {"ACTIVE", "EXTENDED"}
+        and active_warranty.warranty_start
+        and warranty_end
+        and active_warranty.warranty_start <= today <= warranty_end
+    )
     
     return {
         # 质保状态
         "warranty": {
-            "has_warranty": active_warranty is not None,
+            "has_warranty": is_under_warranty,
             "warranty_type": active_warranty.warranty_type if active_warranty else None,
-            "warranty_end": str(active_warranty.warranty_end) if active_warranty else None,
-            "days_remaining": (active_warranty.warranty_end - date.today()).days if active_warranty and active_warranty.warranty_end else 0,
-            "is_expired": active_warranty.warranty_end < date.today() if active_warranty and active_warranty.warranty_end else True,
+            "warranty_end": str(warranty_end) if warranty_end else None,
+            "days_remaining": (warranty_end - today).days if warranty_end and is_under_warranty else 0,
+            "is_expired": (not is_under_warranty),
         },
         
         # 客户反馈

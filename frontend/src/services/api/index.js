@@ -3,6 +3,8 @@ import { api } from "./client.js";
 export { api };
 export { presaleWorkbenchApi } from "./presaleWorkbench.js";
 export { technicalAssessmentApi } from "./engineering.js";
+export { sodAccessReviewApi } from "./sodAccessReview.js";
+export { ipoAuditPackApi } from "./ipoAuditPack.js";
 
 // AI销售助手API
 export const aiSalesApi = {

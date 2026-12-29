@@ -221,6 +221,22 @@ def create_payment_plans(
     if not payload.payment_stages:
         raise HTTPException(status_code=422, detail="payment_stages 不能为空")
 
+    from app.services.sales.ar_reconciliation import (
+        ArValidationError,
+        existing_plan_amounts_for_contract,
+        validate_payment_plans_sum,
+    )
+
+    try:
+        existing = existing_plan_amounts_for_contract(db, contract.id)
+        new_amounts = [stage.amount for stage in payload.payment_stages]
+        validate_payment_plans_sum(
+            list(existing) + list(new_amounts),
+            contract.total_amount or payload.total_amount or 0,
+        )
+    except ArValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     old_contract = contract_audit_value(contract)
     old_contract["payment_plans"] = _contract_payment_plan_audit_values(db, contract.id)
     project_id = _ensure_contract_project(db, contract)

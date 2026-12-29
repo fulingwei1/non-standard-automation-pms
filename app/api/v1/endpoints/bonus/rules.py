@@ -58,10 +58,10 @@ def create_bonus_rule(
     *,
     db: Session = Depends(deps.get_db),
     rule_in: BonusRuleCreate,
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
-    创建奖金规则（仅人力资源经理可配置）
+    创建奖金规则（需奖金管理权限）
     """
     # 检查规则编码是否已存在
     existing = db.query(BonusRule).filter(BonusRule.rule_code == rule_in.rule_code).first()
@@ -143,10 +143,10 @@ def update_bonus_rule(
     db: Session = Depends(deps.get_db),
     rule_id: int,
     rule_in: BonusRuleUpdate,
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
-    更新奖金规则（仅人力资源经理可配置）
+    更新奖金规则（需奖金管理权限）
     """
     rule = get_or_404(db, BonusRule, rule_id, "规则不存在")
 
@@ -165,10 +165,10 @@ def delete_bonus_rule(
     *,
     db: Session = Depends(deps.get_db),
     rule_id: int,
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
-    删除奖金规则（仅人力资源经理可配置）
+    删除奖金规则（需奖金管理权限）
     """
     rule = get_or_404(db, BonusRule, rule_id, "规则不存在")
 
@@ -193,10 +193,10 @@ def activate_bonus_rule(
     *,
     db: Session = Depends(deps.get_db),
     rule_id: int,
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
-    启用奖金规则（仅人力资源经理可配置）
+    启用奖金规则（需奖金管理权限）
     """
     rule = get_or_404(db, BonusRule, rule_id, "规则不存在")
 
@@ -213,10 +213,10 @@ def deactivate_bonus_rule(
     *,
     db: Session = Depends(deps.get_db),
     rule_id: int,
-    current_user: User = Depends(security.require_permission("hr:read")),
+    current_user: User = Depends(security.require_permission("bonus:manage")),
 ) -> Any:
     """
-    停用奖金规则（仅人力资源经理可配置）
+    停用奖金规则（需奖金管理权限）
     """
     rule = get_or_404(db, BonusRule, rule_id, "规则不存在")
 

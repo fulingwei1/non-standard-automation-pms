@@ -49,8 +49,8 @@ crud_router = create_crud_router_sync(
     default_filters={"vendor_type": "MATERIAL"},
     permission_read="supplier:read",
     permission_create="supplier:create",
-    permission_update="supplier:read",  # 注意：原代码使用的是supplier:read
-    permission_delete="supplier:read",  # 注意：原代码没有delete端点，这里假设使用read权限
+    permission_update="supplier:update",
+    permission_delete="supplier:delete",
     enable_list=False,  # 禁用通用列表端点，使用自定义的列表端点
 )
 
@@ -119,7 +119,7 @@ def update_supplier_rating(
     quality_rating: Optional[Decimal] = Query(None, ge=0, le=5, description="质量评分"),
     delivery_rating: Optional[Decimal] = Query(None, ge=0, le=5, description="交期评分"),
     service_rating: Optional[Decimal] = Query(None, ge=0, le=5, description="服务评分"),
-    current_user: User = Depends(security.require_permission("supplier:read")),
+    current_user: User = Depends(security.require_permission("supplier:update")),
 ) -> SuccessResponse[SupplierResponse]:
     """
     更新供应商评级

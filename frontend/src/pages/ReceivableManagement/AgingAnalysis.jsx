@@ -1,5 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle, Badge, Progress } from "../../components/ui";
-import { agingBucketOrder, agingBucketLabelMap, agingBucketColorMap } from "./constants";
+import {
+  agingBucketOrder,
+  agingBucketLabelMap,
+  agingBucketColorMap,
+  agingCanonicalKeys,
+} from "./constants";
 
 /**
  * AgingAnalysis — displays the accounts-receivable aging breakdown card,
@@ -10,9 +15,12 @@ import { agingBucketOrder, agingBucketLabelMap, agingBucketColorMap } from "./co
 export function AgingAnalysis({ agingData, formatCurrency }) {
   if (!agingData) return null;
 
-  const sortedBuckets = Object.entries(agingData.aging_buckets || {}).sort(
-    ([a], [b]) => (agingBucketOrder[a] || 99) - (agingBucketOrder[b] || 99)
-  );
+  // 只渲染标准桶，避免别名键重复展示
+  const rawBuckets = agingData.aging_buckets || {};
+  const sortedBuckets = agingCanonicalKeys
+    .filter((key) => rawBuckets[key])
+    .map((key) => [key, rawBuckets[key]])
+    .sort(([a], [b]) => (agingBucketOrder[a] || 99) - (agingBucketOrder[b] || 99));
 
   return (
     <Card>

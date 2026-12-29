@@ -192,6 +192,7 @@ export function SalesRoutes() {
       <Route path="/cost-quotes/financial-costs" element={<FinancialCostUpload />} />
       <Route path="/cost-quotes/templates" element={<QuoteManagementCenter />} />
       <Route path="/sales/quotes" element={<QuoteManagementCenter />} />
+      <Route path="/sales/margin" element={<Navigate to="/sales/quotes/margin" replace />} />
       <Route path="/sales/quotes/margin" element={<QuoteManagementCenter />} />
       {/* 去重：QuoteManagement 已内嵌于 QuoteManagementCenter，独立路由重定向到规范页 */}
       <Route path="/sales/quotes/management" element={<Navigate to="/cost-quotes/quotes" replace />} />

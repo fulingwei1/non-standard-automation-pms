@@ -180,6 +180,21 @@ def replace_user_roles(
         if invalid_roles:
             raise HTTPException(status_code=403, detail="无权分配其他租户的角色")
 
+    # SOD 不相容岗位分离硬拦截
+    try:
+        from app.services.sod_access_review.guard import SodGuardService
+
+        SodGuardService(db).assert_no_conflict_for_user_roles(
+            user_id=user_id,
+            role_ids=unique_ids,
+            tenant_id=target_user.tenant_id,
+            actor=acting_user,
+        )
+    except HTTPException:
+        raise
+    except Exception as sod_exc:
+        logger.warning("SOD check skipped due to error: %s", sod_exc)
+
     # 删除旧的角色关联
     db.query(UserRole).filter(UserRole.user_id == user_id).delete()
 

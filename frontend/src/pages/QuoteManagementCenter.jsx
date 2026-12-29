@@ -20,11 +20,15 @@ function getTabFromPath(pathname) {
   return TAB_QUOTES;
 }
 
-function getBasePath(pathname) {
-  if (pathname.startsWith("/sales/")) {
-    return "/sales";
+function getTabPath(pathname, tab) {
+  const isSales = pathname.startsWith("/sales/");
+  if (tab === TAB_MARGIN) {
+    return isSales ? "/sales/quotes/margin" : "/cost-quotes/margin";
   }
-  return "/cost-quotes";
+  if (tab === TAB_TEMPLATES) {
+    return isSales ? "/sales/templates" : "/cost-quotes/templates";
+  }
+  return isSales ? "/sales/quotes" : "/cost-quotes/quotes";
 }
 
 export default function QuoteManagementCenter() {
@@ -36,14 +40,13 @@ export default function QuoteManagementCenter() {
     setActiveTab(getTabFromPath(location.pathname));
   }, [location.pathname]);
 
-  const basePath = getBasePath(location.pathname);
   const tabs = useMemo(
     () => [
-      { value: TAB_QUOTES, label: "报价管理", path: `${basePath}/quotes` },
-      { value: TAB_MARGIN, label: "毛利分析", path: `${basePath}/margin` },
-      { value: TAB_TEMPLATES, label: "报价模板", path: `${basePath}/templates` }
+      { value: TAB_QUOTES, label: "报价管理", path: getTabPath(location.pathname, TAB_QUOTES) },
+      { value: TAB_MARGIN, label: "毛利分析", path: getTabPath(location.pathname, TAB_MARGIN) },
+      { value: TAB_TEMPLATES, label: "报价模板", path: getTabPath(location.pathname, TAB_TEMPLATES) }
     ],
-    [basePath]
+    [location.pathname]
   );
 
   const handleTabChange = (value) => {
