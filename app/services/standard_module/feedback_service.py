@@ -43,7 +43,7 @@ class ModuleFeedbackService:
         if usage.status == "DELETED":
             raise HTTPException(status_code=400, detail="已删除用法不可反哺")
 
-        self._assert_acceptance_if_available(usage.project_id)
+        self._assert_shipment_or_final_passed(usage.project_id)
         existing = self._find_duplicate(usage_id)
         if existing:
             raise HTTPException(
@@ -110,33 +110,29 @@ class ModuleFeedbackService:
                 return row
         return None
 
-    def _assert_acceptance_if_available(self, project_id: Optional[int]) -> None:
+    def _assert_shipment_or_final_passed(self, project_id: Optional[int]) -> None:
         if not project_id:
-            return
-        try:
-            from app.models.acceptance import AcceptanceOrder
-        except Exception:  # noqa: BLE001
-            return
-        passed = (
-            self.db.query(AcceptanceOrder.id)
+            raise HTTPException(status_code=400, detail="用法未关联项目，不可反哺候选池")
+        from app.models.acceptance import AcceptanceOrder
+
+        orders = (
+            self.db.query(AcceptanceOrder)
             .filter(
+                AcceptanceOrder.tenant_id == self.tenant_id,
                 AcceptanceOrder.project_id == project_id,
-                AcceptanceOrder.status.in_(
-                    ("PASSED", "APPROVED", "COMPLETED", "FINAL_PASSED")
-                ),
+                AcceptanceOrder.acceptance_type.in_(("FAT", "SAT", "FINAL")),
+                AcceptanceOrder.status.notin_(("CANCELLED", "VOID")),
             )
-            .first()
+            .all()
         )
-        # 若项目尚无任何验收单则放行（便于单测）；有验收单但无通过则拒绝
-        any_order = (
-            self.db.query(AcceptanceOrder.id)
-            .filter(AcceptanceOrder.project_id == project_id)
-            .first()
+        passed = any(
+            order.status in ("COMPLETED", "PASSED") and order.overall_result == "PASSED"
+            for order in orders
         )
-        if any_order and not passed:
+        if not passed:
             raise HTTPException(
                 status_code=400,
-                detail="项目尚未终验通过，不可反哺候选池",
+                detail="项目尚未出货或终验通过，不可反哺候选池",
             )
 
     @staticmethod

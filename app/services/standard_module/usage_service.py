@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.common.query_filters import apply_pagination
 from app.models.standard_module import (
     AiModuleVersion,
     AiStandardModule,
@@ -39,12 +40,9 @@ class ModuleUsageService:
         if flow_id is not None:
             query = query.filter(ModuleUsage.flow_id == flow_id)
         total = query.count()
-        rows = (
-            query.order_by(ModuleUsage.id.desc())
-            .offset(offset)
-            .limit(limit)
-            .all()
-        )
+        rows = apply_pagination(
+            query.order_by(ModuleUsage.id.desc()), offset, limit
+        ).all()
         items: List[Dict[str, Any]] = [
             {
                 "id": r.id,

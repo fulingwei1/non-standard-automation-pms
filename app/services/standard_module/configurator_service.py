@@ -12,7 +12,7 @@ from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from app.common.pagination import PaginationParams
-from app.common.query_filters import apply_keyword_filter, apply_pagination
+from app.common.query_filters import apply_keyword_filter
 from app.models.standard_module import (
     AiModuleVersion,
     AiStandardModule,
@@ -72,8 +72,12 @@ class PresaleConfiguratorService:
         query = query.order_by(
             AiStandardModule.usage_count.desc(), AiStandardModule.id.desc()
         )
-        fetch_limit = max(pagination.limit * 5, 50)
-        rows = apply_pagination(query, 0, fetch_limit).all()
+        items = self._published_items(query.all(), industry)
+        total = len(items)
+        sliced = items[pagination.offset : pagination.offset + pagination.limit]
+        return {"total": total, "items": sliced}
+
+    def _published_items(self, rows, industry: Optional[str]) -> list:
         items = []
         for mod in rows:
             ver = resolve_published_version(self.db, self.tenant_id, mod.id)
@@ -82,9 +86,7 @@ class PresaleConfiguratorService:
             if industry and not match_condition_text(ver, industry):
                 continue
             items.append(enrich_published(self.db, self.tenant_id, mod, ver))
-        total = len(items)
-        sliced = items[pagination.offset : pagination.offset + pagination.limit]
-        return {"total": total, "items": sliced}
+        return items
 
     def list_selections(self, flow_id: int) -> Dict[str, Any]:
         rows = (
@@ -92,6 +94,7 @@ class PresaleConfiguratorService:
             .filter(
                 ModuleUsage.tenant_id == self.tenant_id,
                 ModuleUsage.flow_id == flow_id,
+                ModuleUsage.project_id.is_(None),
                 ModuleUsage.status != "DELETED",
             )
             .order_by(ModuleUsage.station_code, ModuleUsage.id)
@@ -120,6 +123,7 @@ class PresaleConfiguratorService:
             .filter(
                 ModuleUsage.tenant_id == self.tenant_id,
                 ModuleUsage.flow_id == flow_id,
+                ModuleUsage.project_id.is_(None),
                 ModuleUsage.station_code == station,
                 ModuleUsage.status != "DELETED",
             )
@@ -189,6 +193,7 @@ class PresaleConfiguratorService:
             .filter(
                 ModuleUsage.tenant_id == self.tenant_id,
                 ModuleUsage.flow_id == flow_id,
+                ModuleUsage.project_id.is_(None),
                 ModuleUsage.status != "DELETED",
             )
             .all()
@@ -213,6 +218,7 @@ class PresaleConfiguratorService:
             .filter(
                 ModuleUsage.tenant_id == self.tenant_id,
                 ModuleUsage.flow_id == flow_id,
+                ModuleUsage.project_id.is_(None),
                 ModuleUsage.status != "DELETED",
             )
             .all()
@@ -255,37 +261,55 @@ class PresaleConfiguratorService:
             .filter(
                 ModuleUsage.tenant_id == self.tenant_id,
                 ModuleUsage.flow_id == flow_id,
+                ModuleUsage.project_id.is_(None),
                 ModuleUsage.status != "DELETED",
             )
             .all()
         )
         copied = 0
         for row in rows:
-            if row.project_id == project_id:
+            if self._project_usage_exists(project_id, row):
                 continue
-            self.db.add(
-                ModuleUsage(
-                    tenant_id=self.tenant_id,
-                    flow_id=flow_id,
-                    project_id=project_id,
-                    machine_id=row.machine_id,
-                    station_code=row.station_code,
-                    module_id=row.module_id,
-                    module_version_id=row.module_version_id,
-                    version_label=row.version_label,
-                    quantity=row.quantity,
-                    parameters_json=row.parameters_json,
-                    decision=row.decision,
-                    nonreuse_reason=row.nonreuse_reason,
-                    risk_ack_json=row.risk_ack_json,
-                    snapshot_json=row.snapshot_json,
-                    status="ACTIVE",
-                )
-            )
+            self.db.add(self._copy_usage_to_project(row, flow_id, project_id))
             copied += 1
         baseline.project_id = project_id
         self.db.commit()
         return {"applied": True, "copied_usages": copied, "baseline_id": baseline.id}
+
+    def _project_usage_exists(self, project_id: int, source: ModuleUsage) -> bool:
+        return (
+            self.db.query(ModuleUsage.id)
+            .filter(
+                ModuleUsage.tenant_id == self.tenant_id,
+                ModuleUsage.project_id == project_id,
+                ModuleUsage.station_code == source.station_code,
+                ModuleUsage.module_version_id == source.module_version_id,
+                ModuleUsage.status != "DELETED",
+            )
+            .first()
+            is not None
+        )
+
+    def _copy_usage_to_project(
+        self, row: ModuleUsage, flow_id: int, project_id: int
+    ) -> ModuleUsage:
+        return ModuleUsage(
+            tenant_id=self.tenant_id,
+            flow_id=flow_id,
+            project_id=project_id,
+            machine_id=row.machine_id,
+            station_code=row.station_code,
+            module_id=row.module_id,
+            module_version_id=row.module_version_id,
+            version_label=row.version_label,
+            quantity=row.quantity,
+            parameters_json=row.parameters_json,
+            decision=row.decision,
+            nonreuse_reason=row.nonreuse_reason,
+            risk_ack_json=row.risk_ack_json,
+            snapshot_json=row.snapshot_json,
+            status="ACTIVE",
+        )
 
     def has_active_baseline(self, flow_id: int) -> bool:
         return self._active_baseline(flow_id) is not None

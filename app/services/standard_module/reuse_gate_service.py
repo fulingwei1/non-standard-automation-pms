@@ -16,7 +16,10 @@ from app.models.standard_module import (
     ModuleReuseOverrideRequest,
     ModuleUsage,
 )
-from app.services.standard_module.configurator_helpers import compute_reuse_metrics
+from app.services.standard_module.configurator_helpers import (
+    compute_reuse_metrics,
+    json_safe,
+)
 
 
 class ReuseGateService:
@@ -45,7 +48,7 @@ class ReuseGateService:
     def get_project_gate(self, project_id: int) -> Dict[str, Any]:
         metrics = self._project_metrics(project_id)
         settings = self._settings_row()
-        approved = self._latest_approved_override(project_id)
+        approved = self._applicable_approved_override(project_id, bom_id=None)
         return {
             "settings": self._settings_dict(settings),
             "metrics": metrics,
@@ -79,7 +82,9 @@ class ReuseGateService:
             technical_reason=reason,
             submitted_by=actor_id,
             submitted_at=datetime.now(),
-            gate_snapshot_json={"metrics": metrics, "settings": self._settings_dict(settings)},
+            gate_snapshot_json=json_safe(
+                {"metrics": metrics, "settings": self._settings_dict(settings)}
+            ),
         )
         self.db.add(row)
         self.db.flush()
@@ -90,6 +95,10 @@ class ReuseGateService:
 
     def evaluate(self, project_id: int, *, bom_id: Optional[int] = None) -> Dict[str, Any]:
         gate = self.get_project_gate(project_id)
+        settings = self._settings_row()
+        approved = self._applicable_approved_override(project_id, bom_id=bom_id)
+        gate["override"] = self._override_dict(approved) if approved else None
+        gate["blocked"] = self._is_blocked(gate["metrics"], settings, approved)
         gate["bom_id"] = bom_id
         return gate
 
@@ -104,10 +113,10 @@ class ReuseGateService:
         # 无模块用法的历史项目不阻断发布
         if int(metrics.get("station_count") or 0) == 0:
             return
-        approved = self._latest_approved_override(project_id)
-        if approved and (bom_id is None or approved.bom_id in (None, bom_id)):
+        approved = self._applicable_approved_override(project_id, bom_id=bom_id)
+        if approved:
             return
-        if not self._is_blocked(metrics, settings, approved):
+        if not self._is_blocked(metrics, settings, None):
             return
         raise HTTPException(
             status_code=400,
@@ -160,10 +169,10 @@ class ReuseGateService:
             self.db, self.tenant_id, rows, enrich_costs=True
         )
 
-    def _latest_approved_override(
-        self, project_id: int
+    def _applicable_approved_override(
+        self, project_id: int, *, bom_id: Optional[int]
     ) -> Optional[ModuleReuseOverrideRequest]:
-        return (
+        rows = (
             self.db.query(ModuleReuseOverrideRequest)
             .filter(
                 ModuleReuseOverrideRequest.tenant_id == self.tenant_id,
@@ -171,8 +180,16 @@ class ReuseGateService:
                 ModuleReuseOverrideRequest.status == "APPROVED",
             )
             .order_by(ModuleReuseOverrideRequest.id.desc())
-            .first()
+            .all()
         )
+        for row in rows:
+            if bom_id is None:
+                if row.bom_id is None:
+                    return row
+                continue
+            if row.bom_id in (None, bom_id):
+                return row
+        return None
 
     @staticmethod
     def _is_blocked(

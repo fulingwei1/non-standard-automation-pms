@@ -642,7 +642,7 @@ class TestFeedbackCandidate:
         db.commit()
 
         fb = ModuleFeedbackService(db, 1)
-        with patch.object(fb, "_assert_acceptance_if_available", return_value=None):
+        with patch.object(fb, "_assert_shipment_or_final_passed", return_value=None):
             out = fb.feedback_to_candidate_pool(usage.id, actor_id=7)
         assert out["candidate_id"] > 0
         cand = db.query(AiModuleCandidate).filter_by(id=out["candidate_id"]).one()
@@ -651,7 +651,7 @@ class TestFeedbackCandidate:
         db.refresh(usage)
         assert usage.candidate_for_library is True
 
-        with patch.object(fb, "_assert_acceptance_if_available", return_value=None):
+        with patch.object(fb, "_assert_shipment_or_final_passed", return_value=None):
             with pytest.raises(HTTPException) as dup:
                 fb.feedback_to_candidate_pool(usage.id, actor_id=7)
         detail = dup.value.detail

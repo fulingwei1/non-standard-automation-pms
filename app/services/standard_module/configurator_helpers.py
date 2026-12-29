@@ -24,6 +24,17 @@ def json_dumps(obj: Any) -> str:
     return json.dumps(obj or {}, ensure_ascii=False, default=str)
 
 
+def json_safe(value: Any) -> Any:
+    """把 Decimal 等值转成可写入 JSON 列的结构。"""
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [json_safe(v) for v in value]
+    return value
+
+
 def sum_labor_hours(labor: Dict[str, Any]) -> float:
     total = 0.0
     for val in labor.values():
