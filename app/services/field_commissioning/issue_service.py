@@ -72,7 +72,16 @@ class FieldIssueService:
         )
         self.db.add(issue)
         if task.status == "pending":
-            task.status = "in_progress"
+            from app.core.state_machine.exceptions import (
+                InvalidStateTransitionError,
+                StateMachineValidationError,
+            )
+            from app.core.state_machine.field_task import transition_field_task_status
+
+            try:
+                transition_field_task_status(self.db, task, "in_progress")
+            except (InvalidStateTransitionError, StateMachineValidationError) as exc:
+                raise ValueError(str(exc)) from exc
         task.progress_note = data.description.strip()
         self.db.commit()
         self.db.refresh(issue)
@@ -206,6 +215,7 @@ class FieldIssueService:
             date_format="%y%m%d",
             seq_length=3,
             separator="-",
+            tenant_id=self.tenant_id,
         )
         tags = ",".join(
             t for t in [issue.category, issue.machine_model, issue.module_tag] if t

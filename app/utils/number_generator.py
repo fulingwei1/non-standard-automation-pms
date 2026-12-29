@@ -47,6 +47,7 @@ def generate_sequential_no(
     seq_length: int = 3,
     separator: str = "-",
     use_date: bool = True,
+    tenant_id: Optional[int] = None,
 ) -> str:
     """
     生成顺序编号
@@ -63,6 +64,7 @@ def generate_sequential_no(
         seq_length: 序号长度，默认3位
         separator: 分隔符，默认 "-"
         use_date: 是否使用日期，默认True
+        tenant_id: 可选租户 ID；传入时按租户隔离序号（适配复合唯一约束）
 
     Returns:
         生成的编号字符串
@@ -96,6 +98,8 @@ def generate_sequential_no(
     # 查询当天最大编号
     pattern = f"{pattern_prefix}%"
     max_record_query = db.query(model_class)
+    if tenant_id is not None and hasattr(model_class, "tenant_id"):
+        max_record_query = max_record_query.filter(model_class.tenant_id == tenant_id)
     max_record_query = _safe_apply_like_filter(
         max_record_query,
         model_class,
