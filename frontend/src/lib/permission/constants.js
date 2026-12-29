@@ -40,6 +40,8 @@ export const MODULE_PERMISSIONS = {
     'production:board:read',
     'production:plan:read',
     'production:exception:read',
+    'production:assembly:read',
+    'production:shipment:read',
     'workorder:read',
     'dispatch:read',
   ],

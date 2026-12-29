@@ -358,6 +358,13 @@ export const defaultNavGroups = [
         permissionAny: ["assembly:task:read", "production:board:read"],
         permissionLabel: "装配中心"
       },
+      {
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
+        permissionAny: ["production:assembly:read", "production:shipment:read"],
+        permissionLabel: "装配发运闭环"
+      },
       { name: "领料管理", path: "/material-requisitions", icon: "Package", permission: "material:requisition:read", permissionLabel: "领料管理" },
       {
         name: "现场资源",

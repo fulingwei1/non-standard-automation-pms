@@ -363,6 +363,12 @@ export const allMenuGroups = [
         icon: "CheckCircle2",
       },
       {
+        id: "assembly-shipping",
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
+      },
+      {
         id: "material-analysis",
         name: "齐套分析",
         path: "/material-analysis",
