@@ -37,6 +37,9 @@ const toEcnCreatePayload = (data = {}) => {
     cost_impact: data.cost_impact || 0,
     schedule_impact_days: data.schedule_impact_days || 0,
     attachments: data.attachments || undefined,
+    module_id: data.module_id || undefined,
+    module_version_id: data.module_version_id || undefined,
+    mark_non_module: data.mark_non_module || undefined,
   };
 };
 
