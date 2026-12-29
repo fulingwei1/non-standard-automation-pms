@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   RefreshCw,
   Clock,
+  ClipboardCheck,
   PlayCircle,
   Filter } from
 "lucide-react";
@@ -108,6 +109,15 @@ export default function MobileWorkerTaskList() {
               className="p-2">
 
               <RefreshCw className={cn("w-5 h-5", loading && "animate-spin")} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/mobile/field-acceptance")}
+              className="p-2"
+              title="现场调试与验收">
+
+              <ClipboardCheck className="w-5 h-5 text-emerald-500" />
             </Button>
             <Button
               variant="ghost"
