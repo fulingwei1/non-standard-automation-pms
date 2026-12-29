@@ -817,6 +817,13 @@ from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
     CrossProjectTransferOrder,
     CrossProjectReturnOrder,
     CrossProjectTransferAudit,
+from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
+    QualityNcr,
+    QualityIsolationLot,
+    QualityMrbDecision,
+    QualityDownstreamDoc,
+    SupplierQualityClaim,
+    QualityCostEntry,
 
 __all__.extend(
     [

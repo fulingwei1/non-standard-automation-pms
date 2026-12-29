@@ -40,6 +40,17 @@ class OutboundService:
         if reservation_id:
             self._reservation._release_reservation(reservation_id, quantity)
 
+        try:
+            from app.services.quality_mrb_claim_bridge.gates import assert_batch_issuable
+
+            assert_batch_issuable(self.db, self.tenant_id, material_id=material_id)
+        except Exception as exc:
+            from fastapi import HTTPException
+
+            if isinstance(exc, HTTPException):
+                raise
+            # 模块未安装或表未迁移时不阻断原有发料
+
         stocks = self._select_stock_for_issue(material_id, location, quantity, cost_method)
         transactions = []
         remaining = quantity
@@ -133,6 +144,24 @@ class OutboundService:
             query = query.order_by(MaterialStock.id.asc())
 
         stocks = query.all()
+        # 质检隔离门禁：跳过已锁定隔离批次（独立模块，缺失时不阻断发料）
+        try:
+            from app.services.quality_mrb_claim_bridge.gates import is_batch_isolated
+
+            filtered = []
+            for stock in stocks:
+                batch_no = getattr(stock, "batch_number", None)
+                if batch_no and is_batch_isolated(
+                    self.db,
+                    self.tenant_id,
+                    batch_no=batch_no,
+                    material_id=material_id,
+                ):
+                    continue
+                filtered.append(stock)
+            stocks = filtered
+        except Exception:
+            pass
         if not stocks:
             raise InsufficientStockError(f"物料 {material_id} 在位置 {location} 无可用库存")
 
