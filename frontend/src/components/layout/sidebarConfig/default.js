@@ -93,6 +93,7 @@ export const defaultNavGroups = [
       { name: "客户管理", path: "/sales/customers", icon: "Building2", permission: "customer:read", permissionLabel: "客户查看" },
       { name: "会议纪要AI", path: "/sales/meeting-minutes-ai", icon: "Sparkles", permission: "customer:read", permissionLabel: "会议纪要AI解读" },
       { name: "标准模块库", path: "/engineering/module-library", icon: "Boxes", permission: "standard_module:read", permissionLabel: "标准模块库" },
+      { name: "模块复用看板", path: "/engineering/module-analytics", icon: "BarChart3", permission: "standard_module:analytics:read", permissionLabel: "模块复用看板" },
       { name: "AI故障诊断", path: "/service/fault-diagnosis", icon: "Wrench", permission: "customer:read", permissionLabel: "AI故障诊断" },
       { name: "AI助手(图纸/问答)", path: "/ai/assistant", icon: "Sparkles", permission: "customer:read", permissionLabel: "AI助手" },
       { name: "AI接入配置", path: "/admin/ai-config", icon: "Settings", permission: "customer:read", permissionLabel: "AI接入配置(管理员)" },

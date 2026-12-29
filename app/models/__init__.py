@@ -785,7 +785,7 @@ __all__.extend(
     ]
 
     )
-# 标准模块库（Phase 1）
+# 标准模块库（Phase 1 + Phase 3 M5 激励台账）
 from app.models.standard_module import (  # noqa: E402,F401
     AiStandardModule,
     AiModuleVersion,
@@ -797,6 +797,10 @@ from app.models.standard_module import (  # noqa: E402,F401
     ModuleUsageHistoryItem,
     ModuleIssueLink,
     ModuleCostAllocation,
+)
+from app.models.module_incentive import (  # noqa: E402,F401
+    ModuleIncentiveRule,
+    ModuleContributionLedger,
 )
 __all__.extend(
     [
@@ -810,6 +814,8 @@ __all__.extend(
         "ModuleUsageHistoryItem",
         "ModuleIssueLink",
         "ModuleCostAllocation",
+        "ModuleIncentiveRule",
+        "ModuleContributionLedger",
     ]
 )
 

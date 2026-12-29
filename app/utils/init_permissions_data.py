@@ -682,6 +682,18 @@ API_PERMISSIONS = [
         "action": "PUBLISH",
     },
     {
+        "perm_code": "standard_module:analytics:read",
+        "perm_name": "查看模块复用与知识资产看板",
+        "module": "STANDARD_MODULE",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "standard_module:incentive:manage",
+        "perm_name": "管理模块复用激励规则与台账",
+        "module": "STANDARD_MODULE",
+        "action": "MANAGE",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -835,6 +847,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "standard_module:analytics:read",
+        "standard_module:incentive:manage",
         "margin_alert:read",
         "margin_alert:config",
         "margin_alert:request",
@@ -875,6 +889,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "standard_module:analytics:read",
     ],
     "PMC": [
         "project:read",
@@ -893,6 +908,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "standard_module:analytics:read",
+        "standard_module:incentive:manage",
     ],
     "VP": [
         "project:read",
@@ -914,6 +931,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "standard_module:analytics:read",
+        "standard_module:incentive:manage",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -965,6 +984,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "standard_module:analytics:read",
     ],
     # 机械工程师
     "ME": [
@@ -981,6 +1001,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "standard_module:analytics:read",
     ],
     # 电气工程师
     "EE": [
@@ -997,6 +1018,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "standard_module:analytics:read",
     ],
     # 软件工程师
     "SW": [
@@ -1013,6 +1035,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:sign",
         "standard_module:read",
         "standard_module:write",
+        "standard_module:analytics:read",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
@@ -1029,6 +1052,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "standard_module:write",
         "standard_module:review",
         "standard_module:publish",
+        "standard_module:analytics:read",
+        "standard_module:incentive:manage",
     ],
     # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [

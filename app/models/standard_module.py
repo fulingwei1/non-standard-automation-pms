@@ -458,3 +458,42 @@ class ModuleCostAllocation(Base, TimestampMixin):
         Index("ix_mca_cost_source", "tenant_id", "cost_source_type", "cost_source_id"),
         {"sqlite_autoincrement": True},
     )
+
+
+# 兼容导出：激励模型独立文件，保持 from app.models.standard_module 可用
+from app.models.module_incentive import (  # noqa: E402
+    DEFAULT_HIGH_REUSE_THRESHOLD,
+    DEFAULT_PUBLISH_POINTS,
+    DEFAULT_QUALITY_DEDUCT_CRITICAL,
+    DEFAULT_QUALITY_DEDUCT_HIGH,
+    DEFAULT_REUSE_POINTS,
+    INCENTIVE_SCORE_TYPES,
+    ModuleContributionLedger,
+    ModuleIncentiveRule,
+)
+
+__all__ = [
+    "MODULE_CATEGORIES",
+    "CATEGORY_ALIASES",
+    "VERSION_STATUSES",
+    "CANDIDATE_STATUSES",
+    "ISSUE_SOURCE_TYPES",
+    "AiStandardModule",
+    "AiModuleVersion",
+    "AiModuleBomItem",
+    "AiModuleAvlItem",
+    "AiModuleAsset",
+    "AiModuleCandidate",
+    "ModuleUsage",
+    "ModuleUsageHistoryItem",
+    "ModuleIssueLink",
+    "ModuleCostAllocation",
+    "INCENTIVE_SCORE_TYPES",
+    "DEFAULT_PUBLISH_POINTS",
+    "DEFAULT_REUSE_POINTS",
+    "DEFAULT_QUALITY_DEDUCT_HIGH",
+    "DEFAULT_QUALITY_DEDUCT_CRITICAL",
+    "DEFAULT_HIGH_REUSE_THRESHOLD",
+    "ModuleIncentiveRule",
+    "ModuleContributionLedger",
+]

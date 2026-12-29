@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""标准模块库 2.0 服务包（Phase 1）。"""
+"""标准模块库 2.0 服务包（Phase 1 + Phase 3 M5）。"""
 
+from app.services.standard_module.analytics_service import ModuleAnalyticsService
 from app.services.standard_module.candidate_service import CandidateService
 from app.services.standard_module.content_service import ModuleContentService
 from app.services.standard_module.cost_service import ModuleCostService
 from app.services.standard_module.extract_service import ModuleExtractService
+from app.services.standard_module.incentive_service import ModuleIncentiveService
 from app.services.standard_module.issue_link_service import ModuleIssueLinkService
 from app.services.standard_module.module_service import StandardModuleService
 from app.services.standard_module.risk_service import ModuleRiskService
@@ -14,9 +16,11 @@ from app.services.standard_module.version_service import ModuleVersionService
 
 __all__ = [
     "CandidateService",
+    "ModuleAnalyticsService",
     "ModuleContentService",
     "ModuleCostService",
     "ModuleExtractService",
+    "ModuleIncentiveService",
     "ModuleIssueLinkService",
     "ModuleRiskService",
     "ModuleUsageService",

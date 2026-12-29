@@ -100,6 +100,18 @@ class ModuleIssueLinkService:
         self.db.add(link)
         self.db.commit()
         self.db.refresh(link)
+
+        # Phase 3 M5：高严重度故障/ECN 质量扣分（可追溯到 issue_link / ecn）
+        try:
+            from app.services.standard_module.incentive_service import (
+                ModuleIncentiveService,
+            )
+
+            ModuleIncentiveService(self.db, self.tenant_id).award_quality_deduct(
+                link=link
+            )
+        except Exception:  # noqa: BLE001
+            pass
         return link
 
     def merge_field_to_ecn(
