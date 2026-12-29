@@ -799,6 +799,10 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
 # 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
 from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
 from app.models.bom_baseline import BomBaseline, BomBaselineItem  # noqa: E402,F401
+from app.models.presale_budget_snapshot import (  # noqa: E402,F401
+    ProjectPresaleBudgetSnapshot,
+    ProjectPresaleBudgetSnapshotItem,
+)
 # F06 BOM 换版在途采购影响清单 + F05 ECN VO（独立模块注册进 metadata）
 from app.models.bom_version_control import BomChangePurchaseImpact  # noqa: E402,F401
 from app.models.ecn_variation_order import EcnVariationOrder, EcnVoAuditLog  # noqa: E402,F401
@@ -1029,6 +1033,8 @@ __all__.extend(
         "DesignReviewSignoff",
         "BomBaseline",
         "BomBaselineItem",
+        "ProjectPresaleBudgetSnapshot",
+        "ProjectPresaleBudgetSnapshotItem",
         "BomChangePurchaseImpact",
         "EcnVariationOrder",
         "EcnVoAuditLog",

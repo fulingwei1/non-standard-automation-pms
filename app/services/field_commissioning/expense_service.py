@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
 """现场调试工时与差旅费用归集。"""
 
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.state_machine.exceptions import (
+    InvalidStateTransitionError,
+    StateMachineValidationError,
+)
+from app.core.state_machine.field_task import transition_field_task_status
 from app.models.field_commissioning import FieldTask, FieldTimeExpense
 from app.models.project import ProjectCost
 from app.schemas.field_commissioning import TimeExpenseCreate
@@ -32,13 +38,18 @@ class FieldExpenseService:
             raise ValueError("任务未关联项目，无法归集成本")
         return task
 
-    def _hourly_rate(self, user_id: Optional[int]) -> Decimal:
+    def _hourly_rate(
+        self, user_id: Optional[int], work_date: Optional[date] = None
+    ) -> Decimal:
+        effective_date = work_date or date.today()
         if not user_id:
             return Decimal(str(DEFAULT_HOURLY_RATE))
         try:
             from app.services.hourly_rate_service import HourlyRateService
 
-            rate = HourlyRateService.get_user_hourly_rate(self.db, user_id)
+            rate = HourlyRateService.get_user_hourly_rate(
+                self.db, user_id, work_date=effective_date
+            )
             if rate is None:
                 return Decimal(str(DEFAULT_HOURLY_RATE))
             return Decimal(str(rate))
@@ -54,10 +65,21 @@ class FieldExpenseService:
         lodging = data.travel_lodging or Decimal("0")
         allowance = data.travel_allowance or Decimal("0")
         other = data.travel_other or Decimal("0")
+
+        for name, amount in (
+            ("工时", labor_hours),
+            ("交通费", transport),
+            ("住宿费", lodging),
+            ("补贴", allowance),
+            ("其他差旅", other),
+        ):
+            if amount < 0:
+                raise ValueError(f"{name}不能为负数")
+
         total_travel = transport + lodging + allowance + other
-        labor_amount = (labor_hours * self._hourly_rate(created_by)).quantize(
-            Decimal("0.01")
-        )
+        labor_amount = (
+            labor_hours * self._hourly_rate(created_by, work_date=data.expense_date)
+        ).quantize(Decimal("0.01"))
 
         if labor_hours <= 0 and total_travel <= 0:
             raise ValueError("请至少填报工时或差旅费用")
@@ -108,7 +130,10 @@ class FieldExpenseService:
             )
 
         if task.status == "pending":
-            task.status = "in_progress"
+            try:
+                transition_field_task_status(self.db, task, "in_progress")
+            except (InvalidStateTransitionError, StateMachineValidationError) as exc:
+                raise ValueError(str(exc)) from exc
         self.db.commit()
         self.db.refresh(expense)
         return expense

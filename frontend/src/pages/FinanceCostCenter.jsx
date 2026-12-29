@@ -29,7 +29,7 @@ export default function FinanceCostCenter() {
       },
       {
         value: "quotes",
-        label: "报价对比",
+        label: "三算对比",
         permission: "cost:accounting:read",
         render: () => <QuoteActualCompare />,
       },

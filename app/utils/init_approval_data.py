@@ -43,6 +43,13 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                 "nodes": [_node("QUOTE_SALES_MANAGER", "销售经理审批", 1)],
             },
             {
+                "flow_name": "黄灯低毛利特批",
+                "nodes": [
+                    _node("QUOTE_YELLOW_MARGIN_SALES", "销售经理审批", 1),
+                    _node("QUOTE_YELLOW_MARGIN_FINANCE", "财务复核", 2),
+                ],
+            },
+            {
                 "flow_name": "低毛利报价审批",
                 "nodes": [
                     _node("QUOTE_LOW_MARGIN_SALES", "销售经理审批", 1),
@@ -55,6 +62,8 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                 ],
             },
         ],
+        # 毛利率统一为百分数口径（0–100），与 QuoteVersion / 审批适配器一致。
+        # 红灯优先（rule_order 更小）：< 红线阈值；黄灯：< 警告阈值；大额另路由。
         "routing_rules": [
             {
                 "rule_name": "低毛利报价",
@@ -63,12 +72,30 @@ APPROVAL_WORKFLOW_SEEDS: list[dict[str, Any]] = [
                 "conditions": {
                     "operator": "OR",
                     "items": [
-                        {"field": "form_data.gross_margin", "op": "<", "value": 0.1},
+                        {"field": "form_data.gross_margin", "op": "<", "value": 20},
                         {
                             "field": "form_data.entity.gross_margin",
                             "op": "<",
-                            "value": 0.1,
+                            "value": 20,
                         },
+                        {"field": "entity.gross_margin", "op": "<", "value": 20},
+                    ],
+                },
+            },
+            {
+                "rule_name": "黄灯低毛利报价",
+                "flow_name": "黄灯低毛利特批",
+                "rule_order": 15,
+                "conditions": {
+                    "operator": "OR",
+                    "items": [
+                        {"field": "form_data.gross_margin", "op": "<", "value": 25},
+                        {
+                            "field": "form_data.entity.gross_margin",
+                            "op": "<",
+                            "value": 25,
+                        },
+                        {"field": "entity.gross_margin", "op": "<", "value": 25},
                     ],
                 },
             },
@@ -544,15 +571,76 @@ def _scoped_seeds(db,codes,tenant_id):
     return counts
 
 
+def _repair_quote_margin_routing_units(db: Session) -> int:
+    """
+    修复历史种子把毛利率小数（0.1）与百分数混用的问题。
+
+    统一为百分数口径：低于红线阈值（默认 20）走红灯特批流。
+    """
+    from app.core.config import settings
+
+    threshold = float(settings.SALES_GROSS_MARGIN_THRESHOLD)
+    warning = float(settings.SALES_GROSS_MARGIN_WARNING)
+    repaired = 0
+    template = (
+        db.query(ApprovalTemplate)
+        .filter(ApprovalTemplate.template_code == "SALES_QUOTE_APPROVAL")
+        .first()
+    )
+    if not template:
+        return 0
+
+    rules = (
+        db.query(ApprovalRoutingRule)
+        .filter(ApprovalRoutingRule.template_id == template.id)
+        .all()
+    )
+    for rule in rules:
+        conditions = rule.conditions
+        if not isinstance(conditions, dict):
+            continue
+        items = conditions.get("items")
+        if not isinstance(items, list):
+            continue
+        changed = False
+        new_items = []
+        for item in items:
+            if not isinstance(item, dict):
+                new_items.append(item)
+                continue
+            field = str(item.get("field") or "")
+            value = item.get("value")
+            updated = dict(item)
+            if "gross_margin" in field and value in (0.1, 0.10, "0.1"):
+                updated["value"] = threshold
+                changed = True
+            elif (
+                rule.rule_name == "黄灯低毛利报价"
+                and "gross_margin" in field
+                and value in (0.25, 0.2, "0.25", "0.2")
+            ):
+                updated["value"] = warning
+                changed = True
+            new_items.append(updated)
+        if changed:
+            rule.conditions = {**conditions, "items": new_items}
+            repaired += 1
+    if repaired:
+        db.flush()
+    return repaired
+
+
 def init_approval_workflow_seeds(db: Session) -> dict[str, int]:
     """初始化系统审批。销售、工时模板按租户补齐，其他模板保持原有初始化方式。"""
     counts = init_sales_approval_seeds(db)
-    for k,v in init_timesheet_approval_seeds(db).items():counts[k]+=v
+    for k, v in init_timesheet_approval_seeds(db).items():
+        counts[k] += v
     admin_id = _admin_user_id(db)
     for seed in APPROVAL_WORKFLOW_SEEDS:
-        if seed["template_code"] in SALES_TEMPLATE_CODES|{"TIMESHEET_APPROVAL"}:
+        if seed["template_code"] in SALES_TEMPLATE_CODES | {"TIMESHEET_APPROVAL"}:
             continue
         template = _upsert_template(db, seed, admin_id)
         counts["templates"] += 1
         _install_children(db, template, seed, admin_id, counts)
+    counts["repaired_margin_rules"] = _repair_quote_margin_routing_units(db)
     return counts

@@ -19,6 +19,7 @@ from .exceptions import (
     StateMachineValidationError,
     StateTransitionError,
 )
+from .field_task import FieldTaskStateMachine, transition_field_task_status
 
 __all__ = [
     "StateMachine",
@@ -30,4 +31,6 @@ __all__ = [
     "before_transition",
     "after_transition",
     "EcnStateMachine",
+    "FieldTaskStateMachine",
+    "transition_field_task_status",
 ]

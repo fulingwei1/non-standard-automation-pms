@@ -100,6 +100,12 @@ class ProjectBudgetResponse(TimestampSchema):
     is_active: bool
     remark: Optional[str] = None
     created_by: Optional[int] = None
+    presale_snapshot_id: Optional[int] = None
+    source_quote_id: Optional[int] = None
+    source_quote_version_id: Optional[int] = None
+    is_initiation_baseline: bool = False
+    initiation_locked_at: Optional[datetime] = None
+    initiation_locked_by: Optional[int] = None
 
     # 关联信息
     project_code: Optional[str] = None

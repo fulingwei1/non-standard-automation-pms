@@ -50,20 +50,22 @@ class TaskCreate(BaseModel):
     assigned_to: Optional[str] = None
     assigned_user_id: Optional[int] = None
     scheduled_date: Optional[date] = None
-    labor_budget_hours: Decimal = Decimal("0")
-    travel_budget_amount: Decimal = Decimal("0")
+    labor_budget_hours: Decimal = Field(default=Decimal("0"), ge=0)
+    travel_budget_amount: Decimal = Field(default=Decimal("0"), ge=0)
     checklist_items: List[ChecklistItemCreate] = Field(default_factory=list)
 
 
 class TaskUpdate(BaseModel):
-    status: Optional[str] = None
+    status: Optional[str] = Field(
+        None, pattern="^(pending|in_progress|completed|cancelled)$"
+    )
     assigned_to: Optional[str] = None
     assigned_user_id: Optional[int] = None
     scheduled_date: Optional[date] = None
     progress: Optional[int] = Field(None, ge=0, le=100)
     progress_note: Optional[str] = None
-    labor_budget_hours: Optional[Decimal] = None
-    travel_budget_amount: Optional[Decimal] = None
+    labor_budget_hours: Optional[Decimal] = Field(None, ge=0)
+    travel_budget_amount: Optional[Decimal] = Field(None, ge=0)
 
 
 class IssueCreate(BaseModel):
@@ -101,11 +103,11 @@ class IssueEcnRequest(BaseModel):
 
 class TimeExpenseCreate(BaseModel):
     expense_date: date
-    labor_hours: Decimal = Decimal("0")
-    travel_transport: Decimal = Decimal("0")
-    travel_lodging: Decimal = Decimal("0")
-    travel_allowance: Decimal = Decimal("0")
-    travel_other: Decimal = Decimal("0")
+    labor_hours: Decimal = Field(default=Decimal("0"), ge=0)
+    travel_transport: Decimal = Field(default=Decimal("0"), ge=0)
+    travel_lodging: Decimal = Field(default=Decimal("0"), ge=0)
+    travel_allowance: Decimal = Field(default=Decimal("0"), ge=0)
+    travel_other: Decimal = Field(default=Decimal("0"), ge=0)
     remark: Optional[str] = None
 
 

@@ -4,6 +4,10 @@
 """
 # 预算管理
 from ...budget import ProjectBudget, ProjectBudgetItem, ProjectCostAllocationRule
+from ...presale_budget_snapshot import (
+    ProjectPresaleBudgetSnapshot,
+    ProjectPresaleBudgetSnapshotItem,
+)
 
 # 成本预测与优化
 from ...cost_prediction import CostOptimizationSuggestion, CostPrediction
@@ -91,6 +95,8 @@ __all__ = [
     "ProjectBudget",
     "ProjectBudgetItem",
     "ProjectCostAllocationRule",
+    "ProjectPresaleBudgetSnapshot",
+    "ProjectPresaleBudgetSnapshotItem",
     # Earned Value Management (EVM)
     "EarnedValueData",
     "EarnedValueSnapshot",

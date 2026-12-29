@@ -518,7 +518,7 @@ def _apply(db, user, ticket, flow, cmd):
         if cmd.decision == "approve":
             complete_sales_assessment_for_solution(db, s, user)
     elif action == "quote":
-        commerce.create_quote(db, user, ticket, flow)
+        commerce.create_quote(db, user, ticket, flow, cmd)
     elif action in ("quote-submit", "contract-submit"):
         commerce.submit(
             db, user, ticket, flow, "QUOTE" if action == "quote-submit" else "CONTRACT"

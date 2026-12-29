@@ -319,6 +319,42 @@ API_PERMISSIONS = [
         "action": "READ",
     },
     {
+        "perm_code": "cost:accounting:read",
+        "perm_name": "成本核算只读",
+        "module": "COST",
+        "action": "READ",
+    },
+    {
+        "perm_code": "budget:read",
+        "perm_name": "查看预算",
+        "module": "BUDGET",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "budget:create",
+        "perm_name": "创建预算",
+        "module": "BUDGET",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "budget:update",
+        "perm_name": "更新预算",
+        "module": "BUDGET",
+        "action": "UPDATE",
+    },
+    {
+        "perm_code": "budget:approve",
+        "perm_name": "审批/锁定立项预算",
+        "module": "BUDGET",
+        "action": "APPROVE",
+    },
+    {
+        "perm_code": "budget:delete",
+        "perm_name": "删除预算",
+        "module": "BUDGET",
+        "action": "DELETE",
+    },
+    {
         "perm_code": "alert:read",
         "perm_name": "查看预警",
         "module": "ALERT",
@@ -329,6 +365,30 @@ API_PERMISSIONS = [
         "perm_name": "管理预警规则",
         "module": "ALERT",
         "action": "EDIT",
+    },
+    {
+        "perm_code": "margin_alert:read",
+        "perm_name": "查看毛利率预警",
+        "module": "SALES",
+        "action": "READ",
+    },
+    {
+        "perm_code": "margin_alert:config",
+        "perm_name": "配置毛利率预警阈值",
+        "module": "SALES",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "margin_alert:request",
+        "perm_name": "申请低毛利特批",
+        "module": "SALES",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "margin_alert:approve",
+        "perm_name": "审批毛利率特批",
+        "module": "SALES",
+        "action": "APPROVE",
     },
     {
         "perm_code": "hr:read",
@@ -838,6 +898,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:update",
         "field_commissioning:manage",
         "field_commissioning:sign",
+        "margin_alert:read",
+        "margin_alert:config",
+        "margin_alert:request",
+        "margin_alert:approve",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -894,6 +958,11 @@ ROLE_PERMISSIONS_MAPPING = {
     "PMO_DIR": [
         "project:read",
         "cost:read",
+        "cost:accounting:read",
+        "budget:read",
+        "budget:create",
+        "budget:update",
+        "budget:approve",
         "approval:view",
         "workbench:executive",
     ],
@@ -914,9 +983,15 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "approval:template:view",
+        "margin_alert:read",
+        "margin_alert:config",
+        "margin_alert:request",
+        "margin_alert:approve",
     ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
+        "margin_alert:read",
+        "margin_alert:request",
         "opportunity:read",
         "opportunity:create",
         "opportunity:update",
@@ -985,6 +1060,11 @@ ROLE_PERMISSIONS_MAPPING = {
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
         "cost:read",
+        "cost:accounting:read",
+        "budget:read",
+        "budget:create",
+        "budget:update",
+        "budget:approve",
         "project:read",
         "approval:view",
         "workbench:executive",
@@ -1014,6 +1094,8 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance:view",
         "bonus:read",
         "cost:read",
+        "cost:accounting:read",
+        "budget:read",
         "project:read",
         "feishu:config",
         "finance_voucher:read",
