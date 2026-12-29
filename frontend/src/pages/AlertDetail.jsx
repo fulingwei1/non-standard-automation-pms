@@ -21,6 +21,7 @@ import { Badge } from "../components/ui/badge";
 import { cn } from "../lib/utils";
 import { fadeIn } from "../lib/animations";
 import { alertApi } from "../services/api";
+import { normalizeAlertRecord } from "../utils/alertFieldMapper";
 import { LoadingPage, ErrorMessage, EmptyState } from "../components/common";
 import { toast } from "../components/ui/toast";
 
@@ -82,7 +83,7 @@ export default function AlertDetail() {
     try {
       setLoading(true);
       const res = await alertApi.get(id);
-      setAlert(res.data);
+      setAlert(normalizeAlertRecord(res.data?.data || res.data || {}));
       // Load actions
       const actionsRes = await alertApi.get(id);
       setActions(actionsRes.data.actions || []);
@@ -233,9 +234,9 @@ export default function AlertDetail() {
                     <Badge variant="secondary">{statusConfig.label}</Badge>
                   </div>
                   <h1 className="text-2xl font-bold text-white">
-                    {alert.title}
+                    {alert.alert_title || alert.title}
                   </h1>
-                  <p className="text-slate-400">{alert.content}</p>
+                  <p className="text-slate-400">{alert.alert_content || alert.content}</p>
                 </div>
               </div>
             </CardContent>
@@ -252,7 +253,7 @@ export default function AlertDetail() {
               <CardContent className="space-y-3">
                 <div>
                   <p className="text-sm text-slate-500 mb-1">触发时间</p>
-                  <p className="text-white">{alert.triggered_at}</p>
+                  <p className="text-white">{alert.created_at || alert.triggered_at}</p>
                 </div>
                 <div>
                   <p className="text-sm text-slate-500 mb-1">预警规则</p>

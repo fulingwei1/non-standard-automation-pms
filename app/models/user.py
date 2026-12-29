@@ -49,6 +49,12 @@ class User(Base, TimestampMixin):
     last_login_at = Column(DateTime, comment="最后登录时间")
     last_login_ip = Column(String(50), comment="最后登录IP")
 
+    # 令牌吊销与强制改密（离职/停用/重置密码后立即失效旧 JWT）
+    token_revoked_at = Column(DateTime, nullable=True, comment="令牌吊销时间（iat 早于此则拒绝）")
+    must_change_password = Column(
+        Boolean, default=False, nullable=False, comment="是否必须修改密码"
+    )
+
     # 双因素认证（2FA）字段
     two_factor_enabled = Column(Boolean, default=False, comment="是否启用2FA")
     two_factor_method = Column(String(20), comment="2FA方式: totp")

@@ -174,10 +174,35 @@ export const serviceApi = {
       api.get(`/service/tickets/${id}`).then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
     create: (data) =>
       api.post("/service/tickets", data).then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
-    update: (id, data) =>
-      api.put(`/service/tickets/${id}`, data).then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
-    assign: (id, data) =>
-      api.put(`/service/tickets/${id}/assign`, data).then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
+    update: (id, data) => {
+      // 后端无通用 PUT /service/tickets/{id}；状态变更走 /status，其它字段变更走派工接口
+      if (data?.status) {
+        return api
+          .put(`/service/tickets/${id}/status`, null, { params: { status: data.status } })
+          .then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response))));
+      }
+      if (data?.assignee_id) {
+        return api
+          .put(`/service/tickets/${id}/assign`, {
+            assignee_id: data.assignee_id,
+            cc_user_ids: data.cc_user_ids || [],
+          })
+          .then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response))));
+      }
+      return Promise.reject(new Error("服务工单更新仅支持 status 或 assignee_id"));
+    },
+    assign: (id, data = {}) => {
+      const assigneeId = data.assignee_id ?? data.engineer_id ?? data.engineerId;
+      if (!assigneeId) {
+        return Promise.reject(new Error("派工需要 assignee_id"));
+      }
+      return api
+        .put(`/service/tickets/${id}/assign`, {
+          assignee_id: assigneeId,
+          cc_user_ids: data.cc_user_ids || [],
+        })
+        .then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response))));
+    },
     batchAssign: async ({ ticket_ids = [], assignee_id, cc_user_ids = [] }) => {
       await Promise.all(
         ticket_ids.map((ticketId) =>
@@ -189,8 +214,16 @@ export const serviceApi = {
     batchDelete: async () => {
       throw new Error("当前后端未提供服务工单批量删除接口");
     },
+    updateStatus: (id, status) =>
+      api
+        .put(`/service/tickets/${id}/status`, null, { params: { status } })
+        .then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
     close: (id, data) =>
       api.put(`/service/tickets/${id}/close`, data).then((response) => wrapResponseData(response, normalizeServiceTicket(unwrap(response)))),
+    escalate: (projectId, ticketId, reason) =>
+      api.post(`/after-sales/projects/${projectId}/support-tickets/${ticketId}/escalate`, null, {
+        params: { reason },
+      }),
     getStatistics: () =>
       api.get("/service/tickets/statistics").then((response) => wrapResponseData(response, normalizeTicketStatistics(unwrap(response)))),
     getProjectMembers: (params) => api.get("/service/tickets/project-members", { params }),
@@ -254,7 +287,7 @@ export const serviceApi = {
       api.post("/service/knowledge-base/upload", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       }),
-    downloadUrl: (id) => `${api.defaults.baseURL}/knowledge-base/${id}/download`,
+    downloadUrl: (id) => `${api.defaults.baseURL}/service/knowledge-base/${id}/download`,
     getQuota: () => api.get("/service/knowledge-base/quota"),
     like: (id) => api.post(`/service/knowledge-base/${id}/like`),
     adopt: (id) => api.post(`/service/knowledge-base/${id}/adopt`),

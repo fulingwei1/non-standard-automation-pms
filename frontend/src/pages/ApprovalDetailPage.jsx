@@ -60,10 +60,24 @@ const STATUS_CONFIG = {
  */
 const ENTITY_TYPE_CONFIG = {
   ECN: { label: "工程变更", path: "/ecn" },
-  QUOTE: { label: "报价", path: "/quotes" },
+  QUOTE: { label: "报价", path: "/sales/quotes" },
   CONTRACT: { label: "合同", path: "/contracts" },
   INVOICE: { label: "发票", path: "/invoices" },
 };
+
+function getEntityHref(entityType, entityId) {
+  const config = ENTITY_TYPE_CONFIG[entityType];
+  if (!config) {
+    return null;
+  }
+  if (entityType === "QUOTE") {
+    return `/sales/quotes/${entityId}/edit`;
+  }
+  if (entityType === "INVOICE") {
+    return "/invoices";
+  }
+  return `${config.path}/${entityId}`;
+}
 
 /**
  * 格式化日期时间
@@ -176,12 +190,7 @@ const ApprovalDetailPage = () => {
    * 催办
    */
   const handleUrge = async () => {
-    try {
-      await api.post(`/approvals/instances/${id}/urge`);
-      // TODO: 显示成功提示
-    } catch (err) {
-      console.error("催办失败:", err);
-    }
+    setError("当前审批流暂不支持催办，请通过待办列表跟进处理进度");
   };
 
   // 加载中状态
@@ -213,6 +222,7 @@ const ApprovalDetailPage = () => {
   const statusConfig = STATUS_CONFIG[instance.status] || STATUS_CONFIG.PENDING;
   const urgencyConfig = URGENCY_CONFIG[instance.urgency] || URGENCY_CONFIG.NORMAL;
   const entityConfig = ENTITY_TYPE_CONFIG[instance.entity_type];
+  const entityHref = getEntityHref(instance.entity_type, instance.entity_id);
   const StatusIcon = statusConfig.icon;
 
   return (
@@ -339,11 +349,11 @@ const ApprovalDetailPage = () => {
               </div>
 
               {/* 关联业务 */}
-              {entityConfig && (
+              {entityConfig && entityHref && (
                 <div>
                   <p className="text-sm text-slate-500 mb-1">关联业务</p>
                   <Link
-                    to={`${entityConfig.path}/${instance.entity_id}`}
+                    to={entityHref}
                     className="inline-flex items-center gap-1.5 text-primary hover:underline"
                   >
                     <FileText className="h-4 w-4" />

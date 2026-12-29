@@ -605,7 +605,7 @@ export default function PurchaseRequestDetail() {
                           variant="outline"
                           className="w-full mt-3"
                           onClick={() =>
-                            navigate(`/purchase-orders/${order.id}`)
+                            navigate(`/purchases/${order.id}`)
                           }
                         >
                           查看采购订单

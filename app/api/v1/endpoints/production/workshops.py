@@ -35,7 +35,7 @@ def read_workshops(
     pagination: PaginationParams = Depends(get_pagination_query),
     workshop_type: Optional[str] = Query(None, description="车间类型筛选"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取车间列表（机加/装配/调试）
@@ -53,7 +53,7 @@ def create_workshop(
     *,
     db: Session = Depends(deps.get_db),
     workshop_in: WorkshopCreate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:manage")),
 ) -> Any:
     """
     创建车间
@@ -67,7 +67,7 @@ def read_workshop(
     *,
     db: Session = Depends(deps.get_db),
     workshop_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     获取车间详情（含产能/人员）
@@ -83,7 +83,7 @@ def get_workshop_capacity(
     workshop_id: int,
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     车间产能统计
@@ -102,7 +102,7 @@ def get_workshop_task_board(
     *,
     db: Session = Depends(deps.get_db),
     workshop_id: int,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:read")),
 ) -> Any:
     """
     车间任务看板
@@ -117,7 +117,7 @@ def update_workshop(
     db: Session = Depends(deps.get_db),
     workshop_id: int,
     workshop_in: WorkshopUpdate,
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("production:manage")),
 ) -> Any:
     """
     更新车间

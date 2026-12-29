@@ -238,6 +238,11 @@ def create_issue(
     """创建问题"""
     from datetime import datetime
 
+    from app.utils.permission_helpers import check_project_access_or_raise
+
+    if issue_in.project_id:
+        check_project_access_or_raise(db, current_user, issue_in.project_id)
+
     # 生成问题编号
     issue_no = generate_issue_no(db)
 

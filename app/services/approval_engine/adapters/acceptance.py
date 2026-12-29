@@ -5,7 +5,6 @@
 将验收单(AcceptanceOrder)模块接入统一审批系统
 """
 
-from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -182,11 +181,19 @@ class AcceptanceOrderApprovalAdapter(ApprovalAdapter):
                 elif order.overall_result == "CONDITIONAL":
                     order.status = "CONDITIONAL_APPROVED"
             elif order.acceptance_type == "FINAL":
-                # 终验收通过，项目正式完成
+                # 终验收通过：必须具备有效客户签署件才可正式完成
                 if order.overall_result == "PASSED":
-                    order.status = "COMPLETED"
-                    order.is_officially_completed = True
-                    order.officially_completed_at = datetime.now()
+                    from app.services.acceptance_signed_evidence import (
+                        has_valid_customer_signed_evidence,
+                        mark_officially_completed,
+                        mark_pending_signed_document,
+                    )
+
+                    if has_valid_customer_signed_evidence(order):
+                        mark_officially_completed(order)
+                    else:
+                        # 不得直接置为正式完成，进入待补签署件状态
+                        mark_pending_signed_document(order)
 
             self.db.flush()
 

@@ -22,7 +22,7 @@ export const RevenueTrendCard = ({ monthlyRevenue }) => {
               className="text-xs text-primary"
               asChild>
 
-              <Link to="/business-reports">
+              <Link to="/financial-reports">
                 查看报表 <ChevronRight className="w-3 h-3 ml-1" />
               </Link>
             </Button>
