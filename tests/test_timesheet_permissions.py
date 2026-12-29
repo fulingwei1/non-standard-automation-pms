@@ -17,6 +17,9 @@ class MockUser:
     """模拟用户对象"""
     def __init__(self, id: int, employee_id: int = None, roles=None, reporting_to=None, department_id=None):
         self.id = id
+        self.username = f"user{id}"
+        self.is_superuser = False
+        self.tenant_id = 1
         self.employee_id = employee_id
         self.roles = roles
         self.reporting_to = reporting_to
@@ -24,9 +27,10 @@ class MockUser:
 
 
 class MockRole:
-    def __init__(self, role_code: str = None, role_name: str = None):
+    def __init__(self, role_code: str = None, role_name: str = None, is_system: bool = False):
         self.role_code = role_code
         self.role_name = role_name
+        self.is_system = is_system
 
 
 class MockUserRole:
@@ -46,28 +50,35 @@ class TestIsTimesheetAdmin:
 
     def test_admin_role_code_is_admin(self):
         """具有 admin 角色代码的用户"""
-        user = MockUser(id=1, roles=[MockUserRole(MockRole(role_code="admin"))])
+        user = MockUser(
+            id=1, roles=[MockUserRole(MockRole(role_code="admin", is_system=True))]
+        )
         assert is_timesheet_admin(user) is True
 
     def test_timesheet_admin_role_code(self):
         """具有 timesheet_admin 角色代码的用户"""
-        user = MockUser(id=1, roles=[MockUserRole(MockRole(role_code="timesheet_admin"))])
+        user = MockUser(
+            id=1,
+            roles=[MockUserRole(MockRole(role_code="timesheet_admin", is_system=True))],
+        )
         assert is_timesheet_admin(user) is True
 
     def test_hr_admin_role_code(self):
         """具有 hr_admin 角色代码的用户"""
-        user = MockUser(id=1, roles=[MockUserRole(MockRole(role_code="hr_admin"))])
+        user = MockUser(
+            id=1, roles=[MockUserRole(MockRole(role_code="hr_admin", is_system=True))]
+        )
         assert is_timesheet_admin(user) is True
 
     def test_admin_role_name(self):
-        """具有管理员角色名称的用户"""
+        """仅角色名称不再授予工时管理员（防自定义角色名提权）"""
         user = MockUser(id=1, roles=[MockUserRole(MockRole(role_name="管理员"))])
-        assert is_timesheet_admin(user) is True
+        assert is_timesheet_admin(user) is False
 
     def test_timesheet_admin_role_name(self):
-        """具有工时管理员角色名称的用户"""
+        """仅角色名称不再授予工时管理员（防自定义角色名提权）"""
         user = MockUser(id=1, roles=[MockUserRole(MockRole(role_name="工时管理员"))])
-        assert is_timesheet_admin(user) is True
+        assert is_timesheet_admin(user) is False
 
     def test_regular_user_with_roles(self):
         """普通用户有非管理角色"""

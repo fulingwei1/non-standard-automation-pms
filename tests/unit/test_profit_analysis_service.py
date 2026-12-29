@@ -9,6 +9,80 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 
+def _make_profit_project(
+    contract_amount="100000",
+    budget_amount="80000",
+    project_id=1,
+):
+    """现行毛利口径读取 tenant_id / contract_id / 合同额 / 预算。"""
+    project = MagicMock()
+    project.id = project_id
+    project.tenant_id = None
+    project.contract_id = 1
+    project.project_code = "PRJ001"
+    project.project_name = "测试项目"
+    project.project_level = None
+    project.warranty_start_date = None
+    project.contract_amount = Decimal(str(contract_amount))
+    project.budget_amount = Decimal(str(budget_amount))
+    return project
+
+
+def _make_contract(amount_without_tax="100000"):
+    contract = MagicMock()
+    contract.id = 1
+    contract.amount_without_tax = Decimal(str(amount_without_tax))
+    contract.amount_with_tax = Decimal(str(amount_without_tax))
+    contract.total_amount = Decimal(str(amount_without_tax))
+    contract.tax_rate = Decimal("0")
+    return contract
+
+
+def _make_cogs_row(amount):
+    row = MagicMock()
+    row.id = 1
+    row.amount = Decimal(str(amount))
+    row.cost_date = None
+    row.source_type = None
+    row.source_id = None
+    row.cost_type = "MATERIAL"
+    row.cost_category = "PURCHASE"
+    return row
+
+
+def _bind_profit_db(mock_db, project, cogs_amount=0, contract=None):
+    """对齐 calculate_project_profit：合同未税收入、终验前 COGS、空分摊/计提。"""
+    contract = contract if contract is not None else _make_contract(project.contract_amount)
+    costs = [_make_cogs_row(cogs_amount)] if Decimal(str(cogs_amount)) > 0 else []
+
+    def query_side_effect(*entities):
+        q = MagicMock()
+        q.filter.return_value = q
+        q.order_by.return_value = q
+        q.group_by.return_value = q
+        q.join.return_value = q
+        entity = entities[0] if entities else None
+        name = getattr(entity, "__name__", "")
+        if name == "Project":
+            q.first.return_value = project
+            q.all.return_value = [project]
+        elif name == "Contract":
+            q.first.return_value = contract
+            q.all.return_value = [contract] if contract else []
+        elif name == "ProjectCost":
+            q.all.return_value = costs
+            q.first.return_value = costs[0] if costs else None
+        elif name == "MarginAlertConfig":
+            q.first.return_value = None
+        else:
+            q.first.return_value = None
+            q.all.return_value = []
+            q.scalar.return_value = None
+        return q
+
+    mock_db.query.side_effect = query_side_effect
+
+
 class TestProfitAnalysisService:
     """项目利润分析服务测试"""
 
@@ -28,19 +102,14 @@ class TestProfitAnalysisService:
     # ======================================================================
     def test_get_margin_analysis_basic(self, service, mock_db):
         """测试毛利率基础计算"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=50000)
 
-        with patch.object(service, '_get_actual_cost', return_value=50000):
-            result = service.get_margin_analysis(project_id=1)
+        result = service.get_margin_analysis(project_id=1)
 
         assert 'current_margin' in result
         assert result['contract_amount'] == 100000.0
+        assert result['actual_cost'] == 50000.0
 
     def test_get_margin_analysis_no_project(self, service, mock_db):
         """测试项目不存在"""
@@ -51,92 +120,59 @@ class TestProfitAnalysisService:
 
     def test_get_margin_analysis_zero_contract(self, service, mock_db):
         """测试合同金额为0"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.contract_amount = Decimal("0")
-        mock_project.budget_amount = Decimal("80000")
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project(contract_amount="0")
+        _bind_profit_db(
+            mock_db, mock_project, cogs_amount=0, contract=_make_contract("0")
+        )
 
         result = service.get_margin_analysis(project_id=1)
         assert result.get('current_margin_rate') == 0
 
     def test_get_margin_analysis_healthy(self, service, mock_db):
         """测试毛利率健康状态 - healthy"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=40000)
 
-        with patch.object(service, '_get_actual_cost', return_value=40000):
-            result = service.get_margin_analysis(project_id=1, target_margin=25.0)
+        result = service.get_margin_analysis(project_id=1, target_margin=25.0)
 
         assert result['health'] == 'healthy'
         assert result['current_margin_rate'] == 60.0
 
     def test_get_margin_analysis_warning(self, service, mock_db):
         """测试毛利率健康状态 - warning"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=80000)
 
-        with patch.object(service, '_get_actual_cost', return_value=80000):
-            result = service.get_margin_analysis(project_id=1, target_margin=25.0)
+        result = service.get_margin_analysis(project_id=1, target_margin=25.0)
 
         assert result['health'] == 'warning'
         assert result['current_margin_rate'] == 20.0
 
     def test_get_margin_analysis_critical(self, service, mock_db):
         """测试毛利率健康状态 - critical"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=90000)
 
-        with patch.object(service, '_get_actual_cost', return_value=90000):
-            result = service.get_margin_analysis(project_id=1, target_margin=25.0)
+        result = service.get_margin_analysis(project_id=1, target_margin=25.0)
 
         assert result['health'] == 'critical'
         assert result['current_margin_rate'] == 10.0
 
     def test_get_margin_analysis_no_budget(self, service, mock_db):
         """测试无预算情况"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("0")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project(budget_amount="0")
+        _bind_profit_db(mock_db, mock_project, cogs_amount=50000)
 
-        with patch.object(service, '_get_actual_cost', return_value=50000):
-            result = service.get_margin_analysis(project_id=1)
+        result = service.get_margin_analysis(project_id=1)
 
         assert result['remaining_cost'] == 0
 
     def test_get_margin_analysis_negative_margin(self, service, mock_db):
         """测试负毛利"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=120000)
 
-        with patch.object(service, '_get_actual_cost', return_value=120000):
-            result = service.get_margin_analysis(project_id=1)
+        result = service.get_margin_analysis(project_id=1)
 
         assert result['current_margin'] < 0
 
@@ -402,19 +438,12 @@ class TestProfitAnalysisService:
     # ======================================================================
     def test_get_profit_analysis(self, service, mock_db):
         """测试综合利润分析"""
-        mock_project = MagicMock()
-        mock_project.id = 1
-        mock_project.project_code = "PRJ001"
-        mock_project.project_name = "测试项目"
-        mock_project.contract_amount = Decimal("100000")
-        mock_project.budget_amount = Decimal("80000")
+        mock_project = _make_profit_project()
+        _bind_profit_db(mock_db, mock_project, cogs_amount=50000)
 
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_project
-
-        with patch.object(service, '_get_actual_cost', return_value=50000):
-            with patch.object(service, 'get_cost_optimization', return_value={'optimization_suggestions': []}):
-                with patch.object(service, 'get_quote_cost_variance', return_value={'has_quote': False}):
-                    result = service.get_profit_analysis(project_id=1)
+        with patch.object(service, 'get_cost_optimization', return_value={'optimization_suggestions': []}):
+            with patch.object(service, 'get_quote_cost_variance', return_value={'has_quote': False}):
+                result = service.get_profit_analysis(project_id=1)
 
         assert 'current_margin' in result
 
