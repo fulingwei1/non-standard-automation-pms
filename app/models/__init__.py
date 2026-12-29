@@ -734,6 +734,25 @@ from app.models.ap_three_way_match import (  # noqa: E402,F401
     ApPaymentAllocation,
 )
 
+# 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
+from app.models.supplier_onboarding import (  # noqa: E402,F401
+    SupplierOnboardingApplication,
+    SupplierQualificationDoc,
+    SupplierSampleReview,
+    SupplierAvlEntry,
+    SupplierOnboardingAuditLog,
+)
+
+__all__.extend(
+    [
+        "SupplierOnboardingApplication",
+        "SupplierQualificationDoc",
+        "SupplierSampleReview",
+        "SupplierAvlEntry",
+        "SupplierOnboardingAuditLog",
+    ]
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
