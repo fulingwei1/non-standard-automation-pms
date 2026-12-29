@@ -3,22 +3,20 @@
 Procurement Models 测试的 Fixtures
 """
 
-from datetime import date, timedelta
-from decimal import Decimal
-
 import pytest
 
 
 @pytest.fixture
 def sample_supplier(db_session):
-    """创建示例供应商"""
-    from app.models.vendor import Supplier
+    """创建示例供应商（Vendor）"""
+    from app.models.vendor import Vendor
 
-    supplier = Supplier(
+    supplier = Vendor(
         supplier_code="SUP001",
         supplier_name="测试供应商",
         contact_person="供应商联系人",
         contact_phone="13800000001",
+        vendor_type="MATERIAL",
     )
     db_session.add(supplier)
     db_session.commit()

@@ -20,11 +20,14 @@ def sample_role(db_session):
 
 @pytest.fixture
 def sample_permission(db_session):
-    """创建示例权限"""
-    from app.models.permission import Permission
+    """创建示例 API 权限"""
+    from app.models.user import ApiPermission
 
-    permission = Permission(
-        permission_code="PERM001", permission_name="测试权限", resource="test", action="read"
+    permission = ApiPermission(
+        perm_code="project:read",
+        perm_name="项目查看",
+        module="project",
+        action="VIEW",
     )
     db_session.add(permission)
     db_session.commit()

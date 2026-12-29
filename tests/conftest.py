@@ -3,7 +3,14 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-# Mock redis module before importing app
+# 业务测试默认 mock redis，避免连接真实 Redis。
+# 缓存性能用例需要真实客户端时，用这里保存的模块。
+try:
+    import redis as _REAL_REDIS  # noqa: F401
+    import redis.asyncio as _REAL_REDIS_ASYNC
+except Exception:
+    _REAL_REDIS_ASYNC = None
+
 redis_mock = MagicMock()
 sys.modules["redis"] = redis_mock
 sys.modules["redis.exceptions"] = MagicMock()
@@ -1919,72 +1926,35 @@ def db_engine():
 
 
 @pytest.fixture(scope="function")
-def redis_client():
+async def redis_client():
     """
-    异步友好的 Redis Mock，供 performance 缓存用例使用。
+    提供真实 Redis 异步客户端，供缓存性能/策略用例使用。
 
-    真实 Redis 在 CI 中未必可用；这里提供内存 dict 语义的 async mock，
-    覆盖 get/set/delete/exists/expire/pipeline 常用路径。
+    tests/conftest.py 会把 ``redis`` 模块 mock 掉以避免业务测试连 Redis。
+    本 fixture 使用未被替换的 ``redis.asyncio``；若无法连通则 skip，
+    不用内存 dict 冒充延迟/吞吐指标。
     """
-    store: Dict[str, object] = {}
+    redis_url = os.environ.get("TEST_REDIS_URL") or "redis://127.0.0.1:6379/15"
+    if _REAL_REDIS_ASYNC is None:
+        pytest.skip("未安装 redis 客户端，跳过需要真实 Redis 的用例")
+    try:
+        client = _REAL_REDIS_ASYNC.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_connect_timeout=1,
+            socket_timeout=2,
+        )
+        await client.ping()
+    except Exception as exc:
+        pytest.skip(f"Redis 不可用，跳过需要真实 Redis 的用例: {exc}")
 
-    class _AsyncRedis:
-        async def get(self, key):
-            return store.get(key)
-
-        async def set(self, key, value, ex=None, px=None, nx=False, xx=False):
-            if nx and key in store:
-                return False
-            if xx and key not in store:
-                return False
-            store[key] = value
-            return True
-
-        async def delete(self, *keys):
-            deleted = 0
-            for key in keys:
-                if key in store:
-                    del store[key]
-                    deleted += 1
-            return deleted
-
-        async def exists(self, *keys):
-            return sum(1 for key in keys if key in store)
-
-        async def expire(self, key, time):
-            return key in store
-
-        async def ping(self):
-            return True
-
-        def pipeline(self, transaction=True):
-            client = self
-
-            class _Pipe:
-                def __init__(self):
-                    self._ops = []
-
-                def set(self, *a, **kw):
-                    self._ops.append(("set", a, kw))
-                    return self
-
-                def get(self, *a, **kw):
-                    self._ops.append(("get", a, kw))
-                    return self
-
-                def delete(self, *a, **kw):
-                    self._ops.append(("delete", a, kw))
-                    return self
-
-                async def execute(self):
-                    results = []
-                    for name, a, kw in self._ops:
-                        results.append(await getattr(client, name)(*a, **kw))
-                    return results
-
-            return _Pipe()
-
-    return _AsyncRedis()
+    try:
+        yield client
+    finally:
+        try:
+            await client.aclose()
+        except Exception:
+            pass
 
 
 @pytest.fixture(scope="function")

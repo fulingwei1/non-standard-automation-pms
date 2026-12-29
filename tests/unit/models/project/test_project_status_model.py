@@ -1,103 +1,66 @@
 # -*- coding: utf-8 -*-
-"""
-ProjectStatus Model 测试
-"""
+"""ProjectStatus Model 测试"""
 
-from datetime import date, datetime, timedelta
-from decimal import Decimal
-
-import pytest
-from sqlalchemy.exc import IntegrityError
-
-try:
-    from app.models.project.lifecycle import ProjectStatus
-
-    MODEL_AVAILABLE = True
-except ImportError:
-    MODEL_AVAILABLE = False
-    pytest.skip("ProjectStatus model not available", allow_module_level=True)
+from app.models.project.lifecycle import ProjectStage, ProjectStatus
 
 
-@pytest.mark.skipif(not MODEL_AVAILABLE, reason="Model not available")
 class TestProjectStatusModel:
-    """Test ProjectStatus model"""
+    """项目状态模型测试"""
 
-    def test_create_projectstatus(self, db_session):
-        """Test creating ProjectStatus"""
-        obj = ProjectStatus()
+    def _make_stage(self, db_session, project_id):
+        stage = ProjectStage(
+            project_id=project_id,
+            stage_code="S1",
+            stage_name="需求进入",
+            stage_order=1,
+        )
+        db_session.add(stage)
+        db_session.commit()
+        db_session.refresh(stage)
+        return stage
+
+    def _make_status(self, stage_id, code="ST01"):
+        return ProjectStatus(
+            stage_id=stage_id,
+            status_code=code,
+            status_name="进行中",
+            status_order=1,
+        )
+
+    def test_create_projectstatus(self, db_session, sample_project):
+        stage = self._make_stage(db_session, sample_project.id)
+        obj = self._make_status(stage.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        db_session.refresh(obj)
+        assert obj.id is not None
 
-    def test_query_projectstatus(self, db_session):
-        """Test querying ProjectStatus"""
-        count = db_session.query(ProjectStatus).count()
-        assert count >= 0
+    def test_query_projectstatus(self, db_session, sample_project):
+        stage = self._make_stage(db_session, sample_project.id)
+        db_session.add(self._make_status(stage.id))
+        db_session.commit()
+        assert db_session.query(ProjectStatus).filter_by(stage_id=stage.id).count() >= 1
 
-    def test_update_projectstatus(self, db_session):
-        """Test updating ProjectStatus"""
-        obj = ProjectStatus()
+    def test_update_projectstatus(self, db_session, sample_project):
+        stage = self._make_stage(db_session, sample_project.id)
+        obj = self._make_status(stage.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            db_session.refresh(obj)
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        obj.status_name = "已完成"
+        db_session.commit()
+        db_session.refresh(obj)
+        assert obj.status_name == "已完成"
 
-    def test_delete_projectstatus(self, db_session):
-        """Test deleting ProjectStatus"""
-        obj = ProjectStatus()
+    def test_delete_projectstatus(self, db_session, sample_project):
+        stage = self._make_stage(db_session, sample_project.id)
+        obj = self._make_status(stage.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            obj_id = obj.id
-            db_session.delete(obj)
-            db_session.commit()
-            deleted = db_session.query(ProjectStatus).filter_by(id=obj_id).first()
-            assert deleted is None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        obj_id = obj.id
+        db_session.delete(obj)
+        db_session.commit()
+        assert db_session.query(ProjectStatus).filter_by(id=obj_id).first() is None
 
-    def test_projectstatus_attributes(self, db_session):
-        """Test ProjectStatus attributes"""
-        obj = ProjectStatus()
-        assert hasattr(ProjectStatus, "__tablename__") or True
-
-    def test_projectstatus_relationships(self, db_session):
-        """Test ProjectStatus relationships"""
-        obj = ProjectStatus()
-        db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
-
-    def test_projectstatus_validation(self, db_session):
-        """Test ProjectStatus validation"""
-        obj = ProjectStatus()
-        assert obj is not None
-
-    def test_projectstatus_constraints(self, db_session):
-        """Test ProjectStatus constraints"""
-        obj = ProjectStatus()
-        assert obj is not None
-
-    def test_multiple_projectstatus(self, db_session):
-        """Test multiple ProjectStatus instances"""
-        count = db_session.query(ProjectStatus).count()
-        assert count >= 0
-
-    def test_projectstatus_timestamp(self, db_session):
-        """Test ProjectStatus timestamp"""
-        obj = ProjectStatus()
-        db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+    def test_projectstatus_attributes(self):
+        assert ProjectStatus.__tablename__ == "project_statuses"
+        assert hasattr(ProjectStatus, "status_code")

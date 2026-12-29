@@ -201,7 +201,7 @@ class TestCachePerformance:
         start = time.time()
         pipe = redis_client.pipeline()
         for i in range(num_operations):
-            await pipe.set(f"{key_prefix}pipe_{i}", f"value_{i}", ex=60)
+            pipe.set(f"{key_prefix}pipe_{i}", f"value_{i}", ex=60)
         await pipe.execute()
         pipeline_elapsed = time.time() - start
 

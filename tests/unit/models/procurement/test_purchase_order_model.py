@@ -1,103 +1,56 @@
 # -*- coding: utf-8 -*-
-"""
-PurchaseOrder Model 测试
-"""
+"""PurchaseOrder Model 测试"""
 
-from datetime import date, datetime, timedelta
+from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
-import pytest
-from sqlalchemy.exc import IntegrityError
-
-try:
-    from app.models.purchase import PurchaseOrder
-
-    MODEL_AVAILABLE = True
-except ImportError:
-    MODEL_AVAILABLE = False
-    pytest.skip("PurchaseOrder model not available", allow_module_level=True)
+from app.models.purchase import PurchaseOrder
 
 
-@pytest.mark.skipif(not MODEL_AVAILABLE, reason="Model not available")
 class TestPurchaseOrderModel:
-    """Test PurchaseOrder model"""
+    """采购订单模型测试"""
 
-    def test_create_purchaseorder(self, db_session):
-        """Test creating PurchaseOrder"""
-        obj = PurchaseOrder()
+    def _make_order(self, vendor_id, project_id=None):
+        return PurchaseOrder(
+            order_no=f"PO-{uuid4().hex[:8].upper()}",
+            supplier_id=vendor_id,
+            project_id=project_id,
+            order_date=date.today(),
+            total_amount=Decimal("1000.00"),
+            status="DRAFT",
+        )
+
+    def test_create_purchaseorder(self, db_session, sample_vendor, sample_project):
+        obj = self._make_order(sample_vendor.id, sample_project.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        db_session.refresh(obj)
+        assert obj.id is not None
 
-    def test_query_purchaseorder(self, db_session):
-        """Test querying PurchaseOrder"""
-        count = db_session.query(PurchaseOrder).count()
-        assert count >= 0
+    def test_query_purchaseorder(self, db_session, sample_vendor):
+        db_session.add(self._make_order(sample_vendor.id))
+        db_session.commit()
+        assert db_session.query(PurchaseOrder).count() >= 1
 
-    def test_update_purchaseorder(self, db_session):
-        """Test updating PurchaseOrder"""
-        obj = PurchaseOrder()
+    def test_update_purchaseorder(self, db_session, sample_vendor):
+        obj = self._make_order(sample_vendor.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            db_session.refresh(obj)
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        obj.status = "APPROVED"
+        db_session.commit()
+        db_session.refresh(obj)
+        assert obj.status == "APPROVED"
 
-    def test_delete_purchaseorder(self, db_session):
-        """Test deleting PurchaseOrder"""
-        obj = PurchaseOrder()
+    def test_delete_purchaseorder(self, db_session, sample_vendor):
+        obj = self._make_order(sample_vendor.id)
         db_session.add(obj)
-        try:
-            db_session.commit()
-            obj_id = obj.id
-            db_session.delete(obj)
-            db_session.commit()
-            deleted = db_session.query(PurchaseOrder).filter_by(id=obj_id).first()
-            assert deleted is None
-        except Exception:
-            db_session.rollback()
+        db_session.commit()
+        obj_id = obj.id
+        db_session.delete(obj)
+        db_session.commit()
+        assert db_session.query(PurchaseOrder).filter_by(id=obj_id).first() is None
 
-    def test_purchaseorder_attributes(self, db_session):
-        """Test PurchaseOrder attributes"""
-        obj = PurchaseOrder()
-        assert hasattr(PurchaseOrder, "__tablename__") or True
-
-    def test_purchaseorder_relationships(self, db_session):
-        """Test PurchaseOrder relationships"""
-        obj = PurchaseOrder()
-        db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
-
-    def test_purchaseorder_validation(self, db_session):
-        """Test PurchaseOrder validation"""
-        obj = PurchaseOrder()
-        assert obj is not None
-
-    def test_purchaseorder_constraints(self, db_session):
-        """Test PurchaseOrder constraints"""
-        obj = PurchaseOrder()
-        assert obj is not None
-
-    def test_multiple_purchaseorder(self, db_session):
-        """Test multiple PurchaseOrder instances"""
-        count = db_session.query(PurchaseOrder).count()
-        assert count >= 0
-
-    def test_purchaseorder_timestamp(self, db_session):
-        """Test PurchaseOrder timestamp"""
-        obj = PurchaseOrder()
-        db_session.add(obj)
-        try:
-            db_session.commit()
-            assert obj.id is not None
-        except Exception:
-            db_session.rollback()
+    def test_purchaseorder_attributes(self):
+        assert PurchaseOrder.__tablename__ == "purchase_orders"
+        assert hasattr(PurchaseOrder, "order_no")
