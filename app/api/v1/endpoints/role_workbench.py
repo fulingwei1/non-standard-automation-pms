@@ -17,6 +17,7 @@ from app.core import security
 from app.models.user import User
 from app.schemas.common import ResponseModel
 from app.services.role_workbench import RoleWorkbenchService
+from app.services.role_workbench.access import require_workbench_access
 
 router = APIRouter(
     prefix="/role-workbench",
@@ -44,6 +45,7 @@ def list_pm_projects(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """返回当前租户在制项目。"""
+    require_workbench_access(db, current_user, "pm")
     items = _service(db, current_user).list_pm_projects()
     return ResponseModel(
         code=200,
@@ -63,6 +65,7 @@ def get_pm_summary(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """聚合进度、齐套、风险、毛利与验收。"""
+    require_workbench_access(db, current_user, "pm")
     data = _service(db, current_user).get_pm_summary(project_id)
     return ResponseModel(code=200, message="项目汇总", data=data)
 
@@ -74,6 +77,7 @@ def get_engineer_inbox(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """驳回评审、待批 ECN 与呆滞复用建议。"""
+    require_workbench_access(db, current_user, "engineer")
     data = _service(db, current_user).get_engineer_inbox(limit=limit)
     return ResponseModel(code=200, message="工程师收件箱", data=data)
 
@@ -88,6 +92,7 @@ def copy_yesterday_timesheet(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """将昨日工时复制为今日草稿。"""
+    require_workbench_access(db, current_user, "engineer")
     data = _service(db, current_user).copy_yesterday_timesheet()
     return ResponseModel(code=200, message="已复制昨日工时", data=data)
 
@@ -103,6 +108,7 @@ def report_hours_from_task(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """根据任务生成 DRAFT 工时。"""
+    require_workbench_access(db, current_user, "engineer")
     data = _service(db, current_user).report_hours_from_task(
         body.task_id,
         body.hours,
@@ -123,5 +129,6 @@ def get_executive_overview(
     current_user: User = Depends(security.get_current_active_user),
 ) -> Any:
     """异常项目、毛利排行与回款排行。"""
+    require_workbench_access(db, current_user, "executive")
     data = _service(db, current_user).get_executive_overview(limit=limit)
     return ResponseModel(code=200, message="管理层经营总览", data=data)

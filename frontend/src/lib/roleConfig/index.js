@@ -17,7 +17,7 @@ export { ROLE_INFO, getRoleInfo } from './roleInfo';
 export { DEMO_USERS } from './demoUsers';
 
 // 导航配置
-export { getNavForRole } from './navigation';
+export { getNavForRole, hasDedicatedNav, ROLE_NAV_CONFIGS } from './navigation';
 
 // 权限检查
 export {

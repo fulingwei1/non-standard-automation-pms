@@ -31,8 +31,8 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
   const location = useLocation();
   const shouldUseBackendNav = import.meta.env.VITE_ENABLE_BACKEND_NAV === "true";
 
-  // 获取权限检查函数
-  const { hasPermission } = usePermission();
+  // 获取权限检查函数与权限列表（用于工作台菜单隔离）
+  const { hasPermission, permissions, isSuperuser: permissionIsSuperuser } = usePermission();
 
   // State for dynamic menu from backend
   const [dynamicNavGroups, setDynamicNavGroups] = useState(null);
@@ -131,8 +131,10 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
   }, [currentUser]);
   const isSuperuser = useMemo(
     () =>
-      currentUser?.is_superuser === true || currentUser?.isSuperuser === true,
-    [currentUser]
+      currentUser?.is_superuser === true ||
+      currentUser?.isSuperuser === true ||
+      permissionIsSuperuser === true,
+    [currentUser, permissionIsSuperuser]
   );
   const roleInfo = useMemo(() => getRoleInfo(role), [role]);
 
@@ -177,16 +179,21 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
   }, [currentUser, shouldUseBackendNav]);
 
   // Get navigation groups based on role - memoized
-  // Priority: dynamic menu from backend > hardcoded menu based on role
+  // Priority: dynamic menu from backend > 专属角色菜单 > 默认权限菜单
+  // 三大工作台按角色/权限并集隔离（无权限则隐藏）
   const navGroups = useMemo(() => {
-    // If we have dynamic menu from backend, use it
     if (shouldUseBackendNav && dynamicNavGroups && dynamicNavGroups.length > 0) {
-      return dynamicNavGroups;
+      return filterNavItemsByRole(dynamicNavGroups, role, isSuperuser, {
+        user: currentUser,
+        permissions,
+      });
     }
-    // Otherwise, fall back to hardcoded menu
     const groups = getNavGroupsForRole(role, isSuperuser);
-    return filterNavItemsByRole(groups, role, isSuperuser);
-  }, [role, isSuperuser, dynamicNavGroups, shouldUseBackendNav]);
+    return filterNavItemsByRole(groups, role, isSuperuser, {
+      user: currentUser,
+      permissions,
+    });
+  }, [role, isSuperuser, dynamicNavGroups, shouldUseBackendNav, currentUser, permissions]);
 
   // 用真实待办数覆盖"审批中心"菜单项配置里写死的角标
   const navGroupsWithBadges = useMemo(() => {

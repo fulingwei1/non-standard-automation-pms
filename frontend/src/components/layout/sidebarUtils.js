@@ -1,59 +1,98 @@
 /**
  * Sidebar工具函数
  *
- * 统一菜单策略：所有用户看到相同的菜单结构，通过权限控制功能开放
- * - 有权限的菜单项正常显示
- * - 无权限的菜单项灰显，鼠标悬停显示"需要XX权限"
+ * 默认：统一菜单结构 + 权限控制
+ * 若角色在 navigation.js 有专属配置，优先使用专属菜单，避免落入杂乱默认菜单
  */
 
 import { defaultNavGroups } from "./sidebarConfig";
+import { getNavForRole, hasDedicatedNav } from "../../lib/roleConfig/navigation";
+import { canAccessWorkbench } from "../../lib/workbenchAccess";
 
 /**
- * 过滤导航组（保留组级别的 roles 过滤）
- *
- * 注意：菜单项级别的权限在 NavGroup 组件中通过 checkPermission 处理
- *
- * @deprecated 组级别的 roles 字段应迁移为 permission 字段，
- *   由 NavGroup 统一通过 PermissionContext 检查。
+ * 过滤导航组（组级 roles + 工作台 hideWhenDenied）
  */
-export function filterNavItemsByRole(navGroups, role, isSuperuser = false) {
-  // 超级管理员可以看到所有菜单
+export function filterNavItemsByRole(
+  navGroups,
+  role,
+  isSuperuser = false,
+  { user = null, permissions = [] } = {},
+) {
   if (isSuperuser) {
     return navGroups;
   }
 
+  const effectiveUser = user || { role, roles: role ? [role] : [] };
+
   return navGroups
     .map((group) => {
-      // 检查组级别的角色限制（如系统管理模块）
-      if (group.roles && group.roles.length > 0) {
-        // 使用 permission 字段优先（新方式），role 匹配作为兜底
-        if (group.permission) {
-          // 新方式：由调用方通过 PermissionContext 检查
-          // 此处仅做标记，实际检查在 NavGroup 组件中
-          return group;
-        }
-        // 旧方式：角色字符串匹配（过渡期保留）
-        const roleMatches = group.roles.includes(role);
+      if (group.roles && group.roles.length > 0 && !group.permission) {
+        const roleMatches = group.roles.some(
+          (r) => String(r).toLowerCase() === String(role || "").toLowerCase(),
+        );
         if (!roleMatches) {
           return null;
         }
       }
 
-      // 过滤空的 items
       if (!group.items || group.items.length === 0) {
         return null;
       }
 
-      return group;
+      const items = group.items
+        .map((item) => filterNavItem(item, effectiveUser, permissions))
+        .filter(Boolean);
+
+      if (items.length === 0) {
+        return null;
+      }
+
+      return { ...group, items };
     })
     .filter((group) => group !== null);
 }
 
+function filterNavItem(item, user, permissions) {
+  if (!item) return null;
+
+  if (item.hideWhenDenied || item.workbenchKey) {
+    const key =
+      item.workbenchKey ||
+      (item.path === "/workbench/pm"
+        ? "pm"
+        : item.path === "/workbench/engineer"
+          ? "engineer"
+          : item.path === "/workbench/executive"
+            ? "executive"
+            : null);
+    if (key && !canAccessWorkbench(user, permissions, key)) {
+      return null;
+    }
+  }
+
+  if (Array.isArray(item.children) && item.children.length > 0) {
+    const children = item.children
+      .map((child) => filterNavItem(child, user, permissions))
+      .filter(Boolean);
+    if (children.length === 0 && item.hideWhenDenied) {
+      return null;
+    }
+    return { ...item, children };
+  }
+
+  return item;
+}
+
 /**
- * 获取导航组 - 统一返回 defaultNavGroups
- *
- * 所有角色使用相同的菜单结构，权限由 NavGroup/NavItem 组件根据 permission 字段控制
+ * 获取导航组：专属角色菜单优先，否则默认权限菜单
  */
-export function getNavGroupsForRole(role, _isSuperuser = false) {
+export function getNavGroupsForRole(role, isSuperuser = false) {
+  if (isSuperuser) {
+    return defaultNavGroups;
+  }
+  const normalized = String(role || "").trim();
+  if (hasDedicatedNav(normalized)) {
+    return getNavForRole(normalized);
+  }
   return defaultNavGroups;
 }

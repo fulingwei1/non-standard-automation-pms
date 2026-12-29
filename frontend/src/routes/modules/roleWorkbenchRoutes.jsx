@@ -1,5 +1,6 @@
 import { Route } from "react-router-dom";
 import { AppProtectedRoute } from "../../components/common/AppProtectedRoute";
+import { WorkbenchProtectedRoute } from "../../components/common/WorkbenchProtectedRoute";
 import { lazyLoad } from "../lazyLoad";
 
 const PmWorkbench = lazyLoad(
@@ -19,7 +20,9 @@ export function RoleWorkbenchRoutes() {
         path="/workbench/pm"
         element={
           <AppProtectedRoute>
-            <PmWorkbench />
+            <WorkbenchProtectedRoute workbenchKey="pm">
+              <PmWorkbench />
+            </WorkbenchProtectedRoute>
           </AppProtectedRoute>
         }
       />
@@ -27,7 +30,9 @@ export function RoleWorkbenchRoutes() {
         path="/workbench/engineer"
         element={
           <AppProtectedRoute>
-            <EngineerWorkbench />
+            <WorkbenchProtectedRoute workbenchKey="engineer">
+              <EngineerWorkbench />
+            </WorkbenchProtectedRoute>
           </AppProtectedRoute>
         }
       />
@@ -35,7 +40,9 @@ export function RoleWorkbenchRoutes() {
         path="/workbench/executive"
         element={
           <AppProtectedRoute>
-            <ExecutiveOverview />
+            <WorkbenchProtectedRoute workbenchKey="executive">
+              <ExecutiveOverview />
+            </WorkbenchProtectedRoute>
           </AppProtectedRoute>
         }
       />

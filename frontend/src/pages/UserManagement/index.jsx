@@ -217,7 +217,7 @@ export default function UserManagement() {
     if (!selectedUser) return;
 
     try {
-      await userApi.assignRoles(selectedUser.id, { role_ids: selectedRoles });
+      await userApi.assignRoles(selectedUser.id, selectedRoles);
       toast.success("用户权限已更新");
       setShowPermissionDialog(false);
       fetchUsers();
@@ -301,7 +301,7 @@ export default function UserManagement() {
     try {
       await Promise.all(
         (selectedUserIds || []).map((userId) =>
-          userApi.assignRoles(userId, { role_ids: bulkSelectedRoles }),
+          userApi.assignRoles(userId, bulkSelectedRoles),
         ),
       );
       toast.success(`已为 ${selectedUserIds.length} 个用户更新权限`);

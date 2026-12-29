@@ -1,5 +1,6 @@
 import { Route, Navigate } from "react-router-dom";
 import { AppProtectedRoute } from "../../components/common/AppProtectedRoute";
+import HomeRedirect from "../HomeRedirect";
 import { lazyLoad } from "../lazyLoad";
 
 const UnifiedDashboard = lazyLoad(() => import("../../pages/UnifiedDashboard"));
@@ -115,8 +116,8 @@ export function DashboardRoutes() {
         ========== 旧路由重定向 ==========
         为了向后兼容，旧的路由重定向到新的工作台
       */}
-      <Route path="/dashboard" element={<Navigate to="/workstation/management" replace />} />
-      <Route path="/workstation" element={<Navigate to="/workstation/management" replace />} />
+      <Route path="/dashboard" element={<HomeRedirect />} />
+      <Route path="/workstation" element={<HomeRedirect />} />
 
       {/* 销售相关旧路由重定向 */}
       <Route path="/sales-dashboard" element={<Navigate to="/workstation/sales" replace />} />

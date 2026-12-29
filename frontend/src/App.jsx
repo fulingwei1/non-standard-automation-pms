@@ -100,9 +100,9 @@ const antdDarkTheme = {
 function LoginRoute({ onLoginSuccess, isAuthenticated }) {
   const _location = useLocation();
 
-  // 如果已认证，重定向到根路径（会自动跳转到对应的dashboard）
+  // 如果已认证，重定向到根路径（按角色自动分流到主工作台）
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
 
   // 未认证时显示登录页面

@@ -8,7 +8,7 @@
  */
 
 export const defaultNavGroups = [
-  // 1. 概览 — 三大角色工作台为一级核心入口
+  // 1. 概览 — 三大角色工作台为一级核心入口（按角色/权限严格隔离，无权限时隐藏）
   {
     label: "概览",
     items: [
@@ -16,21 +16,27 @@ export const defaultNavGroups = [
         name: "项目经理工作台",
         path: "/workbench/pm",
         icon: "Briefcase",
-        permission: "project:project:read",
+        workbenchKey: "pm",
+        permission: "workbench:pm",
+        hideWhenDenied: true,
         permissionLabel: "项目经理工作台"
       },
       {
         name: "研发工程师工作台",
         path: "/workbench/engineer",
         icon: "Cpu",
-        permissionAny: ["project:project:read", "ecn:read", "bom:read", "technical:review:read"],
+        workbenchKey: "engineer",
+        permission: "workbench:engineer",
+        hideWhenDenied: true,
         permissionLabel: "研发工程师工作台"
       },
       {
         name: "老板/PMO异常总览",
         path: "/workbench/executive",
         icon: "Gauge",
-        permissionAny: ["project:project:read", "pmo:dashboard:read", "executive:dashboard:read", "cost:read", "finance:report:read"],
+        workbenchKey: "executive",
+        permission: "workbench:executive",
+        hideWhenDenied: true,
         permissionLabel: "老板/PMO异常总览"
       },
       { name: "通用工作台", path: "/dashboard", icon: "LayoutDashboard", badge: null },
@@ -154,7 +160,9 @@ export const defaultNavGroups = [
         name: "项目经理工作台",
         path: "/workbench/pm",
         icon: "Monitor",
-        permission: "project:project:read",
+        workbenchKey: "pm",
+        permission: "workbench:pm",
+        hideWhenDenied: true,
         permissionLabel: "项目经理工作台"
       },
       {
@@ -206,7 +214,9 @@ export const defaultNavGroups = [
         name: "研发工程师工作台",
         path: "/workbench/engineer",
         icon: "Monitor",
-        permissionAny: ["project:project:read", "ecn:read", "bom:read", "technical:review:read"],
+        workbenchKey: "engineer",
+        permission: "workbench:engineer",
+        hideWhenDenied: true,
         permissionLabel: "研发工程师工作台"
       },
       {
