@@ -37,10 +37,16 @@ def month_state(db, tid, day, lock=False):
 
 def ensure_open(db, tid, day):
     if not tid or not day or not has_table(db, PayrollPeriod):
+        # 兼容：人工月结表缺失时仍走财务关账硬锁（未建账期默认放行）
+        from app.services.period_closing.guard import ensure_period_open
+        ensure_period_open(db, tid, day)
         return
     period = month_state(db, tid, day, lock=True)
     if period and period.status in LOCKED:
         raise HTTPException(409, "该月已经关账，须由财务申请并经独立复核冲销")
+    # 最小挂钩：公司级财务关账硬锁（OPEN/未建账期默认放行）
+    from app.services.period_closing.guard import ensure_period_open
+    ensure_period_open(db, tid, day)
 
 
 def claim(db, tid, origin, fp, uid=None):

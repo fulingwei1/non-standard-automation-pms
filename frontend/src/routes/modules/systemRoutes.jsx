@@ -51,6 +51,7 @@ const ECNCenter = lazyLoad(() => import("../../pages/ECNCenter"));
 const TechnicalSpecManagement = lazyLoad(() => import("../../pages/TechnicalSpecManagement"));
 const TechnicalReviewList = lazyLoad(() => import("../../pages/TechnicalReviewList"));
 const TechnicalReviewDetail = lazyLoad(() => import("../../pages/TechnicalReviewDetail"));
+const DesignReviewBomBaseline = lazyLoad(() => import("../../pages/DesignReviewBomBaseline"));
 const SpecMatchCheck = lazyLoad(() => import("../../pages/SpecMatchCheck"));
 const CustomerServiceDashboard = lazyLoad(() => import("../../pages/CustomerServiceDashboard"));
 const ServiceTicketManagement = lazyLoad(() => import("../../pages/ServiceTicketManagement"));
@@ -66,6 +67,7 @@ const RdProjectDetail = lazyLoad(() => import("../../pages/RdProjectDetail"));
 const RdProjectWorklogs = lazyLoad(() => import("../../pages/RdProjectWorklogs"));
 const RdProjectDocuments = lazyLoad(() => import("../../pages/RdProjectDocuments"));
 const RdCostEntry = lazyLoad(() => import("../../pages/RdCostEntry"));
+const RdCostIsolationPage = lazyLoad(() => import("../../pages/RdCostIsolationPage"));
 const RdCostSummary = lazyLoad(() => import("../../pages/RdCostSummary"));
 const RdCostReports = lazyLoad(() => import("../../pages/RdCostReports"));
 const RdPrototypeLedger = lazyLoad(() => import("../../pages/RdPrototypeLedger"));
@@ -168,6 +170,14 @@ export function SystemRoutes() {
         path="/technical-reviews/:reviewId/edit"
         element={<TechnicalReviewDetail />}
       />
+      <Route
+        path="/design-review-bom-baseline"
+        element={
+          <ModuleProtectedRoute permission="bom:read" moduleName="设计评审门禁与BOM基线">
+            <DesignReviewBomBaseline />
+          </ModuleProtectedRoute>
+        }
+      />
       <Route path="/spec-match-check" element={<SpecMatchCheck />} />
 
       {/* Customer Service */}
@@ -213,6 +223,7 @@ export function SystemRoutes() {
         element={protect(<RdScrapDisposalLedger />, "rd_prototype:read", "研发报废处置")}
       />
       <Route path="/rd-cost" element={<Navigate to="/rd-cost-summary" replace />} />
+      <Route path="/rd-cost-isolation" element={<RdCostIsolationPage />} />
 
       {/* AI Staff Matching */}
       <Route path="/staff-matching/tags" element={<TagManagement />} />

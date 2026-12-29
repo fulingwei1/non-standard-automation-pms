@@ -81,7 +81,14 @@ export const defaultNavGroups = [
         permissionAny: ["sales:team:read", "sales:opportunity:read"],
         permissionLabel: "销售团队"
       },
-      { name: "数据质量", path: "/sales/data-quality", icon: "Star", permission: "sales:opportunity:read", permissionLabel: "数据质量" }
+      { name: "数据质量", path: "/sales/data-quality", icon: "Star", permission: "sales:opportunity:read", permissionLabel: "数据质量" },
+      {
+        name: "销售费用与合规审查",
+        path: "/sales/expense-compliance",
+        icon: "ShieldAlert",
+        permission: "sales_expense_compliance:read",
+        permissionLabel: "销售费用与合规审查"
+      }
     ]
   },
   // 4. 售前技术
@@ -166,7 +173,14 @@ export const defaultNavGroups = [
         permissionAny: ["ecn:read", "ecn:type:read", "ecn:statistics:read"],
         permissionLabel: "ECN中心"
       },
-      { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" }
+      { name: "技术评审", path: "/technical-reviews", icon: "FileCheck", permission: "technical:review:read", permissionLabel: "技术评审" },
+      {
+        name: "设计评审门禁/BOM基线",
+        path: "/design-review-bom-baseline",
+        icon: "GitCompare",
+        permission: "bom:read",
+        permissionLabel: "设计评审门禁与BOM基线"
+      }
     ]
   },
   // 7. 研发管理
@@ -175,6 +189,8 @@ export const defaultNavGroups = [
     items: [
       { name: "研发项目", path: "/rd-projects", icon: "Briefcase", permission: "rd:project:read", permissionLabel: "研发项目" },
       { name: "研发成本", path: "/rd-cost", icon: "DollarSign", permission: "rd:cost:read", permissionLabel: "研发成本" },
+      { name: "研发成本硬隔离", path: "/rd-cost-isolation", icon: "Shield", permission: "rd:cost:read", permissionLabel: "研发成本硬隔离" },
+      { name: "研发税务辅助账", path: "/rd-tax-ledger", icon: "Calculator", permission: "rd_tax_ledger:read", permissionLabel: "研发税务辅助账" },
       { name: "研发样机台账", path: "/rd-prototype-ledger", icon: "Cpu", permission: "rd_prototype:read", permissionLabel: "研发样机台账" },
       { name: "研发报废处置", path: "/rd-scrap-disposal-ledger", icon: "Recycle", permission: "rd_prototype:read", permissionLabel: "研发报废处置" }
     ]
@@ -197,6 +213,27 @@ export const defaultNavGroups = [
         icon: "Shield",
         permission: "supplier:read",
         permissionLabel: "供应商准入与AVL"
+      },
+      {
+        name: "供应商绩效与IPO核查",
+        path: "/supplier-performance",
+        icon: "BarChart3",
+        permission: "supplier:read",
+        permissionLabel: "供应商绩效与IPO核查"
+      },
+      {
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+        permission: "purchase:read",
+        permissionLabel: "采购比价公允性"
+      },
+      {
+        name: "长交期齐套红绿灯",
+        path: "/long-lead-kit",
+        icon: "AlertTriangle",
+        permission: "purchase:read",
+        permissionLabel: "长交期齐套红绿灯"
       },
       {
         name: "物料中心",
@@ -251,7 +288,28 @@ export const defaultNavGroups = [
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
       { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
-      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" }
+      { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
+      {
+        name: "发出商品审计",
+        path: "/shipped-goods-audit",
+        icon: "ClipboardCheck",
+        permission: "shipped_goods_audit:read",
+        permissionLabel: "发出商品审计"
+      },
+      {
+        name: "车间材料成本",
+        path: "/production/workshop-material-cost",
+        icon: "Package",
+        permission: "workshop_material:read",
+        permissionLabel: "车间材料成本"
+      },
+      {
+        name: "跨项目调拨与退料冲回",
+        path: "/cross-project-transfers",
+        icon: "PackageMinus",
+        permission: "inventory:view",
+        permissionLabel: "跨项目调拨与退料冲回"
+      }
     ]
   },
   // 10. 客服验收
@@ -278,6 +336,13 @@ export const defaultNavGroups = [
         icon: "ShieldCheck",
         permissionAny: ["acceptance:read", "acceptance:manage"],
         permissionLabel: "验收合规存证"
+      },
+      {
+        name: "FAT/SAT调试点检",
+        path: "/quality/fat-sat-checklist",
+        icon: "ClipboardCheck",
+        permission: "fat_sat_checklist:read",
+        permissionLabel: "FAT/SAT调试点检"
       }
     ]
   },
@@ -294,6 +359,62 @@ export const defaultNavGroups = [
       },
       { name: "人工月结", path: "/finance/payroll-cost", icon: "Calculator", permission: "hr:read_sensitive", permissionAll: ["hr:read_sensitive"], permissionAny: ["cost:manage","finance:report:read"], permissionLabel: "人工月结" },
       { name: "三单匹配", path: "/finance/ap-three-way-match", icon: "ClipboardCheck", permission: "ap_three_way_match:read", permissionLabel: "采购三单匹配" },
+      {
+        name: "毛利成本红线看板",
+        path: "/finance/margin-cost-redline",
+        icon: "AlertTriangle",
+        permissionAny: ["cost:read", "cost:accounting:read", "finance:report:read"],
+        permissionLabel: "毛利成本红线看板"
+      },
+      {
+        name: "IPO审计证据中心",
+        path: "/ipo-audit-evidence",
+        icon: "FileSearch",
+        permission: "ipo_audit:read",
+        permissionLabel: "IPO审计证据中心"
+      },
+      { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
+      {
+        name: "客户信用与应收账龄",
+        path: "/finance/credit-aging-provision",
+        icon: "CreditCard",
+        permission: "finance:read",
+        permissionLabel: "客户信用与应收账龄"
+      },
+      { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
+      { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
+      {
+        name: "设备校准与研发折旧分摊",
+        path: "/finance/equipment-calibration-depreciation",
+        icon: "Calculator",
+        permission: "equipment_calibration:read",
+        permissionLabel: "设备校准与研发折旧分摊"
+      },
+      { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
+      { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
+      {
+        name: "经销商/贸易IPO内控",
+        path: "/finance/distributor-trade-control",
+        icon: "ShieldCheck",
+        permission: "distributor_trade:read",
+        permissionLabel: "经销商/贸易IPO内控"
+      },
+      { name: "ITGC与集团合并", path: "/finance/itgc-group-consolidation", icon: "Shield", permission: "finance:report:read", permissionLabel: "ITGC与集团合并" },
+      {
+        name: "固定资产全生命周期",
+        path: "/finance/fixed-asset-lifecycle",
+        icon: "Building2",
+        permission: "fixed_asset_lifecycle:read",
+        permissionLabel: "固定资产全生命周期"
+      },
+      {
+        name: "关联方管控",
+        path: "/finance/related-party-control",
+        icon: "Shield",
+        permission: "related_party:read",
+        permissionAny: ["related_party:read", "related_party:write", "finance:report:read"],
+        permissionLabel: "关联方管控"
+      },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

@@ -1,5 +1,6 @@
 import { Route } from "react-router-dom";
 import { ProtectedRoute, QualityProtectedRoute } from "../../components/common/ProtectedRoute";
+import { ModuleProtectedRoute } from "../../lib/permission";
 import { lazyLoad } from "../lazyLoad";
 
 const QualityWorkstation = lazyLoad(() => import("../../pages/quality/QualityWorkstation"));
@@ -16,6 +17,10 @@ const NCManagement = lazyLoad(() => import("../../pages/quality/NCManagement"));
 const ReportTemplates = lazyLoad(() => import("../../pages/ReportTemplates"));
 const ReportGeneration = lazyLoad(() => import("../../pages/ReportGeneration"));
 const ReportArchives = lazyLoad(() => import("../../pages/ReportArchives"));
+const FatSatChecklist = lazyLoad(() => import("../../pages/FatSatChecklist"));
+const QualityMrbClaimBridge = lazyLoad(
+  () => import("../../pages/QualityMrbClaimBridge"),
+);
 
 export function QualityRoutes() {
   return (
@@ -164,6 +169,26 @@ export function QualityRoutes() {
         element={
           <QualityProtectedRoute>
             <NCManagement />
+          </QualityProtectedRoute>
+        }
+      />
+
+      {/* FAT/SAT 调试点检中心 */}
+      <Route
+        path="/quality/fat-sat-checklist"
+        element={
+          <ModuleProtectedRoute permission="fat_sat_checklist:read" moduleName="FAT/SAT调试点检">
+            <FatSatChecklist />
+          </ModuleProtectedRoute>
+        }
+      />
+
+      {/* 质检隔离 / MRB / 索赔联动 */}
+      <Route
+        path="/quality/mrb-claim-bridge"
+        element={
+          <QualityProtectedRoute>
+            <QualityMrbClaimBridge />
           </QualityProtectedRoute>
         }
       />

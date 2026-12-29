@@ -30,6 +30,7 @@ import {
   CreditCard,
   Calculator,
   FileCheck,
+  FileSearch,
   FileText,
   Receipt,
   UserCog,
@@ -55,11 +56,16 @@ import {
   Workflow,
   Gauge,
   GitBranch,
+  GitCompare,
   Coins,
   FileSignature,
   ShieldCheck,
   Cpu,
   Recycle,
+  ShieldAlert,
+  Lock,
+  Monitor,
+  Settings2
 } from "lucide-react";
 
 // Icon mapping
@@ -91,6 +97,7 @@ export const iconMap = {
   CreditCard,
   Calculator,
   FileCheck,
+  FileSearch,
   FileText,
   Receipt,
   UserCog,
@@ -116,9 +123,14 @@ export const iconMap = {
   Workflow,
   Gauge,
   GitBranch,
+  GitCompare,
   Coins,
   FileSignature,
   ShieldCheck,
   Cpu,
   Recycle,
+  ShieldAlert,
+  Lock,
+  Monitor,
+  Settings2
 };

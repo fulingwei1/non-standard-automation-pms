@@ -15,9 +15,51 @@ const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
 const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
+const MarginCostRedlineDashboard = lazyLoad(
+  () => import("../../pages/MarginCostRedlineDashboard")
+);
+const IpoAuditEvidenceCenter = lazyLoad(
+  () => import("../../pages/IpoAuditEvidenceCenter")
+);
+const InventoryAgingImpairment = lazyLoad(
+  () => import("../../pages/InventoryAgingImpairment")
+);
+const CreditAgingProvision = lazyLoad(
+  () => import("../../pages/CreditAgingProvision")
+);
+const EnterpriseBudgetCenter = lazyLoad(
+  () => import("../../pages/EnterpriseBudgetCenter")
+);
+const TimesheetCostRdBridge = lazyLoad(
+  () => import("../../pages/TimesheetCostRdBridge")
+);
+const EquipmentCalibrationDepreciation = lazyLoad(
+  () => import("../../pages/EquipmentCalibrationDepreciation")
+);
+const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
+const ProjectProfitAccounting = lazyLoad(
+  () => import("../../pages/ProjectProfitAccounting")
+);
+const DistributorTradeControlPage = lazyLoad(
+  () => import("../../pages/DistributorTradeControlPage")
+);
+const ItgcGroupConsolidationPage = lazyLoad(
+  () => import("../../pages/ItgcGroupConsolidationPage")
+);
+const FixedAssetLifecyclePage = lazyLoad(
+  () => import("../../pages/FixedAssetLifecyclePage")
+);
+const RelatedPartyControl = lazyLoad(
+  () => import("../../pages/RelatedPartyControl")
+);
 
 const protect = (element, permission, moduleName) => (
-  <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
+  <ModuleProtectedRoute
+    {...(Array.isArray(permission)
+      ? { permissions: permission }
+      : { permission })}
+    moduleName={moduleName}
+  >
     {element}
   </ModuleProtectedRoute>
 );
@@ -29,10 +71,109 @@ export function FinanceRoutes() {
         path="/finance/cost-center"
         element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
       />
-      <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/payroll-cost"
+        element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}
+      />
       <Route
         path="/finance/ap-three-way-match"
         element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
+      />
+      <Route
+        path="/finance/margin-cost-redline"
+        element={protect(
+          <MarginCostRedlineDashboard />,
+          ["cost:read", "cost:accounting:read", "finance:report:read"],
+          "毛利成本红线看板"
+        )}
+      />
+      <Route
+        path="/ipo-audit-evidence"
+        element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
+      />
+      <Route
+        path="/finance/inventory-aging-impairment"
+        element={protect(
+          <InventoryAgingImpairment />,
+          "inventory:view",
+          "存货库龄与跌价准备"
+        )}
+      />
+      <Route
+        path="/finance/credit-aging-provision"
+        element={protect(
+          <CreditAgingProvision />,
+          "finance:read",
+          "客户信用与应收账龄"
+        )}
+      />
+      <Route
+        path="/finance/enterprise-budget"
+        element={protect(
+          <EnterpriseBudgetCenter />,
+          "enterprise_budget:read",
+          "全面预算中心"
+        )}
+      />
+      <Route
+        path="/finance/timesheet-cost-rd-bridge"
+        element={protect(
+          <TimesheetCostRdBridge />,
+          "cost:manage",
+          "工时成本与研发归集联动"
+        )}
+      />
+      <Route
+        path="/finance/equipment-calibration-depreciation"
+        element={protect(
+          <EquipmentCalibrationDepreciation />,
+          "equipment_calibration:read",
+          "设备校准与研发折旧分摊"
+        )}
+      />
+      <Route
+        path="/period-closing"
+        element={protect(<PeriodClosing />, "period_closing:read", "月度财务关账")}
+      />
+      <Route
+        path="/finance/project-profit-accounting"
+        element={protect(
+          <ProjectProfitAccounting />,
+          "finance:report:read",
+          "项目利润统一口径"
+        )}
+      />
+      <Route
+        path="/finance/distributor-trade-control"
+        element={protect(
+          <DistributorTradeControlPage />,
+          "distributor_trade:read",
+          "经销商/贸易IPO内控"
+        )}
+      />
+      <Route
+        path="/finance/itgc-group-consolidation"
+        element={protect(
+          <ItgcGroupConsolidationPage />,
+          "finance:report:read",
+          "ITGC与集团合并"
+        )}
+      />
+      <Route
+        path="/finance/fixed-asset-lifecycle"
+        element={protect(
+          <FixedAssetLifecyclePage />,
+          "fixed_asset_lifecycle:read",
+          "固定资产全生命周期"
+        )}
+      />
+      <Route
+        path="/finance/related-party-control"
+        element={protect(
+          <RelatedPartyControl />,
+          "related_party:read",
+          "关联方管控"
+        )}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
