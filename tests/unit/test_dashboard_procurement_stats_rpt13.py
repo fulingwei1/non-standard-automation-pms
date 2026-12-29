@@ -33,8 +33,8 @@ def _make_request(db: Session, amount: str) -> PurchaseRequest:
         request_reason="采购看板节省金额测试",
         total_amount=Decimal(amount),
         status="APPROVED",
-        created_by=1,
-        requested_by=1,
+        created_by=None,
+        requested_by=None,
     )
     db.add(request)
     db.flush()
@@ -61,7 +61,7 @@ def _make_order(
         required_date=date.today(),
         total_amount=Decimal(total_amount),
         amount_with_tax=Decimal(amount_with_tax),
-        created_by=1,
+        created_by=None,
     )
     db.add(order)
     db.flush()

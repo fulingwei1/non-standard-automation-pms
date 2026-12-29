@@ -340,7 +340,7 @@ class TestECNStatusHandler:
             change_reason="测试",
             change_description="测试",
             status="DRAFT",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(ecn)
         db_session.commit()
@@ -374,7 +374,7 @@ class TestECNStatusHandler:
             change_reason="测试",
             change_description="测试",
             status="DRAFT",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(ecn)
         db_session.commit()

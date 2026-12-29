@@ -69,9 +69,9 @@ def _make_purchase_request(
         request_reason="采购申请转订单测试",
         total_amount=Decimal("500.00"),
         status=status,
-        approved_by=1 if status == "APPROVED" else None,
-        created_by=1,
-        requested_by=1,
+        approved_by=None,
+        created_by=None,
+        requested_by=None,
     )
     db.add(request)
     db.flush()

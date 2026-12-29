@@ -298,7 +298,7 @@ class TestUpdateProjectStageAndStatus:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(project)
         db_session.flush()
@@ -323,7 +323,7 @@ class TestUpdateProjectStageAndStatus:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(project)
         db_session.flush()
@@ -353,7 +353,7 @@ class TestUpdateProjectStageAndStatus:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(project)
         db_session.flush()
@@ -542,7 +542,7 @@ class TestIntegrationScenarios:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
+            created_by=None,
         )
         db_session.add(project)
         db_session.flush()
