@@ -21,6 +21,7 @@ const PresaleProposalReview = lazyLoad(() => import("../../pages/PresaleProposal
 const AuditPack = lazyLoad(() => import("../../pages/AuditPack"));
 const PresaleUsageFeedback = lazyLoad(() => import("../../pages/PresaleUsageFeedback"));
 const AdvantageProducts = lazyLoad(() => import("../../components/sales/AdvantageProducts"));
+const PresaleDocumentSuite = lazyLoad(() => import("../../pages/PresaleDocumentSuite"));
 
 export function PresalesRoutes() {
   return (
@@ -31,6 +32,7 @@ export function PresalesRoutes() {
       <Route path="/presales/audit-pack" element={<AuditPack />} />
       <Route path="/presales/usage-feedback" element={<PresaleUsageFeedback />} />
       <Route path="/presales/lifecycle" element={<PresaleLifecycle />} />
+      <Route path="/presales/document-suite" element={<PresaleDocumentSuite />} />
       <Route path="/presales/project-library" element={<ProjectLibrary />} />
       <Route path="/presales/ai-workbench" element={<PresaleAIWorkbench />} />
       <Route path="/presales/workbench/sales" element={<SalesPresaleWorkbench />} />

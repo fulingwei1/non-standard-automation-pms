@@ -11,6 +11,7 @@ from .dashboard import router as dashboard_router
 from .expenses import router as expenses_router
 from .forecast import router as forecast_router
 from .config_tiers import router as config_tiers_router
+from .document_suite import router as document_suite_router
 from .lifecycle import router as lifecycle_router
 from .project_library import router as project_library_router
 from .proposals import router as proposals_router
@@ -51,3 +52,4 @@ router.include_router(project_library_router)
 
 router.include_router(lifecycle_router)
 router.include_router(config_tiers_router)
+router.include_router(document_suite_router)

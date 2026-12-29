@@ -57,5 +57,18 @@ __all__ = [
 ]
 
 from .lifecycle import PresaleEvent, PresaleFlow, PresaleFlowConfigTier, PresaleSource
+from .document_suite import (
+    PresaleCommercialRedlineConfig,
+    PresaleContractDraft,
+    PresaleTechnicalAgreement,
+)
 
-__all__ += ["PresaleFlow", "PresaleSource", "PresaleEvent", "PresaleFlowConfigTier"]
+__all__ += [
+    "PresaleFlow",
+    "PresaleSource",
+    "PresaleEvent",
+    "PresaleFlowConfigTier",
+    "PresaleTechnicalAgreement",
+    "PresaleContractDraft",
+    "PresaleCommercialRedlineConfig",
+]
