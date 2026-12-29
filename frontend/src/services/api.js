@@ -152,3 +152,4 @@ export * from "./api/periodClosing.js";
 export * from "./api/shippedGoodsAudit.js";
 export * from "./api/projectProfitAccounting.js";
 export * from "./api/relatedPartyControl.js";
+export * from "./api/performanceLoop.js";

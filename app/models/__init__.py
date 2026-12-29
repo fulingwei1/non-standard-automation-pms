@@ -92,7 +92,21 @@ from .mobile_workshop import (  # noqa: F401
 # Material Shortage (from material.py)
 from .material import MaterialShortage  # noqa: F401
 from .material_progress_subscription import MaterialProgressSubscription  # noqa: F401
-from .performance import PerformanceContract, PerformanceContractItem  # noqa: F401
+from .performance import (  # noqa: F401
+    CalibrationAdjustment,
+    CalibrationSession,
+    CoachingActionItem,
+    ForcedDistributionRule,
+    GoalAlignmentLink,
+    GoalConfidenceRecord,
+    PerformanceContract,
+    PerformanceContractItem,
+    PerformanceCoachingSession,
+    PerformanceInterview,
+    PerformanceLoopSettings,
+    PerformancePIP,
+    PIPMilestone,
+)
 from .presale_ai import (  # noqa: F401
     PresaleAIAuditLog,
     PresaleAIConfig,

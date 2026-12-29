@@ -26,8 +26,22 @@ const EngineerCollaboration = lazyLoad(() => import("../../pages/EngineerCollabo
 const EngineerKnowledge = lazyLoad(() => import("../../pages/EngineerKnowledge"));
 const PerformanceCenter = lazyLoad(() => import("../../pages/PerformanceCenter"));
 const TalentMatchingCenter = lazyLoad(() => import("../../pages/TalentMatchingCenter"));
+const PerformanceLoopSettings = lazyLoad(() => import("../../pages/PerformanceLoop/Settings"));
+const GoalAlignment = lazyLoad(() => import("../../pages/PerformanceLoop/GoalAlignment"));
+const Coaching = lazyLoad(() => import("../../pages/PerformanceLoop/Coaching"));
+const Calibration = lazyLoad(() => import("../../pages/PerformanceLoop/Calibration"));
+const InterviewPIP = lazyLoad(() => import("../../pages/PerformanceLoop/InterviewPIP"));
 
 const PERFORMANCE_PERMISSIONS = ["performance:manage", "evaluation:config:manage"];
+const PERFORMANCE_CENTER_PERMISSIONS = [
+  ...PERFORMANCE_PERMISSIONS,
+  "performance:loop:config",
+  "performance:goal:read",
+  "performance:coaching:read",
+  "performance:distribution:manage",
+  "performance:interview:read",
+  "performance:pip:manage",
+];
 const STAFF_MATCHING_PERMISSIONS = [
   "staff:tag:manage",
   "staff:profile:read",
@@ -52,7 +66,47 @@ export function HRRoutes() {
     <>
       <Route
         path="/hr/performance-center"
-        element={protectAny(<PerformanceCenter />, PERFORMANCE_PERMISSIONS, "绩效中心")}
+        element={protectAny(<PerformanceCenter />, PERFORMANCE_CENTER_PERMISSIONS, "绩效中心")}
+      />
+      <Route
+        path="/hr/performance-loop/settings"
+        element={protectAny(
+          <PerformanceLoopSettings />,
+          ["performance:loop:config", "performance:manage"],
+          "绩效闭环设置",
+        )}
+      />
+      <Route
+        path="/hr/performance-loop/goal-alignment"
+        element={protectAny(
+          <GoalAlignment />,
+          ["performance:goal:read", "performance:manage"],
+          "目标对齐",
+        )}
+      />
+      <Route
+        path="/hr/performance-loop/coaching"
+        element={protectAny(
+          <Coaching />,
+          ["performance:coaching:read", "performance:manage"],
+          "过程辅导",
+        )}
+      />
+      <Route
+        path="/hr/performance-loop/calibration"
+        element={protectAny(
+          <Calibration />,
+          ["performance:distribution:manage", "performance:manage"],
+          "强制分布校准",
+        )}
+      />
+      <Route
+        path="/hr/performance-loop/interview-pip"
+        element={protectAny(
+          <InterviewPIP />,
+          ["performance:interview:read", "performance:pip:manage", "performance:manage"],
+          "绩效面谈与PIP",
+        )}
       />
       <Route
         path="/hr/talent-matching-center"
