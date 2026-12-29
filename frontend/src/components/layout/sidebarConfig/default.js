@@ -138,6 +138,9 @@ export const defaultNavGroups = [
           ["quote:approve", "quote:read"], ["contract:approve", "contract:read"],
           ["approval:approve","approval:read","quote:read"], ["approval:approve","approval:read","contract:read"]
         ], permissionLabel: "工单、核价或审批权限" },
+      { name: "售前五件套", path: "/presales/document-suite", icon: "FileText", permissionAny: [
+          "presale:agreement:read", "presale:contract_draft:read", "presale:manage", "presales:task:read"
+        ], permissionLabel: "技术协议/商务合同草稿" },
       { name: "历史项目与核价", path: "/presales/project-library", icon: "BookOpen", permissionAny: [["knowledge:read","project:read"], "cost:read"], permissionLabel: "项目及知识读取，或成本查看" },
       { name: "AI需求工作台", path: "/presales/ai-workbench", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "AI需求工作台(分析/方案/报价)" },
       { name: "售前智能体", path: "/presales/agent", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "售前智能体(需求→方案→报价→风险)" },
