@@ -19,6 +19,7 @@ import {
   useFlowQuery,
   LinkOpportunity,
 } from "./common";
+import { toRfqCreateLines, rowMatchesAppliedRfq } from "./rfqHelpers";
 
 export function Confirmed({ flow }) {
   const { confirmed, confirmation, analysis } = flow.data;
@@ -240,6 +241,7 @@ function makePlanRows(plan, prior) {
       bom: item.bom_item_id ? base : null,
       price_status: base?.price_status || item.price_status,
       station_group: item.station_group || base?.group || "",
+      cost_line_key: item.cost_line_key,
       rfqId: item.source === "rfq" ? item.source_id : undefined,
     };
   });
@@ -289,7 +291,7 @@ function InquiryPanel({ flow, rows, setRows, reset }) {
     setMessage("");
     try {
       const res = await lifecycle.createRfqs(ticketId, {
-        lines,
+        lines: toRfqCreateLines(lines),
         solution_id: flow.data?.solution?.id,
         remark: "售前核价待询价",
       });
@@ -318,18 +320,7 @@ function InquiryPanel({ flow, rows, setRows, reset }) {
       reset();
       setRows(
         rows.map((r) => {
-          if (r.kind !== "material") return r;
-          const keyMatch =
-            rfq.cost_line_key &&
-            (r.cost_line_key === rfq.cost_line_key ||
-              pending.some(
-                (p) =>
-                  p.cost_line_key === rfq.cost_line_key &&
-                  p.name === r.name &&
-                  (p.specification || "") === (r.specification || ""),
-              ));
-          const nameMatch = r.name === line.name;
-          if (!keyMatch && !nameMatch) return r;
+          if (!rowMatchesAppliedRfq(r, rfq, pending)) return r;
           return {
             ...r,
             source: "rfq",
