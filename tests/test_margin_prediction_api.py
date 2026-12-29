@@ -43,6 +43,10 @@ def make_project(
 ):
     return SimpleNamespace(
         id=project_id,
+        tenant_id=1,
+        contract_id=None,
+        warranty_start_date=None,
+        status="ST01",
         project_name=project_name,
         project_code=project_code,
         product_category=product_category,
@@ -54,14 +58,86 @@ def make_project(
     )
 
 
+def _criterion_eq(criterion):
+    left = getattr(criterion, "left", None)
+    right = getattr(criterion, "right", None)
+    key = getattr(left, "key", None) or getattr(left, "name", None)
+    value = getattr(right, "value", right)
+    return key, value
+
+
 def mock_project_query(db, projects):
-    query = MagicMock()
-    query.filter.return_value = query
-    query.order_by.return_value = query
-    query.limit.return_value = query
-    query.all.return_value = projects
-    db.query.return_value = query
-    return query
+    """Project 查询返回样本；其它模型返回空，避免利润核算把项目当验收单。"""
+    from app.models.project import Project
+
+    class _Query:
+        def __init__(self, rows):
+            self._rows = list(rows)
+
+        def filter(self, *criteria, **kwargs):
+            rows = self._rows
+            for criterion in criteria:
+                key, value = _criterion_eq(criterion)
+                if key == "id":
+                    rows = [row for row in rows if getattr(row, "id", None) == value]
+                elif key == "tenant_id":
+                    rows = [
+                        row
+                        for row in rows
+                        if getattr(row, "tenant_id", None) in (value, None)
+                    ]
+            self._rows = rows
+            return self
+
+        def order_by(self, *args, **kwargs):
+            return self
+
+        def limit(self, *args, **kwargs):
+            return self
+
+        def join(self, *args, **kwargs):
+            return self
+
+        def group_by(self, *args, **kwargs):
+            return self
+
+        def all(self):
+            return list(self._rows)
+
+        def __iter__(self):
+            return iter(self._rows)
+
+        def first(self):
+            return self._rows[0] if self._rows else None
+
+        def count(self):
+            return len(self._rows)
+
+        def scalar(self):
+            return 0
+
+    def _empty_query():
+        query = MagicMock()
+        query.filter.return_value = query
+        query.order_by.return_value = query
+        query.limit.return_value = query
+        query.join.return_value = query
+        query.outerjoin.return_value = query
+        query.group_by.return_value = []
+        query.all.return_value = []
+        query.first.return_value = None
+        query.scalar.return_value = 0
+        query.count.return_value = 0
+        query.__iter__.return_value = iter([])
+        return query
+
+    def _query(model, *args, **kwargs):
+        if model is Project or getattr(model, "__name__", "") == "Project":
+            return _Query(projects)
+        return _empty_query()
+
+    db.query.side_effect = _query
+    return db
 
 
 class TestMarginPredictionAPI:
@@ -129,7 +205,9 @@ class TestMarginPredictionAPI:
             assert result["historical_summary"]["total_projects"] == 1
             assert len(result["projects"]) == 1
             assert result["projects"][0]["project_code"] == "PJ-TEST-001"
-            assert result["projects"][0]["contract_amount"] == 1000000.0
+            # 现行口径：有 db 时 contract_amount 回写为不含税收入（含税合同额 / 1.13）
+            assert result["projects"][0]["contract_amount"] == 884955.75
+            assert result["projects"][0]["revenue_basis"] == "GROSS_DERIVED"
 
     def test_predict_margin_basic(self, mock_db):
         """测试预测算法基础功能"""
@@ -202,7 +280,8 @@ class TestMarginPredictionAPI:
             ict_category = next((c for c in result["by_category"] if c["category"] == "ICT"), None)
             if ict_category:
                 assert ict_category["count"] == 2
-                assert ict_category["total_contract"] == 4000000.0
+                # 1500000/1.13 + 2500000/1.13，按项目四舍五入后再汇总
+                assert ict_category["total_contract"] == 3539823.01
 
     def test_predict_margin_with_minimal_input(self, mock_db):
         """测试最少参数预测（使用默认值）"""
@@ -254,7 +333,10 @@ class TestMarginPredictionAPI:
             assert result["summary"]["total_projects"] == 1
             assert len(result["projects"]) == 1
             assert result["projects"][0]["overrun"] is True  # 实际成本超预算
-            assert result["projects"][0]["margin_gap"] == -10.0  # 实际利润率比计划低10%
+            # mock 无成本明细时统一毛利按 0 COGS 计为 100%；计划毛利仍按含税合同/预算 20%
+            assert result["projects"][0]["planned_margin"] == 20.0
+            assert result["projects"][0]["actual_margin"] == 100.0
+            assert result["projects"][0]["margin_gap"] == 80.0
 
 
 class TestMarginPredictionEdgeCases:

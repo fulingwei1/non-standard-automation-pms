@@ -9,9 +9,11 @@
 4. 安全性 - 防止邮件注入、认证
 """
 
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+
+from app.core.config import Settings
 
 
 class TestEmailConfiguration:
@@ -26,9 +28,9 @@ class TestEmailConfiguration:
             },
             clear=True,
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.EMAIL_ENABLED is False
+            assert current.EMAIL_ENABLED is False
 
     def test_email_configuration_complete(self):
         """测试完整邮件配置"""
@@ -44,14 +46,14 @@ class TestEmailConfiguration:
                 "EMAIL_PASSWORD": "password123",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.EMAIL_ENABLED is True
-            assert settings.EMAIL_FROM == "noreply@example.com"
-            assert settings.EMAIL_SMTP_SERVER == "smtp.example.com"
-            assert settings.EMAIL_SMTP_PORT == 587
-            assert settings.EMAIL_USERNAME == "user@example.com"
-            assert settings.EMAIL_PASSWORD == "password123"
+            assert current.EMAIL_ENABLED is True
+            assert current.EMAIL_FROM == "noreply@example.com"
+            assert current.EMAIL_SMTP_SERVER == "smtp.example.com"
+            assert current.EMAIL_SMTP_PORT == 587
+            assert current.EMAIL_USERNAME == "user@example.com"
+            assert current.EMAIL_PASSWORD == "password123"
 
     def test_email_partial_configuration(self):
         """测试部分邮件配置"""
@@ -63,11 +65,14 @@ class TestEmailConfiguration:
                 "EMAIL_FROM": "noreply@example.com",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.EMAIL_ENABLED is True
-            assert settings.EMAIL_FROM == "noreply@example.com"
-            # 其他字段应该是None或默认值
+            assert current.EMAIL_ENABLED is True
+            assert current.EMAIL_FROM == "noreply@example.com"
+            # 未提供的 SMTP 字段保持默认空值
+            assert current.EMAIL_SMTP_SERVER is None
+            assert current.EMAIL_USERNAME is None
+            assert current.EMAIL_PASSWORD is None
 
 
 class TestEmailSending:
@@ -120,14 +125,22 @@ class TestEmailErrorHandling:
     """测试邮件错误处理"""
 
     def test_smtp_connection_failure(self):
-        """测试SMTP连接失败"""
+        """测试SMTP连接失败时发送层向上抛出连接错误"""
         import smtplib
 
-        with patch("smtplib.SMTP", side_effect=smtplib.SMTPConnectError(421, "Connection refused")):
-            # 应该抛出或处理连接错误
+        from app.core.config import settings
+        from app.services.notification.channels.email_handler import EmailChannelHandler
+
+        handler = EmailChannelHandler(MagicMock(), "EMAIL")
+        with patch.object(settings, "EMAIL_SMTP_SERVER", "invalid.server"), patch.object(
+            settings, "EMAIL_SMTP_PORT", 587
+        ), patch.object(settings, "EMAIL_FROM", "noreply@example.com"), patch.object(
+            settings, "EMAIL_USERNAME", None
+        ), patch.object(settings, "EMAIL_PASSWORD", None), patch(
+            "smtplib.SMTP", side_effect=smtplib.SMTPConnectError(421, "Connection refused")
+        ):
             with pytest.raises(smtplib.SMTPConnectError):
-                # smtp = smtplib.SMTP('invalid.server', 587)
-                pass
+                handler._send_smtp_message("user@example.com", "subject", "body")
 
     def test_authentication_failure(self):
         """测试认证失败"""
@@ -164,11 +177,12 @@ class TestEmailErrorHandling:
             },
             clear=True,
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            # 邮件功能应该检测到配置不完整
-            assert settings.EMAIL_ENABLED is True
-            # 但是缺少SMTP服务器等配置
+            # 邮件功能可以打开，但 SMTP 必要配置仍缺失
+            assert current.EMAIL_ENABLED is True
+            assert current.EMAIL_SMTP_SERVER is None
+            assert current.EMAIL_FROM is None
 
 
 class TestEmailBoundaryConditions:
@@ -253,10 +267,10 @@ class TestEmailSecurity:
                 "EMAIL_PASSWORD": "secret_password",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            # 密码不应该出现在日志中
-            assert settings.EMAIL_PASSWORD == "secret_password"
+            # 配置可从环境读取密码；默认日志/业务代码不应主动打印该字段
+            assert current.EMAIL_PASSWORD == "secret_password"
 
     def test_tls_encryption(self):
         """测试TLS加密"""

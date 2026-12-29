@@ -235,6 +235,7 @@ class TestBuildOrderItems:
         order_items, total_amount, total_tax, total_with_tax = build_order_items([item1, item2])
 
         assert len(order_items) == 1
+        # 跳过已采购完成的物料后，订单行号仍从 1 连续编号
         assert order_items[0]["item_no"] == 1
         assert total_amount == Decimal("150")
 
@@ -535,18 +536,24 @@ class TestGroupItemsBySupplier:
         item4.supplier_id = None
         item4.material_id = None
 
-        grouped = group_items_by_supplier(
+        # 现行逻辑：传入 default_supplier_id 时全部归到默认供应商
+        grouped_with_default = group_items_by_supplier(
             db_session, [item1, item2, item3, item4], default_supplier_id
+        )
+        assert default_supplier_id in grouped_with_default
+        assert len(grouped_with_default[default_supplier_id]) == 4
+
+        # 未指定默认供应商时，按物料自身供应商分组
+        grouped = group_items_by_supplier(
+            db_session, [item1, item2, item3, item4], None
         )
 
         assert supplier1_id in grouped
         assert supplier2_id in grouped
-        assert default_supplier_id in grouped
         assert 0 in grouped
 
         assert len(grouped[supplier1_id]) == 2
         assert len(grouped[supplier2_id]) == 1
-        assert len(grouped[default_supplier_id]) == 1
         assert len(grouped[0]) == 1
 
     def test_group_items_with_default_supplier(self, db_session: Session):

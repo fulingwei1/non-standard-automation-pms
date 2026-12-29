@@ -57,12 +57,15 @@ def sample_project():
     """示例项目"""
     project = Mock(spec=Project)
     project.id = 1
+    project.project_code = "PRJ-001"
+    project.project_name = "测试项目"
     project.code = "PRJ-001"
     project.name = "测试项目"
     project.description = "项目描述"
     project.status = "COMPLETED"
     project.project_type = "CUSTOM"
     project.budget_amount = Decimal("100000.00")
+    project.customer_name = "测试客户"
     project.planned_start_date = datetime.now() - timedelta(days=60)
     project.planned_end_date = datetime.now() - timedelta(days=30)
     project.actual_start_date = datetime.now() - timedelta(days=60)
@@ -70,6 +73,7 @@ def sample_project():
 
     # 模拟客户
     customer = Mock()
+    customer.customer_name = "测试客户"
     customer.name = "测试客户"
     project.customer = customer
 

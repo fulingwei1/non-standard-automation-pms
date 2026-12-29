@@ -243,10 +243,8 @@ class TestCheckEmployeeConfirmationReminder:
             elif "EmployeeHrProfile" in name:
                 m.filter.return_value.first.return_value = profile
             elif "HrTransaction" in name:
-                # 代码: .filter(cond1).filter(cond2).filter(cond3).first()
-                m.filter.return_value.filter.return_value.filter.return_value.first.return_value = (
-                    None
-                )
+                # 现行代码: .filter(cond1, cond2, cond3).first()
+                m.filter.return_value.first.return_value = None
             elif "Role" in name:
                 m.filter.return_value.all.return_value = []
                 m.filter.return_value.filter.return_value.all.return_value = []
@@ -291,9 +289,7 @@ class TestCheckEmployeeConfirmationReminder:
             elif "EmployeeHrProfile" in name:
                 m.filter.return_value.first.return_value = profile
             elif "HrTransaction" in name:
-                m.filter.return_value.filter.return_value.filter.return_value.first.return_value = (
-                    existing_transaction
-                )
+                m.filter.return_value.first.return_value = existing_transaction
             elif "Role" in name:
                 m.filter.return_value.all.return_value = []
                 m.filter.return_value.filter.return_value.all.return_value = []
@@ -341,9 +337,7 @@ class TestCheckEmployeeConfirmationReminder:
             elif "EmployeeHrProfile" in name:
                 m.filter.return_value.first.return_value = profile
             elif "HrTransaction" in name:
-                m.filter.return_value.filter.return_value.filter.return_value.first.return_value = (
-                    None
-                )
+                m.filter.return_value.first.return_value = None
             elif "Role" in name:
                 filt = MagicMock()
                 filt.all.return_value = [hr_role]

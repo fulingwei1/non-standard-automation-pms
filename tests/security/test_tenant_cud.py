@@ -364,11 +364,10 @@ class TestTenantCascadeOperations:
 
         task = Task(
             task_code="TASK_B_CASCADE_001",
-            title="租户B任务",
             task_name="租户B任务",
             task_type="PROJECT",
             project_id=project_b.id,
-            assignee_id=project_b.created_by,
+            owner_id=project_b.created_by,
             created_by=project_b.created_by,
             tenant_id=project_b.tenant_id,
         )

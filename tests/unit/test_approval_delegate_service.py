@@ -7,7 +7,7 @@ Current Coverage: 0%
 File Size: 425 lines
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy.orm import Session
@@ -94,7 +94,7 @@ class TestApprovalDelegateService_GetActiveDelegate:
     ):
         """Test getting delegate with ALL scope"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate with ALL scope
         delegate = ApprovalDelegate(
@@ -124,7 +124,7 @@ class TestApprovalDelegateService_GetActiveDelegate:
     ):
         """Test getting delegate with TEMPLATE scope when template matches"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate with TEMPLATE scope
         delegate = ApprovalDelegate(
@@ -155,7 +155,7 @@ class TestApprovalDelegateService_GetActiveDelegate:
     ):
         """Test getting delegate with TEMPLATE scope when template doesn't match"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate with TEMPLATE scope
         delegate = ApprovalDelegate(
@@ -214,7 +214,7 @@ class TestApprovalDelegateService_GetActiveDelegate:
     ):
         """Test that inactive delegates are not returned"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create inactive delegate
         delegate = ApprovalDelegate(
@@ -245,7 +245,7 @@ class TestApprovalDelegateService_CreateDelegate:
     ):
         """Test creating a new delegate configuration"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         result = delegate_service.create_delegate(
             user_id=test_users["original"].id,
@@ -271,7 +271,7 @@ class TestApprovalDelegateService_CreateDelegate:
     ):
         """Test that creating overlapping delegates raises error"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create first delegate
         delegate_service.create_delegate(
@@ -302,7 +302,7 @@ class TestApprovalDelegateService_CreateDelegate:
     ):
         """Test creating delegate with specific template IDs"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         result = delegate_service.create_delegate(
             user_id=test_users["original"].id,
@@ -328,7 +328,7 @@ class TestApprovalDelegateService_UpdateDelegate:
     ):
         """Test updating an existing delegate"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate
         created = delegate_service.create_delegate(
@@ -362,7 +362,7 @@ class TestApprovalDelegateService_CancelDelegate:
     ):
         """Test cancelling an active delegate"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate
         created = delegate_service.create_delegate(
@@ -404,7 +404,7 @@ class TestApprovalDelegateService_GetUserDelegates:
     ):
         """Test getting active delegates for user"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
         last_month = date(today.year, today.month - 1 if today.month > 1 else 12, today.day)
 
         # Create active delegate
@@ -444,7 +444,7 @@ class TestApprovalDelegateService_GetUserDelegates:
     ):
         """Test getting all delegates including inactive"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
         last_month = date(today.year, today.month - 1 if today.month > 1 else 12, today.day)
 
         # Create active delegate
@@ -487,7 +487,7 @@ class TestApprovalDelegateService_CleanupExpiredDelegates:
     ):
         """Test that expired delegates are marked inactive"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
         yesterday = date.fromordinal(today.toordinal() - 1)
 
         delegate_service.create_delegate(
@@ -544,7 +544,7 @@ class TestApprovalDelegateService_NotifyOriginalUser:
     ):
         """Test notify original user without notify_original flag set"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate WITHOUT notify_original
         delegate = delegate_service.create_delegate(
@@ -584,7 +584,7 @@ class TestApprovalDelegateService_NotifyOriginalUser:
     ):
         """Test notify original user with notify_original flag set"""
         today = date.today()
-        next_week = date(today.year, today.month + 1 if today.month < 12 else 1, today.day)
+        next_week = today + timedelta(days=7)
 
         # Create delegate WITH notify_original
         delegate = delegate_service.create_delegate(

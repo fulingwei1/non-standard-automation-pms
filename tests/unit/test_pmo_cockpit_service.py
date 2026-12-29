@@ -56,9 +56,13 @@ class TestPmoCockpitService(unittest.TestCase):
         # Mock filter chain
         mock_query.filter.return_value = mock_query
 
-        # Mock 按状态和阶段统计
+        # Mock 按状态和阶段统计：现行查询解包 (status, stage, is_archived, count)
         mock_query.group_by.return_value.all.side_effect = [
-            [("ACTIVE", 60), ("PAUSED", 20), ("COMPLETED", 15)],  # by_status
+            [
+                ("ACTIVE", "S5", False, 60),
+                ("PAUSED", "S1", False, 20),
+                ("COMPLETED", "S9", False, 15),
+            ],  # by_status
             [("S1", 10), ("S5", 50), ("S9", 15)],  # by_stage
         ]
 
@@ -105,9 +109,11 @@ class TestPmoCockpitService(unittest.TestCase):
         self.assertEqual(result.summary.high_risks, 8)
         self.assertEqual(result.summary.critical_risks, 3)
 
-        # 验证按状态统计
+        # 验证按状态统计：遗留状态会归一到现行 ST 桶
         self.assertEqual(len(result.projects_by_status), 3)
-        self.assertEqual(result.projects_by_status["ACTIVE"], 60)
+        self.assertEqual(result.projects_by_status["ST10"], 60)
+        self.assertEqual(result.projects_by_status["ST01"], 20)
+        self.assertEqual(result.projects_by_status["ST30"], 15)
 
         # 验证按阶段统计
         self.assertEqual(len(result.projects_by_stage), 3)
@@ -318,6 +324,7 @@ class TestPmoCockpitService(unittest.TestCase):
         # Mock departments
         mock_dept = MagicMock(spec=Department)
         mock_dept.id = 1
+        mock_dept.dept_name = "研发部"
         mock_dept.name = "研发部"
         mock_query.all.return_value = [mock_dept]
 
@@ -365,14 +372,14 @@ class TestPmoCockpitService(unittest.TestCase):
         """测试按状态统计项目"""
         mock_query = self.db.query.return_value
         mock_query.group_by.return_value.all.return_value = [
-            ("ACTIVE", 50),
-            ("PAUSED", 10),
-            ("COMPLETED", 20),
+            ("ACTIVE", "S5", False, 50),
+            ("PAUSED", "S1", False, 10),
+            ("COMPLETED", "S9", False, 20),
         ]
 
         result = self.service._get_projects_by_status()
 
-        self.assertEqual(result, {"ACTIVE": 50, "PAUSED": 10, "COMPLETED": 20})
+        self.assertEqual(result, {"ST10": 50, "ST01": 10, "ST30": 20})
 
     def test_get_projects_by_stage(self):
         """测试按阶段统计项目"""
@@ -542,6 +549,7 @@ class TestPmoCockpitService(unittest.TestCase):
 
         mock_dept = MagicMock(spec=Department)
         mock_dept.id = 1
+        mock_dept.dept_name = "研发部"
         mock_dept.name = "研发部"
 
         mock_query.all.return_value = [mock_dept]

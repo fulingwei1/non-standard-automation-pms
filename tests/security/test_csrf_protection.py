@@ -13,11 +13,12 @@ class TestCSRFProtection:
         """测试CSRF token必需"""
         # 不带CSRF token的请求
         response = client.post(
-            "/api/projects", json={"name": "Test", "code": "TEST"}, headers=auth_headers
+            "/api/v1/projects/",
+            json={"project_name": "Test", "project_code": "TESTCSRF01"},
+            headers=auth_headers,
         )
 
-        # 根据CSRF策略,可能要求token
-        # 这里假设API使用token authentication,不强制CSRF
+        # DEBUG 下 API 走 JWT，不强制 CSRF token；无创建权限时 403
         assert response.status_code in [200, 201, 403]
 
     @pytest.mark.security

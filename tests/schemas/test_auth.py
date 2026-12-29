@@ -79,7 +79,7 @@ class TestLoginRequest:
 
 class TestUserCreate:
     def test_valid(self):
-        u = UserCreate(username="testuser", password="123456")
+        u = UserCreate(username="testuser", password="Pass1234")
         assert u.role_ids == []
 
     def test_username_min(self):

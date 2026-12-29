@@ -334,7 +334,8 @@ def test_invoice_create_submitted_auto_starts_approval_with_buyer_fields(
         contract_type="sales",
         customer_id=project.customer_id,
         opportunity_id=opportunity.id,
-        total_amount=1000,
+        total_amount=1130,
+        amount_with_tax=1130,
         status="SIGNED",
     )
     db_session.add(contract)
