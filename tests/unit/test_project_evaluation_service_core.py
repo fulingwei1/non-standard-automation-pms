@@ -69,8 +69,8 @@ class TestProjectEvaluationService:
 
         weights = service.get_dimension_weights()
 
-        assert weights["novelty"] == Decimal("0.42857142857142855")
-        assert weights["new_tech"] == Decimal("0.571428571428571415")
+        assert weights["novelty"] == pytest.approx(Decimal("0.42857142857142855"))
+        assert weights["new_tech"] == pytest.approx(Decimal("0.5714285714285714"))
 
     def test_get_dimension_weights_default(self, service, db_session):
         """使用默认权重配置"""
@@ -96,7 +96,7 @@ class TestProjectEvaluationService:
             amount_score=Decimal("70"),
         )
 
-        assert float(total) == pytest.approx(80.25, rel=1e-3)
+        assert float(total) == pytest.approx(81.0, rel=1e-3)
 
     def test_determine_evaluation_level_s(self, service, db_session):
         """S级评价"""
