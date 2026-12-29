@@ -412,6 +412,13 @@ export const defaultNavGroups = [
         icon: "ClipboardCheck",
         permission: "fat_sat_checklist:read",
         permissionLabel: "FAT/SAT调试点检"
+      },
+      {
+        name: "验收止损闭环",
+        path: "/quality/acceptance-loss",
+        icon: "AlertTriangle",
+        permission: "acceptance_loss:read",
+        permissionLabel: "验收止损闭环"
       }
     ]
   },

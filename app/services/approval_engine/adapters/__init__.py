@@ -24,6 +24,7 @@ from .budget import ProjectBudgetApprovalAdapter
 from .contract import ContractApprovalAdapter
 from .delivery_order import DeliveryOrderApprovalAdapter
 from .ecn import EcnApprovalAdapter
+from .fat_gate_override import FatGateOverrideApprovalAdapter
 from .invoice import InvoiceApprovalAdapter
 from .outsourcing import OutsourcingOrderApprovalAdapter
 from .project import ProjectApprovalAdapter
@@ -44,6 +45,7 @@ __all__ = [
     "AcceptanceOrderApprovalAdapter",
     "DeliveryOrderApprovalAdapter",
     "ProjectBudgetApprovalAdapter",
+    "FatGateOverrideApprovalAdapter",
 ]
 
 
@@ -60,6 +62,7 @@ ADAPTER_REGISTRY = {
     "ACCEPTANCE_ORDER": AcceptanceOrderApprovalAdapter,
     "DELIVERY_ORDER": DeliveryOrderApprovalAdapter,
     "PROJECT_BUDGET": ProjectBudgetApprovalAdapter,
+    "FAT_GATE_OVERRIDE": FatGateOverrideApprovalAdapter,
 }
 
 

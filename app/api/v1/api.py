@@ -715,6 +715,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[field-commissioning]: {e}") from e
 
+    # ==================== 验收止损闭环 ====================
+    try:
+        from app.api.v1.endpoints.acceptance_loss_prevention import (
+            router as acceptance_loss_router,
+        )
+        api_router.include_router(acceptance_loss_router)
+        print("✓ 验收止损闭环模块加载成功")
+    except Exception as e:
+        print(f"✗ 验收止损闭环模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[acceptance-loss]: {e}") from e
+
     # ==================== 多币种 ====================
     try:
         from app.api.v1.endpoints.multi_currency import router as currency_router

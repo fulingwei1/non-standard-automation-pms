@@ -307,6 +307,24 @@ def _ensure_fat_ready_for_shipment(db: Session, delivery_order: DeliveryOrder) -
     )
 
 
+def _ensure_fat_core_metrics_gate(
+    db: Session, delivery_order: DeliveryOrder, current_user: User
+) -> None:
+    """租户启用时，校验 FAT 技术协议核心指标；未启用/无 FAT 记录兼容放行。"""
+    project = delivery_order.project
+    if not project:
+        return
+    tenant_id = getattr(project, "tenant_id", None) or getattr(
+        current_user, "tenant_id", None
+    )
+    try:
+        from app.services.acceptance_loss_prevention import FatShipmentGateService
+
+        FatShipmentGateService(db, tenant_id).assert_shipment_allowed(project.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def build_delivery_order_response(delivery_order: DeliveryOrder) -> DeliveryOrderResponse:
     """构建发货单响应对象"""
     return DeliveryOrderResponse(
@@ -769,6 +787,7 @@ def ship_delivery_order(
         _ensure_project_kitting_ready(delivery_order.project)
         _ensure_final_quality_passed(db, delivery_order)
         _ensure_fat_ready_for_shipment(db, delivery_order)
+        _ensure_fat_core_metrics_gate(db, delivery_order, current_user)
 
         delivery_order.delivery_status = "shipped"
         delivery_order.ship_date = datetime.now()
