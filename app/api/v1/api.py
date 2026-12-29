@@ -1260,6 +1260,9 @@ def create_api_router() -> APIRouter:
     from app.api.v1.endpoints.timesheet_cost_rd_bridge import (
         router as timesheet_cost_rd_bridge_router,
     api_router.include_router(timesheet_cost_rd_bridge_router)
+    from app.api.v1.endpoints.equipment_calibration_depreciation import (
+        router as equipment_calibration_depreciation_router,
+    api_router.include_router(equipment_calibration_depreciation_router)
 
     # ==================== 资源辅助模块 ====================
     try:

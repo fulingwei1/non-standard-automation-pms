@@ -805,6 +805,13 @@ from app.models.fat_sat_checklist import (  # noqa: E402,F401
     FatSatChecklistResult,
     FatSatDefect,
     FatSatRelease,
+from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
+    CalibrationAsset,
+    CalibrationCertificate,
+    CalibrationAuditLog,
+    EquipmentMachineHour,
+    DepreciationAllocation,
+    DepreciationAllocationLine,
 
 __all__.extend(
     [
@@ -839,6 +846,12 @@ __all__.extend(
         "EnterpriseBudgetReservation",
         "EnterpriseBudgetAdjustment",
         "EnterpriseBudgetAuditLog",
+        "CalibrationAsset",
+        "CalibrationCertificate",
+        "CalibrationAuditLog",
+        "EquipmentMachineHour",
+        "DepreciationAllocation",
+        "DepreciationAllocationLine",
     ]
 )
 

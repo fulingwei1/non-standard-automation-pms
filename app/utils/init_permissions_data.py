@@ -286,29 +286,28 @@ API_PERMISSIONS = [
         "module": "FAT_SAT_CHECKLIST",
         "action": "VIEW",
     },
-    {
         "perm_code": "fat_sat_checklist:create",
         "perm_name": "创建FAT/SAT点检执行单",
-        "module": "FAT_SAT_CHECKLIST",
         "action": "CREATE",
-    },
-    {
         "perm_code": "fat_sat_checklist:update",
         "perm_name": "更新FAT/SAT点检结果",
-        "module": "FAT_SAT_CHECKLIST",
         "action": "UPDATE",
-    },
-    {
         "perm_code": "fat_sat_checklist:manage",
         "perm_name": "管理FAT/SAT点检模板",
-        "module": "FAT_SAT_CHECKLIST",
         "action": "MANAGE",
-    },
-    {
         "perm_code": "fat_sat_checklist:sign",
         "perm_name": "FAT/SAT双签放行",
-        "module": "FAT_SAT_CHECKLIST",
         "action": "APPROVE",
+    # 设备校准与研发折旧分摊
+        "perm_code": "equipment_calibration:read",
+        "perm_name": "查看设备校准与折旧分摊",
+        "module": "EQUIPMENT_CALIBRATION",
+        "perm_code": "equipment_calibration:write",
+        "perm_name": "维护设备校准与折旧分摊",
+        "action": "EDIT",
+        "perm_code": "equipment_calibration:export",
+        "perm_name": "导出折旧分摊底稿",
+        "action": "EXPORT",
     },
 ]
 
@@ -483,6 +482,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:manage",
         "ipo_audit:read",
         "ipo_audit:export",
+        "equipment_calibration:read",
+        "equipment_calibration:write",
+        "equipment_calibration:export",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -495,6 +497,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "bonus:manage",
         "ipo_audit:read",
         "ipo_audit:export",
+        "equipment_calibration:read",
+        "equipment_calibration:write",
+        "equipment_calibration:export",
     ],
 }
 
