@@ -52,12 +52,14 @@ from .engineer_performance import (  # noqa: F401
     TestBugRecord,
 )
 from .after_sales import (  # noqa: F401
+    AfterSalesCostEntry,
     AfterSalesFeedback,
     AfterSalesFieldService,
     AfterSalesKnowledge,
     AfterSalesMaintenance,
     AfterSalesSLA,
     AfterSalesSatisfaction,
+    AfterSalesSpareIssue,
     AfterSalesSparePart,
     AfterSalesWarranty,
 )
@@ -463,6 +465,8 @@ __all__ = [
     "AfterSalesMaintenance",
     "AfterSalesWarranty",
     "AfterSalesSparePart",
+    "AfterSalesSpareIssue",
+    "AfterSalesCostEntry",
     "AfterSalesFieldService",
     "AfterSalesSLA",
     "AfterSalesSatisfaction",
