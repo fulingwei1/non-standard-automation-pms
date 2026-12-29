@@ -387,6 +387,8 @@ def _ensure_sqlite_schema(engine):
         "app.models.user",
         "app.models.ecn.material_impact",
         "app.models.ecn.cost_record",
+        "app.models.ecn.supplier_notice",
+        "app.models.ecn.execution_checklist",
         "app.models.project_template_config",
         "app.models.project_requirements",
     ]
@@ -395,6 +397,8 @@ def _ensure_sqlite_schema(engine):
         "ecn_execution_progress",
         "ecn_stakeholders",
         "ecn_cost_records",
+        "ecn_supplier_change_notices",
+        "ecn_execution_checklist_items",
         "project_template_configs",
         "stage_configs",
         "node_configs",

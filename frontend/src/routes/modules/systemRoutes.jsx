@@ -47,6 +47,7 @@ const ECNDetail = lazyLoad(() => import("../../pages/ECNDetail"));
 const ECNTypeManagement = lazyLoad(() => import("../../pages/ECNTypeManagement"));
 const ECNOverdueAlerts = lazyLoad(() => import("../../pages/ECNOverdueAlerts"));
 const ECNStatistics = lazyLoad(() => import("../../pages/ECNStatistics"));
+const ECNResponsibilityDashboard = lazyLoad(() => import("../../pages/ECNResponsibilityDashboard"));
 const ECNCenter = lazyLoad(() => import("../../pages/ECNCenter"));
 const TechnicalSpecManagement = lazyLoad(() => import("../../pages/TechnicalSpecManagement"));
 const TechnicalReviewList = lazyLoad(() => import("../../pages/TechnicalReviewList"));
@@ -137,11 +138,13 @@ export function SystemRoutes() {
       <Route path="/change-management/ecn-types" element={<ECNTypeManagement />} />
       <Route path="/change-management/ecn/overdue-alerts" element={<ECNOverdueAlerts />} />
       <Route path="/change-management/ecn/statistics" element={<ECNStatistics />} />
+      <Route path="/change-management/ecn/responsibility-dashboard" element={<ECNResponsibilityDashboard />} />
       <Route path="/ecn" element={<ECNManagement />} />
       <Route path="/ecn/:id" element={<ECNDetail />} />
       <Route path="/ecn-types" element={<ECNTypeManagement />} />
       <Route path="/ecn/overdue-alerts" element={<ECNOverdueAlerts />} />
       <Route path="/ecn/statistics" element={<ECNStatistics />} />
+      <Route path="/ecn/responsibility-dashboard" element={<ECNResponsibilityDashboard />} />
       <Route path="/exceptions" element={<ExceptionManagement />} />
       <Route path="/shortage-alerts" element={<ShortageAlert />} />
 

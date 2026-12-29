@@ -47,6 +47,11 @@ class EcnCostRecord(Base, TimestampMixin):
         comment="成本类型: SCRAP/REWORK/NEW_PURCHASE/CLAIM/DELAY/ADMIN",
     )
     cost_category = Column(String(50), comment="成本子分类")
+    cost_bucket = Column(
+        String(30),
+        default="PROJECT_COGS",
+        comment="费用归集口径: PROJECT_COGS/AFTER_SALES_EXPENSE/PERIOD_EXPENSE",
+    )
 
     # 金额
     estimated_amount = Column(Numeric(14, 2), default=0, comment="预估金额")

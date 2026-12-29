@@ -5,6 +5,7 @@ ECN模型 - 核心表
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -34,6 +35,16 @@ class Ecn(Base, TimestampMixin):
     source_type = Column(String(20), nullable=True, comment="来源类型")
     source_no = Column(String(100), comment="来源单号")
     source_id = Column(Integer, comment="来源ID")
+
+    # 共性缺陷横展追溯
+    source_ecn_id = Column(
+        Integer, ForeignKey("ecn.id"), comment="源ECN ID（横展追溯）"
+    )
+    expand_batch_id = Column(String(50), comment="横展批次号")
+    is_common_defect = Column(
+        Boolean, default=False, comment="是否共性缺陷/平台级改进"
+    )
+    platform_module_code = Column(String(100), comment="关联标准模块/物料编码")
 
     # 关联
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=True, comment="项目ID")
