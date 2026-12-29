@@ -218,9 +218,12 @@ def test_restore_refuses_overwrite_without_flag(
 
 
 def test_prod_preflight_strict_and_dev_branches(
-    upgraded_ops_db: str, monkeypatch: pytest.MonkeyPatch
+    upgraded_ops_db: str, ops_engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.common.ops.preflight import run_preflight
+
+    # 预检会重建全局引擎并切换 WAL；先释放本模块仍占用的连接，避免锁等待
+    ops_engine.dispose()
 
     monkeypatch.setenv("DEBUG", "true")
     monkeypatch.setenv("CORS_ORIGINS", "*")

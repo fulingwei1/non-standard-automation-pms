@@ -38,10 +38,10 @@ jobs:
           ruff check .
 
       # -n auto 并行；--dist loadfile 让同一文件的用例落在同一 worker，减少用例间状态污染
-      # --timeout=180：冷启动/重型集成用例可能超过 60s；仍远低于失控死循环的 OOM 窗口
+      # --timeout=300：售前全流程与运维预检在并行负载下可超过 180s；仍能拦住死循环
       - name: Run pytest
         run: |
-          pytest tests/ -v --cov=app --cov-report=xml -n auto --dist loadfile --timeout=180
+          pytest tests/ -v --cov=app --cov-report=xml -n auto --dist loadfile --timeout=300
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4

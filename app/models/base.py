@@ -486,10 +486,19 @@ def _ensure_sqlite_schema(engine):
     # by them. SQLite 不支持在 ALTER TABLE ADD COLUMN 时使用
     # DEFAULT CURRENT_TIMESTAMP，所以这里只补可查询/可写入的裸 DATETIME 列；
     # 后续 ORM 插入会由 Python 侧默认值写入时间。
+    reflected_columns = {}
+    try:
+        reflected_columns = inspector.get_multi_columns()
+    except Exception:
+        logger.debug("无法批量读取 SQLite 表字段信息，改为逐表读取", exc_info=True)
+
     for table_name in tables:
         columns = None
         try:
-            columns = {col["name"] for col in inspector.get_columns(table_name)}
+            reflected = reflected_columns.get((None, table_name))
+            if reflected is None:
+                reflected = inspector.get_columns(table_name)
+            columns = {col["name"] for col in reflected}
         except Exception:
             logger.debug("无法读取 SQLite 表字段信息，已跳过", exc_info=True)
         if columns is None:
@@ -1365,10 +1374,10 @@ def get_engine(database_url: Optional[str] = None, echo: bool = False):
         @event.listens_for(_engine, "connect")
         def set_sqlite_pragma(dbapi_connection, connection_record):
             cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA busy_timeout=5000")
             cursor.execute("PRAGMA foreign_keys=ON")
             # 使用 WAL 模式，更好的并发性能和权限兼容性
             cursor.execute("PRAGMA journal_mode=WAL")
-            cursor.execute("PRAGMA busy_timeout=5000")
             # 设置临时文件目录为数据库所在目录，避免 macOS 权限问题
             cursor.execute(
                 "PRAGMA temp_store_directory = ''"

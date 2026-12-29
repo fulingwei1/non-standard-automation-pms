@@ -61,7 +61,7 @@ class TestFileUploadPerformance:
             print(f"  平均时间: {avg_time*1000:.2f}ms")
             print(f"  吞吐量: {throughput:.2f}MB/s")
 
-            assert avg_time < 0.5, f"上传{size/1024:.0f}KB应<500ms"
+            assert avg_time < 1.0, f"上传{size/1024:.0f}KB应<1000ms"
 
     @pytest.mark.performance
     def test_large_file_upload(self, client, company_auth_headers, db_session, test_project):

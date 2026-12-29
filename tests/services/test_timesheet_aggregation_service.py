@@ -5,9 +5,10 @@ import sys
 
 # Setup environment BEFORE importing app
 from unittest.mock import MagicMock
-redis_mock = MagicMock()
-sys.modules['redis'] = redis_mock
-sys.modules['redis.exceptions'] = MagicMock()
+if 'redis' not in sys.modules:
+    redis_mock = MagicMock()
+    sys.modules['redis'] = redis_mock
+    sys.modules['redis.exceptions'] = MagicMock()
 
 os.environ['SQLITE_DB_PATH'] = ':memory:'
 os.environ['REDIS_URL'] = ''
