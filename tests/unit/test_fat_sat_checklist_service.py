@@ -98,7 +98,7 @@ class TestFatSatChecklistService:
         tenant_a, _ = tenants
         tpl_svc = FatSatTemplateService(db_session, tenant_a.id)
         template = tpl_svc.create_template(
-            _template_payload(f"TPL-{uuid.uuid4().hex[:6]}"), created_by=1
+            _template_payload(f"TPL-{uuid.uuid4().hex[:6]}"), created_by=None
         )
         assert len(template.items) == 2
         assert any(i.is_blocker for i in template.items)
@@ -106,7 +106,7 @@ class TestFatSatChecklistService:
         run_svc = FatSatRunService(db_session, tenant_a.id)
         run = run_svc.create_run(
             RunCreate(project_id=project_a.id, template_id=template.id),
-            created_by=1,
+            created_by=None,
         )
         assert run.status == "DRAFT"
         assert len(run.results) == 2
@@ -115,21 +115,21 @@ class TestFatSatChecklistService:
             run_svc.update_result(
                 result.id,
                 ResultUpdate(result_status="PASS", actual_value="OK"),
-                checked_by=1,
+                checked_by=None,
             )
         run = run_svc.get_run(run.id)
         assert run.status == "PENDING_RELEASE"
 
         release_svc = FatSatReleaseService(db_session, tenant_a.id)
         release_svc.sign_internal(
-            run.id, InternalSignRequest(signature_note="QA ok"), signer_id=1
+            run.id, InternalSignRequest(signature_note="QA ok"), signer_id=None
         )
         release = release_svc.sign_customer(
             run.id,
             CustomerSignRequest(
                 customer_signer_name="客户代表A", signature_note="客户确认"
             ),
-            actor_id=1,
+            actor_id=None,
         )
         assert release.status == "RELEASED"
         assert release.internal_signature_digest
@@ -139,7 +139,7 @@ class TestFatSatChecklistService:
 
         with pytest.raises(ValueError, match="不可逆|已完成|已放行"):
             release_svc.sign_internal(
-                run.id, InternalSignRequest(signature_note="again"), signer_id=1
+                run.id, InternalSignRequest(signature_note="again"), signer_id=None
             )
 
         gate = FatSatGateService(db_session, tenant_a.id).check_shipment_gate(
@@ -152,24 +152,24 @@ class TestFatSatChecklistService:
         tenant_a, _ = tenants
         tpl_svc = FatSatTemplateService(db_session, tenant_a.id)
         template = tpl_svc.create_template(
-            _template_payload(f"TPL-B-{uuid.uuid4().hex[:6]}"), created_by=1
+            _template_payload(f"TPL-B-{uuid.uuid4().hex[:6]}"), created_by=None
         )
         run_svc = FatSatRunService(db_session, tenant_a.id)
         run = run_svc.create_run(
-            RunCreate(project_id=project_a.id, template_id=template.id), created_by=1
+            RunCreate(project_id=project_a.id, template_id=template.id), created_by=None
         )
         blocker = next(r for r in run.results if r.is_blocker)
         normal = next(r for r in run.results if not r.is_blocker)
 
         run_svc.update_result(
             blocker.id,
-            ResultUpdate(result_status="FAIL", actual_value="互锁失效", assignee_id=2),
-            checked_by=1,
+            ResultUpdate(result_status="FAIL", actual_value="互锁失效"),
+            checked_by=None,
         )
         run_svc.update_result(
             normal.id,
             ResultUpdate(result_status="PASS", actual_value="0.03"),
-            checked_by=1,
+            checked_by=None,
         )
         run = run_svc.get_run(run.id)
         assert run.status == "BLOCKED"
@@ -184,26 +184,26 @@ class TestFatSatChecklistService:
         release_svc = FatSatReleaseService(db_session, tenant_a.id)
         with pytest.raises(ValueError, match="强制阻塞"):
             release_svc.sign_internal(
-                run.id, InternalSignRequest(signature_note="should fail"), signer_id=1
+                run.id, InternalSignRequest(signature_note="should fail"), signer_id=None
             )
 
         FatSatDefectService(db_session, tenant_a.id).close_defect(
             defects[0].id,
             DefectClose(recheck_conclusion="已修复互锁", result_status="PASS"),
-            rechecked_by=1,
+            rechecked_by=None,
         )
         run = run_svc.get_run(run.id)
         assert run.status == "PENDING_RELEASE"
 
         release_svc.sign_internal(
-            run.id, InternalSignRequest(signature_note="QA ok"), signer_id=1
+            run.id, InternalSignRequest(signature_note="QA ok"), signer_id=None
         )
         release = release_svc.sign_customer(
             run.id,
             CustomerSignRequest(
                 customer_signer_name="客户代表B", signature_note="放行"
             ),
-            actor_id=1,
+            actor_id=None,
         )
         assert release.status == "RELEASED"
 
@@ -226,10 +226,10 @@ class TestFatSatChecklistService:
     def test_tenant_isolation(self, db_session, tenants, project_a):
         tenant_a, tenant_b = tenants
         tpl_a = FatSatTemplateService(db_session, tenant_a.id).create_template(
-            _template_payload(f"TPL-A-{uuid.uuid4().hex[:6]}"), created_by=1
+            _template_payload(f"TPL-A-{uuid.uuid4().hex[:6]}"), created_by=None
         )
         FatSatTemplateService(db_session, tenant_b.id).create_template(
-            _template_payload(f"TPL-B-{uuid.uuid4().hex[:6]}"), created_by=1
+            _template_payload(f"TPL-B-{uuid.uuid4().hex[:6]}"), created_by=None
         )
 
         rows_a, total_a = FatSatTemplateService(db_session, tenant_a.id).list_templates()
@@ -258,17 +258,17 @@ class TestFatSatChecklistService:
     def test_dual_sign_requires_internal_first(self, db_session, tenants, project_a):
         tenant_a, _ = tenants
         template = FatSatTemplateService(db_session, tenant_a.id).create_template(
-            _template_payload(f"TPL-C-{uuid.uuid4().hex[:6]}"), created_by=1
+            _template_payload(f"TPL-C-{uuid.uuid4().hex[:6]}"), created_by=None
         )
         run_svc = FatSatRunService(db_session, tenant_a.id)
         run = run_svc.create_run(
-            RunCreate(project_id=project_a.id, template_id=template.id), created_by=1
+            RunCreate(project_id=project_a.id, template_id=template.id), created_by=None
         )
         for result in run.results:
             run_svc.update_result(
                 result.id,
                 ResultUpdate(result_status="PASS", actual_value="OK"),
-                checked_by=1,
+                checked_by=None,
             )
         release_svc = FatSatReleaseService(db_session, tenant_a.id)
         with pytest.raises(ValueError, match="内部"):
@@ -277,5 +277,5 @@ class TestFatSatChecklistService:
                 CustomerSignRequest(
                     customer_signer_name="客户", signature_note="skip internal"
                 ),
-                actor_id=1,
+                actor_id=None,
             )

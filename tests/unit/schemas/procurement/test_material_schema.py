@@ -1,93 +1,40 @@
 # -*- coding: utf-8 -*-
-"""
-Material Schema 测试
-"""
+"""Material Schema 测试"""
+
+from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
-try:
-    from app.schemas.procurement import MaterialCreate, MaterialUpdate
-
-    SCHEMA_AVAILABLE = True
-except ImportError:
-    SCHEMA_AVAILABLE = False
-    pytest.skip("Material schemas not available", allow_module_level=True)
+from app.schemas.material import MaterialCreate, MaterialUpdate
 
 
-@pytest.mark.skipif(not SCHEMA_AVAILABLE, reason="Schemas not available")
 class TestMaterialSchema:
-    """Test Material schema validation"""
+    """物料 Schema 验证"""
 
     def test_material_create_valid(self):
-        """Test valid Material creation"""
-        try:
-            schema = MaterialCreate()
-            assert schema is not None
-        except TypeError:
-            pass  # Schema requires fields
-
-    def test_material_validation(self):
-        """Test Material validation"""
-        try:
-            schema = MaterialCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected if required fields missing
-
-    def test_material_update(self):
-        """Test Material update"""
-        try:
-            schema = MaterialUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
+        schema = MaterialCreate(material_name="伺服电机")
+        assert schema.material_name == "伺服电机"
+        assert schema.unit == "件"
 
     def test_material_required_fields(self):
-        """Test required fields"""
-        try:
+        with pytest.raises(ValidationError):
             MaterialCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected
+
+    def test_material_update(self):
+        schema = MaterialUpdate(material_name="更新名称", safety_stock=Decimal("5"))
+        assert schema.material_name == "更新名称"
+        assert schema.safety_stock == Decimal("5")
 
     def test_material_optional_fields(self):
-        """Test optional fields"""
-        try:
-            schema = MaterialUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
+        schema = MaterialUpdate()
+        assert schema.material_name is None
 
-    def test_material_field_types(self):
-        """Test field types"""
-        try:
-            schema = MaterialCreate()
-        except (ValidationError, TypeError):
-            pass
+    def test_material_extra_fields_ignored(self):
+        schema = MaterialCreate(material_name="气缸", extra_field="ignored")
+        assert schema.material_name == "气缸"
+        assert not hasattr(schema, "extra_field")
 
-    def test_material_extra_fields_forbidden(self):
-        """Test extra fields forbidden"""
-        try:
-            MaterialCreate(extra_field="not_allowed")
-        except (ValidationError, TypeError):
-            pass  # Expected
-
-    def test_material_constraints(self):
-        """Test field constraints"""
-        try:
-            schema = MaterialCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_material_nested_validation(self):
-        """Test nested validation"""
-        try:
-            schema = MaterialCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_material_custom_validators(self):
-        """Test custom validators"""
-        try:
-            schema = MaterialCreate()
-        except (ValidationError, TypeError):
-            pass
+    def test_material_lead_time_constraint(self):
+        with pytest.raises(ValidationError):
+            MaterialCreate(material_name="导轨", lead_time_days=-1)

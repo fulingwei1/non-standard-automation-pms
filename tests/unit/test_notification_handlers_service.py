@@ -9,7 +9,7 @@
 - SMSNotificationHandler: 短信通知
 """
 
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -20,7 +20,7 @@ class TestSystemNotificationHandler:
     @pytest.fixture
     def handler(self, db_session):
         """创建系统通知处理器"""
-        from app.services.notification_handlers.system_handler import SystemNotificationHandler
+        from app.services.notification.handlers.system_handler import SystemNotificationHandler
 
         return SystemNotificationHandler(db_session)
 
@@ -53,7 +53,7 @@ class TestSystemNotificationHandler:
 
     def test_handler_with_parent(self, db_session):
         """测试带父分发器的处理器"""
-        from app.services.notification_handlers.system_handler import SystemNotificationHandler
+        from app.services.notification.handlers.system_handler import SystemNotificationHandler
 
         mock_parent = MagicMock()
         handler = SystemNotificationHandler(db_session, parent=mock_parent)
@@ -79,7 +79,7 @@ class TestSystemNotificationHandler:
             mock_query.return_value = mock_filter
 
             with patch(
-                "app.services.notification_handlers.system_handler.send_alert_via_unified"
+                "app.services.notification.handlers.system_handler.send_alert_via_unified"
             ) as mock_send:
                 handler.send(mock_notification, mock_alert)
 
@@ -99,7 +99,7 @@ class TestSystemNotificationHandler:
             mock_query.return_value = mock_filter
 
             with patch(
-                "app.services.notification_handlers.system_handler.send_alert_via_unified"
+                "app.services.notification.handlers.system_handler.send_alert_via_unified"
             ) as mock_send:
                 handler.send(mock_notification, mock_alert)
 
@@ -126,7 +126,7 @@ class TestEmailNotificationHandler:
     @pytest.fixture
     def handler(self, db_session):
         """创建邮件通知处理器"""
-        from app.services.notification_handlers.email_handler import EmailNotificationHandler
+        from app.services.notification.handlers.email_handler import EmailNotificationHandler
 
         return EmailNotificationHandler(db_session)
 
@@ -173,7 +173,7 @@ class TestWeChatNotificationHandler:
     @pytest.fixture
     def handler(self, db_session):
         """创建企业微信通知处理器"""
-        from app.services.notification_handlers.wechat_handler import WeChatNotificationHandler
+        from app.services.notification.handlers.wechat_handler import WeChatNotificationHandler
 
         return WeChatNotificationHandler(db_session)
 
@@ -188,7 +188,7 @@ class TestSMSNotificationHandler:
     @pytest.fixture
     def handler(self, db_session):
         """创建短信通知处理器"""
-        from app.services.notification_handlers.sms_handler import SMSNotificationHandler
+        from app.services.notification.handlers.sms_handler import SMSNotificationHandler
 
         return SMSNotificationHandler(db_session)
 
@@ -202,7 +202,7 @@ class TestNotificationHandlersModule:
 
     def test_import_all_handlers(self):
         """测试导入所有处理器"""
-        from app.services.notification_handlers import (
+        from app.services.notification.handlers import (
             EmailNotificationHandler,
             SMSNotificationHandler,
             SystemNotificationHandler,
@@ -216,7 +216,7 @@ class TestNotificationHandlersModule:
 
     def test_handlers_have_send_method(self):
         """测试处理器都有 send 方法"""
-        from app.services.notification_handlers import (
+        from app.services.notification.handlers import (
             EmailNotificationHandler,
             SMSNotificationHandler,
             SystemNotificationHandler,

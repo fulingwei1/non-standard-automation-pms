@@ -51,14 +51,16 @@ def sample_invoice(db_session, sample_contract):
 
 @pytest.fixture
 def sample_payment(db_session, sample_project):
-    """创建示例付款"""
-    from app.models.finance import Payment
+    """创建示例收款计划"""
+    from app.models.project.financial import ProjectPaymentPlan
 
-    payment = Payment(
-        payment_code="PAY001",
-        payment_amount=Decimal("5000.00"),
+    payment = ProjectPaymentPlan(
         project_id=sample_project.id,
-        payment_date=date.today(),
+        payment_no=1,
+        payment_name="预付款",
+        payment_type="ADVANCE",
+        planned_amount=Decimal("5000.00"),
+        planned_date=date.today(),
     )
     db_session.add(payment)
     db_session.commit()
