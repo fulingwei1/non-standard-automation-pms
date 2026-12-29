@@ -1,29 +1,40 @@
-"""报价预算与项目实际对比。总数、明细、月度共用同一口径。"""
+"""售前估算 vs 立项预算 vs 实际成本三算对比。总数、明细、月度共用同一口径。"""
 
 from collections import defaultdict
 from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+
 from app.api import deps
+from app.core.auth import check_permission
 from app.models.project import Project, ProjectCost
 from app.models.user import User
 from app.services.cost.controls import visible
 from app.services.cost.cost_basis import actual_project_cost_filter
-from app.api.v1.endpoints.cost_ledger import authorize
 from app.services.cost.project_margin import (
     contract_bases,
-    unreconciled,
     cost_check,
-    rounded,
     margin,
+    rounded,
+    unreconciled,
 )
+from app.services.presale_budget_baseline import build_three_way_compare
+from app.services.presale_budget_baseline.categories import money
 
 router = APIRouter(dependencies=[Depends(deps.require_module("cost-finance"))])
 
 
+def _authorize_cost_read(db: Session, user: User) -> None:
+    if not any(
+        check_permission(user, code, db)
+        for code in ("cost:read", "cost:accounting:read")
+    ):
+        raise HTTPException(403, "需要成本查看权限")
+
+
 def _rows(db, user, project_id=None):
-    authorize(db, user)
+    _authorize_cost_read(db, user)
     query = visible(db, user)
     if project_id:
         query = query.filter(Project.id == project_id)
@@ -32,33 +43,27 @@ def _rows(db, user, project_id=None):
     projects = query.order_by(Project.id).all()
     contracts = contract_bases(db, projects)
     pending = unreconciled(db, projects)
-    costs = defaultdict(dict)
-    for pid, kind, value in (
-        db.query(
-            ProjectCost.project_id, ProjectCost.cost_type, func.sum(ProjectCost.amount)
-        )
-        .filter(
-            ProjectCost.tenant_id == user.tenant_id,
-            ProjectCost.project_id.in_(query.with_entities(Project.id)),
-            actual_project_cost_filter(),
-        )
-        .group_by(ProjectCost.project_id, ProjectCost.cost_type)
-    ):
-        name = kind or "OTHER"
-        costs[pid][name] = costs[pid].get(name, Decimal(0)) + value
+
     for p in projects:
         basis = contracts[p.id]
+        three = build_three_way_compare(
+            db, p, tenant_id=user.tenant_id, contract_net=basis.net
+        )
+        actual = money(three["actual_cost"])
+        initiation = money(three["initiation_budget"])
+        presale = money(three["presale_estimate"])
+        # 兼容旧字段：budget_amount = 立项预算（未锁定时等于售前估算）
+        budget = initiation if initiation > 0 else money(p.budget_amount or 0)
+        problem = cost_check(p, actual, pending)
+        # 无合同额且无三算数据时，列表跳过空项目
         if (
             project_id is None
             and not basis.gross
-            and not p.budget_amount
-            and not costs[p.id]
+            and budget <= 0
+            and actual <= 0
+            and presale <= 0
         ):
             continue
-        budget = p.budget_amount or Decimal(0)
-        parts = costs[p.id]
-        actual = sum(parts.values(), Decimal(0))
-        problem = cost_check(p, actual, pending)
         planned = margin(basis.net, budget)
         earned = None if problem else margin(basis.net, actual)
         valid = not problem
@@ -71,7 +76,8 @@ def _rows(db, user, project_id=None):
             contract_amount=basis.gross,
             amount_without_tax=basis.net,
             margin_note=basis.reason or problem,
-            cost_note=problem,
+            cost_note=problem or three.get("cost_note"),
+            # 兼容旧列
             budget_amount=budget,
             actual_cost=actual,
             cost_available=valid,
@@ -84,7 +90,27 @@ def _rows(db, user, project_id=None):
             if budget > 0 and valid
             else None,
             overrun=actual > budget if budget > 0 and valid else None,
-            cost_breakdown={k: float(v) for k, v in parts.items()},
+            cost_breakdown=three.get("actual_by_category") or {},
+            # 三算核心口径
+            presale_estimate=presale,
+            initiation_budget=initiation,
+            initiation_adjustment=money(three["initiation_adjustment"]),
+            execution_variance=money(three["execution_variance"]),
+            presale_margin=three.get("presale_margin"),
+            initiation_margin=three.get("initiation_margin"),
+            margin_change_vs_presale=three.get("margin_change_vs_presale"),
+            margin_change_vs_initiation=three.get("margin_change_vs_initiation"),
+            initiation_locked=bool(three.get("initiation_locked")),
+            presale_snapshot_id=three.get("presale_snapshot_id"),
+            initiation_budget_id=three.get("initiation_budget_id"),
+            source_quote_id=three.get("source_quote_id"),
+            final_acceptance_cutoff_date=three.get("final_acceptance_cutoff_date"),
+            post_acceptance_expense=money(three.get("post_acceptance_expense") or 0),
+            selling_expense=money(three.get("selling_expense") or 0),
+            category_breakdown=three.get("category_breakdown") or [],
+            presale_by_category=three.get("presale_by_category") or {},
+            initiation_by_category=three.get("initiation_by_category") or {},
+            actual_by_category=three.get("actual_by_category") or {},
         )
 
 
@@ -93,6 +119,11 @@ def compare_list(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ):
+    if not (
+        check_permission(current_user, "cost:read", db)
+        or check_permission(current_user, "cost:accounting:read", db)
+    ):
+        raise HTTPException(403, "需要成本查看权限")
     rows = list(_rows(db, current_user))
 
     def total(k):
@@ -114,9 +145,18 @@ def compare_list(
             total_contract=total("contract_amount"),
             total_actual=total("actual_cost"),
             total_budget=total("budget_amount"),
+            total_presale_estimate=total("presale_estimate"),
+            total_initiation_budget=total("initiation_budget"),
+            total_initiation_adjustment=total("initiation_adjustment"),
+            total_execution_variance=total("execution_variance"),
+            total_post_acceptance_expense=total("post_acceptance_expense"),
             overrun_count=sum(v["overrun"] is True for v in rows),
             overall_planned_margin=combined("budget_amount", "planned_margin"),
             overall_actual_margin=combined("actual_cost", "actual_margin"),
+            overall_presale_margin=combined("presale_estimate", "presale_margin"),
+            overall_initiation_margin=combined(
+                "initiation_budget", "initiation_margin"
+            ),
         ),
     )
 
@@ -127,11 +167,17 @@ def compare_detail(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ):
+    if not (
+        check_permission(current_user, "cost:read", db)
+        or check_permission(current_user, "cost:accounting:read", db)
+    ):
+        raise HTTPException(403, "需要成本查看权限")
     data = next(_rows(db, current_user, project_id), None)
     if project_id <= 0 or not data:
         raise HTTPException(404, "未找到可查看项目")
     months = {}
     counts = defaultdict(int)
+    # 月度趋势仍按 ACTUAL ProjectCost；终验后费用在三算中已单列
     for cost in db.query(ProjectCost).filter(
         ProjectCost.tenant_id == current_user.tenant_id,
         ProjectCost.project_id == project_id,
@@ -157,15 +203,28 @@ def compare_detail(
                     "margin_note",
                     "actual_cost",
                     "budget_amount",
+                    "presale_estimate",
+                    "initiation_budget",
+                    "initiation_adjustment",
+                    "execution_variance",
                     "actual_margin",
                     "planned_margin",
+                    "presale_margin",
+                    "initiation_margin",
+                    "margin_change_vs_presale",
+                    "margin_change_vs_initiation",
+                    "initiation_locked",
+                    "final_acceptance_cutoff_date",
+                    "post_acceptance_expense",
+                    "selling_expense",
                 )
             },
         ),
         cost_breakdown=[
-            dict(cost_type=k, amount=v, records=counts[k])
+            dict(cost_type=k, amount=v, records=counts.get(k, 0))
             for k, v in data["cost_breakdown"].items()
         ],
+        category_breakdown=data["category_breakdown"],
         monthly_trend=[
             {k: float(v) if isinstance(v, Decimal) else v for k, v in months[m].items()}
             for m in sorted(months)
