@@ -576,6 +576,55 @@ def _ensure_access_session_active(db: Session, token_jti: Optional[str]) -> None
         logger.warning(f"会话状态校验失败，降级放行: {e}")
 
 
+def _ensure_user_access_allowed(user: User, token_iat: Optional[object] = None) -> None:
+    """统一校验账号启用状态与令牌吊销时间（离职/停用后旧 JWT 立即失效）。"""
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户已被禁用",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    revoked_at = getattr(user, "token_revoked_at", None)
+    if revoked_at is None or token_iat is None:
+        return
+
+    try:
+        if isinstance(token_iat, (int, float)):
+            iat_dt = datetime.fromtimestamp(float(token_iat), tz=timezone.utc).replace(
+                tzinfo=None
+            )
+        elif isinstance(token_iat, datetime):
+            iat_dt = (
+                token_iat.astimezone(timezone.utc).replace(tzinfo=None)
+                if token_iat.tzinfo
+                else token_iat
+            )
+        else:
+            return
+
+        revoked_cmp = (
+            revoked_at.astimezone(timezone.utc).replace(tzinfo=None)
+            if getattr(revoked_at, "tzinfo", None)
+            else revoked_at
+        )
+        if iat_dt < revoked_cmp:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token已吊销，请重新登录",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("token_revoked_at 校验失败，拒绝访问: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token已吊销，请重新登录",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
 async def verify_token_and_get_user(token: str, db: Session) -> User:
     """
     验证Token并获取用户（供中间件使用，不使用Depends）
@@ -605,12 +654,14 @@ async def verify_token_and_get_user(token: str, db: Session) -> User:
             headers={"WWW-Authenticate": "Bearer"},
         )
     
+    token_iat = None
     try:
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         user_id_str = payload.get("sub")
         token_jti = payload.get("jti")
+        token_iat = payload.get("iat")
         if user_id_str is None:
             raise credentials_exception
         
@@ -629,6 +680,8 @@ async def verify_token_and_get_user(token: str, db: Session) -> User:
         if user is None:
             logger.warning(f"用户不存在: user_id={user_id}")
             raise credentials_exception
+
+        _ensure_user_access_allowed(user, token_iat)
 
         # 设置审计上下文
         set_audit_context(operator_id=user.id, tenant_id=user.tenant_id)
@@ -661,12 +714,14 @@ async def get_current_user(
             detail="Token已失效，请重新登录",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    token_iat = None
     try:
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         user_id_str = payload.get("sub")
         token_jti = payload.get("jti")
+        token_iat = payload.get("iat")
         if user_id_str is None:
             raise credentials_exception
         # sub字段是字符串，需要转换为整数
@@ -685,10 +740,14 @@ async def get_current_user(
         if user is None:
             raise credentials_exception
 
+        _ensure_user_access_allowed(user, token_iat)
+
         # 将操作人ID和租户ID设置到上下文中，用于审计日志和数据隔离
         set_audit_context(operator_id=user.id, tenant_id=user.tenant_id)
 
         return user
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"ORM查询用户失败: {e}", exc_info=True)
         # 如果是因为其他模型关系错误，尝试使用SQL查询
@@ -742,6 +801,9 @@ async def get_current_user(
                 user.employee_id = 0
                 user.password_hash = None  # B105: 使用 None 而不是空字符串
                 user.auth_type = "password"
+                user.token_revoked_at = None
+
+                _ensure_user_access_allowed(user, token_iat)
 
                 # 验证用户与租户数据一致性
                 validate_user_tenant_consistency(user)
@@ -764,7 +826,11 @@ async def get_current_active_user(
 ) -> User:
     """获取当前活跃用户"""
     if not current_user.is_active:
-        raise HTTPException(status_code=400, detail="用户已被禁用")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户已被禁用",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return current_user
 
 

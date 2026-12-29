@@ -18,6 +18,7 @@ import {
   Flame,
   X,
 } from "lucide-react";
+import { asArray } from "../utils/safeArray";
 import { PageHeader } from "../components/layout";
 import { staggerContainer, fadeIn } from "../lib/animations";
 import { resourceOverviewApi } from "../services/api/resourceOverview";
@@ -226,10 +227,10 @@ function EmployeeRow({ employee, timeRange, projectColorMap, onSelect, isExpande
                   </div>
                 );
               })}
-              {employee.conflicts.length > 0 && (
+              {asArray(employee.conflicts).length > 0 && (
                 <div className="mt-2 pt-2 border-t border-red-500/20">
                   <div className="text-[10px] text-red-400 font-medium mb-1">⚠ 资源冲突</div>
-                  {employee.conflicts.map((c, i) => (
+                  {asArray(employee.conflicts).map((c, i) => (
                     <div key={i}>
                       <div className="text-[10px] text-red-300/80 ml-2">
                         {c.start_date} ~ {c.end_date}: 总分配 {Math.round(c.total_allocation)}%
@@ -334,8 +335,8 @@ export default function ResourceOverview() {
   const projectColorMap = useMemo(() => {
     if (!data?.employees) return {};
     const ids = new Set();
-    data.employees.forEach((e) =>
-      (e.allocations || []).forEach((a) => ids.add(a.project_id))
+    asArray(data.employees).forEach((e) =>
+      asArray(e.allocations).forEach((a) => ids.add(a.project_id))
     );
     const map = {};
     [...ids].sort().forEach((id, i) => {
@@ -348,8 +349,8 @@ export default function ResourceOverview() {
   const projectLegend = useMemo(() => {
     if (!data?.employees) return [];
     const map = {};
-    data.employees.forEach((e) =>
-      (e.allocations || []).forEach((a) => {
+    asArray(data.employees).forEach((e) =>
+      asArray(e.allocations).forEach((a) => {
         if (!map[a.project_id]) {
           map[a.project_id] = a.project_name;
         }
@@ -375,8 +376,8 @@ export default function ResourceOverview() {
   // Departments from data
   const departments = useMemo(() => {
     const set = new Set();
-    (data?.employees || []).forEach((e) => e.department && set.add(e.department));
-    (data?.by_department || []).forEach((item) => item.department_name && set.add(item.department_name));
+    asArray(data?.employees).forEach((e) => e.department && set.add(e.department));
+    asArray(data?.by_department).forEach((item) => item.department_name && set.add(item.department_name));
     return [...set].sort();
   }, [data]);
 
@@ -389,7 +390,7 @@ export default function ResourceOverview() {
     });
   };
 
-  const allEmployees = data?.employees || [];
+  const allEmployees = asArray(data?.employees);
   const employees = useMemo(
     () =>
       allEmployees.filter((employee) => {

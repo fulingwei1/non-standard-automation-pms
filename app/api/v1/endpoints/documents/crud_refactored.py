@@ -119,7 +119,10 @@ def get_project_documents(
     """
     获取项目的文档列表
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
+
     get_or_404(db, Project, project_id, "项目不存在")
+    check_project_access_or_raise(db, current_user, project_id)
 
     query = db.query(ProjectDocument).filter(ProjectDocument.project_id == project_id)
     query = _exclude_demo_file_paths(query)
@@ -157,7 +160,10 @@ async def upload_document_file(
     """
     上传文档文件并创建文档记录。
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
+
     get_or_404(db, Project, project_id, "项目不存在")
+    check_project_access_or_raise(db, current_user, project_id)
 
     if _is_truthy_optional(machine_id):
         machine = (
@@ -256,9 +262,12 @@ def create_document(
     """
     创建文档记录
     """
+    from app.utils.permission_helpers import check_project_access_or_raise
+
     project = db.query(Project).filter(Project.id == doc_in.project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="项目不存在")
+    check_project_access_or_raise(db, current_user, doc_in.project_id)
 
     # 如果指定了机台ID，验证机台是否存在且属于该项目
     if doc_in.machine_id:

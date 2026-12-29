@@ -136,6 +136,10 @@ class AcceptanceOrderResponse(TimestampSchema):
     conclusion: Optional[str] = None
     conditions: Optional[str] = None
     customer_signed_file_path: Optional[str] = None
+    customer_signed_at: Optional[datetime] = None
+    evidence_type: Optional[str] = None
+    seal_type: Optional[str] = None
+    pending_signed_document: bool = False
     is_officially_completed: bool = False
     officially_completed_at: Optional[datetime] = None
 
@@ -155,7 +159,21 @@ class AcceptanceOrderListResponse(BaseSchema):
     open_issues: int = 0
     customer_representative: Optional[str] = None
     our_representative: Optional[str] = None
+    evidence_type: Optional[str] = None
+    seal_type: Optional[str] = None
+    pending_signed_document: bool = False
     is_officially_completed: bool = False
+    customer_signed_at: Optional[datetime] = None
+    officially_completed_at: Optional[datetime] = None
+
+
+class SignedEvidenceCompleteRequest(BaseModel):
+    """补传签署件后显式完成终验"""
+
+    evidence_type: str = Field(description="证据类型")
+    seal_type: str = Field(description="盖章类型")
+    customer_signed_at: date = Field(description="客户签署日期 YYYY-MM-DD")
+    file_path: Optional[str] = Field(default=None, description="已上传附件相对路径")
 
 
 class AcceptanceOrderPage(PaginatedResponse[AcceptanceOrderListResponse]):

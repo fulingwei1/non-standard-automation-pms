@@ -161,7 +161,7 @@ export default function LeadDetail() {
         convertData.skip_validation
       );
       alert("转换成功");
-      navigate(`/opportunities/${res.data?.id || res.id}`);
+      navigate(`/sales/opportunities/${res.data?.id || res.id}`);
     } catch (error) {
       console.error("Failed to convert lead:", error);
       const errorMsg = error.response?.data?.detail || error.message;

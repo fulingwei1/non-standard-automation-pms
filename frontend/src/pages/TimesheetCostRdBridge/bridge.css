@@ -1,0 +1,163 @@
+.tcrb {
+  --tcrb-ink: #1c2430;
+  --tcrb-muted: #5b6675;
+  --tcrb-line: #d7dde5;
+  --tcrb-soft: #f3f6f9;
+  --tcrb-accent: #0f6a5a;
+  --tcrb-warn: #9a5b00;
+  --tcrb-hard: #9b1c1c;
+  color: var(--tcrb-ink);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  font-family: "IBM Plex Sans", "Noto Sans SC", sans-serif;
+}
+
+.tcrb-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--tcrb-line);
+  background: linear-gradient(180deg, #eef5f3 0%, transparent 100%);
+}
+
+.tcrb-header h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  letter-spacing: -0.02em;
+}
+
+.tcrb-header p {
+  margin: 0.35rem 0 0;
+  color: var(--tcrb-muted);
+  max-width: 40rem;
+}
+
+.tcrb-header label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--tcrb-muted);
+}
+
+.tcrb-header input[type="month"] {
+  border: 1px solid var(--tcrb-line);
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  background: #fff;
+}
+
+.tcrb-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.tcrb-stat {
+  padding: 0.85rem 1rem;
+  background: var(--tcrb-soft);
+  border-left: 3px solid var(--tcrb-accent);
+}
+
+.tcrb-stat span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--tcrb-muted);
+}
+
+.tcrb-stat strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tcrb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.tcrb-btn {
+  border: 1px solid var(--tcrb-line);
+  background: #fff;
+  color: var(--tcrb-ink);
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+
+.tcrb-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tcrb-btn.accent {
+  background: var(--tcrb-accent);
+  border-color: var(--tcrb-accent);
+  color: #fff;
+}
+
+.tcrb-section {
+  margin-bottom: 1.75rem;
+}
+
+.tcrb-section h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.tcrb-section > p {
+  margin: 0 0 0.75rem;
+  color: var(--tcrb-muted);
+  font-size: 0.9rem;
+}
+
+.tcrb-scroll {
+  overflow: auto;
+  border: 1px solid var(--tcrb-line);
+  background: #fff;
+}
+
+.tcrb table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.tcrb th,
+.tcrb td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--tcrb-line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tcrb th {
+  background: var(--tcrb-soft);
+  font-weight: 600;
+}
+
+.tcrb-warn {
+  color: var(--tcrb-warn);
+  font-weight: 600;
+}
+
+.tcrb-hard {
+  color: var(--tcrb-hard);
+  font-weight: 600;
+}
+
+.tcrb-error {
+  color: var(--tcrb-hard);
+  margin-bottom: 1rem;
+}
+
+.tcrb-empty {
+  color: var(--tcrb-muted);
+  padding: 0.85rem 0;
+}

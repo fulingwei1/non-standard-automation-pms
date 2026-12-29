@@ -52,12 +52,14 @@ from .engineer_performance import (  # noqa: F401
     TestBugRecord,
 )
 from .after_sales import (  # noqa: F401
+    AfterSalesCostEntry,
     AfterSalesFeedback,
     AfterSalesFieldService,
     AfterSalesKnowledge,
     AfterSalesMaintenance,
     AfterSalesSLA,
     AfterSalesSatisfaction,
+    AfterSalesSpareIssue,
     AfterSalesSparePart,
     AfterSalesWarranty,
 )
@@ -80,6 +82,12 @@ from .login_attempt import LoginAttempt  # noqa: F401
 
 # Kitting Optimization (expedite, alternatives)
 from .kitting_optimization import ExpediteRecord, MaterialAlternative  # noqa: F401
+
+# Mobile workshop (scan / expedite / exception photos)
+from .mobile_workshop import (  # noqa: F401
+    MobileExceptionPhoto,
+    MobileWorkshopExpediteRequest,
+)
 
 # Material Shortage (from material.py)
 from .material import MaterialShortage  # noqa: F401
@@ -274,6 +282,7 @@ __all__ = [
     "IssueFollowUp",
     "AcceptanceSignature",
     "AcceptanceReport",
+    "AcceptanceEvidenceAuditLog",
     # Issue
     "Issue",
     "IssueFollowUpRecord",
@@ -462,6 +471,8 @@ __all__ = [
     "AfterSalesMaintenance",
     "AfterSalesWarranty",
     "AfterSalesSparePart",
+    "AfterSalesSpareIssue",
+    "AfterSalesCostEntry",
     "AfterSalesFieldService",
     "AfterSalesSLA",
     "AfterSalesSatisfaction",
@@ -493,6 +504,17 @@ __all__ = [
     "RdCost",
     "RdCostAllocationRule",
     "RdReportRecord",
+    # RD Prototype Ledger
+    "RdPrototype",
+    "RdPrototypeStatusLog",
+    "RdPrototypeMovement",
+    "RdScrapDisposal",
+    # Distributor / Trade IPO control (ZG-069/075/076/084)
+    "Distributor",
+    "DistributorSellthroughReport",
+    "DistributorRebate",
+    "SparePartSalesOrder",
+    "TradeBusinessTransaction",
     # Project Review
     "ProjectReview",
     "ProjectLesson",
@@ -686,6 +708,10 @@ from app.models.ai_job import AIGenerationJob  # noqa: E402,F401
 from app.models.otd_threshold_config import OtdThresholdConfig  # noqa: E402,F401
 from app.models.otd_risk_snapshot import OTDRiskSnapshot  # noqa: E402,F401
 from app.models.project_margin_snapshot import ProjectMarginSnapshot  # noqa: E402,F401
+from app.models.margin_cost_redline import (  # noqa: E402,F401
+    MarginCostRedlineDisposition,
+    MarginCostRedlineThreshold,
+)
 
 # 工程师排班：能力、任务占用、负载预警（注册进 metadata，冲突检测依赖）
 from app.models.engineer_capacity import (  # noqa: E402,F401
@@ -697,6 +723,103 @@ from app.models.engineer_capacity import (  # noqa: E402,F401
 # 现场调试：历史库中已有 field_* 表，注册模型后隔离测试库也能 create_all
 from app.models.field_commissioning import FieldCheckin, FieldIssue, FieldTask  # noqa: E402,F401
 from app.models.payroll_cost import PayrollPeriod, PayrollRun, PayrollEvent, CostPosting, CostOrigin, PayrollAccess, LaborTimeLink, CostDocument  # noqa: E402,F401
+from app.models.sod_access_review import (  # noqa: E402,F401
+    SodAccessReviewCampaign,
+    SodAccessReviewItem,
+    SodConflictRule,
+    SodExemptionRecord,
+    SodHandoverAuditLog,
+)
+
+# 采购三单匹配（PO-入库-发票-应付付款），独立命名空间，隔离测试库 create_all 需要
+from app.models.ap_three_way_match import (  # noqa: E402,F401
+    ApMatchConfig,
+    ApVendorInvoice,
+    ApVendorInvoiceLine,
+    ApMatchRecord,
+    ApMatchVariance,
+    ApExceptionApproval,
+    ApPayableLedger,
+    ApPaymentRequest,
+    ApPaymentAllocation,
+
+    )
+# 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
+from app.models.supplier_onboarding import (  # noqa: E402,F401
+    SupplierOnboardingApplication,
+    SupplierQualificationDoc,
+    SupplierSampleReview,
+    SupplierAvlEntry,
+    SupplierOnboardingAuditLog,
+
+    )
+__all__.extend(
+    [
+        "SupplierOnboardingApplication",
+        "SupplierQualificationDoc",
+        "SupplierSampleReview",
+        "SupplierAvlEntry",
+        "SupplierOnboardingAuditLog",
+    ]
+
+# 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
+    )
+from app.models.long_lead_kit import (  # noqa: E402,F401
+    LongLeadKitConfig,
+    LongLeadMaterialMark,
+    LongLeadKitSnapshot,
+    LongLeadBottleneckItem,
+    LongLeadExpediteLog,
+    LongLeadPromiseHistory,
+    LongLeadAlternativePlan,
+
+    )
+# 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
+from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
+from app.models.bom_baseline import BomBaseline, BomBaselineItem  # noqa: E402,F401
+
+# 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.supplier_performance import (  # noqa: E402,F401
+    SupplierPerfProfile,
+    SupplierPerfWeightConfig,
+    SupplierPerfPeriodScore,
+    )
+from app.models.inventory_aging_impairment import (  # noqa: E402,F401
+    InvAgingPolicy,
+    InvAgingWorksheet,
+    InvAgingLine,
+    InvStaleItem,
+    InvAgingAuditLog,
+    InvStaleReuseReservation,
+    InvStaleSkipJustification,
+    )
+from app.models.credit_aging_provision import (  # noqa: E402,F401
+    CapCreditProfile,
+    CapOverrideRequest,
+    CapAuditLog,
+    CapProvisionRate,
+    CapIndividualProvision,
+    CapProvisionWorksheet,
+    CapProvisionWorksheetLine,
+    CapCollectionRecord,
+    )
+from app.models.enterprise_budget import (  # noqa: E402,F401
+    EnterpriseBudgetPlan,
+    EnterpriseBudgetLine,
+    EnterpriseBudgetThreshold,
+    EnterpriseBudgetReservation,
+    EnterpriseBudgetAdjustment,
+    EnterpriseBudgetAuditLog,
+    )
+from app.models.timesheet_cost_rd_bridge import LaborBurdenRate, TimesheetCostLedger  # noqa: E402,F401
+from app.models.fat_sat_checklist import (  # noqa: E402,F401
+    FatSatChecklistTemplate,
+    FatSatChecklistTemplateItem,
+    FatSatChecklistRun,
+    FatSatChecklistResult,
+    FatSatDefect,
+    FatSatRelease,
+    )
 from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     CalibrationAsset,
     CalibrationCertificate,
@@ -704,6 +827,138 @@ from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     EquipmentMachineHour,
     DepreciationAllocation,
     DepreciationAllocationLine,
+    )
+from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
+    ProjectMaterialHolding,
+    CrossProjectTransferOrder,
+    CrossProjectReturnOrder,
+    CrossProjectTransferAudit,
+    )
+from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
+    QualityNcr,
+    QualityIsolationLot,
+    QualityMrbDecision,
+    QualityDownstreamDoc,
+    SupplierQualityClaim,
+    QualityCostEntry,
+
+    )
+# 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
+from app.models.rd_tax_ledger import (  # noqa: E402,F401
+    RdTaxConfig,
+    RdTaxProject,
+    RdTaxMilestoneReview,
+    RdTaxPersonnelHours,
+    RdTaxIpAsset,
+    RdTaxExpenseEntry,
+    )
+from app.models.sales_expense_compliance import (  # noqa: E402,F401
+    SalesExpenseClaim,
+    SalesExpenseRedlineHit,
+    SalesExpenseAuditLog,
+    SalesExpenseComplianceRule,
+    )
+from app.models.contract_seal_guard import (  # noqa: E402,F401
+    CsgSealAsset,
+    CsgContractCase,
+    CsgCountersignNode,
+    CsgSealApplication,
+    CsgSealUsageLog,
+    CsgEvidenceFile,
+    CsgAuditEvent,
+
+    )
+# 采购三方比价门禁与历史价格公允性（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.procurement_price_fairness import (  # noqa: E402,F401
+    PpfConfig,
+    PpfRfq,
+    PpfQuote,
+    PpfHistoryPrice,
+    PpfApproval,
+    PpfAuditLog,
+    )
+from app.models.period_closing import AccountingPeriod, PeriodClosingChecklistItem, PeriodClosingAuditLog, GlVoucher, GlVoucherLine, PeriodAdjustmentEntry  # noqa: E402,F401
+
+# 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
+from app.models.shipped_goods_audit import (  # noqa: E402,F401
+    ShippedGoodsLedger,
+    ConfirmationCampaign,
+    ConfirmationLetter,
+    SgaStockCountTask,
+    SgaStockCountLine,
+    SgaStockCountVariance,
+    SgaStockCountApprovalLog,
+    )
+from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
+    WmcBomQuota,
+    WmcIssue,
+    WmcIssueLine,
+    WmcReturn,
+    WmcReturnLine,
+    WmcOverIssue,
+    WmcCostPosting,
+    WmcCostTrace,
+    WmcAuditEvent,
+    )
+from app.models.project_profit_accounting import (  # noqa: E402,F401
+    WarrantyProvisionRateConfig,
+    WarrantyProvisionLedger,
+    ProjectPostAcceptanceExpense,
+    ProjectPeriodExpenseAllocation,
+    AllocationSchemeSetting,
+    AllocationSchemeAuditLog,
+    CommonPeriodExpensePool,
+    ProjectProfitSnapshot,
+
+    )
+# 北交所 IPO 研发成本硬隔离（ZG-088/145/146/160/161）
+from app.models.rd_cost_isolation import (  # noqa: E402,F401
+    RdBoundaryInterceptLog,
+    RdContractBoundaryRule,
+    RdExpenseReclassification,
+    RdProjectClassification,
+    RdTechSpinoffApproval,
+    RdTimesheetComplianceCheck,
+    RdTimesheetKeywordRule,
+    )
+from app.models.itgc_group_consolidation import (  # noqa: E402,F401
+    ItgcChangeRequest,
+    ItgcBackupDrill,
+    ItgcPrivilegedOp,
+    ItgcControlAssessment,
+    InventoryGlReconciliation,
+    FxBankReconciliation,
+    GroupConsolidationElimination,
+    FinancialReportChecklist,
+)
+from app.models.fixed_asset_lifecycle import (  # noqa: E402,F401
+    FixedAssetPolicy,
+    FixedAsset,
+    FixedAssetDepreciationRun,
+    FixedAssetDepreciationLine,
+    FixedAssetInventory,
+    FixedAssetInventoryLine,
+    FixedAssetDisposal,
+    PrototypeAssetConversion,
+)
+
+# 北交所 IPO 内控：关联方及关联交易管控 + 母子公司资金往来红线（ZG-123~129、ZG-157）
+from app.models.related_party_control import (  # noqa: E402,F401
+    FundOccupationAlert,
+    IntercompanyFundLedger,
+    RelatedParty,
+    RelatedPartyAuditLog,
+    RelatedPartyControlConfig,
+    RelatedPartyReview,
+    RelatedPartyTransaction,
+)
+
+# 验收合规存证与带条件尾款（北交所 IPO 收入截止性）
+from app.models.acceptance_compliance import (  # noqa: E402,F401
+    AcceptanceComplianceEvidence,
+    ConditionalAcceptanceRelease,
+    ConditionalAcceptanceItem,
+    AcceptanceComplianceAuditLog,
 )
 
 __all__.extend(
@@ -714,12 +969,101 @@ __all__.extend(
         "FieldTask",
         "FieldCheckin",
         "FieldIssue",
+        "SodConflictRule",
+        "SodExemptionRecord",
+        "SodAccessReviewCampaign",
+        "SodAccessReviewItem",
+        "SodHandoverAuditLog",
+        "AcceptanceComplianceEvidence",
+        "ConditionalAcceptanceRelease",
+        "ConditionalAcceptanceItem",
+        "AcceptanceComplianceAuditLog",
+        "LongLeadKitConfig",
+        "LongLeadMaterialMark",
+        "LongLeadKitSnapshot",
+        "LongLeadBottleneckItem",
+        "LongLeadExpediteLog",
+        "LongLeadPromiseHistory",
+        "LongLeadAlternativePlan",
+        "DesignReviewGate",
+        "DesignReviewSignoff",
+        "BomBaseline",
+        "BomBaselineItem",
+        "SupplierPerfProfile",
+        "SupplierPerfWeightConfig",
+        "SupplierPerfPeriodScore",
+        "EnterpriseBudgetPlan",
+        "EnterpriseBudgetLine",
+        "EnterpriseBudgetThreshold",
+        "EnterpriseBudgetReservation",
+        "EnterpriseBudgetAdjustment",
+        "EnterpriseBudgetAuditLog",
         "CalibrationAsset",
         "CalibrationCertificate",
         "CalibrationAuditLog",
         "EquipmentMachineHour",
         "DepreciationAllocation",
         "DepreciationAllocationLine",
+        "ProjectMaterialHolding",
+        "CrossProjectTransferOrder",
+        "CrossProjectReturnOrder",
+        "CrossProjectTransferAudit",
+        "RdTaxConfig",
+        "RdTaxProject",
+        "RdTaxMilestoneReview",
+        "RdTaxPersonnelHours",
+        "RdTaxIpAsset",
+        "RdTaxExpenseEntry",
+        "SalesExpenseClaim",
+        "SalesExpenseRedlineHit",
+        "SalesExpenseAuditLog",
+        "SalesExpenseComplianceRule",
+        "PpfConfig",
+        "PpfRfq",
+        "PpfQuote",
+        "PpfHistoryPrice",
+        "PpfApproval",
+        "PpfAuditLog",
+        "WmcBomQuota",
+        "WmcIssue",
+        "WmcIssueLine",
+        "WmcReturn",
+        "WmcReturnLine",
+        "WmcOverIssue",
+        "WmcCostPosting",
+        "WmcCostTrace",
+        "WmcAuditEvent",
+        "WarrantyProvisionRateConfig",
+        "WarrantyProvisionLedger",
+        "ProjectPostAcceptanceExpense",
+        "ProjectPeriodExpenseAllocation",
+        "AllocationSchemeSetting",
+        "AllocationSchemeAuditLog",
+        "CommonPeriodExpensePool",
+        "ProjectProfitSnapshot",
+        "ItgcChangeRequest",
+        "ItgcBackupDrill",
+        "ItgcPrivilegedOp",
+        "ItgcControlAssessment",
+        "InventoryGlReconciliation",
+        "FxBankReconciliation",
+        "GroupConsolidationElimination",
+        "FinancialReportChecklist",
+        "FixedAssetPolicy",
+        "FixedAsset",
+        "FixedAssetDepreciationRun",
+        "FixedAssetDepreciationLine",
+        "FixedAssetInventory",
+        "FixedAssetInventoryLine",
+        "FixedAssetDisposal",
+        "PrototypeAssetConversion",
+        "RelatedParty",
+        "RelatedPartyReview",
+        "RelatedPartyAuditLog",
+        "RelatedPartyTransaction",
+        "IntercompanyFundLedger",
+        "FundOccupationAlert",
+        "RelatedPartyControlConfig",
     ]
 )
 

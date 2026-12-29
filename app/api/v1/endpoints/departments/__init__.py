@@ -34,7 +34,7 @@ def get_department_projects(
     dept_id: int,
     pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("project:read")),
 ) -> Any:
     """查询部门相关项目"""
     service = ProjectCoreService(db)
@@ -61,7 +61,7 @@ def get_department_workload(
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("timesheet:read")),
 ) -> Any:
     """部门工作量汇总"""
     service = ProjectResourceService(db)
@@ -82,7 +82,7 @@ def get_department_timesheet_summary(
     year: int = Query(date.today().year, ge=2000, description="年份"),
     month: int = Query(date.today().month, ge=1, le=12, description="月份"),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("timesheet:read")),
 ) -> Any:
     """部门工时汇总"""
     service = ProjectResourceService(db)

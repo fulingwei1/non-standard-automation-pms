@@ -10,6 +10,7 @@ import {
   tierLabel,
   useRecords,
 } from "./shared";
+import { asArray } from "../../utils/safeArray";
 
 function PricePicker({ row, onPick }) {
   const Row = onPick ? "button" : "div";
@@ -42,7 +43,7 @@ function PricePicker({ row, onPick }) {
         </button>
       </form>
       <Feedback request={request} />
-      {request.data?.items.map((p) => (
+      {(request.data?.items ?? []).map((p) => (
         <Row
           key={p.id}
           className={onPick ? "pl-choice" : "pl-record pl-row pl-between"}
@@ -59,7 +60,9 @@ function PricePicker({ row, onPick }) {
           </b>
         </Row>
       ))}
-      {request.data?.items.length === 0 && <p>暂无匹配价格</p>}
+      {asArray(request.data?.items).length === 0 && request.data && (
+        <p>暂无匹配价格</p>
+      )}
       <Pager
         data={request.data}
         onChange={(page) => setQuery({ ...query, page })}
@@ -377,7 +380,7 @@ export function Summary({ result }) {
         </div>
       </div>
       {result.line_model && <ModelResult model={result.line_model} />}
-      {result.items.map((line, i) => (
+      {asArray(result.items).map((line, i) => (
         <div key={i} className="pl-record">
           <div className="pl-row pl-between">
             <b>

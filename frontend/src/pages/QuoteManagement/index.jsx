@@ -79,7 +79,7 @@ export default function QuoteManagement({ embedded = false } = {}) {
           subtitle="管理销售报价，支持多版本管理和审批流程"
           breadcrumbs={[
           { label: "销售管理", href: "/sales" },
-          { label: "报价管理", href: "/quotes" }]
+          { label: "报价管理", href: "/sales/quotes" }]
           }
           actions={
           <div className="flex items-center gap-3">

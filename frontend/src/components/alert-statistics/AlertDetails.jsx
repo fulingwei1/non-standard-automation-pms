@@ -17,31 +17,33 @@ const AlertDetails = ({ alerts = [], loading = false }) => {
         key: 'title',
         render: (_, record) => (
           <div>
-            <div style={{ fontWeight: 600 }}>{record.title}</div>
+            <div style={{ fontWeight: 600 }}>{record.alert_title || record.title}</div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {record.source || '-'} · {record.createdAt || '-'}
+              {record.target_type || record.source || '-'} · {record.created_at || record.createdAt || '-'}
             </Text>
           </div>
         )
       },
       {
         title: '类型',
-        dataIndex: 'type',
-        key: 'type',
+        dataIndex: 'target_type',
+        key: 'target_type',
         width: 120,
-        render: (type) => {
-          const config = ALERT_TYPES[type?.toUpperCase()];
-          return <Tag color={config?.color}>{config?.label || type || '-'}</Tag>;
+        render: (type, record) => {
+          const value = type || record.type;
+          const config = ALERT_TYPES[value?.toUpperCase()];
+          return <Tag color={config?.color}>{config?.label || value || '-'}</Tag>;
         }
       },
       {
         title: '级别',
-        dataIndex: 'level',
-        key: 'level',
+        dataIndex: 'alert_level',
+        key: 'alert_level',
         width: 120,
-        render: (level) => {
-          const config = ALERT_LEVELS[level?.toUpperCase()];
-          return <Tag color={config?.color}>{config?.label || level || '-'}</Tag>;
+        render: (level, record) => {
+          const value = level || record.level;
+          const config = ALERT_LEVELS[value?.toUpperCase()];
+          return <Tag color={config?.color}>{config?.label || value || '-'}</Tag>;
         }
       },
       {

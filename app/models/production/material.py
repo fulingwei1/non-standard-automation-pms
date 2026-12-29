@@ -50,6 +50,17 @@ class MaterialRequisition(Base, TimestampMixin):
     issued_by = Column(Integer, ForeignKey("users.id"), nullable=True, comment="发料人ID")
     issued_at = Column(DateTime, nullable=True, comment="发料时间")
 
+    # 终验后例外通道（售后/特批/返工）
+    exception_type = Column(
+        String(50),
+        nullable=True,
+        comment="例外类型：AFTER_SALES/SPECIAL_APPROVAL/REWORK",
+    )
+    special_approval_no = Column(
+        String(100), nullable=True, comment="特批/返工审批单号"
+    )
+    exception_reason = Column(String(200), nullable=True, comment="终验后领料例外原因")
+
     remark = Column(Text, nullable=True, comment="备注")
 
     # 关系

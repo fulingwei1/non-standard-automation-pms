@@ -89,3 +89,38 @@ def transfer_to_after_sales(
         lambda: service.transfer_to_after_sales(project_id),
         "项目已转入售后服务",
     )
+
+
+@router.get("/cross-module-health", response_model=ResponseModel, status_code=status.HTTP_200_OK)
+def check_cross_module_health(
+    *,
+    db: Session = Depends(deps.get_db),
+    project_id: int,
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    """跨模块主干健康检查：报价/合同/BOM/采购/发货/验收断链检测。"""
+    check_project_access_or_raise(db, current_user, project_id)
+    from app.services.cross_module_flow_service import CrossModuleFlowService
+
+    result = CrossModuleFlowService(db).check_chain_health(project_id=project_id)
+    return ResponseModel(code=200, message="跨模块健康检查完成", data=result)
+
+
+@router.post(
+    "/cancel-downstream",
+    response_model=ResponseModel,
+    status_code=status.HTTP_200_OK,
+)
+def cancel_open_downstream(
+    *,
+    db: Session = Depends(deps.get_db),
+    project_id: int,
+    current_user: User = Depends(security.get_current_active_user),
+) -> Any:
+    """项目取消时收口下游采购/工单/领料，避免孤立流转。"""
+    check_project_access_or_raise(db, current_user, project_id)
+    from app.services.cross_module_flow_service import CrossModuleFlowService
+
+    result = CrossModuleFlowService(db).cancel_open_downstream_on_project_cancel(project_id)
+    db.commit()
+    return ResponseModel(code=200, message="下游单据已收口", data=result)

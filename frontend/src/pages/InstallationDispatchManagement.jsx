@@ -428,7 +428,7 @@ export default function InstallationDispatchManagement() {
         break;
       case "technicianSchedule":
         // Navigate to technician schedule view
-        navigate("/technician-schedule");
+        navigate("/workload-board");
         break;
       default:
         break;

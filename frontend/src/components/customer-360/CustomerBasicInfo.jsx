@@ -27,9 +27,9 @@ const { Title, Text, Paragraph } = Typography;
 const CustomerBasicInfo = ({ customer, loading }) => {
   if (!customer) {return null;}
 
-  const customerTypeConfig = CUSTOMER_TYPES[customer.type?.toUpperCase()];
+  const customerTypeConfig = CUSTOMER_TYPES[(customer.customer_type || customer.type)?.toUpperCase()];
   const customerStatusConfig = CUSTOMER_STATUS[customer.status?.toUpperCase()];
-  const customerLevelConfig = CUSTOMER_LEVELS[customer.level?.toUpperCase()];
+  const customerLevelConfig = CUSTOMER_LEVELS[(customer.customer_level || customer.level)?.toUpperCase()];
 
   const satisfactionScore = customer.satisfactionScore || 0;
   const satisfactionColor = satisfactionScore >= 4.5 ? '#52c41a' : 
@@ -45,7 +45,7 @@ const CustomerBasicInfo = ({ customer, loading }) => {
             <Avatar size={64} icon={<Building2 />} style={{ marginRight: 16 }} />
             <div>
               <Title level={3} style={{ margin: 0 }}>
-                {customer.name}
+                {customer.customer_name || customer.name}
               </Title>
               <Space>
                 <Tag color={customerTypeConfig?.color}>
@@ -79,15 +79,15 @@ const CustomerBasicInfo = ({ customer, loading }) => {
             <Space orientation="vertical" size={8}>
               <div>
                 <User size={14} style={{ marginRight: 8, color: '#666' }} />
-                <Text>联系人: {customer.contactPerson}</Text>
+                <Text>联系人: {customer.contact_person || customer.contactPerson}</Text>
               </div>
               <div>
                 <Phone size={14} style={{ marginRight: 8, color: '#666' }} />
-                <Text>电话: {customer.phone}</Text>
+                <Text>电话: {customer.contact_phone || customer.phone}</Text>
               </div>
               <div>
                 <Mail size={14} style={{ marginRight: 8, color: '#666' }} />
-                <Text>邮箱: {customer.email}</Text>
+                <Text>邮箱: {customer.contact_email || customer.email}</Text>
               </div>
               <div>
                 <MapPin size={14} style={{ marginRight: 8, color: '#666' }} />

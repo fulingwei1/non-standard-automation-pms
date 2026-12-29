@@ -132,4 +132,16 @@ export const ecnApi = {
     api.post("/ecns/batch-sync-to-purchase", ecnIds),
   batchCreateTasks: (ecnId, tasks) =>
     api.post(`/ecns/${ecnId}/batch-create-tasks`, tasks),
+  // Linked impact (cost / schedule / obsolete) + customer visa
+  assessLinkedImpact: (id, data) =>
+    api.post(`/ecns/${id}/linked-impact/assess`, data || {}),
+  getLinkedImpact: (id) => api.get(`/ecns/${id}/linked-impact`),
+  exportLinkedImpact: (id) => api.get(`/ecns/${id}/linked-impact/export`),
+  syncLinkedImpactMilestones: (id, data) =>
+    api.post(`/ecns/${id}/linked-impact/sync-milestones`, data || {}),
+  listCustomerVisas: (id) => api.get(`/ecns/${id}/customer-visas`),
+  createCustomerVisa: (id, data) =>
+    api.post(`/ecns/${id}/customer-visas`, data || {}),
+  updateCustomerVisa: (visaId, data) =>
+    api.put(`/ecns/customer-visas/${visaId}`, data || {}),
 };

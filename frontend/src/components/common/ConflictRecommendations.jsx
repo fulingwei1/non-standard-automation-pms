@@ -18,6 +18,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { resourceConflictApi } from "../../services/api/resourcePlan";
+import { asArray } from "../../utils/safeArray";
 
 // ============================================================================
 // Score badge
@@ -66,19 +67,20 @@ function Section({ icon: Icon, title, count, color, children, defaultOpen = fals
 // ============================================================================
 // Alternative Candidates
 function AlternativeCandidates({ data }) {
-  if (!data || data.length === 0) {
+  const groups = asArray(data);
+  if (groups.length === 0) {
     return <div className="text-xs text-slate-500 py-2">暂无合适的替代人选</div>;
   }
 
-  return data.map((group, gi) => (
+  return groups.map((group, gi) => (
     <div key={gi} className="space-y-1.5">
       <div className="text-[11px] text-slate-400">
         {group.project_name} - {group.role_name || group.role_code}
       </div>
-      {group.candidates.length === 0 ? (
+      {asArray(group.candidates).length === 0 ? (
         <div className="text-[11px] text-slate-500 ml-2">未找到合适候选人</div>
       ) : (
-        group.candidates.map((c, ci) => (
+        asArray(group.candidates).map((c, ci) => (
           <div
             key={ci}
             className="flex items-center gap-2 ml-2 p-2 rounded-md bg-white/[0.02] hover:bg-white/[0.04] transition-colors"
@@ -112,7 +114,8 @@ function AlternativeCandidates({ data }) {
 // ============================================================================
 // Schedule Adjustments
 function ScheduleAdjustments({ data }) {
-  if (!data || data.length === 0) {
+  const items = asArray(data);
+  if (items.length === 0) {
     return <div className="text-xs text-slate-500 py-2">暂无时间调整建议</div>;
   }
 
@@ -123,7 +126,7 @@ function ScheduleAdjustments({ data }) {
     REDUCE_ALLOCATION: { label: "降低比例", color: "text-cyan-400", bg: "bg-cyan-500/10" },
   };
 
-  return data.map((s, i) => {
+  return items.map((s, i) => {
     const style = typeLabels[s.type] || typeLabels.DELAY;
     return (
       <div key={i} className={`p-2 rounded-md ${style.bg} space-y-1`}>
@@ -150,11 +153,12 @@ function ScheduleAdjustments({ data }) {
 // ============================================================================
 // Workload Balancing
 function WorkloadBalancing({ data }) {
-  if (!data || data.length === 0) {
+  const items = asArray(data);
+  if (items.length === 0) {
     return <div className="text-xs text-slate-500 py-2">暂无负荷均衡建议</div>;
   }
 
-  return data.map((s, i) => (
+  return items.map((s, i) => (
     <div key={i} className="p-2 rounded-md bg-white/[0.02] space-y-1">
       <div className="flex items-center gap-2">
         <span
@@ -228,12 +232,12 @@ export default function ConflictRecommendations({ conflictId }) {
 
   if (!data) return null;
 
-  const altCount = (data.alternative_candidates || []).reduce(
-    (sum, g) => sum + (g.candidates?.length || 0),
+  const altCount = asArray(data.alternative_candidates).reduce(
+    (sum, g) => sum + asArray(g.candidates).length,
     0
   );
-  const schedCount = (data.schedule_adjustments || []).length;
-  const balCount = (data.workload_balancing || []).length;
+  const schedCount = asArray(data.schedule_adjustments).length;
+  const balCount = asArray(data.workload_balancing).length;
   const totalCount = altCount + schedCount + balCount;
 
   return (
