@@ -15,10 +15,12 @@ from app.services.project_profit_accounting.cutoff import (
     is_post_acceptance,
     resolve_final_acceptance_cutoff,
 )
+from app.services.project_profit_accounting.comparison_export import (
+    export_comparison_csv,
+)
 from app.services.project_profit_accounting.dual_allocation import (
     allocate_common_pools,
     compare_allocation_schemes,
-    export_comparison_csv,
     upsert_common_pool,
 )
 from app.services.project_profit_accounting.profit import (

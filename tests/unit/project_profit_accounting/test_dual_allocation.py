@@ -13,12 +13,14 @@ from app.services.project_profit_accounting.constants import (
     SCHEME_SIMPLE_REVENUE,
     SCHEME_STANDARD_SCIENTIFIC,
 )
+from app.services.project_profit_accounting.comparison_export import (
+    export_comparison_csv,
+)
 from app.services.project_profit_accounting.dual_allocation import (
     _allocate_by_shares,
     allocate_common_pools,
     apply_scheme_to_project_profit,
     compare_allocation_schemes,
-    export_comparison_csv,
 )
 from app.services.project_profit_accounting.drivers import project_capital_occupation
 from app.services.project_profit_accounting.scheme_config import (
