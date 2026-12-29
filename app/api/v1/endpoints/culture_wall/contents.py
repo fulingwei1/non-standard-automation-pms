@@ -6,7 +6,7 @@
 from datetime import date, datetime
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, desc
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from app.api import deps
 from app.common.pagination import PaginationParams, get_pagination_query
 from app.common.query_filters import apply_keyword_filter, apply_pagination
 from app.core import security
+from app.core.auth import is_system_admin
 from app.models.culture_wall import CultureWallContent, CultureWallReadRecord
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
@@ -26,6 +27,13 @@ from app.schemas.culture_wall import (
 from app.utils.db_helpers import get_or_404
 
 router = APIRouter()
+
+
+def _can_manage_culture_content(user: User, content: CultureWallContent) -> bool:
+    """作者或系统/租户管理员可管理内容。"""
+    if is_system_admin(user) or user.is_superuser:
+        return True
+    return content.created_by == user.id
 
 
 def _to_content_response(
@@ -208,6 +216,8 @@ def update_culture_wall_content(
     更新文化墙内容
     """
     content = get_or_404(db, CultureWallContent, content_id, "内容不存在")
+    if not _can_manage_culture_content(current_user, content):
+        raise HTTPException(status_code=403, detail="无权修改该文化墙内容")
     update_data = content_data.dict(exclude_unset=True)
     update_data.pop("is_published", None)
 
@@ -230,6 +240,8 @@ def review_culture_wall_content(
     """
     审核文化墙内容，审核通过后才发布到文化墙
     """
+    if not (is_system_admin(current_user) or current_user.is_superuser):
+        raise HTTPException(status_code=403, detail="仅管理员可审核文化墙内容")
     content = get_or_404(db, CultureWallContent, content_id, "内容不存在")
 
     if review_data.approved:
@@ -259,6 +271,8 @@ def delete_culture_wall_content(
     删除文化墙内容及其阅读记录
     """
     content = get_or_404(db, CultureWallContent, content_id, "内容不存在")
+    if not _can_manage_culture_content(current_user, content):
+        raise HTTPException(status_code=403, detail="无权删除该文化墙内容")
     db.query(CultureWallReadRecord).filter(
         CultureWallReadRecord.content_id == content_id
     ).delete(synchronize_session=False)

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core import security
+from app.core.auth import is_system_admin
 from app.models.culture_wall_config import CultureWallConfig
 from app.models.user import User
 from app.schemas.culture_wall_config import (
@@ -21,6 +22,11 @@ from app.schemas.culture_wall_config import (
 from app.utils.db_helpers import get_or_404
 
 router = APIRouter()
+
+
+def _require_culture_wall_admin(user: User) -> None:
+    if not (is_system_admin(user) or user.is_superuser):
+        raise HTTPException(status_code=403, detail="仅管理员可管理文化墙配置")
 
 
 def _dump_schema(schema: Any, *, exclude_unset: bool = False) -> dict:
@@ -102,6 +108,7 @@ def create_culture_wall_config(
     """
     创建文化墙配置
     """
+    _require_culture_wall_admin(current_user)
     payload = _dump_schema(config_data)
     _ensure_unique_config_name(db, payload["config_name"])
     if payload["is_default"]:
@@ -148,6 +155,7 @@ def update_culture_wall_config(
     """
     更新文化墙配置
     """
+    _require_culture_wall_admin(current_user)
     config = get_or_404(db, CultureWallConfig, config_id, "配置不存在")
     payload = _dump_schema(config_data, exclude_unset=True)
 
@@ -178,6 +186,7 @@ def delete_culture_wall_config(
     """
     删除文化墙配置
     """
+    _require_culture_wall_admin(current_user)
     config = get_or_404(db, CultureWallConfig, config_id, "配置不存在")
     db.delete(config)
     db.commit()
