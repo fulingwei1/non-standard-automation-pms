@@ -47,13 +47,13 @@ class TestStockCountService:
 
         # 初始化库存
         inv_service = InventoryManagementService(db, test_tenant.id)
-        for material in materials:
+        for idx, material in enumerate(materials):
             inv_service.purchase_in(
                 material_id=material.id,
-                quantity=Decimal(str((i + 1) * 100)),
+                quantity=Decimal(str((idx + 1) * 100)),
                 unit_price=Decimal("50.00"),
                 location="仓库A",
-                batch_number=f"BATCH-{i+1:03d}",
+                batch_number=f"BATCH-{idx+1:03d}",
             )
 
         return {"materials": materials, "category": category, "tenant_id": test_tenant.id}

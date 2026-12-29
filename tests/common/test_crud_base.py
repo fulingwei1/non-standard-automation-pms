@@ -22,6 +22,7 @@ Base = declarative_base()
 
 # 测试模型
 class TestModel(Base):
+    __test__ = False  # not a pytest test class
     __tablename__ = "test_models"
 
     id = Column(Integer, primary_key=True)
@@ -32,17 +33,20 @@ class TestModel(Base):
 
 # 测试Schema
 class TestCreate(BaseModel):
+    __test__ = False  # not a pytest test class
     name: str
     code: str
     status: str = "ACTIVE"
 
 
 class TestUpdate(BaseModel):
+    __test__ = False  # not a pytest test class
     name: Optional[str] = None
     status: Optional[str] = None
 
 
 class TestResponse(BaseModel):
+    __test__ = False  # not a pytest test class
     id: int
     name: str
     code: str
@@ -54,6 +58,7 @@ class TestResponse(BaseModel):
 
 # 测试Service
 class TestService(BaseService[TestModel, TestCreate, TestUpdate, TestResponse]):
+    __test__ = False  # not a pytest test class
     def __init__(self, db: AsyncSession):
         super().__init__(TestModel, db, "测试模型")
 

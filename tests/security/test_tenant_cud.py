@@ -32,7 +32,7 @@ class TestTenantCreateIsolation:
         """测试创建的资源自动分配给用户所属租户"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 创建项目
         project_data = {
@@ -58,7 +58,7 @@ class TestTenantCreateIsolation:
         """测试用户无法为其他租户创建资源"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 尝试创建租户B的项目
         project_data = {
@@ -83,7 +83,7 @@ class TestTenantCreateIsolation:
         """测试超级管理员可以为任意租户创建资源"""
         from app.core.security import create_access_token
 
-        token = create_access_token(superuser.id)
+        token = create_access_token({"sub": str(superuser.id)})
 
         # 为租户A创建项目
         project_data_a = {
@@ -123,7 +123,7 @@ class TestTenantCreateIsolation:
         """测试批量创建也遵循租户隔离"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 批量创建项目
         projects_data = [
@@ -158,7 +158,7 @@ class TestTenantUpdateIsolation:
         """测试用户无法更新其他租户的项目"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 尝试更新租户B的项目
         update_data = {"project_name": "尝试修改租户B项目"}
@@ -185,7 +185,7 @@ class TestTenantUpdateIsolation:
         """测试用户可以更新本租户的项目"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         original_name = project_a.project_name
         new_name = "更新后的项目名称"
@@ -212,7 +212,7 @@ class TestTenantUpdateIsolation:
         """测试用户无法通过更新修改资源的租户ID"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         original_tenant_id = project_a.tenant_id
 
@@ -245,7 +245,7 @@ class TestTenantUpdateIsolation:
         """测试超级管理员可以更新任意租户的资源"""
         from app.core.security import create_access_token
 
-        token = create_access_token(superuser.id)
+        token = create_access_token({"sub": str(superuser.id)})
 
         # 更新租户A的项目
         update_data_a = {"project_name": "超管更新租户A项目"}
@@ -271,7 +271,7 @@ class TestTenantUpdateIsolation:
         """测试部分更新（PATCH）也遵循租户隔离"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 尝试部分更新其他租户的项目
         update_data = {"project_name": "PATCH更新"}
@@ -299,7 +299,7 @@ class TestTenantDeleteIsolation:
         """测试用户无法删除其他租户的项目"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         response = client.delete(
             f"/api/v1/projects/{project_b.id}", headers={"Authorization": f"Bearer {token}"}
@@ -329,7 +329,7 @@ class TestTenantDeleteIsolation:
             db, user_a.tenant_id, user_a.id, "DELETE_TEST_001", "待删除测试项目"
         )
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         response = client.delete(
             f"/api/v1/projects/{test_project.id}", headers={"Authorization": f"Bearer {token}"}
@@ -363,7 +363,7 @@ class TestTenantDeleteIsolation:
             db, tenant_b.id, superuser.id, "SUPER_DEL_B_001", "超管删除租户B项目"
         )
 
-        token = create_access_token(superuser.id)
+        token = create_access_token({"sub": str(superuser.id)})
 
         # 删除租户A的项目
         response_a = client.delete(
@@ -383,7 +383,7 @@ class TestTenantDeleteIsolation:
         """测试批量删除也遵循租户隔离"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 尝试批量删除其他租户的项目
         project_ids = [p.id for p in multiple_projects_b]

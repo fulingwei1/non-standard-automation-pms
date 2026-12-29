@@ -51,7 +51,7 @@ def test_lead_incomplete(db_session: Session):
         contact_name=None,
         contact_phone=None,
         demand_summary=None,
-        lead_code="LD-TEST-001",
+        lead_code="LD-TEST-002",
     )
     db_session.add(lead)
     db_session.commit()
@@ -127,7 +127,7 @@ class TestInformationGapAnalysisService:
             lead = Lead(
                 customer_name=f"客户{i}",
                 contact_name="联系人" if i % 2 == 0 else None,
-                lead_code="LD-TEST-001",
+                lead_code=f"LD-TEST-BATCH-{i:03d}",
             )
             db_session.add(lead)
             db_session.commit()

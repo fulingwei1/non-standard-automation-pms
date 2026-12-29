@@ -417,7 +417,7 @@ class TestTenantAPIPerformance:
         for i in range(200):
             create_project(db, tenant_a.id, user.id, f"API_{i:06d}", f"API性能测试{i}")
 
-        token = create_access_token(user.id)
+        token = create_access_token({"sub": str(user.id)})
 
         # 测试API查询性能
         start_time = time.time()

@@ -4,6 +4,7 @@
 Team 2: 物料全流程跟踪系统
 提供库存盘点、差异分析、调整审批等功能
 """
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Dict, List, Optional
@@ -53,8 +54,8 @@ class StockCountService:
     ) -> StockCountTask:
         """创建盘点任务"""
 
-        # 生成盘点任务号
-        task_no = f"CNT-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        # 生成盘点任务号（含微秒+短随机后缀，避免同秒并发撞号）
+        task_no = f"CNT-{datetime.now().strftime('%Y%m%d%H%M%S%f')}-{uuid.uuid4().hex[:4]}"
 
         # 创建盘点任务
         task = StockCountTask(

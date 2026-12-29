@@ -24,6 +24,7 @@ Base = declarative_base()
 
 # 测试模型
 class TestResource(Base):
+    __test__ = False  # not a pytest test class
     __tablename__ = "test_resources"
 
     id = Column(Integer, primary_key=True)
@@ -35,6 +36,7 @@ class TestResource(Base):
 
 # 测试Schema
 class TestResourceCreate(BaseModel):
+    __test__ = False  # not a pytest test class
     name: str
     code: str
     status: str = "ACTIVE"
@@ -42,12 +44,14 @@ class TestResourceCreate(BaseModel):
 
 
 class TestResourceUpdate(BaseModel):
+    __test__ = False  # not a pytest test class
     name: Optional[str] = None
     status: Optional[str] = None
     description: Optional[str] = None
 
 
 class TestResourceResponse(BaseModel):
+    __test__ = False  # not a pytest test class
     id: int
     name: str
     code: str

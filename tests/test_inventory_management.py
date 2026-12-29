@@ -420,12 +420,15 @@ class TestInventoryManagementService:
             batch_number="BATCH-001",
         )
 
-        # 分析库龄
+        # 分析库龄（现行返回 {aging_summary, details}）
         result = service.analyze_aging()
 
-        assert len(result) > 0
-        assert "aging_category" in result[0]
-        assert "days_in_stock" in result[0]
+        assert isinstance(result, dict)
+        assert "details" in result
+        assert "aging_summary" in result
+        assert len(result["details"]) > 0
+        assert "aging_category" in result["details"][0]
+        assert "days_in_stock" in result["details"][0]
 
     # ============ 库存查询测试 ============
 

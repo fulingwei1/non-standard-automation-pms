@@ -35,7 +35,7 @@ class TestBasicTenantIsolation:
         # 用户A尝试访问租户B的项目
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         response = client.get(
             f"/api/v1/projects/{project_b.id}", headers={"Authorization": f"Bearer {token}"}
@@ -53,7 +53,7 @@ class TestBasicTenantIsolation:
         """测试用户可以访问本租户的项目"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         response = client.get(
             f"/api/v1/projects/{project_a.id}", headers={"Authorization": f"Bearer {token}"}
@@ -79,7 +79,7 @@ class TestBasicTenantIsolation:
         """测试列表接口只返回同租户数据"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         response = client.get("/api/v1/projects", headers={"Authorization": f"Bearer {token}"})
 
@@ -111,7 +111,7 @@ class TestBasicTenantIsolation:
         """测试超级管理员可以访问所有租户的数据"""
         from app.core.security import create_access_token
 
-        token = create_access_token(superuser.id)
+        token = create_access_token({"sub": str(superuser.id)})
 
         # 访问租户A的项目
         response_a = client.get(
@@ -136,7 +136,7 @@ class TestBasicTenantIsolation:
         """测试超级管理员列表接口返回所有租户数据"""
         from app.core.security import create_access_token
 
-        token = create_access_token(superuser.id)
+        token = create_access_token({"sub": str(superuser.id)})
 
         response = client.get("/api/v1/projects", headers={"Authorization": f"Bearer {token}"})
 
@@ -162,7 +162,7 @@ class TestBasicTenantIsolation:
         """测试用户无法通过过滤器查询其他租户的数据"""
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 尝试通过项目代码查询租户B的项目
         response = client.get(
@@ -214,7 +214,7 @@ class TestBasicTenantIsolation:
 
         # 创建租户管理员
         admin = tenant_admin_a
-        token = create_access_token(admin.id)
+        token = create_access_token({"sub": str(admin.id)})
 
         # 租户管理员可以访问自己租户的项目
         response_own = client.get(
@@ -266,7 +266,7 @@ class TestTenantIsolationEdgeCases:
         user_c = create_user(db, "user_c", tenant_c.id)
         project_c = create_project(db, tenant_c.id, user_c.id, "PROJ_C_001", "租户C项目")
 
-        token = create_access_token(user_c.id)
+        token = create_access_token({"sub": str(user_c.id)})
 
         # 尝试访问暂停租户的项目
         response = client.get(

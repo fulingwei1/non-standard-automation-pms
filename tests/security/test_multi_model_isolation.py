@@ -137,7 +137,7 @@ class TestMultiModelTenantIsolation:
 
         from app.core.security import create_access_token
 
-        token = create_access_token(user_a.id)
+        token = create_access_token({"sub": str(user_a.id)})
 
         # 列表查询
         response = client.get(endpoint, headers={"Authorization": f"Bearer {token}"})

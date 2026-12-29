@@ -45,7 +45,7 @@ def create_lead(db_session: Session):
         contact_person="测试联系人",
         contact_phone="13800000000",
         description="测试描述",
-        lead_code="LD-TEST-001",
+        lead_code="LD-PRIO-001",
     )
     db_session.add(lead)
     db_session.commit()
@@ -105,7 +105,7 @@ class TestCalculateLeadScore:
             contact_person="测试联系人",
             contact_phone="13800000000",
             converted_at=datetime.now(),
-            lead_code="LD-TEST-001",
+            lead_code="LD-PRIO-002",
         )
         db_session.add(lead)
         db_session.commit()
@@ -130,7 +130,7 @@ class TestCalculateLeadScore:
             contact_person="测试联系人",
             contact_phone="13800000000",
             lost_reason="预算不足",
-            lead_code="LD-TEST-001",
+            lead_code="LD-PRIO-003",
         )
         db_session.add(lead)
         db_session.commit()
@@ -163,7 +163,7 @@ class TestGetPriorityLevel:
             contact_person="测试联系人",
             contact_phone="13800000000",
             days_since_last_followup=15,
-            lead_code="LD-TEST-001",
+            lead_code="LD-PRIO-004",
         )
         db_session.add(lead)
         db_session.commit()
@@ -189,7 +189,7 @@ class TestGetPriorityLevel:
             contact_person="测试联系人",
             contact_phone="13800000000",
             days_since_last_followup=30,
-            lead_code="LD-TEST-001",
+            lead_code="LD-PRIO-005",
         )
         db_session.add(lead)
         db_session.commit()
@@ -244,7 +244,7 @@ class TestEdgeCases:
             status="NEW",
             customer_type="POTENTIAL",
             source="ONLINE",
-            lead_code="LD-TEST-001",
+            lead_code="LD-PRIO-006",
         )
         db_session.add(lead)
         db_session.commit()

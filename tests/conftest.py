@@ -1881,3 +1881,130 @@ def mock_external_dependencies():
         "file_system": Mock(),
         "async_task": Mock(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Shared fixtures referenced by legacy tests (inventory / performance / RPC)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="function")
+def test_tenant(db_session: Session):
+    """创建独立测试租户，供库存/盘点等需要 tenant_id 外键的用例使用。"""
+    from app.models.tenant import Tenant, TenantPlan, TenantStatus
+
+    suffix = uuid.uuid4().hex[:8]
+    tenant = Tenant(
+        tenant_code=f"TEST-TN-{suffix}",
+        tenant_name=f"测试租户-{suffix}",
+        status=TenantStatus.ACTIVE.value,
+        plan_type=TenantPlan.STANDARD.value,
+        max_users=50,
+        max_roles=20,
+        max_storage_gb=10,
+    )
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant
+
+
+@pytest.fixture(scope="function")
+def db_engine():
+    """返回当前测试会话使用的 SQLAlchemy Engine。"""
+    _load_lazy_globals()
+    from app.models.base import get_engine as _get_engine
+
+    return _get_engine()
+
+
+@pytest.fixture(scope="function")
+def redis_client():
+    """
+    异步友好的 Redis Mock，供 performance 缓存用例使用。
+
+    真实 Redis 在 CI 中未必可用；这里提供内存 dict 语义的 async mock，
+    覆盖 get/set/delete/exists/expire/pipeline 常用路径。
+    """
+    store: Dict[str, object] = {}
+
+    class _AsyncRedis:
+        async def get(self, key):
+            return store.get(key)
+
+        async def set(self, key, value, ex=None, px=None, nx=False, xx=False):
+            if nx and key in store:
+                return False
+            if xx and key not in store:
+                return False
+            store[key] = value
+            return True
+
+        async def delete(self, *keys):
+            deleted = 0
+            for key in keys:
+                if key in store:
+                    del store[key]
+                    deleted += 1
+            return deleted
+
+        async def exists(self, *keys):
+            return sum(1 for key in keys if key in store)
+
+        async def expire(self, key, time):
+            return key in store
+
+        async def ping(self):
+            return True
+
+        def pipeline(self, transaction=True):
+            client = self
+
+            class _Pipe:
+                def __init__(self):
+                    self._ops = []
+
+                def set(self, *a, **kw):
+                    self._ops.append(("set", a, kw))
+                    return self
+
+                def get(self, *a, **kw):
+                    self._ops.append(("get", a, kw))
+                    return self
+
+                def delete(self, *a, **kw):
+                    self._ops.append(("delete", a, kw))
+                    return self
+
+                async def execute(self):
+                    results = []
+                    for name, a, kw in self._ops:
+                        results.append(await getattr(client, name)(*a, **kw))
+                    return results
+
+            return _Pipe()
+
+    return _AsyncRedis()
+
+
+@pytest.fixture(scope="function")
+async def async_client():
+    """基于 ASGI 的 AsyncClient，供并发性能用例使用。"""
+    from httpx import ASGITransport, AsyncClient
+
+    _load_lazy_globals()
+    transport = ASGITransport(app=_get_app())
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+
+@pytest.fixture(scope="function")
+def test_db(db_session: Session):
+    """兼容旧 performance 用例的 test_db 别名。"""
+    return db_session
+
+
+@pytest.fixture(scope="function")
+def admin_headers(admin_auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧安全/性能用例的 admin_headers 别名。"""
+    return admin_auth_headers
