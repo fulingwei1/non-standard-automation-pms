@@ -1325,6 +1325,12 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[fixed-asset-lifecycle]: {e}") from e
 
+    # 北交所 IPO 内控：关联方及关联交易管控 + 母子公司资金往来红线
+    from app.api.v1.endpoints.related_party_control import (
+        router as related_party_control_router,
+    )
+    api_router.include_router(related_party_control_router)
+
     # ==================== 资源辅助模块 ====================
     try:
         from app.api.v1.endpoints.margin_prediction import router as margin_prediction_router

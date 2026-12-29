@@ -361,13 +361,11 @@ export const defaultNavGroups = [
       },
       { name: "三单匹配", path: "/finance/ap-three-way-match", icon: "ClipboardCheck", permission: "ap_three_way_match:read", permissionLabel: "采购三单匹配" },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
-      {
         name: "客户信用与应收账龄",
         path: "/finance/credit-aging-provision",
         icon: "CreditCard",
         permission: "finance:read",
         permissionLabel: "客户信用与应收账龄"
-      },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
         name: "设备校准与研发折旧分摊",
@@ -376,6 +374,7 @@ export const defaultNavGroups = [
         permission: "equipment_calibration:read",
         permissionLabel: "设备校准与研发折旧分摊"
       { name: "ITGC与集团合并", path: "/finance/itgc-group-consolidation", icon: "Shield", permission: "finance:report:read", permissionLabel: "ITGC与集团合并" },
+      { name: "关联方管控", path: "/finance/related-party-control", icon: "Shield", permission: "related_party:read", permissionAny: ["related_party:read", "related_party:write", "finance:report:read"], permissionLabel: "关联方管控" },
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },

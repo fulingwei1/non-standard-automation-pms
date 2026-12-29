@@ -26,7 +26,6 @@ const FixedAssetLifecyclePage = lazyLoad(
 const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
 const MarginCostRedlineDashboard = lazyLoad(
   () => import("../../pages/MarginCostRedlineDashboard")
-);
 const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEvidenceCenter"));
 const InventoryAgingImpairment = lazyLoad(
   () => import("../../pages/InventoryAgingImpairment")
@@ -37,6 +36,7 @@ const DistributorTradeControlPage = lazyLoad(
   () => import("../../pages/DistributorTradeControlPage")
 const ItgcGroupConsolidationPage = lazyLoad(
   () => import("../../pages/ItgcGroupConsolidationPage")
+const RelatedPartyControl = lazyLoad(() => import("../../pages/RelatedPartyControl"));
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -72,6 +72,10 @@ export function FinanceRoutes() {
           <ProjectProfitAccounting />,
           "finance:report:read",
           "项目利润统一口径",
+        path="/finance/related-party-control"
+          <RelatedPartyControl />,
+          "related_party:read",
+          "关联方管控"
         )}
       />
       <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
