@@ -132,6 +132,21 @@ class ModuleVersionService:
         row.status = target
         self.db.commit()
         self.db.refresh(row)
+
+        # Phase 3 M5：发布上线后给提交人记沉淀发布分
+        if target == "RECOMMENDED":
+            try:
+                from app.services.standard_module.incentive_service import (
+                    ModuleIncentiveService,
+                )
+
+                ModuleIncentiveService(self.db, self.tenant_id).award_publish(
+                    version=row,
+                    engineer_id=row.submitted_by,
+                    event_at=row.approved_at,
+                )
+            except Exception:  # noqa: BLE001 - 激励失败不影响发布主流程
+                pass
         return row
 
     def get_version(self, version_id: int) -> AiModuleVersion:

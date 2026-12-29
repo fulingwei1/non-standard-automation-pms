@@ -40,6 +40,7 @@ class ModuleIssueLinkService:
         conditions_json: Optional[Any] = None,
         mark_non_module: bool = False,
         actor_id: Optional[int] = None,
+        award_quality: bool = True,
     ) -> ModuleIssueLink:
         st = (source_type or "").upper().strip()
         if st not in {"ECN", "FIELD_ISSUE"}:
@@ -102,6 +103,19 @@ class ModuleIssueLinkService:
         self.db.add(link)
         self.db.commit()
         self.db.refresh(link)
+
+        # Phase 3 M5：高严重度故障/ECN 质量扣分（可追溯到 issue_link / ecn）
+        if award_quality:
+            try:
+                from app.services.standard_module.incentive_service import (
+                    ModuleIncentiveService,
+                )
+
+                ModuleIncentiveService(self.db, self.tenant_id).award_quality_deduct(
+                    link=link
+                )
+            except Exception:  # noqa: BLE001
+                pass
         return link
 
     def merge_field_to_ecn(
@@ -119,6 +133,10 @@ class ModuleIssueLinkService:
         )
         merged = None
         for fl in field_links:
+            # 先标记合并，后续 ECN 关联沿用原现场扣分，避免同一缺陷重复扣分
+            was_verified = fl.status == "VERIFIED"
+            fl.status = "MERGED_TO_ECN"
+            self.db.flush()
             is_non_module = fl.module_id is None or fl.module_version_id is None
             merged = self.link_source(
                 source_type="ECN",
@@ -132,10 +150,11 @@ class ModuleIssueLinkService:
                 prevention=fl.prevention,
                 conditions_json=fl.conditions_json,
                 mark_non_module=is_non_module,
+                award_quality=False,
             )
-            self._carry_verification(fl, merged)
+            if was_verified:
+                self._carry_verification(fl, merged, force=True)
             self._rehome_allocations(fl.id, merged.id)
-            fl.status = "MERGED_TO_ECN"
         self.db.commit()
         return merged
 
@@ -297,9 +316,13 @@ class ModuleIssueLinkService:
         return pitfall
 
     def _carry_verification(
-        self, source: ModuleIssueLink, target: ModuleIssueLink
+        self,
+        source: ModuleIssueLink,
+        target: ModuleIssueLink,
+        *,
+        force: bool = False,
     ) -> None:
-        if source.status != "VERIFIED":
+        if not force and source.status != "VERIFIED":
             return
         target.status = "VERIFIED"
         target.verified_by = source.verified_by

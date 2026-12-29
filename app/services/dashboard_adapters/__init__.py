@@ -26,6 +26,7 @@ _ALIASES = {
     "production": "app.services.dashboard.adapters.production",
     "shortage": "app.services.dashboard.adapters.shortage",
     "strategy": "app.services.dashboard.adapters.strategy",
+    "standard_module": "app.services.dashboard.adapters.standard_module",
 }
 
 for legacy_name, canonical_name in _ALIASES.items():

@@ -320,6 +320,10 @@ def create_api_router() -> APIRouter:
             router as ai_modules_content_router,
         )
         api_router.include_router(ai_modules_content_router)
+        from app.api.v1.endpoints.ai_modules_analytics import (
+            router as ai_modules_analytics_router,
+        )
+        api_router.include_router(ai_modules_analytics_router)
         from app.api.v1.endpoints.ai_delivery import router as ai_delivery_router
         api_router.include_router(ai_delivery_router)
         from app.api.v1.endpoints.otd import router as otd_router

@@ -11,6 +11,7 @@ import {
 const MeetingMinutesAI = lazyLoad(() => import("../../pages/MeetingMinutesAI"));
 // 标准模块库 / 故障诊断
 const ModuleLibrary = lazyLoad(() => import("../../pages/ModuleLibrary"));
+const ModuleAnalytics = lazyLoad(() => import("../../pages/ModuleAnalytics"));
 const FaultDiagnosis = lazyLoad(() => import("../../pages/FaultDiagnosis"));
 const AIAssistant = lazyLoad(() => import("../../pages/AIAssistant"));
 const AdminAIConfig = lazyLoad(() => import("../../pages/AdminAIConfig"));
@@ -129,6 +130,7 @@ export function SalesRoutes() {
       <Route path="/sales/customers" element={<CustomerList />} />
       <Route path="/sales/meeting-minutes-ai" element={<MeetingMinutesAI />} />
       <Route path="/engineering/module-library" element={<ModuleLibrary />} />
+      <Route path="/engineering/module-analytics" element={<ModuleAnalytics />} />
       <Route path="/service/fault-diagnosis" element={<FaultDiagnosis />} />
       <Route path="/ai/assistant" element={<AIAssistant />} />
       <Route path="/admin/ai-config" element={<AdminAIConfig />} />

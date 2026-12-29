@@ -64,6 +64,17 @@ class VerifyLessonRequest(BaseModel):
     sync_pitfall: bool = True
 
 
+class IncentiveRulesUpdateRequest(BaseModel):
+    """租户级复用激励积分规则更新。"""
+
+    publish_points: Optional[Decimal] = None
+    cross_project_reuse_points: Optional[Decimal] = None
+    quality_deduct_high: Optional[Decimal] = None
+    quality_deduct_critical: Optional[Decimal] = None
+    high_reuse_threshold: Optional[Decimal] = Field(None, gt=0, le=1)
+    is_active: Optional[bool] = None
+
+
 class ModuleVersionOut(BaseModel):
     id: int
     module_id: int

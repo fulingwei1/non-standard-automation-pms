@@ -97,6 +97,18 @@ class ModuleUsageService:
                 mod.usage_count = (mod.usage_count or 0) + 1
         self.db.commit()
         self.db.refresh(row)
+
+        # Phase 3 M5：跨项目实际采用记复用贡献分（同项目同模块防刷）
+        try:
+            from app.services.standard_module.incentive_service import (
+                ModuleIncentiveService,
+            )
+
+            ModuleIncentiveService(self.db, self.tenant_id).award_cross_project_reuse(
+                usage=row
+            )
+        except Exception:  # noqa: BLE001 - 激励失败不影响用法写入
+            pass
         return row
 
     def add_history_item(

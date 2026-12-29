@@ -790,7 +790,7 @@ __all__.extend(
     ]
 
     )
-# 标准模块库（Phase 1）
+# 标准模块库（Phase 1 + Phase 2 门禁/基线 + Phase 3 M5 激励台账）
 from app.models.standard_module import (  # noqa: E402,F401
     AiStandardModule,
     AiModuleVersion,
@@ -807,6 +807,10 @@ from app.models.standard_module import (  # noqa: E402,F401
     ModuleReuseOverrideRequest,
     REUSE_MODES,
     PUBLISHED_VERSION_STATUS,
+)
+from app.models.module_incentive import (  # noqa: E402,F401
+    ModuleIncentiveRule,
+    ModuleContributionLedger,
 )
 __all__.extend(
     [
@@ -825,6 +829,8 @@ __all__.extend(
         "ModuleReuseOverrideRequest",
         "REUSE_MODES",
         "PUBLISHED_VERSION_STATUS",
+        "ModuleIncentiveRule",
+        "ModuleContributionLedger",
     ]
 )
 

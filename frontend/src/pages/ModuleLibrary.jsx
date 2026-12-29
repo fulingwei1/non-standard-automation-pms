@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
 import { Button } from "../components/ui/button";
 
@@ -118,6 +119,9 @@ export default function ModuleLibrary() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link to="/engineering/module-analytics">复用与激励看板</Link>
+          </Button>
           <Button
             size="sm"
             variant="outline"
