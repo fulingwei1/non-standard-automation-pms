@@ -7,7 +7,6 @@ import os
 import re
 import stat
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.common.db_migration.dialect import detect_dialect, project_root

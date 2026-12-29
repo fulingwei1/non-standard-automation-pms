@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from app.common.db_migration.dialect import detect_dialect
 from app.common.db_migration.verify import verify_schema
 from app.common.ops.hashing import read_json, sha256_file, verify_file_checksum
 
