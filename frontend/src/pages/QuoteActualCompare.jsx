@@ -14,14 +14,22 @@ import { quoteCompareApi } from "../services/api/quoteCompare";
 
 const pct = (v) => (v == null ? "待核" : v + "%");
 const yuan = (v) =>
-  Number(v).toLocaleString("zh-CN", {
+  Number(v || 0).toLocaleString("zh-CN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+const signed = (v) => {
+  if (v == null) return "—";
+  const n = Number(v);
+  return (n > 0 ? "+" : "") + yuan(n);
+};
+
 export default function QuoteActualCompare() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -36,14 +44,36 @@ export default function QuoteActualCompare() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await quoteCompareApi.detail(selectedId);
+        if (!cancelled) setDetail(res.data || res);
+      } catch {
+        if (!cancelled) setDetail(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
   const s = data?.summary || {};
   const projects = data?.projects || [];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="报价对比" subtitle="报价预算 vs 实际成本" />
+      <PageHeader
+        title="三算对比"
+        subtitle="售前估算 · 立项预算 · 实际成本（主营 COGS）"
+      />
       {error ? (
-        <p role="alert">报价对比加载失败，请检查成本权限或稍后重试。</p>
+        <p role="alert">三算对比加载失败，请检查成本权限或稍后重试。</p>
       ) : loading ? (
         <div className="text-center text-slate-500 py-12">加载中...</div>
       ) : (
@@ -65,23 +95,20 @@ export default function QuoteActualCompare() {
                 color: "text-blue-400",
               },
               {
+                icon: DollarSign,
+                label: "售前估算合计",
+                value: "¥" + yuan(s.total_presale_estimate),
+                color: "text-slate-300",
+              },
+              {
                 icon: TrendingUp,
-                label: "计划毛利率",
-                value: pct(s.overall_planned_margin),
+                label: "立项预算毛利率",
+                value: pct(s.overall_initiation_margin),
                 color: "text-blue-400",
               },
               {
-                icon: DollarSign,
-                label: "已归集成本毛利率",
-                value: pct(s.overall_actual_margin),
-                color:
-                  s.overall_actual_margin > s.overall_planned_margin
-                    ? "text-emerald-400"
-                    : "text-amber-400",
-              },
-              {
                 icon: AlertTriangle,
-                label: "超支项目",
+                label: "执行超支项目",
                 value: s.overrun_count,
                 color: "text-red-400",
               },
@@ -104,12 +131,11 @@ export default function QuoteActualCompare() {
             className="bg-surface-1/50 border border-white/5 rounded-xl p-5"
           >
             <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-              <ArrowLeftRight className="w-4 h-4 text-blue-400" /> 项目对比明细
+              <ArrowLeftRight className="w-4 h-4 text-blue-400" /> 三算项目明细
             </h3>
             <p className="text-xs text-slate-400 mb-3">
-              按未税合同额加权。计划可比 {s.planned_count ?? 0} 项，实际可比{" "}
-              {s.actual_count ?? 0} 项，待核 {s.pending_count ?? 0}{" "}
-              项。未完工项目仍可能追加成本。
+              立项调整偏差 = 立项预算 − 售前估算；执行控制偏差 = 实际成本 −
+              立项预算。实际成本仅计终验前主营业务成本，终验后材料/售后费用单列不扣毛利。
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -117,18 +143,18 @@ export default function QuoteActualCompare() {
                   <tr className="border-b border-white/10">
                     {[
                       "项目",
-                      "合同总额",
                       "未税合同额",
-                      "成本预算",
-                      "已归集成本",
-                      "计划毛利率",
-                      "当前毛利率",
-                      "差额（百分点）",
+                      "售前估算",
+                      "立项预算",
+                      "实际成本",
+                      "立项调整偏差",
+                      "执行控制偏差",
+                      "毛利率变化",
                       "状态",
                     ].map((h) => (
                       <th
                         key={h}
-                        className="text-left text-slate-400 py-2 px-2"
+                        className="text-left text-slate-400 py-2 px-2 whitespace-nowrap"
                       >
                         {h}
                       </th>
@@ -139,22 +165,20 @@ export default function QuoteActualCompare() {
                   {projects.map((p) => (
                     <tr
                       key={p.project_id}
-                      className="border-b border-white/5 hover:bg-white/[0.02]"
+                      className={`border-b border-white/5 hover:bg-white/[0.02] cursor-pointer ${
+                        selectedId === p.project_id ? "bg-white/[0.04]" : ""
+                      }`}
+                      onClick={() => setSelectedId(p.project_id)}
                     >
                       <td className="py-2.5 px-2">
                         <div className="text-slate-300">{p.project_name}</div>
                         <div className="text-[10px] text-slate-500">
-                          {p.product_category}
+                          {p.project_code}
+                          {p.initiation_locked ? " · 已锁定立项" : " · 未锁定"}
                         </div>
                         {p.margin_note && (
                           <div className="text-amber-400">{p.margin_note}</div>
                         )}
-                        {p.cost_note && p.cost_note !== p.margin_note && (
-                          <div className="text-amber-400">{p.cost_note}</div>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-slate-400">
-                        ¥{yuan(p.contract_amount)}
                       </td>
                       <td className="py-2 px-2 text-slate-300">
                         {p.amount_without_tax == null
@@ -162,30 +186,51 @@ export default function QuoteActualCompare() {
                           : "¥" + yuan(p.amount_without_tax)}
                       </td>
                       <td className="py-2 px-2 text-slate-400">
-                        {p.budget_amount
-                          ? "¥" + yuan(p.budget_amount)
-                          : "未编制"}
+                        ¥{yuan(p.presale_estimate)}
+                      </td>
+                      <td className="py-2 px-2 text-slate-300">
+                        ¥{yuan(p.initiation_budget)}
                       </td>
                       <td className="py-2 px-2 text-slate-300 font-mono">
                         {p.actual_cost === 0 && p.cost_note
                           ? "待核"
                           : "¥" + yuan(p.actual_cost)}
                       </td>
-                      <td className="py-2 px-2 text-blue-400">
-                        {pct(p.planned_margin)}
+                      <td
+                        className={`py-2 px-2 font-mono ${
+                          Number(p.initiation_adjustment) > 0
+                            ? "text-amber-400"
+                            : Number(p.initiation_adjustment) < 0
+                              ? "text-emerald-400"
+                              : "text-slate-400"
+                        }`}
+                      >
+                        {signed(p.initiation_adjustment)}
                       </td>
                       <td
-                        className={`py-2 px-2 font-mono ${p.actual_margin == null ? "text-slate-400" : p.actual_margin > 25 ? "text-emerald-400" : p.actual_margin > 15 ? "text-amber-400" : "text-red-400"}`}
+                        className={`py-2 px-2 font-mono ${
+                          Number(p.execution_variance) > 0
+                            ? "text-red-400"
+                            : Number(p.execution_variance) < 0
+                              ? "text-emerald-400"
+                              : "text-slate-400"
+                        }`}
                       >
-                        {pct(p.actual_margin)}
+                        {signed(p.execution_variance)}
                       </td>
                       <td
-                        className={`py-2 px-2 font-mono ${p.margin_gap == null ? "text-slate-400" : p.margin_gap >= 0 ? "text-emerald-400" : "text-red-400"}`}
+                        className={`py-2 px-2 font-mono ${
+                          p.margin_change_vs_initiation == null
+                            ? "text-slate-400"
+                            : p.margin_change_vs_initiation >= 0
+                              ? "text-emerald-400"
+                              : "text-red-400"
+                        }`}
                       >
-                        {p.margin_gap > 0 ? "+" : ""}
-                        {p.margin_gap == null
+                        {p.margin_change_vs_initiation == null
                           ? "待核"
-                          : Number(p.margin_gap).toFixed(2)}
+                          : (p.margin_change_vs_initiation > 0 ? "+" : "") +
+                            Number(p.margin_change_vs_initiation).toFixed(2)}
                       </td>
                       <td className="py-2 px-2">
                         {p.overrun == null ? (
@@ -209,42 +254,70 @@ export default function QuoteActualCompare() {
             </div>
           </motion.div>
 
-          {/* Cost breakdown per project */}
-          <motion.div
-            variants={fadeIn}
-            className="bg-surface-1/50 border border-white/5 rounded-xl p-5"
-          >
-            <h3 className="text-sm font-bold text-white mb-4">成本结构对比</h3>
-            <div className="space-y-4">
-              {projects
-                .filter((p) => Object.keys(p.cost_breakdown || {}).length > 0)
-                .map((p) => (
-                  <div
-                    key={p.project_id}
-                    className="border-b border-white/5 pb-3 last:border-0"
-                  >
-                    <div className="text-xs text-slate-300 mb-2 font-medium">
-                      {p.project_name}
-                    </div>
-                    <div className="flex gap-2 flex-wrap">
-                      {Object.entries(p.cost_breakdown).map(
-                        ([type, amount]) => (
-                          <div
-                            key={type}
-                            className="bg-slate-800 rounded-lg px-3 py-1.5 text-[10px]"
-                          >
-                            <span className="text-slate-400">{type}</span>
-                            <span className="text-slate-300 ml-2 font-mono">
-                              ¥{yuan(amount)}
-                            </span>
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </motion.div>
+          {detail?.category_breakdown?.length > 0 && (
+            <motion.div
+              variants={fadeIn}
+              className="bg-surface-1/50 border border-white/5 rounded-xl p-5"
+            >
+              <h3 className="text-sm font-bold text-white mb-2">
+                成本类别三算 · {detail.project?.name || detail.project?.code}
+              </h3>
+              <p className="text-xs text-slate-400 mb-4">
+                终验后期间费用 ¥{yuan(detail.project?.post_acceptance_expense)}{" "}
+                （不计入主营实际成本）
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10">
+                      {[
+                        "成本类别",
+                        "售前估算",
+                        "立项预算",
+                        "实际成本",
+                        "立项调整",
+                        "执行偏差",
+                      ].map((h) => (
+                        <th
+                          key={h}
+                          className="text-left text-slate-400 py-2 px-2"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.category_breakdown.map((row) => (
+                      <tr
+                        key={row.cost_category}
+                        className="border-b border-white/5"
+                      >
+                        <td className="py-2 px-2 text-slate-300">
+                          {row.cost_item}
+                        </td>
+                        <td className="py-2 px-2 text-slate-400">
+                          ¥{yuan(row.presale_estimate)}
+                        </td>
+                        <td className="py-2 px-2 text-slate-300">
+                          ¥{yuan(row.initiation_budget)}
+                        </td>
+                        <td className="py-2 px-2 text-slate-300">
+                          ¥{yuan(row.actual_cost)}
+                        </td>
+                        <td className="py-2 px-2 font-mono">
+                          {signed(row.initiation_adjustment)}
+                        </td>
+                        <td className="py-2 px-2 font-mono">
+                          {signed(row.execution_variance)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
         </motion.div>
       )}
     </div>

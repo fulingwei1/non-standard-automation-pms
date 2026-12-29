@@ -68,17 +68,36 @@ class ProjectBudget(Base, TimestampMixin):
     remark = Column(Text, comment="备注")
     created_by = Column(Integer, ForeignKey("users.id"), comment="创建人ID")
 
+    # 售前交接 → 立项基线追溯
+    presale_snapshot_id = Column(
+        Integer,
+        ForeignKey("project_presale_budget_snapshots.id"),
+        comment="关联售前估算快照ID（快照不可改）",
+    )
+    source_quote_id = Column(Integer, comment="来源报价单ID")
+    source_quote_version_id = Column(Integer, comment="来源报价版本ID")
+    is_initiation_baseline = Column(
+        Boolean, default=False, comment="是否已锁定为立项预算基线"
+    )
+    initiation_locked_at = Column(DateTime, comment="立项基线锁定时间")
+    initiation_locked_by = Column(
+        Integer, ForeignKey("users.id"), comment="立项基线锁定人"
+    )
+
     # 关系
     project = relationship("Project")
     submitter = relationship("User", foreign_keys=[submitted_by])
     approver = relationship("User", foreign_keys=[approved_by])
     creator = relationship("User", foreign_keys=[created_by])
+    initiation_locker = relationship("User", foreign_keys=[initiation_locked_by])
     items = relationship("ProjectBudgetItem", back_populates="budget", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_budget_project", "project_id"),
         Index("idx_budget_status", "status"),
         Index("idx_budget_version", "project_id", "version"),
+        Index("idx_budget_presale_snapshot", "presale_snapshot_id"),
+        Index("idx_budget_initiation", "project_id", "is_initiation_baseline"),
         {"comment": "项目预算表"},
     )
 

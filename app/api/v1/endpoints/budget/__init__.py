@@ -16,12 +16,16 @@ from fastapi import APIRouter
 
 from .allocation_rules import router as allocation_rules_router
 from .budgets import router as budgets_router
+from .initiation import router as initiation_router
 from .items import router as items_router
 
 router = APIRouter()
 
 # 成本分摊规则 - 必须在预算CRUD之前，避免 /allocation-rules 被 /{budget_id} 匹配
 router.include_router(allocation_rules_router, tags=["成本分摊规则"])
+
+# 售前快照 / 立项核定（含 /projects/{id}/... 静态路径，须在 /{budget_id} 之前）
+router.include_router(initiation_router, tags=["立项预算基线"])
 
 # 项目预算CRUD
 router.include_router(budgets_router, tags=["项目预算"])

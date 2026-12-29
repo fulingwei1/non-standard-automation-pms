@@ -148,6 +148,10 @@ def handover(db, user, ticket, flow, cmd, check_gate):
     project.created_by = user.id
     flow.project_id = project.id
     bom = _draft_bom(db, project, flow, user)
+    # 冻结售前估算分项快照，并生成可立项调整的 INITIAL 分项预算草稿
+    from app.services.presale_budget_baseline import seed_from_handover
+
+    baseline = seed_from_handover(db, project=project, flow=flow, user=user)
     db.flush()
     plans = []
     payments = PaymentPlanService(db)
@@ -165,6 +169,8 @@ def handover(db, user, ticket, flow, cmd, check_gate):
             )
             if plans[-1].planned_amount <= 0:
                 raise ValueError("收款计划尾期金额不合法")
+    snapshot = baseline.get("snapshot")
+    seeded_budget = baseline.get("budget")
     pack = dict(
         project_id=project.id,
         project_code=project.project_code,
@@ -179,6 +185,9 @@ def handover(db, user, ticket, flow, cmd, check_gate):
         payment_count=len(plans),
         handed_by=user.id,
         handed_at=datetime.now().isoformat(),
+        presale_snapshot_id=snapshot.id if snapshot else None,
+        initiation_budget_id=seeded_budget.id if seeded_budget else None,
+        budget_baseline_created=bool(baseline.get("created")),
     )
     flow.data["handover"] = pack
     db.add(
