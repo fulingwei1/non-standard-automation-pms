@@ -23,8 +23,10 @@ from app.models.period_closing import (
     PeriodAdjustmentEntry,
 )
 from app.models.user import User
-
-ZERO = Decimal("0.00")
+from app.services.period_closing.voucher_accounting import (
+    ZERO,
+    VoucherAccountingHelper,
+)
 
 # 标准科目映射（可按企业科目表调整）
 ACCOUNTS = {
@@ -33,6 +35,8 @@ ACCOUNTS = {
     "labor": ("2211", "应付职工薪酬"),
     "labor_cost": ("5001", "生产成本-人工"),
     "project_cost": ("5401", "主营业务成本"),
+    "after_sales": ("6601", "销售费用-售后服务/质保费"),
+    "warranty_liability": ("2801", "预计负债-产品质量保证"),
     "wip": ("1405", "合同履约成本"),
     "ar": ("1122", "应收账款"),
     "revenue": ("6001", "主营业务收入"),
@@ -45,6 +49,7 @@ ACCOUNTS = {
 class PeriodClosingVoucherService:
     def __init__(self, db: Session):
         self.db = db
+        self.accounting = VoucherAccountingHelper(db)
 
     def generate(self, tenant_id: int, period: str, actor: User) -> Dict[str, Any]:
         row = (
@@ -55,7 +60,6 @@ class PeriodClosingVoucherService:
         if not row:
             raise HTTPException(404, f"会计期间 {period} 不存在")
 
-        # 重建该期间非调整凭证
         old = (
             self.db.query(GlVoucher)
             .filter_by(tenant_id=tenant_id, period_id=row.id, is_adjustment=False)
@@ -72,7 +76,12 @@ class PeriodClosingVoucherService:
         start, end = get_month_range_by_ym(year, month)
         vouchers: List[GlVoucher] = []
 
-        material_amt = self._sum_project_cost(tenant_id, start, end, "MATERIAL")
+        material_amt, labor_amt, cogs_amt, after_sales_amt = (
+            self.accounting.sum_split_costs(tenant_id, start, end)
+        )
+        if labor_amt <= 0:
+            labor_amt = self.accounting.sum_timesheet_cost(tenant_id, start, end)
+
         if material_amt > 0:
             vouchers.append(
                 self._create_voucher(
@@ -87,8 +96,6 @@ class PeriodClosingVoucherService:
                 )
             )
 
-        labor_amt = self._sum_project_cost(tenant_id, start, end, "LABOR")
-        labor_amt = labor_amt or self._sum_timesheet_cost(tenant_id, start, end)
         if labor_amt > 0:
             vouchers.append(
                 self._create_voucher(
@@ -103,35 +110,53 @@ class PeriodClosingVoucherService:
                 )
             )
 
-        project_amt = self._sum_project_cost(tenant_id, start, end, None)
-        # 扣除已单独出凭证的材料/人工，避免重复
-        project_amt = max(ZERO, project_amt - material_amt - labor_amt)
-        if project_amt > 0:
+        # 终验前实际成本 → 5401；严禁混入售后/质保
+        if cogs_amt > 0:
             vouchers.append(
                 self._create_voucher(
                     row,
                     actor,
                     "PROJECT_COST",
-                    f"{period} 项目成本结转",
+                    f"{period} 项目成本结转(终验前实际成本)",
                     [
-                        (*ACCOUNTS["project_cost"], project_amt, ZERO, None),
-                        (*ACCOUNTS["wip"], ZERO, project_amt, None),
+                        (*ACCOUNTS["project_cost"], cogs_amt, ZERO, None),
+                        (*ACCOUNTS["wip"], ZERO, cogs_amt, None),
                     ],
                 )
             )
 
-        revenue_amt, receipt_amt = self._sum_revenue_receipt(tenant_id, start, end)
-        if revenue_amt > 0:
+        # 终验后/售后质保 → 6601（严禁入 5401）；质保类可改为借 2801 冲预计负债
+        if after_sales_amt > 0:
+            vouchers.append(
+                self._create_voucher(
+                    row,
+                    actor,
+                    "AFTER_SALES",
+                    f"{period} 售后质保费用结转",
+                    [
+                        (*ACCOUNTS["after_sales"], after_sales_amt, ZERO, None),
+                        (*ACCOUNTS["wip"], ZERO, after_sales_amt, None),
+                    ],
+                )
+            )
+
+        net_rev, tax_amt, receipt_amt = self.accounting.sum_revenue_receipt(
+            tenant_id, start, end
+        )
+        gross_rev = net_rev + tax_amt
+        if gross_rev > 0:
+            lines = [(*ACCOUNTS["ar"], gross_rev, ZERO, None)]
+            if net_rev > 0:
+                lines.append((*ACCOUNTS["revenue"], ZERO, net_rev, None))
+            if tax_amt > 0:
+                lines.append((*ACCOUNTS["tax"], ZERO, tax_amt, None))
             vouchers.append(
                 self._create_voucher(
                     row,
                     actor,
                     "REVENUE",
-                    f"{period} 收入确认",
-                    [
-                        (*ACCOUNTS["ar"], revenue_amt, ZERO, None),
-                        (*ACCOUNTS["revenue"], ZERO, revenue_amt, None),
-                    ],
+                    f"{period} 收入确认(不含税+销项税)",
+                    lines,
                 )
             )
         if receipt_amt > 0:
@@ -197,37 +222,34 @@ class PeriodClosingVoucherService:
 
         buf = io.StringIO()
         writer = csv.writer(buf)
-        if fmt == "yonyou":
-            writer.writerow(
-                [
-                    "凭证号",
-                    "凭证日期",
-                    "摘要",
-                    "科目编码",
-                    "科目名称",
-                    "借方金额",
-                    "贷方金额",
-                    "项目",
-                    "客户",
-                    "供应商",
-                ]
-            )
-        else:
-            # 金蝶兼容
-            writer.writerow(
-                [
-                    "凭证字号",
-                    "日期",
-                    "摘要",
-                    "科目代码",
-                    "科目名称",
-                    "借方",
-                    "贷方",
-                    "核算项目",
-                    "客户",
-                    "供应商",
-                ]
-            )
+        headers = (
+            [
+                "凭证号",
+                "凭证日期",
+                "摘要",
+                "科目编码",
+                "科目名称",
+                "借方金额",
+                "贷方金额",
+                "项目",
+                "客户",
+                "供应商",
+            ]
+            if fmt == "yonyou"
+            else [
+                "凭证字号",
+                "日期",
+                "摘要",
+                "科目代码",
+                "科目名称",
+                "借方",
+                "贷方",
+                "核算项目",
+                "客户",
+                "供应商",
+            ]
+        )
+        writer.writerow(headers)
         for v in data["vouchers"]:
             for line in v["lines"]:
                 writer.writerow(
@@ -359,7 +381,9 @@ class PeriodClosingVoucherService:
     ) -> GlVoucher:
         prepared = []
         for i, (code, name, debit, credit, project) in enumerate(lines, start=1):
-            prepared.append((code, name, debit, credit, project, summary, None, None, i))
+            prepared.append(
+                (code, name, debit, credit, project, summary, None, None, i)
+            )
         return self._create_voucher_from_prepared(
             period, actor, source_type, summary, prepared, is_adjustment=False
         )
@@ -401,7 +425,17 @@ class PeriodClosingVoucherService:
         )
         self.db.add(voucher)
         self.db.flush()
-        for code, name, debit, credit, project, line_summary, customer, supplier, line_no in prepared:
+        for (
+            code,
+            name,
+            debit,
+            credit,
+            project,
+            line_summary,
+            customer,
+            supplier,
+            line_no,
+        ) in prepared:
             self.db.add(
                 GlVoucherLine(
                     tenant_id=period.tenant_id,
@@ -452,70 +486,3 @@ class PeriodClosingVoucherService:
                 for ln in lines
             ],
         }
-
-    def _sum_project_cost(self, tenant_id, start, end, category: Optional[str]):
-        try:
-            from app.models.project import ProjectCost
-        except Exception:
-            return ZERO
-        q = self.db.query(func.coalesce(func.sum(ProjectCost.amount), 0)).filter(
-            ProjectCost.cost_date >= start,
-            ProjectCost.cost_date <= end,
-        )
-        if hasattr(ProjectCost, "tenant_id"):
-            q = q.filter(ProjectCost.tenant_id == tenant_id)
-        if category and hasattr(ProjectCost, "cost_category"):
-            q = q.filter(ProjectCost.cost_category == category)
-        elif category and hasattr(ProjectCost, "cost_type"):
-            q = q.filter(ProjectCost.cost_type == category)
-        val = q.scalar()
-        return Decimal(str(val or 0)).quantize(Decimal("0.01"))
-
-    def _sum_timesheet_cost(self, tenant_id, start, end):
-        try:
-            from app.models.timesheet import Timesheet
-        except Exception:
-            return ZERO
-        hours_col = getattr(Timesheet, "hours", None) or getattr(
-            Timesheet, "work_hours", None
-        )
-        if hours_col is None:
-            return ZERO
-        q = self.db.query(func.coalesce(func.sum(hours_col), 0)).filter(
-            Timesheet.work_date >= start,
-            Timesheet.work_date <= end,
-        )
-        if hasattr(Timesheet, "tenant_id"):
-            q = q.filter(Timesheet.tenant_id == tenant_id)
-        hours = Decimal(str(q.scalar() or 0))
-        # 简化：按 100 元/小时估算人工成本（无费率时）
-        return (hours * Decimal("100")).quantize(Decimal("0.01"))
-
-    def _sum_revenue_receipt(self, tenant_id, start, end):
-        revenue = ZERO
-        receipt = ZERO
-        try:
-            from app.models.business_support.sales_order import SalesOrder  # type: ignore
-        except Exception:
-            SalesOrder = None
-        if SalesOrder is not None and hasattr(SalesOrder, "amount"):
-            q = self.db.query(func.coalesce(func.sum(SalesOrder.amount), 0))
-            if hasattr(SalesOrder, "tenant_id"):
-                q = q.filter(SalesOrder.tenant_id == tenant_id)
-            revenue = Decimal(str(q.scalar() or 0)).quantize(Decimal("0.01"))
-        # 收款尽力扫描
-        try:
-            from app.models.finance import PaymentRecord  # type: ignore
-        except Exception:
-            PaymentRecord = None
-        if PaymentRecord is not None:
-            amount_col = getattr(PaymentRecord, "amount", None)
-            date_col = getattr(PaymentRecord, "payment_date", None)
-            if amount_col is not None and date_col is not None:
-                q = self.db.query(func.coalesce(func.sum(amount_col), 0)).filter(
-                    date_col >= start, date_col <= end
-                )
-                if hasattr(PaymentRecord, "tenant_id"):
-                    q = q.filter(PaymentRecord.tenant_id == tenant_id)
-                receipt = Decimal(str(q.scalar() or 0)).quantize(Decimal("0.01"))
-        return revenue, receipt
