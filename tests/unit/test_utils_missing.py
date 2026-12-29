@@ -18,6 +18,21 @@ from app.models.alert import AlertRecord, AlertRule
 from app.models.enums import AlertLevelEnum, AlertStatusEnum
 from app.models.project import Customer, Project, ProjectStage, ProjectStatus
 
+
+def _make_customer(db_session: Session, suffix: str) -> Customer:
+    """在空库上创建项目所需的客户父记录。"""
+    customer = Customer(
+        customer_code=f"CUST-{suffix}"[:50],
+        customer_name=f"测试客户{suffix}",
+        contact_person="测试联系人",
+        contact_phone="13800000000",
+        status="ACTIVE",
+    )
+    db_session.add(customer)
+    db_session.flush()
+    return customer
+
+
 # ============================================================================
 # Tests for logger.py
 # ============================================================================
@@ -108,20 +123,6 @@ class TestLogger:
             # ============================================================================
 
 
-def _ensure_customer(db_session: Session, suffix: str) -> Customer:
-    """创建可被 Project.customer_id 引用的客户。"""
-    customer = Customer(
-        customer_code=f"CUST-UTILS-{suffix}",
-        customer_name="Test Customer",
-        contact_person="Tester",
-        contact_phone="13800000000",
-        status="ACTIVE",
-    )
-    db_session.add(customer)
-    db_session.flush()
-    return customer
-
-
 class TestProjectUtils:
     """Test project utilities"""
 
@@ -129,7 +130,8 @@ class TestProjectUtils:
         """Test generate_project_code generates correct format"""
         from app.utils.project_utils import generate_project_code
 
-        customer = _ensure_customer(db_session, uuid4().hex[:8])
+        # Create a test project to ensure sequence exists
+        customer = _make_customer(db_session, "PJCODE")
         project = Project(
             project_code="PJ250101001",
             project_name="Test Project",
@@ -152,7 +154,8 @@ class TestProjectUtils:
         """Test init_project_stages creates all stages and statuses"""
         from app.utils.project_utils import init_project_stages
 
-        customer = _ensure_customer(db_session, uuid4().hex[:8])
+        # Create a test project
+        customer = _make_customer(db_session, "PJSTAGE")
         project = Project(
             project_code="PJ250101002",
             project_name="Test Project 2",
@@ -197,7 +200,7 @@ class TestProjectUtils:
         from app.utils.project_utils import init_project_stages
 
         suffix = uuid4().hex[:8]
-        customer = _ensure_customer(db_session, suffix)
+        customer = _make_customer(db_session, suffix)
         project = Project(
             project_code=f"PJIDEMP{suffix[:5]}",
             project_name="Idempotent Project",
