@@ -807,6 +807,17 @@ from app.models.presale_budget_snapshot import (  # noqa: E402,F401
 from app.models.bom_version_control import BomChangePurchaseImpact  # noqa: E402,F401
 from app.models.ecn_variation_order import EcnVariationOrder, EcnVoAuditLog  # noqa: E402,F401
 
+# 验收止损闭环：窝工留痕 / 烧钱预警 / 技术协议指标 / 超期催签
+from app.models.acceptance_loss_prevention import (  # noqa: E402,F401
+    AcceptanceLossTenantConfig,
+    AcceptanceReminderLog,
+    FatShipmentGateOverride,
+    FieldCommissioningBurnAlert,
+    FieldStandbyRecord,
+    ProjectAcceptanceTerms,
+    TechAgreementMetric,
+)
+
 # 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.supplier_performance import (  # noqa: E402,F401
     SupplierPerfProfile,

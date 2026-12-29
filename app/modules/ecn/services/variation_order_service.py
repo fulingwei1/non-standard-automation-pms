@@ -407,6 +407,8 @@ class VariationOrderService:
             "assessment_id": vo.assessment_id,
             "project_id": vo.project_id,
             "contract_id": vo.contract_id,
+            "source_type": getattr(vo, "source_type", None) or "ECN",
+            "source_ref_id": getattr(vo, "source_ref_id", None),
             "vo_no": vo.vo_no,
             "status": vo.status,
             "responsibility": vo.responsibility,

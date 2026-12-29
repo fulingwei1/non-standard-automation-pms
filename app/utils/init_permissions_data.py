@@ -658,6 +658,36 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "acceptance_loss:read",
+        "perm_name": "查看验收止损台账/预警",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "acceptance_loss:create",
+        "perm_name": "创建窝工单/催签记录/技术协议指标",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "acceptance_loss:update",
+        "perm_name": "更新窝工确认/预警处理/条款配置",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "UPDATE",
+    },
+    {
+        "perm_code": "acceptance_loss:manage",
+        "perm_name": "管理租户止损阈值与FAT硬门禁",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "MANAGE",
+    },
+    {
+        "perm_code": "acceptance_loss:approve",
+        "perm_name": "特批放行/超期驻场VO确认",
+        "module": "ACCEPTANCE_LOSS",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "equipment_calibration:read",
         "perm_name": "查看设备校准与折旧分摊",
         "module": "EQUIPMENT_CALIBRATION",
@@ -807,6 +837,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:update",
         "field_commissioning:manage",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
         "margin_alert:read",
         "margin_alert:config",
         "margin_alert:request",
@@ -843,6 +878,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     "PMC": [
         "project:read",
@@ -874,6 +914,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "budget:approve",
         "approval:view",
         "workbench:executive",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -896,6 +941,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:approve",
     ],
     # 销售专员 - 销售相关基础权限
     "SALES": [
@@ -909,6 +958,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:approve",
     ],
     # 工程师 - 项目和任务查看权限
     "ENGINEER": [
@@ -923,6 +976,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 机械工程师
     "ME": [
@@ -937,6 +993,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 电气工程师
     "EE": [
@@ -951,6 +1010,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # 软件工程师
     "SW": [
@@ -965,6 +1027,9 @@ ROLE_PERMISSIONS_MAPPING = {
         "field_commissioning:create",
         "field_commissioning:update",
         "field_commissioning:sign",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
     ],
     # PMO总监兼容码 - 项目详情预算页只读成本入口
     "PMO_DIRECTOR": [
@@ -977,6 +1042,11 @@ ROLE_PERMISSIONS_MAPPING = {
         "project:read",
         "approval:view",
         "workbench:executive",
+        "acceptance_loss:read",
+        "acceptance_loss:create",
+        "acceptance_loss:update",
+        "acceptance_loss:manage",
+        "acceptance_loss:approve",
     ],
     # 人事经理 - HR 工作台 + 绩效闭环
     "HR_MGR": [

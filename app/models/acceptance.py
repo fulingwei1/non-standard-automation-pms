@@ -94,6 +94,12 @@ class TemplateCheckItem(Base, TimestampMixin):
     unit = Column(String(20), comment="单位")
     is_required = Column(Boolean, default=True, comment="是否必检项")
     is_key_item = Column(Boolean, default=False, comment="是否关键项")
+    # 技术协议核心验收指标扩展
+    is_tech_agreement_core = Column(
+        Boolean, default=False, comment="是否技术协议核心验收指标"
+    )
+    premise_text = Column(Text, comment="来料公差等前提说明")
+    is_exclusion = Column(Boolean, default=False, comment="是否明确排除项")
     sort_order = Column(Integer, default=0, comment="排序")
 
     # 关系
@@ -224,6 +230,12 @@ class AcceptanceOrderItem(Base, TimestampMixin):
     unit = Column(String(20), comment="单位")
     is_required = Column(Boolean, default=True, comment="是否必检项")
     is_key_item = Column(Boolean, default=False, comment="是否关键项")
+    # 技术协议核心验收指标扩展（从模板/项目指标带入）
+    is_tech_agreement_core = Column(
+        Boolean, default=False, comment="是否技术协议核心验收指标"
+    )
+    premise_text = Column(Text, comment="来料公差等前提说明")
+    is_exclusion = Column(Boolean, default=False, comment="是否明确排除项")
     sort_order = Column(Integer, default=0, comment="排序")
 
     # 检查结果
@@ -246,6 +258,7 @@ class AcceptanceOrderItem(Base, TimestampMixin):
     __table_args__ = (
         Index("idx_order_item_order", "order_id"),
         Index("idx_order_item_status", "result_status"),
+        Index("idx_order_item_tech_core", "order_id", "is_tech_agreement_core"),
     )
 
 

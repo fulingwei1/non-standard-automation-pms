@@ -239,6 +239,119 @@ export function CheckSignPanel({
   );
 }
 
+const STANDBY_REASONS = [
+  { value: "MISSING_MATERIAL", label: "缺来料" },
+  { value: "MISSING_UTILITIES", label: "无水电气" },
+  { value: "UPSTREAM_NOT_READY", label: "上游设备未就绪" },
+  { value: "CUSTOMER_SCHEDULE", label: "客户排产冲突" },
+  { value: "OTHER", label: "其他" },
+];
+
+export function StandbyPanel({
+  selectedTask,
+  standbyForm,
+  setStandbyForm,
+  standbyRows,
+  onCreate,
+  onConfirm,
+}) {
+  return (
+    <div className="space-y-3">
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <h3 className="font-semibold">客户原因停工/待料</h3>
+          {!selectedTask?.project_id ? (
+            <p className="text-sm text-slate-500">请先选择已关联项目的现场任务</p>
+          ) : (
+            <>
+              <Select
+                value={standbyForm.reason_code}
+                onValueChange={(v) =>
+                  setStandbyForm((p) => ({ ...p, reason_code: v }))
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="停工原因" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STANDBY_REASONS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="datetime-local"
+                value={standbyForm.started_at}
+                onChange={(e) =>
+                  setStandbyForm((p) => ({ ...p, started_at: e.target.value }))
+                }
+              />
+              <Input
+                placeholder="窝工工时（小时）"
+                value={standbyForm.standby_hours}
+                onChange={(e) =>
+                  setStandbyForm((p) => ({ ...p, standby_hours: e.target.value }))
+                }
+              />
+              <Input
+                placeholder="窝工差旅费用"
+                value={standbyForm.travel_expense_amount}
+                onChange={(e) =>
+                  setStandbyForm((p) => ({
+                    ...p,
+                    travel_expense_amount: e.target.value,
+                  }))
+                }
+              />
+              <Textarea
+                placeholder="原因说明 / 备注"
+                value={standbyForm.reason_detail}
+                onChange={(e) =>
+                  setStandbyForm((p) => ({ ...p, reason_detail: e.target.value }))
+                }
+              />
+              <Input
+                placeholder="现场照片 URL（逗号分隔）"
+                value={standbyForm.photo_urls}
+                onChange={(e) =>
+                  setStandbyForm((p) => ({ ...p, photo_urls: e.target.value }))
+                }
+              />
+              <Button className="w-full" onClick={onCreate}>
+                提交窝工单
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+      {standbyRows.map((row) => (
+        <Card key={row.id}>
+          <CardContent className="space-y-2 p-4">
+            <p className="text-sm font-medium">
+              {row.standby_no} · {row.reason_code} · {row.status}
+            </p>
+            <p className="text-xs text-slate-500">
+              {row.standby_hours}h / {row.standby_man_days} 人天 · 差旅 ¥
+              {row.travel_expense_amount}
+            </p>
+            {row.status === "OPEN" ? (
+              <Button
+                size="sm"
+                className="w-full"
+                onClick={() => onConfirm(row.id)}
+              >
+                客户确认签字
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function KnowledgePanel({
   knowledgeKeyword,
   setKnowledgeKeyword,

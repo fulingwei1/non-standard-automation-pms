@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  PauseCircle,
   PenLine,
   RefreshCw,
   Wrench,
@@ -17,6 +18,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
+import { acceptanceLossApi } from "../../services/api/acceptanceLoss";
 import { fieldCommissioningApi } from "../../services/api/fieldCommissioning";
 import {
   LIGHT_CLASS,
@@ -30,6 +32,7 @@ import {
   ExpensePanel,
   IssuePanel,
   KnowledgePanel,
+  StandbyPanel,
   TaskListPanel,
 } from "./MobileCommissioningPanels";
 
@@ -37,6 +40,7 @@ const TABS = [
   { id: "tasks", label: "任务", icon: ClipboardList },
   { id: "issue", label: "问题", icon: Wrench },
   { id: "expense", label: "工时", icon: Clock3 },
+  { id: "standby", label: "窝工", icon: PauseCircle },
   { id: "check", label: "验收", icon: PenLine },
   { id: "knowledge", label: "知识", icon: BookOpen },
 ];
@@ -73,10 +77,32 @@ export default function MobileCommissioning() {
   const [knowledgeKeyword, setKnowledgeKeyword] = useState("");
   const [knowledgeModel, setKnowledgeModel] = useState("");
   const [knowledgeRows, setKnowledgeRows] = useState([]);
+  const [standbyRows, setStandbyRows] = useState([]);
+  const [standbyForm, setStandbyForm] = useState({
+    reason_code: "MISSING_MATERIAL",
+    started_at: "",
+    standby_hours: "",
+    travel_expense_amount: "",
+    reason_detail: "",
+    photo_urls: "",
+  });
 
   const openTask = useCallback(async (taskId) => {
     const res = await fieldCommissioningApi.loop.getTask(taskId);
     setSelectedTask(unwrapData(res));
+  }, []);
+
+  const loadStandbys = useCallback(async (projectId) => {
+    if (!projectId) {
+      setStandbyRows([]);
+      return;
+    }
+    const res = await acceptanceLossApi.listStandbys({
+      project_id: projectId,
+      page_size: 50,
+    });
+    const payload = unwrapData(res);
+    setStandbyRows(payload?.items || []);
   }, []);
 
   const loadTasks = useCallback(async () => {
@@ -225,6 +251,56 @@ export default function MobileCommissioning() {
     }
   };
 
+  useEffect(() => {
+    if (tab === "standby" && selectedTask?.project_id) {
+      loadStandbys(selectedTask.project_id).catch((err) => {
+        setError(err.response?.data?.detail || "加载窝工单失败");
+      });
+    }
+  }, [tab, selectedTask?.project_id, loadStandbys]);
+
+  const handleCreateStandby = async () => {
+    if (!selectedTask?.project_id) {
+      setError("任务未关联项目");
+      return;
+    }
+    if (!standbyForm.started_at) {
+      setError("请填写停工开始时间");
+      return;
+    }
+    try {
+      setError("");
+      await acceptanceLossApi.createStandby({
+        project_id: selectedTask.project_id,
+        task_id: selectedTask.id,
+        reason_code: standbyForm.reason_code,
+        reason_detail: standbyForm.reason_detail || undefined,
+        started_at: new Date(standbyForm.started_at).toISOString(),
+        standby_hours: Number(standbyForm.standby_hours || 0),
+        travel_expense_amount: Number(standbyForm.travel_expense_amount || 0),
+        photo_urls: standbyForm.photo_urls || undefined,
+      });
+      flash("窝工单已提交");
+      await loadStandbys(selectedTask.project_id);
+    } catch (err) {
+      setError(err.response?.data?.detail || "提交窝工单失败");
+    }
+  };
+
+  const handleConfirmStandby = async (standbyId) => {
+    try {
+      setError("");
+      await acceptanceLossApi.confirmStandby(standbyId, {
+        customer_signer_name: "现场客户确认",
+        signature_image: "mobile-sign",
+      });
+      flash("客户已确认窝工单");
+      await loadStandbys(selectedTask.project_id);
+    } catch (err) {
+      setError(err.response?.data?.detail || "确认窝工单失败");
+    }
+  };
+
   const budget = selectedTask?.budget_summary;
   const light = budget?.overall_light || "NONE";
 
@@ -326,6 +402,16 @@ export default function MobileCommissioning() {
             expenseForm={expenseForm}
             setExpenseForm={setExpenseForm}
             onSubmit={handleExpense}
+          />
+        ) : null}
+        {tab === "standby" && selectedTask ? (
+          <StandbyPanel
+            selectedTask={selectedTask}
+            standbyForm={standbyForm}
+            setStandbyForm={setStandbyForm}
+            standbyRows={standbyRows}
+            onCreate={handleCreateStandby}
+            onConfirm={handleConfirmStandby}
           />
         ) : null}
         {tab === "check" && selectedTask ? (
