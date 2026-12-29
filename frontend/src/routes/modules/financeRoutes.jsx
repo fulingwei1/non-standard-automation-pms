@@ -3,12 +3,6 @@ import { lazyLoad } from "../lazyLoad";
 import { ModuleProtectedRoute } from "../../lib/permission";
 
 const PayrollCost = lazyLoad(() => import("../../pages/PayrollCost"));
-const CreditAgingProvision = lazyLoad(() => import("../../pages/CreditAgingProvision"));
-const EnterpriseBudgetCenter = lazyLoad(() => import("../../pages/EnterpriseBudgetCenter"));
-const TimesheetCostRdBridge = lazyLoad(() => import("../../pages/TimesheetCostRdBridge"));
-const EquipmentCalibrationDepreciation = lazyLoad(
-  () => import("../../pages/EquipmentCalibrationDepreciation"),
-);
 const CostAccounting = lazyLoad(() => import("../../pages/CostAccounting"));
 const PaymentApproval = lazyLoad(() => import("../../pages/PaymentApproval"));
 const ProjectSettlement = lazyLoad(() => import("../../pages/ProjectSettlement"));
@@ -20,23 +14,44 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
-const FixedAssetLifecyclePage = lazyLoad(
-  () => import("../../pages/FixedAssetLifecyclePage")
-);
 const ApThreeWayMatchPage = lazyLoad(() => import("../../pages/ApThreeWayMatchPage"));
 const MarginCostRedlineDashboard = lazyLoad(
   () => import("../../pages/MarginCostRedlineDashboard")
-const IpoAuditEvidenceCenter = lazyLoad(() => import("../../pages/IpoAuditEvidenceCenter"));
+);
+const IpoAuditEvidenceCenter = lazyLoad(
+  () => import("../../pages/IpoAuditEvidenceCenter")
+);
 const InventoryAgingImpairment = lazyLoad(
   () => import("../../pages/InventoryAgingImpairment")
+);
+const CreditAgingProvision = lazyLoad(
+  () => import("../../pages/CreditAgingProvision")
+);
+const EnterpriseBudgetCenter = lazyLoad(
+  () => import("../../pages/EnterpriseBudgetCenter")
+);
+const TimesheetCostRdBridge = lazyLoad(
+  () => import("../../pages/TimesheetCostRdBridge")
+);
+const EquipmentCalibrationDepreciation = lazyLoad(
+  () => import("../../pages/EquipmentCalibrationDepreciation")
+);
 const PeriodClosing = lazyLoad(() => import("../../pages/PeriodClosing"));
 const ProjectProfitAccounting = lazyLoad(
-  () => import("../../pages/ProjectProfitAccounting"),
+  () => import("../../pages/ProjectProfitAccounting")
+);
 const DistributorTradeControlPage = lazyLoad(
   () => import("../../pages/DistributorTradeControlPage")
+);
 const ItgcGroupConsolidationPage = lazyLoad(
   () => import("../../pages/ItgcGroupConsolidationPage")
-const RelatedPartyControl = lazyLoad(() => import("../../pages/RelatedPartyControl"));
+);
+const FixedAssetLifecyclePage = lazyLoad(
+  () => import("../../pages/FixedAssetLifecyclePage")
+);
+const RelatedPartyControl = lazyLoad(
+  () => import("../../pages/RelatedPartyControl")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -53,6 +68,18 @@ export function FinanceRoutes() {
   return (
     <>
       <Route
+        path="/finance/cost-center"
+        element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
+      />
+      <Route
+        path="/finance/payroll-cost"
+        element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}
+      />
+      <Route
+        path="/finance/ap-three-way-match"
+        element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
+      />
+      <Route
         path="/finance/margin-cost-redline"
         element={protect(
           <MarginCostRedlineDashboard />,
@@ -61,24 +88,77 @@ export function FinanceRoutes() {
         )}
       />
       <Route
-        path="/finance/cost-center"
-        element={protect(<FinanceCostCenter />, "cost:accounting:read", "成本中心")}
+        path="/ipo-audit-evidence"
+        element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
+      />
+      <Route
+        path="/finance/inventory-aging-impairment"
+        element={protect(
+          <InventoryAgingImpairment />,
+          "inventory:view",
+          "存货库龄与跌价准备"
+        )}
+      />
+      <Route
+        path="/finance/credit-aging-provision"
+        element={protect(
+          <CreditAgingProvision />,
+          "finance:read",
+          "客户信用与应收账龄"
+        )}
+      />
+      <Route
+        path="/finance/enterprise-budget"
+        element={protect(
+          <EnterpriseBudgetCenter />,
+          "enterprise_budget:read",
+          "全面预算中心"
+        )}
+      />
+      <Route
+        path="/finance/timesheet-cost-rd-bridge"
+        element={protect(
+          <TimesheetCostRdBridge />,
+          "cost:manage",
+          "工时成本与研发归集联动"
+        )}
+      />
+      <Route
+        path="/finance/equipment-calibration-depreciation"
+        element={protect(
+          <EquipmentCalibrationDepreciation />,
+          "equipment_calibration:read",
+          "设备校准与研发折旧分摊"
+        )}
       />
       <Route
         path="/period-closing"
         element={protect(<PeriodClosing />, "period_closing:read", "月度财务关账")}
+      />
+      <Route
         path="/finance/project-profit-accounting"
         element={protect(
           <ProjectProfitAccounting />,
           "finance:report:read",
-          "项目利润统一口径",
-        path="/finance/related-party-control"
-          <RelatedPartyControl />,
-          "related_party:read",
-          "关联方管控"
+          "项目利润统一口径"
         )}
       />
-      <Route path="/finance/payroll-cost" element={protect(<PayrollCost />, "hr:read_sensitive", "人工月结")}/>
+      <Route
+        path="/finance/distributor-trade-control"
+        element={protect(
+          <DistributorTradeControlPage />,
+          "distributor_trade:read",
+          "经销商/贸易IPO内控"
+        )}
+      />
+      <Route
+        path="/finance/itgc-group-consolidation"
+        element={protect(
+          <ItgcGroupConsolidationPage />,
+          "finance:report:read",
+          "ITGC与集团合并"
+        )}
+      />
       <Route
         path="/finance/fixed-asset-lifecycle"
         element={protect(
@@ -88,28 +168,12 @@ export function FinanceRoutes() {
         )}
       />
       <Route
-        path="/finance/ap-three-way-match"
-        element={protect(<ApThreeWayMatchPage />, "ap_three_way_match:read", "采购三单匹配")}
-        path="/finance/inventory-aging-impairment"
+        path="/finance/related-party-control"
         element={protect(
-          <InventoryAgingImpairment />,
-          "inventory:view",
-          "存货库龄与跌价准备"
+          <RelatedPartyControl />,
+          "related_party:read",
+          "关联方管控"
         )}
-        path="/finance/credit-aging-provision"
-        element={protect(<CreditAgingProvision />, "finance:read", "客户信用与应收账龄")}
-        path="/finance/enterprise-budget"
-        element={protect(<EnterpriseBudgetCenter />, "enterprise_budget:read", "全面预算中心")}
-        path="/finance/timesheet-cost-rd-bridge"
-        element={protect(<TimesheetCostRdBridge />, "cost:manage", "工时成本与研发归集联动")}
-        path="/finance/equipment-calibration-depreciation"
-          <EquipmentCalibrationDepreciation />,
-          "equipment_calibration:read",
-          "设备校准与研发折旧分摊",
-        path="/finance/itgc-group-consolidation"
-          <ItgcGroupConsolidationPage />,
-          "finance:report:read",
-          "ITGC与集团合并"
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
       <Route path="/payment-approval" element={protect(<PaymentApproval />, "payment:approve", "付款审批")} />
@@ -126,16 +190,6 @@ export function FinanceRoutes() {
       <Route
         path="/finance/analytics-dashboard"
         element={protect(<AnalyticsDashboard />, "finance:report:read", "财务分析")}
-      />
-      <Route
-        path="/ipo-audit-evidence"
-        element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
-        path="/finance/distributor-trade-control"
-        element={protect(
-          <DistributorTradeControlPage />,
-          "distributor_trade:read",
-          "经销商/贸易IPO内控"
-        )}
       />
     </>
   );

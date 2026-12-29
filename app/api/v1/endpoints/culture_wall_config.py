@@ -25,7 +25,7 @@ router = APIRouter()
 
 
 def _require_culture_wall_admin(user: User) -> None:
-    if not (is_system_admin(user) or user.is_superuser):
+    if not (is_system_admin(user) or getattr(user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="仅管理员可管理文化墙配置")
 
 

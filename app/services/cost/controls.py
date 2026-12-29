@@ -33,21 +33,6 @@ def check_delivery(db, project):
     from app.services.project_final_acceptance_guard import is_project_finally_accepted
 
     if is_project_finally_accepted(db, project):
-    from sqlalchemy import or_
-
-    final = (
-        db.query(AcceptanceOrder.id)
-        .filter(
-            AcceptanceOrder.project_id == project.id,
-            AcceptanceOrder.acceptance_type == "FINAL",
-            or_(
-                AcceptanceOrder.status.in_(["COMPLETED", "PASSED"]),
-                AcceptanceOrder.overall_result == "PASSED",
-            ),
-        )
-        .first()
-    )
-    if final or project.stage == "S9":
         raise HTTPException(
             409,
             "已终验项目禁止普通成本补录，请通过售后工单、已批准变更或财务更正流程核对",

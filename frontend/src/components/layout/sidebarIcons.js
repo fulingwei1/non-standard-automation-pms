@@ -56,11 +56,16 @@ import {
   Workflow,
   Gauge,
   GitBranch,
+  GitCompare,
   Coins,
   FileSignature,
   Cpu,
   Recycle,
-  ShieldAlert
+  ShieldAlert,
+  ShieldCheck,
+  Lock,
+  Monitor,
+  Settings2
 } from "lucide-react";
 
 // Icon mapping
@@ -118,9 +123,14 @@ export const iconMap = {
   Workflow,
   Gauge,
   GitBranch,
+  GitCompare,
   Coins,
   FileSignature,
   Cpu,
   Recycle,
-  ShieldAlert
+  ShieldAlert,
+  ShieldCheck,
+  Lock,
+  Monitor,
+  Settings2
 };

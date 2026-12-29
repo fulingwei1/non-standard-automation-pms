@@ -14,9 +14,9 @@ import {
   WarehouseRoutes,
   QualityRoutes,
   OTDRoutes,
-  RdTaxLedgerRoutes
+  RdTaxLedgerRoutes,
   ContractSealGuardRoutes,
-  ShippedGoodsAuditRoutes
+  ShippedGoodsAuditRoutes,
 } from "./modules";
 import AfterSalesCenter from '../pages/AfterSales/AfterSalesCenter';
 import ProjectOverviewDashboard from '../pages/ProjectOverviewDashboard';

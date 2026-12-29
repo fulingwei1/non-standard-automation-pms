@@ -743,6 +743,7 @@ from app.models.ap_three_way_match import (  # noqa: E402,F401
     ApPaymentRequest,
     ApPaymentAllocation,
 
+    )
 # 供应商准入 / AVL（注册进 metadata，隔离测试库 create_all 需要）
 from app.models.supplier_onboarding import (  # noqa: E402,F401
     SupplierOnboardingApplication,
@@ -751,6 +752,7 @@ from app.models.supplier_onboarding import (  # noqa: E402,F401
     SupplierAvlEntry,
     SupplierOnboardingAuditLog,
 
+    )
 __all__.extend(
     [
         "SupplierOnboardingApplication",
@@ -761,6 +763,7 @@ __all__.extend(
     ]
 
 # 长交期齐套红绿灯（独立模块，create_all / 多租户隔离依赖元数据注册）
+    )
 from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadKitConfig,
     LongLeadMaterialMark,
@@ -770,6 +773,7 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadPromiseHistory,
     LongLeadAlternativePlan,
 
+    )
 # 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
 from app.models.design_review_gate import DesignReviewGate, DesignReviewSignoff  # noqa: E402,F401
 from app.models.bom_baseline import BomBaseline, BomBaselineItem  # noqa: E402,F401
@@ -779,6 +783,7 @@ from app.models.supplier_performance import (  # noqa: E402,F401
     SupplierPerfProfile,
     SupplierPerfWeightConfig,
     SupplierPerfPeriodScore,
+    )
 from app.models.inventory_aging_impairment import (  # noqa: E402,F401
     InvAgingPolicy,
     InvAgingWorksheet,
@@ -787,6 +792,7 @@ from app.models.inventory_aging_impairment import (  # noqa: E402,F401
     InvAgingAuditLog,
     InvStaleReuseReservation,
     InvStaleSkipJustification,
+    )
 from app.models.credit_aging_provision import (  # noqa: E402,F401
     CapCreditProfile,
     CapOverrideRequest,
@@ -796,6 +802,7 @@ from app.models.credit_aging_provision import (  # noqa: E402,F401
     CapProvisionWorksheet,
     CapProvisionWorksheetLine,
     CapCollectionRecord,
+    )
 from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetPlan,
     EnterpriseBudgetLine,
@@ -803,6 +810,7 @@ from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetReservation,
     EnterpriseBudgetAdjustment,
     EnterpriseBudgetAuditLog,
+    )
 from app.models.timesheet_cost_rd_bridge import LaborBurdenRate, TimesheetCostLedger  # noqa: E402,F401
 from app.models.fat_sat_checklist import (  # noqa: E402,F401
     FatSatChecklistTemplate,
@@ -811,6 +819,7 @@ from app.models.fat_sat_checklist import (  # noqa: E402,F401
     FatSatChecklistResult,
     FatSatDefect,
     FatSatRelease,
+    )
 from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     CalibrationAsset,
     CalibrationCertificate,
@@ -818,11 +827,13 @@ from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     EquipmentMachineHour,
     DepreciationAllocation,
     DepreciationAllocationLine,
+    )
 from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
     ProjectMaterialHolding,
     CrossProjectTransferOrder,
     CrossProjectReturnOrder,
     CrossProjectTransferAudit,
+    )
 from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     QualityNcr,
     QualityIsolationLot,
@@ -831,6 +842,7 @@ from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     SupplierQualityClaim,
     QualityCostEntry,
 
+    )
 # 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
 from app.models.rd_tax_ledger import (  # noqa: E402,F401
     RdTaxConfig,
@@ -839,11 +851,13 @@ from app.models.rd_tax_ledger import (  # noqa: E402,F401
     RdTaxPersonnelHours,
     RdTaxIpAsset,
     RdTaxExpenseEntry,
+    )
 from app.models.sales_expense_compliance import (  # noqa: E402,F401
     SalesExpenseClaim,
     SalesExpenseRedlineHit,
     SalesExpenseAuditLog,
     SalesExpenseComplianceRule,
+    )
 from app.models.contract_seal_guard import (  # noqa: E402,F401
     CsgSealAsset,
     CsgContractCase,
@@ -853,6 +867,7 @@ from app.models.contract_seal_guard import (  # noqa: E402,F401
     CsgEvidenceFile,
     CsgAuditEvent,
 
+    )
 # 采购三方比价门禁与历史价格公允性（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.procurement_price_fairness import (  # noqa: E402,F401
     PpfConfig,
@@ -861,6 +876,7 @@ from app.models.procurement_price_fairness import (  # noqa: E402,F401
     PpfHistoryPrice,
     PpfApproval,
     PpfAuditLog,
+    )
 from app.models.period_closing import AccountingPeriod, PeriodClosingChecklistItem, PeriodClosingAuditLog, GlVoucher, GlVoucherLine, PeriodAdjustmentEntry  # noqa: E402,F401
 
 # 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
@@ -872,6 +888,7 @@ from app.models.shipped_goods_audit import (  # noqa: E402,F401
     SgaStockCountLine,
     SgaStockCountVariance,
     SgaStockCountApprovalLog,
+    )
 from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcBomQuota,
     WmcIssue,
@@ -882,6 +899,7 @@ from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcCostPosting,
     WmcCostTrace,
     WmcAuditEvent,
+    )
 from app.models.project_profit_accounting import (  # noqa: E402,F401
     WarrantyProvisionRateConfig,
     WarrantyProvisionLedger,
@@ -892,6 +910,7 @@ from app.models.project_profit_accounting import (  # noqa: E402,F401
     CommonPeriodExpensePool,
     ProjectProfitSnapshot,
 
+    )
 # 北交所 IPO 研发成本硬隔离（ZG-088/145/146/160/161）
 from app.models.rd_cost_isolation import (  # noqa: E402,F401
     RdBoundaryInterceptLog,
@@ -901,6 +920,7 @@ from app.models.rd_cost_isolation import (  # noqa: E402,F401
     RdTechSpinoffApproval,
     RdTimesheetComplianceCheck,
     RdTimesheetKeywordRule,
+    )
 from app.models.itgc_group_consolidation import (  # noqa: E402,F401
     ItgcChangeRequest,
     ItgcBackupDrill,
