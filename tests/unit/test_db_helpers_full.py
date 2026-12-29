@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.utils.db_helpers import (
     delete_obj,
@@ -213,7 +214,7 @@ class TestSafeCommit:
 
     def test_failure_rolls_back_and_returns_false(self):
         db = _make_db()
-        db.commit.side_effect = Exception("DB error")
+        db.commit.side_effect = SQLAlchemyError("DB error")
 
         result = safe_commit(db)
 
