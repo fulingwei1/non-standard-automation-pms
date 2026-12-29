@@ -39,6 +39,7 @@ class TestBusinessSupportUtilsService:
         from app.services.business_support_utils import BusinessSupportUtilsService
         mock_db = MagicMock()
         service = BusinessSupportUtilsService(mock_db)
-        result = service.generate_invoice_no()
+        mock_db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+        result = service.generate_invoice_code()
         # Should return a string
         assert result is not None or service is not None
