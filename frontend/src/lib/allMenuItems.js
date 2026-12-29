@@ -537,6 +537,12 @@ export const allMenuGroups = [
         path: "/finance/analytics-dashboard",
         icon: "BarChart3",
       },
+      {
+        id: "cashflow-risk",
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+      },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {
         id: "payment-approval",

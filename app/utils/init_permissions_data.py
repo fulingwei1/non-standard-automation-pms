@@ -391,6 +391,42 @@ API_PERMISSIONS = [
         "action": "APPROVE",
     },
     {
+        "perm_code": "cashflow_risk:read",
+        "perm_name": "查看回款风控与资金占用",
+        "module": "FINANCE",
+        "action": "READ",
+    },
+    {
+        "perm_code": "cashflow_risk:calculate",
+        "perm_name": "测算资金占用与净毛利",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:config",
+        "perm_name": "配置回款风控参数",
+        "module": "FINANCE",
+        "action": "EDIT",
+    },
+    {
+        "perm_code": "cashflow_risk:collect",
+        "perm_name": "登记催收跟进",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:special_ship_request",
+        "perm_name": "申请带欠款特批发货",
+        "module": "FINANCE",
+        "action": "CREATE",
+    },
+    {
+        "perm_code": "cashflow_risk:special_ship_approve",
+        "perm_name": "审批带欠款特批发货",
+        "module": "FINANCE",
+        "action": "APPROVE",
+    },
+    {
         "perm_code": "hr:read",
         "perm_name": "查看HR数据",
         "module": "HR",
@@ -811,6 +847,12 @@ ROLE_PERMISSIONS_MAPPING = {
         "margin_alert:config",
         "margin_alert:request",
         "margin_alert:approve",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:config",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
+        "cashflow_risk:special_ship_approve",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -1027,6 +1069,10 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance_voucher:read",
         "finance_voucher:config",
         "finance_voucher:export",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
     ],
     "FINANCE_MANAGER": [
         "finance:read",
@@ -1044,6 +1090,12 @@ ROLE_PERMISSIONS_MAPPING = {
         "finance_voucher:read",
         "finance_voucher:config",
         "finance_voucher:export",
+        "cashflow_risk:read",
+        "cashflow_risk:calculate",
+        "cashflow_risk:config",
+        "cashflow_risk:collect",
+        "cashflow_risk:special_ship_request",
+        "cashflow_risk:special_ship_approve",
     ],
     # 采购专员 - 采购执行入口
     "PU": [
