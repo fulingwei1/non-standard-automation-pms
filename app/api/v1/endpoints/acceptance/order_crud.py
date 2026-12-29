@@ -343,6 +343,11 @@ def create_acceptance_order(
                     unit=item.unit,
                     is_required=item.is_required,
                     is_key_item=item.is_key_item,
+                    is_tech_agreement_core=bool(
+                        getattr(item, "is_tech_agreement_core", False)
+                    ),
+                    premise_text=getattr(item, "premise_text", None),
+                    is_exclusion=bool(getattr(item, "is_exclusion", False)),
                     sort_order=item.sort_order,
                     result_status="PENDING",
                 )
@@ -350,6 +355,15 @@ def create_acceptance_order(
 
         order.total_items = item_no
         db.add(order)
+
+    # 带入项目/模板技术协议核心指标核对项
+    tenant_id = getattr(project, "tenant_id", None) or getattr(
+        current_user, "tenant_id", None
+    )
+    if tenant_id and order.acceptance_type in {"FAT", "SAT"}:
+        from app.services.acceptance_loss_prevention import TechMetricService
+
+        TechMetricService(db, int(tenant_id)).seed_order_items_from_metrics(order)
 
     db.commit()
     db.refresh(order)

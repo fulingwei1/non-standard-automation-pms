@@ -312,6 +312,11 @@ __all__ = [
     "OutsourcingPayment",
     "OutsourcingEvaluation",
     "OutsourcingProgress",
+    "OutsourcingMachiningTrack",
+    "OutsourcingMachiningStageLog",
+    "OutsourcingIqcInspection",
+    "OutsourcingIqcDisposition",
+    "OutsourcingVendorPerfScore",
     # Alert
     "AlertRule",
     "AlertRecord",
@@ -832,6 +837,8 @@ from app.models.long_lead_kit import (  # noqa: E402,F401
     LongLeadExpediteLog,
     LongLeadPromiseHistory,
     LongLeadAlternativePlan,
+    LongLeadEarlyLock,
+    LongLeadDisposition,
 
     )
 # 设计评审门禁 + BOM 发布基线（独立模块，注册进 metadata 供 create_all）
@@ -844,6 +851,17 @@ from app.models.presale_budget_snapshot import (  # noqa: E402,F401
 # F06 BOM 换版在途采购影响清单 + F05 ECN VO（独立模块注册进 metadata）
 from app.models.bom_version_control import BomChangePurchaseImpact  # noqa: E402,F401
 from app.models.ecn_variation_order import EcnVariationOrder, EcnVoAuditLog  # noqa: E402,F401
+
+# 验收止损闭环：窝工留痕 / 烧钱预警 / 技术协议指标 / 超期催签
+from app.models.acceptance_loss_prevention import (  # noqa: E402,F401
+    AcceptanceLossTenantConfig,
+    AcceptanceReminderLog,
+    FatShipmentGateOverride,
+    FieldCommissioningBurnAlert,
+    FieldStandbyRecord,
+    ProjectAcceptanceTerms,
+    TechAgreementMetric,
+)
 
 # 供应商交期质量绩效与 IPO 集中度核查（独立模块，create_all / 多租户隔离依赖元数据注册）
 from app.models.supplier_performance import (  # noqa: E402,F401
@@ -870,6 +888,12 @@ from app.models.credit_aging_provision import (  # noqa: E402,F401
     CapProvisionWorksheetLine,
     CapCollectionRecord,
     )
+from app.models.cashflow_risk import (  # noqa: E402,F401
+    CfrTenantConfig,
+    CfrCapitalOccupationSnapshot,
+    CfrSpecialShipApproval,
+    CfrCollectionFollowup,
+    )
 from app.models.enterprise_budget import (  # noqa: E402,F401
     EnterpriseBudgetPlan,
     EnterpriseBudgetLine,
@@ -895,11 +919,26 @@ from app.models.equipment_calibration_depreciation import (  # noqa: E402,F401
     DepreciationAllocation,
     DepreciationAllocationLine,
     )
+from app.models.warranty_spare_profit import (  # noqa: E402,F401
+    EquipmentWarrantyLedger,
+    AfterSalesPaidQuote,
+    AfterSalesPaidQuoteLine,
+    MachineWearPart,
+    WearPartRepurchaseReminder,
+    )
 from app.models.cross_project_transfer_bridge import (  # noqa: E402,F401
     ProjectMaterialHolding,
     CrossProjectTransferOrder,
     CrossProjectReturnOrder,
     CrossProjectTransferAudit,
+    )
+from app.models.capacity_load_loop import (  # noqa: E402,F401
+    CapacityDisciplineProfile,
+    CapacityWeeklyAvailability,
+    CapacityWeekAllocation,
+    CapacityConflictRecord,
+    CapacityStaffingRequest,
+    CapacityStaffingAudit,
     )
 from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     QualityNcr,
@@ -910,6 +949,13 @@ from app.models.quality_mrb_claim_bridge import (  # noqa: E402,F401
     QualityCostEntry,
 
     )
+from app.models.outsourcing_iqc import (  # noqa: E402,F401
+    OutsourcingMachiningTrack,
+    OutsourcingMachiningStageLog,
+    OutsourcingIqcInspection,
+    OutsourcingIqcDisposition,
+    OutsourcingVendorPerfScore,
+)
 # 研发税务辅助账：立项结题 / 工时占比 / 知识产权 / 加计扣除（独立命名空间）
 from app.models.rd_tax_ledger import (  # noqa: E402,F401
     RdTaxConfig,
@@ -1067,6 +1113,8 @@ __all__.extend(
         "LongLeadExpediteLog",
         "LongLeadPromiseHistory",
         "LongLeadAlternativePlan",
+        "LongLeadEarlyLock",
+        "LongLeadDisposition",
         "DesignReviewGate",
         "DesignReviewSignoff",
         "BomBaseline",
@@ -1091,6 +1139,11 @@ __all__.extend(
         "EquipmentMachineHour",
         "DepreciationAllocation",
         "DepreciationAllocationLine",
+        "EquipmentWarrantyLedger",
+        "AfterSalesPaidQuote",
+        "AfterSalesPaidQuoteLine",
+        "MachineWearPart",
+        "WearPartRepurchaseReminder",
         "ProjectMaterialHolding",
         "CrossProjectTransferOrder",
         "CrossProjectReturnOrder",

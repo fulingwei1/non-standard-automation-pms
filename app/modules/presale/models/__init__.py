@@ -56,6 +56,6 @@ __all__ = [
     "CostCategoryEnum",
 ]
 
-from .lifecycle import PresaleEvent, PresaleFlow, PresaleSource
+from .lifecycle import PresaleEvent, PresaleFlow, PresaleFlowConfigTier, PresaleSource
 
-__all__ += ["PresaleFlow", "PresaleSource", "PresaleEvent"]
+__all__ += ["PresaleFlow", "PresaleSource", "PresaleEvent", "PresaleFlowConfigTier"]

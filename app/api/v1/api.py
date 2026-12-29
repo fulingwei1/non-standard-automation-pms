@@ -724,6 +724,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[field-commissioning]: {e}") from e
 
+    # ==================== 验收止损闭环 ====================
+    try:
+        from app.api.v1.endpoints.acceptance_loss_prevention import (
+            router as acceptance_loss_router,
+        )
+        api_router.include_router(acceptance_loss_router)
+        print("✓ 验收止损闭环模块加载成功")
+    except Exception as e:
+        print(f"✗ 验收止损闭环模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[acceptance-loss]: {e}") from e
+
     # ==================== 多币种 ====================
     try:
         from app.api.v1.endpoints.multi_currency import router as currency_router
@@ -1013,6 +1025,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[after-sales]: {e}") from e
 
+    # ==================== 质保边界与售后备件盈利 ====================
+    try:
+        from app.api.v1.endpoints.warranty_spare_parts import (
+            router as warranty_spare_parts_router,
+        )
+        api_router.include_router(warranty_spare_parts_router)
+        print("✓ 质保边界与售后备件盈利模块加载成功")
+    except Exception as e:
+        print(f"✗ 质保边界与售后备件盈利模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[warranty-spare-parts]: {e}") from e
+
     # ==================== SLA ====================
     try:
         from app.api.v1.endpoints.sla import router as sla_router
@@ -1221,7 +1245,11 @@ def create_api_router() -> APIRouter:
     # 长交期齐套红绿灯
     try:
         from app.api.v1.endpoints.long_lead_kit import router as long_lead_kit_router
+        from app.api.v1.endpoints.long_lead_kit_actions import (
+            router as long_lead_kit_actions_router,
+        )
         api_router.include_router(long_lead_kit_router, tags=["long-lead-kit"])
+        api_router.include_router(long_lead_kit_actions_router, tags=["long-lead-kit"])
         print("✓ 长交期齐套红绿灯模块加载成功")
     except Exception as e:
         print(f"✗ 长交期齐套红绿灯模块加载失败：{e}")
@@ -1293,6 +1321,17 @@ def create_api_router() -> APIRouter:
     )
     api_router.include_router(credit_aging_provision_router)
 
+    # 回款风控与资金占用
+    try:
+        from app.api.v1.endpoints.cashflow_risk import router as cashflow_risk_router
+
+        api_router.include_router(cashflow_risk_router)
+        print("✓ 回款风控与资金占用模块加载成功")
+    except Exception as e:
+        print(f"✗ 回款风控与资金占用模块加载失败: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[cashflow-risk]: {e}") from e
+
     # 企业预算
     from app.api.v1.endpoints.enterprise_budget import router as enterprise_budget_router
     api_router.include_router(enterprise_budget_router)
@@ -1324,6 +1363,12 @@ def create_api_router() -> APIRouter:
         router as cross_project_transfer_bridge_router,
     )
     api_router.include_router(cross_project_transfer_bridge_router)
+
+    # 工程师产能负荷与防冲突排程闭环
+    from app.api.v1.endpoints.capacity_load_loop import (
+        router as capacity_load_loop_router,
+    )
+    api_router.include_router(capacity_load_loop_router)
 
     # 质量 MRB 与索赔桥接
     from app.api.v1.endpoints.quality_mrb_claim_bridge import (

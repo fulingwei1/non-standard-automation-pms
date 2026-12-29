@@ -1,4 +1,4 @@
-import { FileText, Cpu, Package, Paperclip, DollarSign, History, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import { FileText, Cpu, Package, Paperclip, DollarSign, History, GitCompare, CheckCircle, Clock, AlertTriangle } from "lucide-react";
 
 export const TABS = [
     { id: "overview", name: "概览", icon: FileText },
@@ -7,6 +7,7 @@ export const TABS = [
     { id: "deliverables", name: "交付物", icon: Paperclip },
     { id: "cost", name: "成本估算", icon: DollarSign },
     { id: "history", name: "版本历史", icon: History },
+    { id: "compare", name: "版本对比", icon: GitCompare },
 ];
 
 export const getStatusStyle = (status) => {

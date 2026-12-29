@@ -56,17 +56,31 @@ class EcnMaterialDisposition(Base, TimestampMixin):
 
     # 数量与金额
     affected_quantity = Column(Numeric(10, 4), default=0, comment="受影响数量")
+    wip_quantity = Column(Numeric(10, 4), default=0, comment="在制品数量")
+    stock_quantity = Column(Numeric(10, 4), default=0, comment="库存旧料数量")
     unit_price = Column(Numeric(12, 4), default=0, comment="单价")
     potential_loss = Column(Numeric(14, 2), default=0, comment="潜在损失金额")
 
     # 处置决策
     disposition = Column(
-        String(20),
-        comment="处置方式: CONTINUE_USE/REWORK/SCRAP/RETURN/PENDING",
+        String(30),
+        comment="处置方式: CONTINUE_USE/REWORK/SCRAP/RETURN/RETURN_TO_SUPPLIER/TRANSFER_PROJECT/PENDING",
     )
     disposition_reason = Column(Text, comment="处置原因")
     disposition_cost = Column(Numeric(14, 2), default=0, comment="处置成本（返工/报废等）")
+    residual_value = Column(Numeric(14, 2), default=0, comment="残值")
+    rework_cost = Column(Numeric(14, 2), default=0, comment="返工费")
+    return_credit = Column(Numeric(14, 2), default=0, comment="退货冲减额")
+    net_pnl = Column(Numeric(14, 2), default=0, comment="净损益")
     actual_loss = Column(Numeric(14, 2), default=0, comment="实际损失金额")
+    cost_bucket = Column(
+        String(30),
+        default="PROJECT_COGS",
+        comment="费用归集口径: PROJECT_COGS/AFTER_SALES_EXPENSE/PERIOD_EXPENSE",
+    )
+    transfer_project_id = Column(
+        Integer, ForeignKey("projects.id"), comment="跨项目挪用目标项目ID"
+    )
 
     # 决策信息
     decided_by = Column(Integer, ForeignKey("users.id"), comment="决策人")

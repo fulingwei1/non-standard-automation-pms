@@ -13,11 +13,12 @@ export const sourceLabel = {
   purchase: "历史采购",
   standard: "标准成本",
   estimate: "工程估算",
+  rfq: "供应商询价",
 };
 export const tierLabel = {
-  basic: "基础档",
-  standard: "标准档",
-  premium: "高级档",
+  basic: "降本版",
+  standard: "标配版",
+  premium: "高配版",
 };
 
 export function quantityOK(value, material = false) {

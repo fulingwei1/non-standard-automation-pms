@@ -94,6 +94,13 @@ def _draft_bom(db, project, flow, user):
 def handover(db, user, ticket, flow, cmd, check_gate):
     expect(flow, "SIGNED")
     demand(db, user, "contract:create", "project:create", "cost:read")
+    from . import config_tiers
+
+    config_tiers.require_selected_for_handover(flow, db)
+    if config_tiers.table_ready(db) and flow.selected_tier:
+        row = config_tiers.get_row(db, flow, flow.selected_tier)
+        if row:
+            config_tiers.sync_active_estimate(flow, row)
     approval(db, flow, "QUOTE", passed=True)
     approval(db, flow, "CONTRACT", passed=True)
     solution = solution_for(db, flow, approved=True)

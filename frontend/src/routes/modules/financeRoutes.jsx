@@ -27,6 +27,7 @@ const InventoryAgingImpairment = lazyLoad(
 const CreditAgingProvision = lazyLoad(
   () => import("../../pages/CreditAgingProvision")
 );
+const CashflowRisk = lazyLoad(() => import("../../pages/CashflowRisk"));
 const EnterpriseBudgetCenter = lazyLoad(
   () => import("../../pages/EnterpriseBudgetCenter")
 );
@@ -111,6 +112,14 @@ export function FinanceRoutes() {
           <CreditAgingProvision />,
           "finance:read",
           "客户信用与应收账龄"
+        )}
+      />
+      <Route
+        path="/finance/cashflow-risk"
+        element={protect(
+          <CashflowRisk />,
+          "cashflow_risk:read",
+          "现金流风险看板"
         )}
       />
       <Route

@@ -47,6 +47,7 @@ const ECNDetail = lazyLoad(() => import("../../pages/ECNDetail"));
 const ECNTypeManagement = lazyLoad(() => import("../../pages/ECNTypeManagement"));
 const ECNOverdueAlerts = lazyLoad(() => import("../../pages/ECNOverdueAlerts"));
 const ECNStatistics = lazyLoad(() => import("../../pages/ECNStatistics"));
+const ECNResponsibilityDashboard = lazyLoad(() => import("../../pages/ECNResponsibilityDashboard"));
 const ECNCenter = lazyLoad(() => import("../../pages/ECNCenter"));
 const TechnicalSpecManagement = lazyLoad(() => import("../../pages/TechnicalSpecManagement"));
 const TechnicalReviewList = lazyLoad(() => import("../../pages/TechnicalReviewList"));
@@ -61,6 +62,9 @@ const CustomerSatisfaction = lazyLoad(() => import("../../pages/CustomerSatisfac
 const ServiceAnalytics = lazyLoad(() => import("../../pages/ServiceAnalytics"));
 const ServiceKnowledgeBase = lazyLoad(() => import("../../pages/ServiceKnowledgeBase"));
 const ServiceCenter = lazyLoad(() => import("../../pages/ServiceCenter"));
+const WarrantySparePartsWorkbench = lazyLoad(
+  () => import("../../pages/WarrantySpareParts")
+);
 const DeliveryAcceptanceCenter = lazyLoad(() => import("../../pages/DeliveryAcceptanceCenter"));
 const RdProjectList = lazyLoad(() => import("../../pages/RdProjectList"));
 const RdProjectDetail = lazyLoad(() => import("../../pages/RdProjectDetail"));
@@ -137,11 +141,13 @@ export function SystemRoutes() {
       <Route path="/change-management/ecn-types" element={<ECNTypeManagement />} />
       <Route path="/change-management/ecn/overdue-alerts" element={<ECNOverdueAlerts />} />
       <Route path="/change-management/ecn/statistics" element={<ECNStatistics />} />
+      <Route path="/change-management/ecn/responsibility-dashboard" element={<ECNResponsibilityDashboard />} />
       <Route path="/ecn" element={<ECNManagement />} />
       <Route path="/ecn/:id" element={<ECNDetail />} />
       <Route path="/ecn-types" element={<ECNTypeManagement />} />
       <Route path="/ecn/overdue-alerts" element={<ECNOverdueAlerts />} />
       <Route path="/ecn/statistics" element={<ECNStatistics />} />
+      <Route path="/ecn/responsibility-dashboard" element={<ECNResponsibilityDashboard />} />
       <Route path="/exceptions" element={<ExceptionManagement />} />
       <Route path="/shortage-alerts" element={<ShortageAlert />} />
 
@@ -183,6 +189,14 @@ export function SystemRoutes() {
 
       {/* Customer Service */}
       <Route path="/service/center" element={<ServiceCenter />} />
+      <Route
+        path="/service/warranty-spare-parts"
+        element={protect(
+          <WarrantySparePartsWorkbench />,
+          "warranty_spare:read",
+          "质保边界与售后备件盈利"
+        )}
+      />
       <Route path="/delivery/acceptance-center" element={<DeliveryAcceptanceCenter />} />
       <Route
         path="/customer-service-dashboard"

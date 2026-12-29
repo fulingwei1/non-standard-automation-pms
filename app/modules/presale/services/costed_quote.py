@@ -1,5 +1,6 @@
 """售前逐行核价。以不含税人民币成本和目标毛利率反推未税售价。"""
 
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
 from typing import Literal
 from uuid import UUID
@@ -11,6 +12,7 @@ from sqlalchemy import inspect
 
 from app.core.sales_permissions import can_manage_sales_opportunity
 from app.models.material import BomItem
+from app.models.procurement_price_fairness import PpfQuote, PpfRfq
 from app.models.purchase import PurchaseOrderItem
 from app.models.sales.leads import Opportunity
 from app.models.standard_cost import StandardCost
@@ -46,7 +48,7 @@ class CostLine(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     unit: str = Field(min_length=1, max_length=20)
     quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=4)
-    source: Literal["purchase", "standard", "estimate"]
+    source: Literal["purchase", "standard", "estimate", "rfq"]
     source_id: int | None = Field(default=None, gt=0)
     bom_item_id: int | None = Field(default=None, gt=0)
     unit_cost: Decimal = Field(gt=0, max_digits=14, decimal_places=4)
@@ -56,6 +58,8 @@ class CostLine(BaseModel):
     # 加耗率以净用量为分母。保留净 BOM，正常损耗独立计价。
     loss_rate: Decimal = Field(default=Decimal(0), ge=0, le=1, decimal_places=4)
     loss_reason: str = Field(default="", max_length=300)
+    # 工站 / 功能单元，写入方案成本明细供版本对比
+    station_group: str | None = Field(default=None, max_length=100)
 
 
 class CostRequest(BaseModel):
@@ -77,6 +81,53 @@ def money(value):
     return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def _rfq_info(db, user, rfq_id: int) -> dict:
+    """校验已定标询比价单，作为核价证据来源。"""
+    rfq = (
+        db.query(PpfRfq)
+        .filter(PpfRfq.id == rfq_id, tenant(PpfRfq, user))
+        .first()
+    )
+    if not rfq or rfq.status != "AWARDED" or rfq.award_unit_price is None:
+        raise ValueError("询比价单未定标或不可用")
+    if rfq.presale_ticket_id and not allowed(db, user, "presale:rfq:read"):
+        if not allowed(db, user, "purchase:read"):
+            raise HTTPException(403, "无询比价价格权限")
+    quote = None
+    if rfq.awarded_quote_id:
+        quote = (
+            db.query(PpfQuote)
+            .filter(
+                PpfQuote.id == rfq.awarded_quote_id,
+                PpfQuote.rfq_id == rfq.id,
+                tenant(PpfQuote, user),
+            )
+            .first()
+        )
+    valid_until = rfq.quote_valid_until or (quote.valid_until if quote else None)
+    if valid_until and valid_until < date.today():
+        raise ValueError("询比价定标报价已过期，请重新询价或刷新核价")
+    return {
+        "id": rfq.id,
+        "rfq_id": rfq.id,
+        "name": rfq.material_name,
+        "unit": "件",
+        "price": str(rfq.award_unit_price),
+        "code": rfq.material_code,
+        "specification": rfq.specification or "",
+        "reference": f"RFQ {rfq.rfq_no}",
+        "date": (
+            rfq.awarded_at.date().isoformat()
+            if rfq.awarded_at
+            else (quote.quoted_at.isoformat() if quote and quote.quoted_at else None)
+        ),
+        "supplier_name": quote.supplier_name if quote else None,
+        "quoted_at": quote.quoted_at.isoformat() if quote and quote.quoted_at else None,
+        "valid_until": valid_until.isoformat() if valid_until else None,
+        "category": "MATERIAL",
+    }
+
+
 def omit_unused_loss(items):
     """新字段未启用时沿用存量核价草稿和命令的幂等摘要。"""
     for item in items:
@@ -87,6 +138,8 @@ def omit_unused_loss(items):
         ):
             item.pop("loss_rate")
             item.pop("loss_reason", None)
+        if not item.get("station_group"):
+            item.pop("station_group", None)
 
 
 def resolve_line(db, user, line):
@@ -121,6 +174,28 @@ def resolve_line(db, user, line):
         evidence.update(reference=line.reason, estimated_by=user.id)
         if line.specification and not bom:
             evidence["specification"] = line.specification
+    elif source == "rfq":
+        if not line.source_id:
+            raise ValueError("缺少询比价单编号")
+        info = _rfq_info(db, user, line.source_id)
+        if not bom and line.name != info["name"]:
+            raise ValueError("名称与询比价单不符")
+        if line.specification and info["specification"] and (
+            line.specification != info["specification"]
+        ):
+            raise ValueError("规格与询比价单不一致")
+        if Decimal(info["price"]) != line.unit_cost:
+            raise ValueError("询比价定标价格已变化，请刷新并重新确认")
+        evidence.update(
+            reference=info["reference"],
+            date=info["date"],
+            source_code=info["code"],
+            specification=info["specification"] or line.specification,
+            supplier_name=info["supplier_name"],
+            valid_until=info["valid_until"],
+            quoted_at=info["quoted_at"],
+            rfq_id=info["rfq_id"],
+        )
     else:
         if not line.source_id:
             raise ValueError("缺少价格来源编号")
@@ -162,6 +237,8 @@ def resolve_line(db, user, line):
             specification=info["specification"],
             source_project_id=info.get("project_id"),
         )
+    if line.station_group:
+        evidence["station_group"] = line.station_group
     if line.specification and line.specification != evidence.get("specification"):
         raise ValueError("规格与已选 BOM 或价格依据不一致")
     price = (

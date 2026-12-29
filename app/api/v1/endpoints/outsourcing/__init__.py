@@ -13,6 +13,7 @@ from .quality import router as quality_router
 from .suppliers import router as suppliers_router
 from .workflow import router as workflow_router
 from .closed_loop import router as closed_loop_router
+from .iqc_loop import router as iqc_loop_router
 
 router = APIRouter()
 
@@ -24,5 +25,6 @@ router.include_router(progress_router)
 router.include_router(payments_router)
 router.include_router(workflow_router)
 router.include_router(closed_loop_router)
+router.include_router(iqc_loop_router)
 
 __all__ = ["router"]

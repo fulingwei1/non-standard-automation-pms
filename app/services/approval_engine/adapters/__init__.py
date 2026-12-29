@@ -22,9 +22,11 @@
 from .acceptance import AcceptanceOrderApprovalAdapter
 from .base import ApprovalAdapter
 from .budget import ProjectBudgetApprovalAdapter
+from .capacity_staffing import CapacityStaffingApprovalAdapter
 from .contract import ContractApprovalAdapter
 from .delivery_order import DeliveryOrderApprovalAdapter
 from .ecn import EcnApprovalAdapter
+from .fat_gate_override import FatGateOverrideApprovalAdapter
 from .invoice import InvoiceApprovalAdapter
 from .outsourcing import OutsourcingOrderApprovalAdapter
 from .project import ProjectApprovalAdapter
@@ -47,10 +49,12 @@ __all__ = [
     "DeliveryOrderApprovalAdapter",
     "ProjectBudgetApprovalAdapter",
     "ModuleReuseOverrideApprovalAdapter",
+    "CapacityStaffingApprovalAdapter",
+    "FatGateOverrideApprovalAdapter",
 ]
 
 
-# 适配器注册���
+# 适配器注册表
 ADAPTER_REGISTRY = {
     "QUOTE": QuoteApprovalAdapter,
     "CONTRACT": ContractApprovalAdapter,
@@ -64,6 +68,8 @@ ADAPTER_REGISTRY = {
     "DELIVERY_ORDER": DeliveryOrderApprovalAdapter,
     "PROJECT_BUDGET": ProjectBudgetApprovalAdapter,
     "MODULE_REUSE_OVERRIDE": ModuleReuseOverrideApprovalAdapter,
+    "CAPACITY_STAFFING": CapacityStaffingApprovalAdapter,
+    "FAT_GATE_OVERRIDE": FatGateOverrideApprovalAdapter,
 }
 
 

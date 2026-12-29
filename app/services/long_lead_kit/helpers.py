@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.models.assembly_kit import BomItemAssemblyAttrs
 from app.models.long_lead_kit import LongLeadMaterialMark
 from app.models.material import BomHeader, BomItem, Material
 from app.models.project import Project
@@ -85,6 +86,20 @@ def get_marks_map(
     )
     query = tenant_filter(query, LongLeadMaterialMark, tenant_id)
     return {m.material_id: m for m in query.all()}
+
+
+def get_assembly_attrs_map(
+    db: Session, bom_item_ids: List[int]
+) -> Dict[int, BomItemAssemblyAttrs]:
+    """BOM 行 → 装配属性（工站/阶段）。"""
+    if not bom_item_ids:
+        return {}
+    rows = (
+        db.query(BomItemAssemblyAttrs)
+        .filter(BomItemAssemblyAttrs.bom_item_id.in_(bom_item_ids))
+        .all()
+    )
+    return {r.bom_item_id: r for r in rows}
 
 
 def get_available_qty(
