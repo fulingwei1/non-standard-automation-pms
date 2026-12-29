@@ -570,6 +570,25 @@ API_PERMISSIONS = [
         "module": "FIXED_ASSET_LIFECYCLE",
         "action": "EXPORT",
     },
+    # 三大角色工作台入口（可由后台角色权限配置勾选）
+    {
+        "perm_code": "workbench:pm",
+        "perm_name": "项目经理工作台",
+        "module": "WORKBENCH",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "workbench:engineer",
+        "perm_name": "研发工程师工作台",
+        "module": "WORKBENCH",
+        "action": "VIEW",
+    },
+    {
+        "perm_code": "workbench:executive",
+        "perm_name": "老板/PMO异常总览",
+        "module": "WORKBENCH",
+        "action": "VIEW",
+    },
 ]
 
 # 定义角色权限映射（角色代码 -> 权限代码列表）
@@ -600,6 +619,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:approve",
         "approval:template:view",
         "approval:template:manage",
+        "workbench:executive",
     ],
     # 项目经理 - 项目相关全权限
     "PM": [
@@ -622,6 +642,33 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:create",
         "approval:approve",
         "approval:template:view",
+        "workbench:pm",
+    ],
+    "PMC": [
+        "project:read",
+        "project:update",
+        "task:read",
+        "task:update",
+        "task_center:read",
+        "workbench:pm",
+    ],
+    "CHAIRMAN": [
+        "project:read",
+        "finance:view",
+        "approval:view",
+        "workbench:executive",
+    ],
+    "VP": [
+        "project:read",
+        "finance:view",
+        "approval:view",
+        "workbench:executive",
+    ],
+    "PMO_DIR": [
+        "project:read",
+        "cost:read",
+        "approval:view",
+        "workbench:executive",
     ],
     # 销售总监 - 销售相关全权限
     "SALES_DIR": [
@@ -690,6 +737,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "workbench:engineer",
     ],
     # 电气工程师
     "EE": [
@@ -699,6 +747,7 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "workbench:engineer",
     ],
     # 软件工程师
     "SW": [
@@ -708,13 +757,16 @@ ROLE_PERMISSIONS_MAPPING = {
         "approval:view",
         "approval:create",
         "approval:approve",
+        "workbench:engineer",
     ],
     # PMO总监 - 项目详情预算页只读成本入口
     "pmo_director": [
         "cost:read",
+        "workbench:executive",
     ],
     "PMO_DIRECTOR": [
         "cost:read",
+        "workbench:executive",
     ],
     # 人事经理 - HR 工作台只读入口
     "hr_manager": [
