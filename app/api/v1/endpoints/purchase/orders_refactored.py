@@ -389,7 +389,10 @@ def submit_purchase_order(
         raise HTTPException(status_code=400, detail="采购订单没有明细")
 
     # IPO 内控：提交前复检 AVL / 比价 / 关联方
-    from app.services.ipo_entry_gates import assert_purchase_order_gates
+    from app.services.ipo_entry_gates import (
+        assert_purchase_order_bom_active,
+        assert_purchase_order_gates,
+    )
 
     tenant_id = getattr(current_user, "tenant_id", None) or getattr(order, "tenant_id", None)
     assert_purchase_order_gates(
@@ -398,6 +401,12 @@ def submit_purchase_order(
         vendor_id=order.supplier_id,
         estimated_amount=order.total_amount or 0,
         payload={},
+    )
+    # F06: 引用已作废 BOM 硬拦截（未启用版本管控时兼容放行）
+    assert_purchase_order_bom_active(
+        db,
+        order,
+        tenant_id=int(tenant_id) if tenant_id is not None else None,
     )
 
     try:
@@ -429,7 +438,10 @@ def approve_purchase_order(
 
     if approved:
         # IPO 内控：审批通过前复检 AVL / 关联方
-        from app.services.ipo_entry_gates import assert_purchase_order_gates
+        from app.services.ipo_entry_gates import (
+            assert_purchase_order_bom_active,
+            assert_purchase_order_gates,
+        )
 
         tenant_id = getattr(current_user, "tenant_id", None) or getattr(
             order, "tenant_id", None
@@ -440,6 +452,11 @@ def approve_purchase_order(
             vendor_id=order.supplier_id,
             estimated_amount=order.total_amount or 0,
             payload={},
+        )
+        assert_purchase_order_bom_active(
+            db,
+            order,
+            tenant_id=int(tenant_id) if tenant_id is not None else None,
         )
 
     order.approved_by = current_user.id
@@ -501,6 +518,14 @@ def preview_purchase_orders_from_bom(
     
     # 获取 BOM
     bom = get_or_404(db, BomHeader, bom_id, "BOM 不存在")
+
+    from app.services.ipo_entry_gates import assert_bom_active_for_procurement
+
+    assert_bom_active_for_procurement(
+        db,
+        bom=bom,
+        tenant_id=getattr(current_user, "tenant_id", None),
+    )
     
     # 获取需要采购的物料项
     purchase_items = get_purchase_items_from_bom(db, bom)
@@ -584,12 +609,19 @@ def create_purchase_orders_from_bom(
 
     # IPO 内控：引用 BOM 须校验正式基线（未启用模块时兼容放行）
     from app.services.ipo_entry_gates import (
+        assert_bom_active_for_procurement,
         assert_bom_reference_baseline,
         assert_purchase_order_gates,
     )
 
     tenant_id = getattr(current_user, "tenant_id", None)
     target_project_id = payload.get("project_id") or bom.project_id
+    # F06: 禁止由已作废 BOM 下单
+    assert_bom_active_for_procurement(
+        db,
+        bom=bom,
+        tenant_id=int(tenant_id) if tenant_id is not None else None,
+    )
     assert_bom_reference_baseline(
         db,
         tenant_id=int(tenant_id) if tenant_id is not None else None,

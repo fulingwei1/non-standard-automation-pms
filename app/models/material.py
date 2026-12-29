@@ -156,6 +156,16 @@ class BomHeader(Base, TimestampMixin):
     # 状态
     status = Column(String(20), default="DRAFT", comment="状态")
 
+    # F06: 唯一生效版本替换链路
+    effective_at = Column(DateTime, comment="生效时间")
+    superseded_by_id = Column(
+        Integer, ForeignKey("bom_headers.id"), comment="被哪一版取代"
+    )
+    superseded_at = Column(DateTime, comment="作废时间")
+    replaced_from_id = Column(
+        Integer, ForeignKey("bom_headers.id"), comment="由哪一版换版而来"
+    )
+
     # 统计
     total_items = Column(Integer, default=0, comment="物料行数")
     total_amount = Column(Numeric(14, 2), default=0, comment="总金额")
@@ -171,12 +181,26 @@ class BomHeader(Base, TimestampMixin):
     project = relationship("Project")
     machine = relationship("Machine", back_populates="bom_headers")
     items = relationship("BomItem", back_populates="header", lazy="dynamic")
+    superseded_by = relationship(
+        "BomHeader",
+        foreign_keys=[superseded_by_id],
+        remote_side="BomHeader.id",
+        post_update=True,
+    )
+    replaced_from = relationship(
+        "BomHeader",
+        foreign_keys=[replaced_from_id],
+        remote_side="BomHeader.id",
+        post_update=True,
+    )
 
     __table_args__ = (
         Index("idx_bom_no", "bom_no"),
         Index("uq_bom_no_version", "bom_no", "version", unique=True),
         Index("idx_bom_project", "project_id"),
         Index("idx_bom_machine", "machine_id"),
+        Index("idx_bom_status", "status"),
+        Index("idx_bom_superseded_by", "superseded_by_id"),
     )
 
     def __repr__(self):

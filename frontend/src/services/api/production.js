@@ -321,6 +321,9 @@ export const bomApi = {
   // Generate Purchase Requirements
   generatePR: (bomId, params) =>
     api.post(`/bom/${bomId}/generate-pr`, null, { params }),
+  // F06: BOM 换版影响在途采购清单
+  getPurchaseImpacts: (bomId, params) =>
+    api.get(`/bom/${bomId}/purchase-impacts`, { params }),
 };
 
 export const kitCheckApi = {

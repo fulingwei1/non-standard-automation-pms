@@ -43,6 +43,14 @@ def generate_purchase_request_from_bom(
     bom = get_or_404(db, BomHeader, bom_id, "BOM不存在")
     payload = payload or {}
 
+    from app.services.ipo_entry_gates import assert_bom_active_for_procurement
+
+    assert_bom_active_for_procurement(
+        db,
+        bom=bom,
+        tenant_id=getattr(current_user, "tenant_id", None),
+    )
+
     effective_supplier_id = supplier_id if supplier_id is not None else payload.get("supplier_id")
     effective_create_requests = (
         create_requests if create_requests is not None else payload.get("create_requests", True)

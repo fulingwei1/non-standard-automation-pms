@@ -19,7 +19,10 @@ class LinkedImpactAssessRequest(BaseModel):
     )
     responsibility_party: Optional[str] = Field(
         default=None,
-        description="责任归属: CUSTOMER/INTERNAL_DESIGN/INTERNAL_PROCESS/SUPPLIER/SHARED",
+        description=(
+            "责任归属: CUSTOMER_REQUEST/DESIGN_ERROR/SUPPLIER_CHANGE/SITE_CONDITION "
+            "(兼容 CUSTOMER/INTERNAL_DESIGN/SUPPLIER 等旧值)"
+        ),
     )
     claimable_to_customer: Optional[bool] = Field(
         default=None, description="是否可向客户签证追款"

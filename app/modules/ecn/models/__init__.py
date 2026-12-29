@@ -14,6 +14,7 @@ from .log import EcnLog
 from .material_impact import EcnExecutionProgress, EcnMaterialDisposition, EcnStakeholder
 from .responsibility_template import EcnResponsibility, EcnSolutionTemplate
 from .linked_impact import EcnCustomerVisa, EcnLinkedImpactAssessment
+from .variation_order import EcnVariationOrder, EcnVoAuditLog
 
 __all__ = [
     "EcnType",
@@ -35,4 +36,6 @@ __all__ = [
     "EcnStakeholder",
     "EcnLinkedImpactAssessment",
     "EcnCustomerVisa",
+    "EcnVariationOrder",
+    "EcnVoAuditLog",
 ]

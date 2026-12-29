@@ -9,6 +9,9 @@ vi.mock("../../../services/api", () => ({
     exportLinkedImpact: vi.fn(),
     syncLinkedImpactMilestones: vi.fn(),
     createCustomerVisa: vi.fn(),
+    listVariationOrders: vi.fn(),
+    createVariationOrder: vi.fn(),
+    transitionVariationOrder: vi.fn(),
   },
 }));
 
@@ -66,6 +69,9 @@ describe("ECNLinkedImpactPanel", () => {
       },
     });
     ecnApi.listCustomerVisas.mockResolvedValue({
+      data: { data: { items: [] } },
+    });
+    ecnApi.listVariationOrders.mockResolvedValue({
       data: { data: { items: [] } },
     });
     ecnApi.assessLinkedImpact.mockResolvedValue({

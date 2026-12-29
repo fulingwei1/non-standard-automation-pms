@@ -23,6 +23,7 @@ export default function BOMManagement() {
         setSelectedBom,
         bomItems,
         versions,
+        purchaseImpacts,
         // filters
         searchKeyword,
         setSearchKeyword,
@@ -91,6 +92,7 @@ export default function BOMManagement() {
                 selectedBom={selectedBom}
                 bomItems={bomItems}
                 versions={versions}
+                purchaseImpacts={purchaseImpacts}
                 onImport={() => setShowImportDialog(true)}
                 onExport={handleExport}
                 onRelease={() => setShowReleaseDialog(true)}

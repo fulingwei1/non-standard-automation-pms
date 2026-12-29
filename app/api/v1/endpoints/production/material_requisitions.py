@@ -225,6 +225,16 @@ def create_material_requisition(
             user_id=current_user.id,
         )
 
+    # F06: 领料引用已作废 BOM 硬拦截
+    from app.services.ipo_entry_gates import assert_bom_active_for_requisition
+
+    assert_bom_active_for_requisition(
+        db,
+        bom_id=data.get("bom_id"),
+        work_order=work_order,
+        tenant_id=getattr(current_user, "tenant_id", None),
+    )
+
     items_payload = data.get("items") or []
     if not items_payload:
         raise HTTPException(status_code=400, detail="领料单至少需要 1 条明细")

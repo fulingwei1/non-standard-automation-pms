@@ -24,6 +24,20 @@ CHANGE_ORIGIN_LABELS = {
     "FIELD_REWORK": "现场调试返工",
 }
 
+# F05 责任归属
+RESPONSIBILITY_LABELS = {
+    "CUSTOMER_REQUEST": "客户需求变更",
+    "DESIGN_ERROR": "内部设计失误",
+    "SUPPLIER_CHANGE": "供应链替代",
+    "SITE_CONDITION": "现场条件变化",
+    # 兼容旧值
+    "CUSTOMER": "客户需求变更",
+    "INTERNAL_DESIGN": "内部设计失误",
+    "INTERNAL_PROCESS": "内部工艺失误",
+    "SUPPLIER": "供应链替代",
+    "SHARED": "共担",
+}
+
 DISPOSITION_LABELS = {
     DISPOSITION_RETURN: "退供应商",
     DISPOSITION_TRANSFER: "通用件转库",

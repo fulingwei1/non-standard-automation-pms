@@ -116,6 +116,11 @@ def test_releasing_revision_marks_previous_version_not_latest(db_session, test_a
 
     db_session.refresh(source_bom)
     assert source_bom.is_latest is False
+    assert source_bom.status == "OBSOLETE"
+    assert source_bom.superseded_by_id == revision.id
+    assert source_bom.superseded_at is not None
     assert released_revision.id == revision.id
     assert released_revision.status == "RELEASED"
     assert released_revision.is_latest is True
+    assert released_revision.replaced_from_id == source_bom.id
+    assert released_revision.effective_at is not None

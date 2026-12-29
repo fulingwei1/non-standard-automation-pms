@@ -56,20 +56,35 @@ def release_bom(
         design_review_id=None,
     )
 
-    # 将同一BOM编号的其他版本标记为非最新版本
-    db.query(BomHeader).filter(BomHeader.bom_no == bom.bom_no, BomHeader.id != bom_id).update(
-        {"is_latest": False}
+    # F06: 唯一生效版本 — 发布时自动作废同编号旧生效版并记录替换链路
+    from app.services.bom_version_control import (
+        release_and_supersede_previous,
+        scan_and_record_in_transit_impacts,
     )
 
-    # 更新BOM状态和版本信息
-    bom.status = "RELEASED"
-    bom.is_latest = True
-    bom.approved_by = current_user.id
-    bom.approved_at = datetime.now()
-    if change_note:
-        bom.remark = change_note
+    bom, obsoleted = release_and_supersede_previous(
+        db,
+        bom,
+        approved_by=current_user.id,
+        change_note=change_note,
+        now=datetime.now(),
+    )
 
-    db.add(bom)
+    # 换版后扫描在途采购影响清单（无旧版则跳过）
+    purchase_impacts = []
+    for old_bom in obsoleted:
+        try:
+            impacts = scan_and_record_in_transit_impacts(
+                db,
+                old_bom=old_bom,
+                new_bom=bom,
+                user_id=current_user.id,
+                tenant_id=getattr(current_user, "tenant_id", None),
+                notify=True,
+            )
+            purchase_impacts.extend(impacts)
+        except Exception as e:
+            logging.warning(f"BOM换版在途采购扫描失败：{str(e)}")
 
     # BOM发布时自动归集材料成本
     try:
@@ -78,8 +93,6 @@ def release_bom(
         CostCollectionService.collect_from_bom(db, bom_id, created_by=current_user.id)
     except Exception as e:
         # 成本归集失败不影响BOM发布，只记录错误
-        import logging
-
         logging.warning(f"BOM发布后成本归集失败：{str(e)}")
 
     # BOM审核通过后自动生成采购需求（复用统一预览/创建逻辑，避免重复生成）
@@ -177,6 +190,12 @@ def release_bom(
         status=bom.status,
         total_items=bom.total_items,
         total_amount=bom.total_amount or 0,
+        effective_at=bom.effective_at.isoformat() if getattr(bom, "effective_at", None) else None,
+        superseded_by_id=getattr(bom, "superseded_by_id", None),
+        superseded_at=bom.superseded_at.isoformat() if getattr(bom, "superseded_at", None) else None,
+        replaced_from_id=getattr(bom, "replaced_from_id", None),
+        is_unique_active=bool(bom.is_latest and bom.status in ("RELEASED", "ACTIVE")),
+        purchase_impact_count=len(purchase_impacts),
         items=items,
         created_at=bom.created_at,
         updated_at=bom.updated_at,
