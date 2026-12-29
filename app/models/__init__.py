@@ -848,6 +848,16 @@ from app.models.contract_seal_guard import (  # noqa: E402,F401
     CsgAuditEvent,
 )
 
+# 采购三方比价门禁与历史价格公允性（独立模块，create_all / 多租户隔离依赖元数据注册）
+from app.models.procurement_price_fairness import (  # noqa: E402,F401
+    PpfConfig,
+    PpfRfq,
+    PpfQuote,
+    PpfHistoryPrice,
+    PpfApproval,
+    PpfAuditLog,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -901,6 +911,12 @@ __all__.extend(
         "SalesExpenseRedlineHit",
         "SalesExpenseAuditLog",
         "SalesExpenseComplianceRule",
+        "PpfConfig",
+        "PpfRfq",
+        "PpfQuote",
+        "PpfHistoryPrice",
+        "PpfApproval",
+        "PpfAuditLog",
     ]
 )
 

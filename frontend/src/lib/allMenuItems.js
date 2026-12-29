@@ -314,6 +314,12 @@ export const allMenuGroups = [
         icon: "Gauge",
       },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
+      {
+        id: "procurement-price-fairness",
+        name: "采购比价与价格公允性",
+        path: "/procurement-price-fairness",
+        icon: "Coins",
+      },
     ],
   },
   {

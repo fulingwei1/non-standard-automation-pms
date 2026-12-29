@@ -735,6 +735,22 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[supplier-price]: {e}") from e
 
+    # ==================== 采购比价公允性 ====================
+    try:
+        from app.api.v1.endpoints.procurement_price_fairness import (
+            router as procurement_price_fairness_router,
+        )
+        api_router.include_router(
+            procurement_price_fairness_router, tags=["procurement-price-fairness"]
+        )
+        print("✓ 采购比价公允性模块加载成功")
+    except Exception as e:
+        print(f"✗ 采购比价公允性模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(
+                f"关键模块加载失败[procurement-price-fairness]: {e}"
+            ) from e
+
     # ==================== ECN工程变更→BOM联动 ====================
     try:
         from app.api.v1.endpoints.ecn_bom import router as ecn_bom_router
