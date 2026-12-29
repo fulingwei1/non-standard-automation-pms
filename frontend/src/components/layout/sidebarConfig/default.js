@@ -279,7 +279,14 @@ export const defaultNavGroups = [
       { name: "付款审批", path: "/payment-approval", icon: "ClipboardCheck", permission: "payment:approve", permissionLabel: "付款审批" },
       { name: "项目结算", path: "/settlement", icon: "FileText", permission: "settlement:read", permissionLabel: "项目结算" },
       { name: "财务报表", path: "/financial-reports", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "财务报表" },
-      { name: "多币种", path: "/multi-currency", icon: "Coins", permission: "finance:read", permissionLabel: "多币种管理" }
+      { name: "多币种", path: "/multi-currency", icon: "Coins", permission: "finance:read", permissionLabel: "多币种管理" },
+      {
+        name: "经销商/贸易IPO内控",
+        path: "/finance/distributor-trade-control",
+        icon: "ShieldCheck",
+        permission: "distributor_trade:read",
+        permissionLabel: "经销商/贸易IPO内控"
+      }
     ],
     roles: ["finance", "accounting", "财务", "会计", "admin", "super_admin"]
   },

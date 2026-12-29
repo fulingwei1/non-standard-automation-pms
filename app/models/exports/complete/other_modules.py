@@ -211,6 +211,15 @@ from ...timesheet import (
 # 工作日志
 from ...work_log import WorkLog, WorkLogConfig, WorkLogMention
 
+# IPO 内控：经销商穿透 + 零配件/贸易收入确认
+from ...distributor_trade_control import (
+    Distributor,
+    DistributorRebate,
+    DistributorSellthroughReport,
+    SparePartSalesOrder,
+    TradeBusinessTransaction,
+)
+
 # 财务管理 - 融资模块已废弃删除
 
 
@@ -395,4 +404,10 @@ __all__ = [
     # Standard Cost
     "StandardCost",
     "StandardCostHistory",
+    # Distributor / Trade IPO control
+    "Distributor",
+    "DistributorSellthroughReport",
+    "DistributorRebate",
+    "SparePartSalesOrder",
+    "TradeBusinessTransaction",
 ]

@@ -14,6 +14,9 @@ const LaborCostDetail = lazyLoad(() => import("../../pages/LaborCostDetail"));
 const MultiCurrency = lazyLoad(() => import("../../pages/MultiCurrency"));
 const AnalyticsDashboard = lazyLoad(() => import("../../pages/AnalyticsDashboard"));
 const FinanceCostCenter = lazyLoad(() => import("../../pages/FinanceCostCenter"));
+const DistributorTradeControlPage = lazyLoad(
+  () => import("../../pages/DistributorTradeControlPage")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute permission={permission} moduleName={moduleName}>
@@ -44,6 +47,14 @@ export function FinanceRoutes() {
       <Route
         path="/finance/analytics-dashboard"
         element={protect(<AnalyticsDashboard />, "finance:report:read", "财务分析")}
+      />
+      <Route
+        path="/finance/distributor-trade-control"
+        element={protect(
+          <DistributorTradeControlPage />,
+          "distributor_trade:read",
+          "经销商/贸易IPO内控"
+        )}
       />
     </>
   );
