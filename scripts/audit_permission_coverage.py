@@ -47,6 +47,9 @@ PERM_PATTERNS = [
     "check_sales_delete_permission",
     "check_timesheet_approval_permission",
     "apply_timesheet_access_filter",
+    # 外部审计只读令牌守卫（X-External-Audit-Token）
+    "require_external_audit_grant",
+    "ExternalAuditGuard",
 ]
 
 AUTH_PATTERNS = [

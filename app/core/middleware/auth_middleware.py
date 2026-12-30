@@ -75,6 +75,52 @@ class GlobalAuthMiddleware(BaseHTTPMiddleware):
             logger.debug(f"白名单路径: {path}")
             return await call_next(request)
 
+        # 外部审计令牌：只读访客通道（不破坏既有 JWT / 多租户登录）
+        external_token = request.headers.get("X-External-Audit-Token")
+        if external_token:
+            from app.models.base import get_session
+            from app.services.external_audit.guard import ExternalAuditGuard
+
+            db = get_session()
+            try:
+                try:
+                    grant = ExternalAuditGuard(db).enforce(request)
+                    request.state.external_audit_grant = grant
+                    request.state.external_audit_readonly = True
+                    logger.debug(
+                        "外部审计访问: %s %s | grant=%s",
+                        request.method,
+                        path,
+                        getattr(grant, "grant_no", None),
+                    )
+                except HTTPException as e:
+                    logger.warning(f"外部审计守卫拦截: {path} - {e.detail}")
+                    return JSONResponse(
+                        status_code=e.status_code,
+                        content={
+                            "code": e.status_code,
+                            "message": str(e.detail),
+                            "error_code": "EXTERNAL_AUDIT_FORBIDDEN",
+                        },
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"外部审计认证异常: {path} - {type(e).__name__}: {str(e)}",
+                        exc_info=True,
+                    )
+                    return JSONResponse(
+                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                        content={
+                            "code": 500,
+                            "message": "外部审计认证服务异常",
+                            "error_code": "EXTERNAL_AUDIT_AUTH_ERROR",
+                            "detail": str(e) if settings.DEBUG else None,
+                        },
+                    )
+            finally:
+                db.close()
+            return await call_next(request)
+
         # 验证Token
         # 从Authorization header获取token
         auth_header = request.headers.get("Authorization")

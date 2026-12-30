@@ -651,6 +651,13 @@ export const defaultNavGroups = [
         permission: "sod:read",
         permissionLabel: "SOD权限复核"
       },
+      {
+        name: "外部审计访问授权",
+        path: "/system/external-audit-access",
+        icon: "ShieldCheck",
+        permission: "system:external_audit:read",
+        permissionLabel: "外部审计访问授权"
+      },
       { name: "数据导入导出", path: "/data-import-export", icon: "Archive", permission: "system:data:manage", permissionLabel: "数据导入导出" }
     ],
     roles: ["admin", "super_admin"]
