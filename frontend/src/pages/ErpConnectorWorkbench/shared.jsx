@@ -1,9 +1,26 @@
+import { Fragment } from "react";
 import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  Checkbox,
+  FormSelect,
+  FormTextarea,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  toast,
 } from "../../components/ui";
+import { BATCH_STATUS, errText, readUpload } from "./helpers";
 
 export function SummaryCards({ summary }) {
   const items = [
@@ -13,14 +30,12 @@ export function SummaryCards({ summary }) {
     { label: "待处理脏数据", value: summary?.pending_error_count ?? 0 },
   ];
   return (
-    <div className="grid gap-4 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
       {items.map((item) => (
         <Card key={item.label} hover={false}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-slate-400">{item.label}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold text-white">{item.value}</div>
+          <CardContent className="pt-6">
+            <div className="text-sm text-slate-400">{item.label}</div>
+            <div className="mt-2 text-2xl font-semibold text-white">{item.value}</div>
           </CardContent>
         </Card>
       ))}
@@ -28,38 +43,148 @@ export function SummaryCards({ summary }) {
   );
 }
 
-export function SimpleTable({ columns, rows, empty, onRowClick }) {
+export function Section({ title, actions, children }) {
+  return (
+    <Card hover={false}>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardTitle className="text-base">{title}</CardTitle>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </CardHeader>
+      <CardContent className="space-y-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+export function Notice({ variant = "destructive", children }) {
+  if (!children) return null;
+  return (
+    <Alert variant={variant}>
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
+  );
+}
+
+export function StatusBadge({ status }) {
+  const meta = BATCH_STATUS[status] || { label: status, variant: "secondary" };
+  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+}
+
+export function DataTable({ columns, rows, empty, loading, rowKey, renderExpanded }) {
   if (!rows?.length) {
-    return <p className="text-sm text-slate-400 py-6">{empty || "暂无数据"}</p>;
+    return (
+      <p className="py-6 text-center text-sm text-slate-400">
+        {loading ? "加载中…" : empty || "暂无数据"}
+      </p>
+    );
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-white/10 text-left text-slate-400">
-            {columns.map((c) => (
-              <th key={c.key} className="py-2 pr-3 font-medium">
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, idx) => (
-            <tr
-              key={row.id || idx}
-              className="border-b border-white/5 hover:bg-white/5 cursor-pointer"
-              onClick={() => onRowClick?.(row)}
-            >
-              {columns.map((c) => (
-                <td key={c.key} className="py-2 pr-3 text-slate-200">
-                  {c.render ? c.render(row) : row[c.key]}
-                </td>
-              ))}
-            </tr>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {columns.map((c) => (
+            <TableHead key={c.key} className="whitespace-nowrap">{c.label}</TableHead>
           ))}
-        </tbody>
-      </table>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const expanded = renderExpanded?.(row);
+          return (
+            <Fragment key={rowKey ? rowKey(row) : row.id}>
+              <TableRow>
+                {columns.map((c) => (
+                  <TableCell key={c.key} className="text-slate-200">
+                    {c.render ? c.render(row) : row[c.key] ?? "-"}
+                  </TableCell>
+                ))}
+              </TableRow>
+              {expanded && (
+                <TableRow>
+                  <TableCell colSpan={columns.length}>{expanded}</TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+export function Pager({ page, total = 0, pages = 0, onChange }) {
+  if (!total) return null;
+  return (
+    <div className="flex items-center justify-end gap-3 text-sm text-slate-400">
+      <span>共 {total} 条，第 {page}/{Math.max(pages, 1)} 页</span>
+      <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        上一页
+      </Button>
+      <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        下一页
+      </Button>
+    </div>
+  );
+}
+
+export function OptionSelect({ options, allLabel, ...props }) {
+  return (
+    <FormSelect {...props}>
+      {allLabel && <option value="">{allLabel}</option>}
+      {Object.entries(options).map(([value, label]) => (
+        <option key={value} value={value}>{label}</option>
+      ))}
+    </FormSelect>
+  );
+}
+
+export function CheckField({ id, label, checked, onChange }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} />
+      <Label htmlFor={id}>{label}</Label>
+    </div>
+  );
+}
+
+export function SourceInput({ id, label, placeholder, value, onChange }) {
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      onChange({ text: "", file: await readUpload(file) });
+    } catch (err) {
+      toast.error(errText(err));
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {value.file ? (
+        <div className="flex items-center gap-3 text-sm text-slate-200">
+          <span>已选择文件：{value.file.name}</span>
+          <Button size="sm" variant="ghost" onClick={() => onChange({ text: "", file: null })}>
+            移除文件
+          </Button>
+        </div>
+      ) : (
+        <FormTextarea
+          name={id}
+          label={label}
+          rows={7}
+          placeholder={placeholder}
+          value={value.text}
+          onChange={(e) => onChange({ text: e.target.value, file: null })}
+        />
+      )}
+      <label className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+        上传文件（CSV / Excel / JSON）
+        <input
+          type="file"
+          aria-label={`${label}文件`}
+          accept=".csv,.txt,.json,.xlsx,.xls"
+          onChange={handleFile}
+        />
+      </label>
     </div>
   );
 }

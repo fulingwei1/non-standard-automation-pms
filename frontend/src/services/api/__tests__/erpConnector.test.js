@@ -32,4 +32,16 @@ describe("erpConnectorApi route contracts", () => {
     expect(mock.history.get[0].url).toBe("/finance/erp-connector/dashboard");
     expect(mock.history.post[0].url).toBe("/finance/erp-connector/sync/import");
   });
+
+  it("sends corrected payload when rerunning a batch", async () => {
+    const { erpConnectorApi } = await import("../erpConnector.js");
+    mock.onPost("/api/v1/finance/erp-connector/batches/3/rerun").reply(200, {});
+    mock.onPut("/api/v1/finance/erp-connector/mappings/5").reply(200, {});
+
+    await erpConnectorApi.rerunBatch(3, { payload_text: "a" });
+    await erpConnectorApi.updateMapping(5, { is_active: false });
+
+    expect(JSON.parse(mock.history.post[0].data)).toEqual({ payload_text: "a" });
+    expect(mock.history.put[0].url).toBe("/finance/erp-connector/mappings/5");
+  });
 });
