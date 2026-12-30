@@ -1,0 +1,166 @@
+-- ERP 只读连接器 / 主数据映射 / 清洗流水线（MySQL）
+
+CREATE TABLE IF NOT EXISTS erp_connector_configs (
+	id INTEGER NOT NULL AUTO_INCREMENT,
+	tenant_id INTEGER NOT NULL,
+	connector_code VARCHAR(64) NOT NULL,
+	connector_name VARCHAR(120) NOT NULL,
+	connector_type VARCHAR(32) NOT NULL,
+	base_url VARCHAR(500),
+	app_key VARCHAR(200),
+	app_secret VARCHAR(500),
+	access_token VARCHAR(800),
+	acct_id VARCHAR(100),
+	connection_mode VARCHAR(20) NOT NULL DEFAULT 'OFFLINE',
+	enabled TINYINT(1) NOT NULL DEFAULT 1,
+	last_tested_at DATETIME,
+	last_test_ok TINYINT(1),
+	last_test_message VARCHAR(500),
+	remark VARCHAR(500),
+	updated_by INTEGER,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	CONSTRAINT uq_erp_connector_tenant_code UNIQUE (tenant_id, connector_code),
+	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
+	FOREIGN KEY(updated_by) REFERENCES users (id),
+	KEY ix_erp_connector_configs_tenant (tenant_id),
+	KEY ix_erp_connector_configs_type (tenant_id, connector_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS erp_master_mappings (
+	id INTEGER NOT NULL AUTO_INCREMENT,
+	tenant_id INTEGER NOT NULL,
+	mapping_type VARCHAR(32) NOT NULL,
+	erp_code VARCHAR(100) NOT NULL,
+	erp_name VARCHAR(200),
+	pms_code VARCHAR(100) NOT NULL,
+	pms_name VARCHAR(200),
+	is_active TINYINT(1) NOT NULL DEFAULT 1,
+	remark VARCHAR(500),
+	updated_by INTEGER,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	CONSTRAINT uq_erp_master_mapping_code UNIQUE (tenant_id, mapping_type, erp_code),
+	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
+	FOREIGN KEY(updated_by) REFERENCES users (id),
+	KEY ix_erp_master_mappings_tenant (tenant_id),
+	KEY ix_erp_master_mappings_type (tenant_id, mapping_type, is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS erp_sync_batches (
+	id INTEGER NOT NULL AUTO_INCREMENT,
+	tenant_id INTEGER NOT NULL,
+	batch_no VARCHAR(40) NOT NULL,
+	connector_id INTEGER,
+	connector_type VARCHAR(32) NOT NULL,
+	document_type VARCHAR(32) NOT NULL,
+	source_mode VARCHAR(20) NOT NULL DEFAULT 'MANUAL_IMPORT',
+	accounting_period VARCHAR(7),
+	status VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+	total_count INTEGER NOT NULL DEFAULT 0,
+	cleaned_count INTEGER NOT NULL DEFAULT 0,
+	error_count INTEGER NOT NULL DEFAULT 0,
+	duplicate_count INTEGER NOT NULL DEFAULT 0,
+	pass_rate NUMERIC(7, 4) NOT NULL DEFAULT 0,
+	started_at DATETIME,
+	finished_at DATETIME,
+	error_summary TEXT,
+	created_by INTEGER,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	CONSTRAINT uq_erp_sync_batch_no UNIQUE (tenant_id, batch_no),
+	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
+	FOREIGN KEY(connector_id) REFERENCES erp_connector_configs (id),
+	FOREIGN KEY(created_by) REFERENCES users (id),
+	KEY ix_erp_sync_batches_tenant (tenant_id),
+	KEY ix_erp_sync_batches_status (tenant_id, status),
+	KEY ix_erp_sync_batches_created (tenant_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS erp_cleaned_records (
+	id INTEGER NOT NULL AUTO_INCREMENT,
+	tenant_id INTEGER NOT NULL,
+	batch_id INTEGER NOT NULL,
+	connector_type VARCHAR(32) NOT NULL,
+	document_type VARCHAR(32) NOT NULL,
+	document_no VARCHAR(100) NOT NULL,
+	document_date DATE NOT NULL,
+	accounting_period VARCHAR(7),
+	entity_code VARCHAR(100),
+	entity_name VARCHAR(200),
+	counterparty_code VARCHAR(100),
+	counterparty_name VARCHAR(200),
+	account_code VARCHAR(64),
+	account_name VARCHAR(200),
+	pms_account_code VARCHAR(64),
+	project_code VARCHAR(64),
+	pms_project_code VARCHAR(64),
+	material_code VARCHAR(64),
+	currency VARCHAR(10) NOT NULL DEFAULT 'CNY',
+	amount NUMERIC(14, 2) NOT NULL DEFAULT 0,
+	debit_amount NUMERIC(14, 2),
+	credit_amount NUMERIC(14, 2),
+	quantity NUMERIC(14, 4),
+	source_hash VARCHAR(64) NOT NULL,
+	raw_payload_json TEXT,
+	normalized_json TEXT,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	CONSTRAINT uq_erp_cleaned_source_hash UNIQUE (tenant_id, source_hash),
+	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
+	FOREIGN KEY(batch_id) REFERENCES erp_sync_batches (id),
+	KEY ix_erp_cleaned_records_tenant (tenant_id),
+	KEY ix_erp_cleaned_records_batch (tenant_id, batch_id),
+	KEY ix_erp_cleaned_records_doc (tenant_id, document_type, document_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS erp_cleaning_errors (
+	id INTEGER NOT NULL AUTO_INCREMENT,
+	tenant_id INTEGER NOT NULL,
+	batch_id INTEGER NOT NULL,
+	row_no INTEGER NOT NULL DEFAULT 0,
+	document_type VARCHAR(32),
+	document_no VARCHAR(100),
+	error_code VARCHAR(40) NOT NULL,
+	error_message VARCHAR(500) NOT NULL,
+	field_name VARCHAR(64),
+	raw_payload_json TEXT,
+	resolved TINYINT(1) NOT NULL DEFAULT 0,
+	resolved_at DATETIME,
+	resolved_by INTEGER,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY(tenant_id) REFERENCES tenants (id),
+	FOREIGN KEY(batch_id) REFERENCES erp_sync_batches (id),
+	FOREIGN KEY(resolved_by) REFERENCES users (id),
+	KEY ix_erp_cleaning_errors_tenant (tenant_id),
+	KEY ix_erp_cleaning_errors_batch (tenant_id, batch_id),
+	KEY ix_erp_cleaning_errors_code (tenant_id, error_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:read','查看ERP数据接口与清洗','FINANCE','VIEW',1,0,NOW(),NOW()
+FROM DUAL WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:read');
+INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:write','配置ERP连接器与主数据映射','FINANCE','EDIT',1,0,NOW(),NOW()
+FROM DUAL WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:write');
+INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:sync','执行ERP同步与清洗重跑','FINANCE','EXECUTE',1,0,NOW(),NOW()
+FROM DUAL WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:sync');
+
+INSERT INTO role_api_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r, api_permissions p
+WHERE r.role_code IN ('admin','gm','finance_mgr','FINANCE','FINANCE_MANAGER','ADMIN','GM')
+  AND p.perm_code IN (
+    'finance:erp_connector:read',
+    'finance:erp_connector:write',
+    'finance:erp_connector:sync'
+  )
+  AND NOT EXISTS(
+    SELECT 1 FROM role_api_permissions x WHERE x.role_id=r.id AND x.permission_id=p.id
+  );
