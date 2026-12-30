@@ -481,6 +481,13 @@ export const defaultNavGroups = [
         permission: "ipo_audit:read",
         permissionLabel: "IPO审计证据中心"
       },
+      {
+        name: "AI文档识别及证据关联",
+        path: "/finance/ai-evidence",
+        icon: "FileSearch",
+        permission: "finance:ai_evidence:read",
+        permissionLabel: "AI文档识别及证据关联"
+      },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
       {
         name: "IPO存货账实核查",
