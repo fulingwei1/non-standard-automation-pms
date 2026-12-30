@@ -79,6 +79,8 @@ vi.mock('lucide-react', () => {
     Award: createIcon('award'),
     Settings: createIcon('settings'),
     Shield: createIcon('shield'),
+    Database: createIcon('database'),
+    FileSearch: createIcon('file-search'),
     Briefcase: createIcon('briefcase'),
     Building: createIcon('building'),
     TrendingUp: createIcon('trending-up'),

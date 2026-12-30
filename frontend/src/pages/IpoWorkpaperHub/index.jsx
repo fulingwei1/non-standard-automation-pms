@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
 import { PageHeader } from "../../components/layout";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "../../components/ui";
 import { usePermission } from "../../hooks/usePermission";
+import { useDeployMode } from "../../hooks/useDeployMode";
 import { ipoWorkpaperHubApi } from "../../services/api/ipoWorkpaperHub";
 
 const CYCLE_COLORS = {
@@ -33,6 +35,7 @@ function downloadBlob(blob, filename) {
 
 export default function IpoWorkpaperHub() {
   const { hasPermission, isLoading: permLoading } = usePermission();
+  const { isIpoStandalone } = useDeployMode();
   const canRead = hasPermission("finance:ipo_workpaper:read");
   const canWrite = hasPermission("finance:ipo_workpaper:write");
   const canExport = hasPermission("finance:ipo_workpaper:export");
@@ -176,6 +179,59 @@ export default function IpoWorkpaperHub() {
           <AlertTriangle className="h-4 w-4" />
           {error}
         </div>
+      ) : null}
+
+      {isIpoStandalone ? (
+        <Card className="border-sky-200 bg-sky-50/60">
+          <CardHeader>
+            <CardTitle className="text-base">3 步外挂接入引导</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ol className="grid gap-3 md:grid-cols-3 text-sm text-slate-700">
+              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
+                <p className="font-medium text-sky-900">① 接入 ERP / CSV</p>
+                <p className="mt-1 text-slate-600">
+                  接金蝶/用友或导入 CSV 清洗流水线。
+                </p>
+                <Link
+                  className="mt-2 inline-block text-sky-700 underline"
+                  to="/finance/erp-connector"
+                >
+                  打开 ERP 数据接口
+                </Link>
+              </li>
+              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
+                <p className="font-medium text-sky-900">② AI 证据关联与勾稽</p>
+                <p className="mt-1 text-slate-600">
+                  上传扫描件，跑 AI 识别并完成凭证勾稽。
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <Link className="text-sky-700 underline" to="/finance/ai-evidence">
+                    AI 证据工作台
+                  </Link>
+                  <Link
+                    className="text-sky-700 underline"
+                    to="/finance/voucher-evidence"
+                  >
+                    凭证勾稽
+                  </Link>
+                </div>
+              </li>
+              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
+                <p className="font-medium text-sky-900">③ 底稿导出 / 中介令牌</p>
+                <p className="mt-1 text-slate-600">
+                  一键导出四大循环底稿 ZIP，或签发中介水印只读令牌。
+                </p>
+                <Link
+                  className="mt-2 inline-block text-sky-700 underline"
+                  to="/system/external-audit-access"
+                >
+                  外部审计授权
+                </Link>
+              </li>
+            </ol>
+          </CardContent>
+        </Card>
       ) : null}
 
       <Card>

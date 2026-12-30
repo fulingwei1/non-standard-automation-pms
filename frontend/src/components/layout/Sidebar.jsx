@@ -26,10 +26,13 @@ import {
 // Import from extracted modules
 import { iconMap } from "./sidebarIcons";
 import { filterNavItemsByRole, getNavGroupsForRole } from "./sidebarUtils";
+import { useDeployMode } from "../../hooks/useDeployMode";
+import { filterNavGroupsForDeployMode } from "../../lib/deployMode";
 
 export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
   const location = useLocation();
   const shouldUseBackendNav = import.meta.env.VITE_ENABLE_BACKEND_NAV === "true";
+  const { brandName, isIpoStandalone, config: deployConfig } = useDeployMode();
 
   // 获取权限检查函数与权限列表（用于工作台菜单隔离）
   const { hasPermission, permissions, isSuperuser: permissionIsSuperuser } = usePermission();
@@ -181,19 +184,41 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
   // Get navigation groups based on role - memoized
   // Priority: dynamic menu from backend > 专属角色菜单 > 默认权限菜单
   // 三大工作台按角色/权限并集隔离（无权限则隐藏）
+  // ipo_standalone：强制收敛为 8 大 IPO 菜单（忽略后端动态菜单）
   const navGroups = useMemo(() => {
-    if (shouldUseBackendNav && dynamicNavGroups && dynamicNavGroups.length > 0) {
-      return filterNavItemsByRole(dynamicNavGroups, role, isSuperuser, {
+    if (isIpoStandalone) {
+      const groups = getNavGroupsForRole(role, isSuperuser, deployConfig);
+      return filterNavItemsByRole(groups, role, isSuperuser, {
         user: currentUser,
         permissions,
       });
     }
-    const groups = getNavGroupsForRole(role, isSuperuser);
+    if (shouldUseBackendNav && dynamicNavGroups && dynamicNavGroups.length > 0) {
+      return filterNavItemsByRole(
+        filterNavGroupsForDeployMode(dynamicNavGroups, deployConfig),
+        role,
+        isSuperuser,
+        {
+          user: currentUser,
+          permissions,
+        },
+      );
+    }
+    const groups = getNavGroupsForRole(role, isSuperuser, deployConfig);
     return filterNavItemsByRole(groups, role, isSuperuser, {
       user: currentUser,
       permissions,
     });
-  }, [role, isSuperuser, dynamicNavGroups, shouldUseBackendNav, currentUser, permissions]);
+  }, [
+    role,
+    isSuperuser,
+    dynamicNavGroups,
+    shouldUseBackendNav,
+    currentUser,
+    permissions,
+    isIpoStandalone,
+    deployConfig,
+  ]);
 
   // 用真实待办数覆盖"审批中心"菜单项配置里写死的角标
   const navGroupsWithBadges = useMemo(() => {
@@ -323,9 +348,10 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
               initial={{ opacity: 0, width: 0 }}
               animate={{ opacity: 1, width: "auto" }}
               exit={{ opacity: 0, width: 0 }}
-              className="ml-3 text-lg font-semibold text-white whitespace-nowrap overflow-hidden"
+              className="ml-3 text-sm font-semibold text-white whitespace-nowrap overflow-hidden max-w-[160px] truncate"
+              title={brandName}
             >
-              PMS 系统
+              {isIpoStandalone ? brandName : "PMS 系统"}
             </motion.span>
           )}
         </AnimatePresence>

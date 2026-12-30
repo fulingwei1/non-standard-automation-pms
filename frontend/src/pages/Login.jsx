@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { authApi } from '../services/api';
@@ -9,6 +9,7 @@ import { User, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import LoginBackground from '../components/login/LoginBackground';
 import FeatureShowcase from '../components/login/FeatureShowcase';
 import QuickLoginGrid from '../components/login/QuickLoginGrid';
+import { useDeployMode } from '../hooks/useDeployMode';
 
 const DEFAULT_BACKEND_PORT = import.meta.env.VITE_BACKEND_PORT || "8002";
 const DEFAULT_BACKEND_TARGET =
@@ -16,12 +17,19 @@ const DEFAULT_BACKEND_TARGET =
 
 
 export default function Login({ onLoginSuccess }) {
+  const { brandName, isIpoStandalone } = useDeployMode();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isIpoStandalone && brandName) {
+      document.title = brandName;
+    }
+  }, [brandName, isIpoStandalone]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -222,7 +230,11 @@ export default function Login({ onLoginSuccess }) {
           >
             <div className="text-center mb-8">
               <h2 className="text-2xl font-bold text-gray-900 mb-2">欢迎回来</h2>
-              <p className="text-gray-500">登录您的账户以继续</p>
+              <p className="text-gray-500">
+                {isIpoStandalone
+                  ? `登录 ${brandName}`
+                  : "登录您的账户以继续"}
+              </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -366,7 +378,7 @@ export default function Login({ onLoginSuccess }) {
             <QuickLoginGrid onSelect={(u, p) => { setUsername(u); setPassword(p); }} />
 
             <p className="mt-6 text-xs text-gray-400 text-center">
-              &copy; 2026 项目进度管理系统 &middot; 安全登录
+              &copy; 2026 {isIpoStandalone ? brandName : "项目进度管理系统"} &middot; 安全登录
             </p>
           </motion.div>
         </div>
