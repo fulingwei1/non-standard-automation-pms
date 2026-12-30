@@ -568,6 +568,12 @@ export const allMenuGroups = [
         icon: "ShieldAlert",
       },
       {
+        id: "erp-connector",
+        name: "ERP数据接口与清洗",
+        path: "/finance/erp-connector",
+        icon: "Database",
+      },
+      {
         id: "ipo-workpaper-hub",
         name: "发行人IPO合规总控台",
         path: "/finance/ipo-workpaper-hub",

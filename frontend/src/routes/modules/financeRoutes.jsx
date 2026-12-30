@@ -71,6 +71,9 @@ const AiEvidenceWorkbench = lazyLoad(
 const VoucherEvidencePage = lazyLoad(
   () => import("../../pages/VoucherEvidence")
 );
+const ErpConnectorWorkbench = lazyLoad(
+  () => import("../../pages/ErpConnectorWorkbench")
+);
 const IpoWorkpaperHub = lazyLoad(
   () => import("../../pages/IpoWorkpaperHub")
 );
@@ -258,6 +261,14 @@ export function FinanceRoutes() {
           <VoucherEvidencePage />,
           "finance:voucher_evidence:read",
           "凭证外部证据勾稽"
+        )}
+      />
+      <Route
+        path="/finance/erp-connector"
+        element={protect(
+          <ErpConnectorWorkbench />,
+          "finance:erp_connector:read",
+          "ERP数据接口与清洗"
         )}
       />
       <Route

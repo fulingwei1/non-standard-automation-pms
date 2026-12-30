@@ -292,6 +292,7 @@ export const ROLE_NAV_CONFIGS = {
         { name: "毛利成本红线", path: "/finance/margin-cost-redline", icon: "AlertTriangle" },
         { name: "现金流风险看板", path: "/finance/cashflow-risk", icon: "Coins", permission: "cashflow_risk:read" },
         { name: "凭证外部证据勾稽", path: "/finance/voucher-evidence", icon: "ShieldAlert", permission: "finance:voucher_evidence:read" },
+        { name: "ERP数据接口与清洗", path: "/finance/erp-connector", icon: "Database", permission: "finance:erp_connector:read" },
         { name: "IPO收入确认合规", path: "/finance/revenue-compliance", icon: "FileCheck", permission: "finance:revenue_compliance:read" },
         { name: "IPO存货账实核查", path: "/finance/inventory-compliance", icon: "PackageSearch", permission: "finance:inventory_compliance:read" },
         {

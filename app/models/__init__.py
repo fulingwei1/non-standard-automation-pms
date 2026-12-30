@@ -1024,6 +1024,13 @@ from app.models.voucher_evidence import (  # noqa: E402,F401
     VoucherExternalEvidence,
     VoucherEvidenceMatch,
 )
+from app.models.erp_connector import (  # noqa: E402,F401
+    ErpConnectorConfig,
+    ErpMasterMapping,
+    ErpSyncBatch,
+    ErpCleanedRecord,
+    ErpCleaningError,
+)
 
 # 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
 from app.models.shipped_goods_audit import (  # noqa: E402,F401
@@ -1273,6 +1280,11 @@ __all__.extend(
         "FinanceAccountMapping",
         "FinanceVoucherExportBatch",
         "FinanceVoucherExportSettings",
+        "ErpConnectorConfig",
+        "ErpMasterMapping",
+        "ErpSyncBatch",
+        "ErpCleanedRecord",
+        "ErpCleaningError",
     ]
 )
 
