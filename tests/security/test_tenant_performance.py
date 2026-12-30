@@ -52,14 +52,14 @@ class TestTenantQueryPerformance:
             db.commit()
 
         # 测试查询性能
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         if hasattr(Project, "tenant_id"):
             results = db.query(Project).filter(Project.tenant_id == tenant_a.id).all()
         else:
             results = db.query(Project).all()
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         query_time = end_time - start_time
 
         # 验证结果
@@ -87,14 +87,14 @@ class TestTenantQueryPerformance:
         # 测试每个租户的查询性能
         total_time = 0
         for tenant in tenants:
-            start_time = time.time()
+            start_time = time.perf_counter()
 
             if hasattr(Project, "tenant_id"):
                 results = db.query(Project).filter(Project.tenant_id == tenant.id).all()
             else:
                 results = db.query(Project).all()
 
-            end_time = time.time()
+            end_time = time.perf_counter()
             query_time = end_time - start_time
             total_time += query_time
 
@@ -125,7 +125,7 @@ class TestTenantQueryPerformance:
         total_time = 0
 
         for page in range(total_pages):
-            start_time = time.time()
+            start_time = time.perf_counter()
 
             if hasattr(Project, "tenant_id"):
                 results = (
@@ -138,7 +138,7 @@ class TestTenantQueryPerformance:
             else:
                 results = db.query(Project).offset(page * page_size).limit(page_size).all()
 
-            end_time = time.time()
+            end_time = time.perf_counter()
             query_time = end_time - start_time
             total_time += query_time
 
@@ -161,7 +161,7 @@ class TestTenantQueryPerformance:
             create_project(db, tenant_a.id, user.id, f"COMPLEX_{i:06d}", f"复杂查询测试{i}")
 
         # 测试复杂查询性能（带JOIN）
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         if hasattr(Project, "tenant_id"):
             results = (
@@ -173,7 +173,7 @@ class TestTenantQueryPerformance:
         else:
             results = db.query(Project).join(User, Project.created_by == User.id).all()
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         query_time = end_time - start_time
 
         # 复杂查询应该在1秒内完成
@@ -239,7 +239,7 @@ class TestTenantIndexPerformance:
         db.commit()
 
         # 测试组合条件查询性能
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         if hasattr(Project, "tenant_id"):
             results = (
@@ -250,7 +250,7 @@ class TestTenantIndexPerformance:
         else:
             results = db.query(Project).filter(Project.status == "IN_PROGRESS").all()
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         query_time = end_time - start_time
 
         # 组合查询应该在0.2秒内完成
@@ -287,13 +287,13 @@ class TestTenantConcurrentAccess:
 
                 local_db = SessionLocal()
 
-                start = time.time()
+                start = time.perf_counter()
                 if hasattr(Project, "tenant_id"):
                     items = local_db.query(Project).filter(Project.tenant_id == tenant_id).all()
                 else:
                     items = local_db.query(Project).all()
 
-                duration = time.time() - start
+                duration = time.perf_counter() - start
                 results.append((tenant_id, len(items), duration))
                 local_db.close()
             except Exception as e:
@@ -306,7 +306,7 @@ class TestTenantConcurrentAccess:
             threads.append(thread)
 
         # 启动所有线程
-        start_time = time.time()
+        start_time = time.perf_counter()
         for thread in threads:
             thread.start()
 
@@ -314,7 +314,7 @@ class TestTenantConcurrentAccess:
         for thread in threads:
             thread.join()
 
-        total_time = time.time() - start_time
+        total_time = time.perf_counter() - start_time
 
         # 验证结果
         assert len(errors) == 0, f"并发查询出现错误: {errors}"
@@ -385,7 +385,7 @@ class TestTenantMemoryUsage:
             create_project(db, tenant_a.id, user.id, f"STREAM_{i:06d}", f"流式查询测试{i}")
 
         # 测试流式处理
-        start_time = time.time()
+        start_time = time.perf_counter()
         count = 0
 
         if hasattr(Project, "tenant_id"):
@@ -398,7 +398,7 @@ class TestTenantMemoryUsage:
             # 模拟处理
             _ = project.project_name
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         stream_time = end_time - start_time
 
         assert count >= 1000, f"流式查询应该返回至少1000条记录，实际: {count}"
@@ -421,13 +421,13 @@ class TestTenantAPIPerformance:
         token = create_access_token({"sub": str(user.id)})
 
         # 测试API查询性能
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         response = client.get(
             "/api/v1/projects?page=1&page_size=50", headers={"Authorization": f"Bearer {token}"}
         )
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         api_time = end_time - start_time
 
         # 全量并行时列表接口实测可超过 1s，保留上限以免退化到数秒

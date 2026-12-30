@@ -30,6 +30,8 @@ from app.utils.init_approval_data import init_sales_approval_seeds
 from tests.integration.test_presale_lifecycle import Operator, PREFIX, _employee
 from tests.integration.test_presale_lifecycle import archive, flow_sample  # noqa: F401
 
+pytestmark = pytest.mark.timeout(600)
+
 SELLER = [
     "quote:create",
     "quote:read",

@@ -408,14 +408,14 @@ class TestProjectCostListEnhancement(_ProjectCostFixtures):
         db.commit()
 
         # 测试查询性能
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         response = client.get(
             "/api/v1/projects/?include_cost=true&page_size=100",
             headers=auth_headers,
         )
 
-        end_time = time.time()
+        end_time = time.perf_counter()
         elapsed_time = end_time - start_time
 
         assert response.status_code == 200

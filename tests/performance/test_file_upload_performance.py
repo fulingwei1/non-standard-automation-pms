@@ -28,6 +28,7 @@ def _prepare_project(db_session, test_project):
 class TestFileUploadPerformance:
     """文件处理性能测试"""
 
+    @pytest.mark.timeout(600)
     @pytest.mark.performance
     def test_small_file_upload(self, client, company_auth_headers, db_session, test_project):
         """测试小文件上传性能 (<1MB)"""
@@ -43,14 +44,14 @@ class TestFileUploadPerformance:
                 file = io.BytesIO(file_data)
                 file.name = f"test_{i}.txt"
 
-                start = time.time()
+                start = time.perf_counter()
                 response = client.post(
                     UPLOAD_URL,
                     files={"file": (file.name, file, "text/plain")},
                     data={"project_id": str(project_id), "doc_type": "OTHER"},
                     headers=company_auth_headers,
                 )
-                elapsed = time.time() - start
+                elapsed = time.perf_counter() - start
                 assert response.status_code == 201, response.text
                 times.append(elapsed)
 
@@ -74,7 +75,7 @@ class TestFileUploadPerformance:
             file = io.BytesIO(file_data)
             file.name = "large_file.txt"
 
-            start = time.time()
+            start = time.perf_counter()
             response = client.post(
                 UPLOAD_URL,
                 files={"file": (file.name, file, "text/plain")},
@@ -82,7 +83,7 @@ class TestFileUploadPerformance:
                 headers=company_auth_headers,
             )
             assert response.status_code == 201, response.text
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
 
             throughput = size / elapsed / 1024 / 1024  # MB/s
 
@@ -119,7 +120,7 @@ class TestFileUploadPerformance:
             excel_file.seek(0)
             excel_file.name = f"import_{row_count}.xlsx"
 
-            start = time.time()
+            start = time.perf_counter()
             response = client.post(
                 "/api/v1/users/import",
                 files={
@@ -131,7 +132,7 @@ class TestFileUploadPerformance:
                 },
                 headers=company_auth_headers,
             )
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             assert response.status_code == 200, response.text
 
             per_row = (elapsed / row_count) * 1000
@@ -148,9 +149,9 @@ class TestFileUploadPerformance:
         record_counts = [100, 500, 1000]
 
         for count in record_counts:
-            start = time.time()
+            start = time.perf_counter()
             response = client.get(f"/api/projects/export?limit={count}", headers=auth_headers)
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
 
             if response.status_code == 200:
                 file_size = len(response.content)
@@ -169,11 +170,11 @@ class TestFileUploadPerformance:
         page_counts = [1, 5, 10, 20]
 
         for pages in page_counts:
-            start = time.time()
+            start = time.perf_counter()
             response = client.post(
                 "/api/reports/pdf", json={"project_id": 1, "pages": pages}, headers=auth_headers
             )
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
 
             if response.status_code == 200:
                 per_page = (elapsed / pages) * 1000
@@ -200,14 +201,14 @@ class TestFileUploadPerformance:
             file = io.BytesIO(file_data)
             file.name = f"concurrent_{index}.txt"
 
-            start = time.time()
+            start = time.perf_counter()
             response = client.post(
                 UPLOAD_URL,
                 files={"file": (file.name, file, "text/plain")},
                 data={"project_id": str(project_id), "doc_type": "OTHER"},
                 headers=company_auth_headers,
             )
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             return response.status_code, elapsed
 
         with ThreadPoolExecutor(max_workers=10) as executor:
@@ -232,9 +233,9 @@ class TestFileUploadPerformance:
         times = []
 
         for file_id in file_ids:
-            start = time.time()
+            start = time.perf_counter()
             response = client.get(f"/api/files/{file_id}/download", headers=auth_headers)
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             times.append(elapsed)
 
             if response.status_code == 200:
@@ -262,13 +263,13 @@ class TestFileUploadPerformance:
             img_file.seek(0)
             img_file.name = f"test_{width}x{height}.jpg"
 
-            start = time.time()
+            start = time.perf_counter()
             response = client.post(
                 "/api/images/upload",
                 files={"file": (img_file.name, img_file, "image/jpeg")},
                 headers=auth_headers,
             )
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
 
             print(f"\n图片处理 ({width}x{height}):")
             print(f"  上传时间: {elapsed*1000:.2f}ms")

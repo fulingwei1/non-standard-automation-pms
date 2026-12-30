@@ -38,25 +38,25 @@ class TestBatchOperations:
     def test_batch_create(self, client, company_auth_headers):
         """批量创建：校验连续创建成功，并限制全量并行下的单条耗时。"""
         for size in (5, 10):
-            start = time.time()
+            start = time.perf_counter()
             ids = _create_projects(client, company_auth_headers, size)
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             assert len(ids) == size
             per_item = (elapsed / size) * 1000
-            # 全量 4 worker 并行时单条创建实测约 17s，保留上限拦住分钟级退化
-            assert per_item < 30000, f"单条应<30000ms, 实际 {per_item:.2f}ms"
+            # 使用单调时钟，避免虚拟机校时把单次耗时放大
+            assert per_item < 20000, f"单条应<20000ms, 实际 {per_item:.2f}ms"
 
     @pytest.mark.performance
     def test_batch_update(self, client, company_auth_headers, db_session):
         """批量更新状态性能"""
         ids = _create_projects(client, company_auth_headers, 20)
-        start = time.time()
+        start = time.perf_counter()
         response = client.post(
             "/api/v1/projects/batch/update-status",
             json={"project_ids": ids, "new_status": "ST02", "reason": "性能测试"},
             headers=company_auth_headers,
         )
-        elapsed = time.time() - start
+        elapsed = time.perf_counter() - start
         assert response.status_code == 200, response.text
         per_item = (elapsed / len(ids)) * 1000
         assert per_item < 50, "单条更新应<50ms"
@@ -71,13 +71,13 @@ class TestBatchOperations:
     def test_batch_delete(self, client, company_auth_headers):
         """现行接口没有通用批量删除，改为验证批量状态接口拒绝非法状态。"""
         ids = _create_projects(client, company_auth_headers, 5)
-        start = time.time()
+        start = time.perf_counter()
         response = client.post(
             "/api/v1/projects/batch/update-status",
             json={"project_ids": ids, "new_status": "INVALID"},
             headers=company_auth_headers,
         )
-        elapsed = time.time() - start
+        elapsed = time.perf_counter() - start
         assert response.status_code == 400, response.text
         per_item = (elapsed / len(ids)) * 1000
         assert per_item < 200, "单条校验应<200ms"

@@ -24,9 +24,9 @@ class TestAPIConcurrentPerformance:
         """项目列表连续查询应全部成功。"""
         times = []
         for _ in range(20):
-            start = time.time()
+            start = time.perf_counter()
             response = client.get(PROJECTS_URL, headers=auth_headers)
-            times.append(time.time() - start)
+            times.append(time.perf_counter() - start)
             assert response.status_code == 200, response.text
         assert statistics.mean(times) < 2.0
 
@@ -73,11 +73,11 @@ class TestAPIConcurrentPerformance:
         """项目关键词搜索应成功。"""
         times = []
         for term in ["项目", "测试", "开发", "管理", "系统"]:
-            start = time.time()
+            start = time.perf_counter()
             response = client.get(
                 PROJECTS_URL, params={"keyword": term}, headers=auth_headers
             )
-            times.append(time.time() - start)
+            times.append(time.perf_counter() - start)
             assert response.status_code == 200, response.text
         assert statistics.mean(times) < 2.0
 
@@ -87,13 +87,13 @@ class TestAPIConcurrentPerformance:
         for page_size in (10, 20, 50):
             times = []
             for page in range(1, 4):
-                start = time.time()
+                start = time.perf_counter()
                 response = client.get(
                     PROJECTS_URL,
                     params={"page": page, "page_size": page_size},
                     headers=auth_headers,
                 )
-                times.append(time.time() - start)
+                times.append(time.perf_counter() - start)
                 assert response.status_code == 200, response.text
             assert statistics.mean(times) < 2.0
 

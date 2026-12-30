@@ -22,6 +22,8 @@ from app.modules.presale.models.lifecycle import PresaleFlow, PresaleEvent
 from app.modules.presale.models.presale_knowledge_case import PresaleKnowledgeCase
 from tests.integration.test_presale_project_library import archive  # noqa: F401
 
+pytestmark = pytest.mark.timeout(600)
+
 PREFIX = "/api/v1/presale/flows"
 RAW = "FCT 功能测试设备。产品：电源控制板；工艺：扫码、通电、功能测试；节拍：35秒；精度：±0.5%；接口：MES、CAN；现场空间：3m×4m；安全：防护门互锁；验收标准：连续运行8小时，数据可追溯。"
 
