@@ -79,7 +79,7 @@ export default function IpoWorkpaperHub() {
       });
       const blob = res?.data instanceof Blob ? res.data : new Blob([res?.data]);
       const disposition = res?.headers?.["content-disposition"] || "";
-      const match = /filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)\"?/i.exec(
+      const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(
         disposition
       );
       const filename = decodeURIComponent(match?.[1] || match?.[2] || `ipo_four_cycle_${reportPeriod}.zip`);

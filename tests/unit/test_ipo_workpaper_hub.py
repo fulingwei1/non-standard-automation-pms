@@ -410,7 +410,7 @@ def test_tenant_isolation_rejects_cross_tenant_finding(db_session: Session):
         cycle_summary_json="{}",
         redlight_count=1,
         generated_by=user_a.id,
-        generated_at=datetime.utcnow(),
+        generated_at=datetime.now(),
     )
     db_session.add(pkg)
     db_session.flush()
