@@ -410,6 +410,9 @@ export default function AiEvidenceWorkbench() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const unwrap = (res) =>
+    res?.formatted ?? res?.data?.data ?? res?.data ?? res;
+
   const loadList = useCallback(async () => {
     const params = { page: 1, page_size: 50 };
     if (conflictFilter) params.conflict_code = conflictFilter;
@@ -418,8 +421,10 @@ export default function AiEvidenceWorkbench() {
       aiEvidenceApi.getDashboard(),
       aiEvidenceApi.listDocuments(params),
     ]);
-    setSummary(dashRes?.data || dashRes);
-    setItems(listRes?.data?.items || listRes?.items || []);
+    const dash = unwrap(dashRes);
+    const list = unwrap(listRes);
+    setSummary(dash);
+    setItems(list?.items || []);
   }, [conflictFilter, docType]);
 
   const loadDetail = useCallback(async (id) => {
@@ -428,7 +433,7 @@ export default function AiEvidenceWorkbench() {
       return;
     }
     const res = await aiEvidenceApi.getDocument(id);
-    setDetail(res?.data || res);
+    setDetail(unwrap(res));
   }, []);
 
   const refresh = useCallback(async () => {

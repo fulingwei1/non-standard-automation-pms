@@ -20,63 +20,70 @@ vi.mock("../services/api/aiEvidence", () => ({
 describe("AiEvidenceWorkbench", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // 模拟 Axios + ResponseModel 信封：response.data.data / response.formatted
+    const dashboardPayload = {
+      total_documents: 3,
+      auto_linked_count: 1,
+      pending_review_count: 2,
+      conflict_count: 1,
+    };
+    const listPayload = {
+      items: [
+        {
+          id: 11,
+          original_filename: "contract.pdf",
+          doc_type: "CONTRACT",
+          status: "PENDING_REVIEW",
+          doc_no: "HT001",
+          has_conflict: true,
+          confidence: 0.82,
+        },
+      ],
+    };
+    const detailPayload = {
+      id: 11,
+      original_filename: "contract.pdf",
+      doc_type: "CONTRACT",
+      status: "PENDING_REVIEW",
+      doc_no: "HT001",
+      counterparty_name: "华东智造",
+      amount: "1000.00",
+      doc_date: "2026-03-01",
+      has_seal_or_signature: "YES",
+      confidence: 0.82,
+      extractor_provider: "rule_fallback",
+      has_conflict: true,
+      conflicts: [
+        {
+          code: "AMOUNT_MISMATCH",
+          severity: "CRITICAL",
+          message: "金额差异超阈值",
+        },
+      ],
+      candidates: [
+        {
+          target_type: "PROJECT",
+          target_id: 5,
+          target_ref: "PJ001",
+          match_score: 0.85,
+          match_reasons: ["counterparty_name", "amount"],
+          link_status: "AUTO_MATCHED",
+          project_id: 5,
+        },
+      ],
+      links: [],
+    };
     aiEvidenceApi.getDashboard.mockResolvedValue({
-      data: {
-        total_documents: 3,
-        auto_linked_count: 1,
-        pending_review_count: 2,
-        conflict_count: 1,
-      },
+      data: { success: true, code: 200, data: dashboardPayload },
+      formatted: dashboardPayload,
     });
     aiEvidenceApi.listDocuments.mockResolvedValue({
-      data: {
-        items: [
-          {
-            id: 11,
-            original_filename: "contract.pdf",
-            doc_type: "CONTRACT",
-            status: "PENDING_REVIEW",
-            doc_no: "HT001",
-            has_conflict: true,
-            confidence: 0.82,
-          },
-        ],
-      },
+      data: { success: true, code: 200, data: listPayload },
+      formatted: listPayload,
     });
     aiEvidenceApi.getDocument.mockResolvedValue({
-      data: {
-        id: 11,
-        original_filename: "contract.pdf",
-        doc_type: "CONTRACT",
-        status: "PENDING_REVIEW",
-        doc_no: "HT001",
-        counterparty_name: "华东智造",
-        amount: "1000.00",
-        doc_date: "2026-03-01",
-        has_seal_or_signature: "YES",
-        confidence: 0.82,
-        extractor_provider: "rule_fallback",
-        has_conflict: true,
-        conflicts: [
-          {
-            code: "AMOUNT_MISMATCH",
-            severity: "CRITICAL",
-            message: "金额差异超阈值",
-          },
-        ],
-        candidates: [
-          {
-            target_type: "PROJECT",
-            target_id: 5,
-            target_ref: "PJ001",
-            match_score: 0.85,
-            match_reasons: ["counterparty_name", "amount"],
-            link_status: "AUTO_MATCHED",
-            project_id: 5,
-          },
-        ],
-        links: [],
-      },
+      data: { success: true, code: 200, data: detailPayload },
+      formatted: detailPayload,
     });
   });
 

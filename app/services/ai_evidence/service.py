@@ -170,7 +170,19 @@ class AiEvidenceService:
         candidates: List[Dict[str, Any]],
         actor_id: Optional[int],
     ) -> None:
-        # 清除旧候选（保留已确认）
+        # 清除旧候选（保留已确认 / 已拒绝，避免唯一约束冲突）
+        retained = (
+            self.db.query(AiEvidenceLink)
+            .filter(
+                AiEvidenceLink.tenant_id == tenant_id,
+                AiEvidenceLink.document_id == doc.id,
+                AiEvidenceLink.link_status.in_([LINK_CONFIRMED, LINK_REJECTED]),
+            )
+            .all()
+        )
+        retained_keys = {(r.target_type, r.target_id) for r in retained}
+        has_confirmed = any(r.link_status == LINK_CONFIRMED for r in retained)
+
         stale = (
             self.db.query(AiEvidenceLink)
             .filter(
@@ -185,6 +197,23 @@ class AiEvidenceService:
 
         auto_linked = False
         for cand in candidates:
+            key = (cand["target_type"], cand["target_id"])
+            if key in retained_keys:
+                # 刷新已保留链接的匹配分/原因，不重复插入
+                existing = next(
+                    r
+                    for r in retained
+                    if r.target_type == cand["target_type"]
+                    and r.target_id == cand["target_id"]
+                )
+                existing.match_score = cand["match_score"]
+                existing.match_reasons_json = dumps_json(
+                    cand.get("match_reasons") or []
+                )
+                if cand.get("target_ref"):
+                    existing.target_ref = cand.get("target_ref")
+                continue
+
             link = AiEvidenceLink(
                 tenant_id=tenant_id,
                 document_id=doc.id,
@@ -198,7 +227,8 @@ class AiEvidenceService:
             )
             self.db.add(link)
             if (
-                cand.get("link_status") == LINK_AUTO
+                not has_confirmed
+                and cand.get("link_status") == LINK_AUTO
                 and cand["match_score"] >= AUTO_MATCH_THRESHOLD
                 and not auto_linked
             ):
@@ -335,8 +365,21 @@ class AiEvidenceService:
             )
             .all()
         )
+        linked_project = None
+        if doc.project_id:
+            linked_project = (
+                self.db.query(Project)
+                .filter(
+                    Project.tenant_id == tenant_id,
+                    Project.id == doc.project_id,
+                )
+                .first()
+            )
         conflicts = detect_conflicts(
-            self.db, tenant_id=tenant_id, document=doc
+            self.db,
+            tenant_id=tenant_id,
+            document=doc,
+            linked_project=linked_project,
         )
         candidates = find_match_candidates(
             self.db, tenant_id=tenant_id, document=doc
@@ -595,123 +638,26 @@ class AiEvidenceService:
         match_score: Optional[Decimal] = None,
         match_reasons: Optional[List[str]] = None,
     ) -> AiEvidenceLink:
-        tenant_id = require_tenant_id(user)
-        doc = self._get_doc(tenant_id, document_id)
-        if project_id:
-            proj = (
-                self.db.query(Project)
-                .filter(Project.tenant_id == tenant_id, Project.id == project_id)
-                .first()
-            )
-            if not proj:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在或越权"
-                )
-            doc.project_id = project_id
+        from app.services.ai_evidence.link_ops import confirm_evidence_link
 
-        link = (
-            self.db.query(AiEvidenceLink)
-            .filter(
-                AiEvidenceLink.tenant_id == tenant_id,
-                AiEvidenceLink.document_id == document_id,
-                AiEvidenceLink.target_type == target_type,
-                AiEvidenceLink.target_id == target_id,
-            )
-            .first()
+        return confirm_evidence_link(
+            self,
+            user,
+            document_id,
+            target_type=target_type,
+            target_id=target_id,
+            target_ref=target_ref,
+            project_id=project_id,
+            match_score=match_score,
+            match_reasons=match_reasons,
         )
-        now = datetime.utcnow()
-        if not link:
-            link = AiEvidenceLink(
-                tenant_id=tenant_id,
-                document_id=document_id,
-                project_id=project_id or doc.project_id,
-                target_type=target_type,
-                target_id=target_id,
-                target_ref=target_ref,
-                match_score=match_score or Decimal("1"),
-                match_reasons_json=dumps_json(match_reasons or ["manual"]),
-            )
-            self.db.add(link)
-        link.link_status = LINK_CONFIRMED
-        link.confirmed_by = getattr(user, "id", None)
-        link.confirmed_at = now
-        if target_ref:
-            link.target_ref = target_ref
-        if project_id:
-            link.project_id = project_id
-        doc.status = STATUS_LINKED
-        self._write_audit(
-            tenant_id=tenant_id,
-            document_id=document_id,
-            actor_id=getattr(user, "id", None),
-            event_type="CONFIRM_LINK",
-            message=f"确认挂接 {target_type}#{target_id}",
-            detail={
-                "target_type": target_type,
-                "target_id": target_id,
-                "project_id": project_id,
-            },
-        )
-        linked_project = None
-        if doc.project_id:
-            linked_project = (
-                self.db.query(Project)
-                .filter(
-                    Project.tenant_id == tenant_id, Project.id == doc.project_id
-                )
-                .first()
-            )
-        self._refresh_conflicts(tenant_id, doc, linked_project=linked_project)
-        self.db.commit()
-        self.db.refresh(link)
-        return link
 
     def unlink(
         self, user: User, document_id: int, link_id: int
     ) -> AiEvidenceDocument:
-        tenant_id = require_tenant_id(user)
-        doc = self._get_doc(tenant_id, document_id)
-        link = (
-            self.db.query(AiEvidenceLink)
-            .filter(
-                AiEvidenceLink.tenant_id == tenant_id,
-                AiEvidenceLink.document_id == document_id,
-                AiEvidenceLink.id == link_id,
-            )
-            .first()
-        )
-        if not link:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="关联记录不存在"
-            )
-        link.link_status = LINK_REJECTED
-        self._write_audit(
-            tenant_id=tenant_id,
-            document_id=document_id,
-            actor_id=getattr(user, "id", None),
-            event_type="UNLINK",
-            message=f"解除挂接 link#{link_id}",
-            detail={
-                "target_type": link.target_type,
-                "target_id": link.target_id,
-            },
-        )
-        remaining = (
-            self.db.query(AiEvidenceLink)
-            .filter(
-                AiEvidenceLink.tenant_id == tenant_id,
-                AiEvidenceLink.document_id == document_id,
-                AiEvidenceLink.link_status == LINK_CONFIRMED,
-                AiEvidenceLink.id != link_id,
-            )
-            .count()
-        )
-        if remaining == 0:
-            doc.status = STATUS_PENDING_REVIEW
-        self._refresh_conflicts(tenant_id, doc)
-        self.db.commit()
-        self.db.refresh(doc)
-        return doc
+        from app.services.ai_evidence.link_ops import unlink_evidence
+
+        return unlink_evidence(self, user, document_id, link_id)
 
     def list_audit_logs(
         self, user: User, document_id: int

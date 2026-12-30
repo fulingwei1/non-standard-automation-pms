@@ -17,6 +17,7 @@ from app.core.middleware.tenant_middleware import (
 from app.models.ai_evidence import (
     AiEvidenceAuditLog,
     AiEvidenceDocument,
+    AiEvidenceLink,
 )
 from app.models.project.core import Project
 from app.models.tenant import Tenant, TenantPlan, TenantStatus
@@ -397,3 +398,123 @@ class TestListAndDashboard:
         assert summary["total_documents"] == 5
         listed = svc.list_documents(user, _pagination(), doc_type=DOC_TYPE_INVOICE)
         assert listed["total"] >= 1
+
+
+class TestLinkGuards:
+    def test_reextract_keeps_confirmed_link(self, db_session, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "app.services.ai_evidence.storage.settings.UPLOAD_DIR", str(tmp_path)
+        )
+        tenant = _make_tenant(db_session, "relink")
+        project = Project(
+            tenant_id=tenant.id,
+            project_code="PJ260399001",
+            project_name="重识别项目",
+            customer_name="华东智造有限公司",
+            contract_amount=Decimal("1280000.00"),
+        )
+        db_session.add(project)
+        db_session.commit()
+        db_session.refresh(project)
+
+        svc = AiEvidenceService(db_session, extractor=RuleFallbackExtractor())
+        user = _user(tenant.id)
+        doc = svc.extract_from_text(
+            user,
+            text=SAMPLE_TEXTS[DOC_TYPE_CONTRACT] + "\nUID:relink",
+            filename="c.txt",
+            hinted_doc_type=DOC_TYPE_CONTRACT,
+        )
+        svc.confirm_link(
+            user,
+            doc.id,
+            target_type="PROJECT",
+            target_id=project.id,
+            project_id=project.id,
+        )
+        # 重新识别不应因唯一约束失败
+        updated = svc.re_extract(user, doc.id, hinted_doc_type=DOC_TYPE_CONTRACT)
+        assert updated.id == doc.id
+        confirmed = (
+            db_session.query(AiEvidenceLink)
+            .filter(
+                AiEvidenceLink.tenant_id == tenant.id,
+                AiEvidenceLink.document_id == doc.id,
+                AiEvidenceLink.link_status == LINK_CONFIRMED,
+            )
+            .count()
+        )
+        assert confirmed >= 1
+
+    def test_confirm_rejects_foreign_project(self, db_session, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "app.services.ai_evidence.storage.settings.UPLOAD_DIR", str(tmp_path)
+        )
+        t1 = _make_tenant(db_session, "own")
+        t2 = _make_tenant(db_session, "other")
+        foreign = Project(
+            tenant_id=t2.id,
+            project_code="PJFOREIGN001",
+            project_name="他租户项目",
+            customer_name="别人",
+            contract_amount=Decimal("1.00"),
+        )
+        db_session.add(foreign)
+        db_session.commit()
+        db_session.refresh(foreign)
+
+        svc = AiEvidenceService(db_session, extractor=RuleFallbackExtractor())
+        user = _user(t1.id)
+        doc = svc.extract_from_text(
+            user,
+            text=SAMPLE_TEXTS[DOC_TYPE_CONTRACT] + "\nUID:foreign",
+            filename="c.txt",
+            hinted_doc_type=DOC_TYPE_CONTRACT,
+        )
+        with pytest.raises(HTTPException) as exc:
+            svc.confirm_link(
+                user,
+                doc.id,
+                target_type="PROJECT",
+                target_id=foreign.id,
+            )
+        assert exc.value.status_code == 404
+
+    def test_get_document_includes_project_conflicts(
+        self, db_session, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "app.services.ai_evidence.storage.settings.UPLOAD_DIR", str(tmp_path)
+        )
+        tenant = _make_tenant(db_session, "detail")
+        project = Project(
+            tenant_id=tenant.id,
+            project_code="PJDETAIL001",
+            project_name="详情项目",
+            customer_name="正确客户",
+            contract_amount=Decimal("100.00"),
+        )
+        db_session.add(project)
+        db_session.commit()
+        db_session.refresh(project)
+
+        svc = AiEvidenceService(db_session, extractor=RuleFallbackExtractor())
+        user = _user(tenant.id)
+        text = (
+            "销售合同\n合同编号：HTDETAIL001\n甲方：错误客户\n"
+            "合同金额：¥999999.00\n签订日期：2026-03-01\n已盖章签字\n"
+        )
+        doc = svc.extract_from_text(
+            user, text=text, filename="d.txt", hinted_doc_type=DOC_TYPE_CONTRACT
+        )
+        svc.confirm_link(
+            user,
+            doc.id,
+            target_type="PROJECT",
+            target_id=project.id,
+            project_id=project.id,
+        )
+        detail = svc.get_document(user, doc.id)
+        codes = {c["code"] for c in detail["conflicts"]}
+        assert CONFLICT_COUNTERPARTY in codes
+        assert CONFLICT_AMOUNT in codes

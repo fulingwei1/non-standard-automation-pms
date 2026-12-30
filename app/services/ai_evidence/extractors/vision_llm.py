@@ -126,12 +126,30 @@ class VisionLlmExtractor(DocumentExtractorProvider):
 
         cfg = _resolve_client_config()
         assert cfg is not None
+
+        source_text = (text or "").strip()
+        is_pdf = bool(
+            file_bytes
+            and (
+                (mime_type or "") == "application/pdf"
+                or (filename or "").lower().endswith(".pdf")
+            )
+        )
+        if not source_text and file_bytes:
+            from app.services.ai_evidence.extractors.rule_fallback import (
+                extract_text_from_bytes,
+            )
+
+            source_text = extract_text_from_bytes(
+                file_bytes, filename=filename, mime_type=mime_type
+            ).strip()
+
         user_content: list = []
-        if text:
+        if source_text:
             user_content.append(
                 {
                     "type": "text",
-                    "text": f"OCR/source text:\n{text[:12000]}",
+                    "text": f"OCR/source text:\n{source_text[:12000]}",
                 }
             )
         if file_bytes and mime_type and mime_type.startswith("image/"):
@@ -142,24 +160,21 @@ class VisionLlmExtractor(DocumentExtractorProvider):
                     "image_url": {"url": f"data:{mime_type};base64,{b64}"},
                 }
             )
-        elif file_bytes and (mime_type == "application/pdf" or (filename or "").lower().endswith(".pdf")):
-            # PDF：优先传文本；若无文本则提示模型按文件名推断
-            if not text:
-                user_content.append(
-                    {
-                        "type": "text",
-                        "text": f"PDF filename={filename}. No embedded text available.",
-                    }
-                )
+        elif is_pdf and not source_text:
+            # 无文本层 PDF：无法可靠送 Vision，明确失败交给上层 fallback
+            raise RuntimeError(
+                f"PDF has no extractable text layer (filename={filename}); "
+                "falling back to rule extractor"
+            )
         if hinted_doc_type:
             user_content.append(
                 {"type": "text", "text": f"Hinted doc_type={hinted_doc_type}"}
             )
         if not user_content:
-            user_content.append({"type": "text", "text": "Empty document input."})
+            raise RuntimeError("No readable content for Vision LLM extraction")
 
         payload = self._call_chat(cfg, user_content)
-        return self._map_payload(payload, source_text=text or "")
+        return self._map_payload(payload, source_text=source_text)
 
     def _call_chat(self, cfg: Dict[str, str], user_content: list) -> Dict[str, Any]:
         try:
