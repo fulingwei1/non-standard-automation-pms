@@ -562,6 +562,12 @@ export const allMenuGroups = [
         icon: "Coins",
       },
       {
+        id: "voucher-evidence",
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+      },
+      {
         id: "ipo-workpaper-hub",
         name: "发行人IPO合规总控台",
         path: "/finance/ipo-workpaper-hub",

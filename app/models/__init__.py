@@ -1020,6 +1020,10 @@ from app.models.finance_voucher_export import (  # noqa: E402,F401
     FinanceVoucherExportBatch,
     FinanceVoucherExportSettings,
 )
+from app.models.voucher_evidence import (  # noqa: E402,F401
+    VoucherExternalEvidence,
+    VoucherEvidenceMatch,
+)
 
 # 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
 from app.models.shipped_goods_audit import (  # noqa: E402,F401
