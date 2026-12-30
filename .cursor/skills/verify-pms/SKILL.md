@@ -35,9 +35,10 @@ make verify-pms-record
 脚本会自动：
 
 1. 在 `artifacts/verify-pms/` 下创建临时 SQLite 并 `scripts/init_db.py` 种入 `admin/admin123`
-2. 拉起后端 `uvicorn`（默认 `:8002`）与 Vite 开发服（默认 `:5173`，`/api` 代理到后端）
-3. 运行 Playwright 套件 `frontend/e2e/verify-core-flows.spec.js`
-4. 退出时清理进程
+2. 将 `admin` 绑定到演示租户（优先 `LOCAL_DEMO`，否则 `DEFAULT`；平台超管默认无租户，租户看板冒烟需要公司上下文）
+3. 拉起后端 `uvicorn`（默认 `:8002`）与 Vite 开发服（默认 `:5173`，`/api` 代理到后端）
+4. 预热 Vite 入口后运行 Playwright 套件 `frontend/e2e/verify-core-flows.spec.js`
+5. 退出时清理进程
 
 ## 覆盖路径（硬清单）
 
@@ -45,11 +46,15 @@ make verify-pms-record
 |---|------|------|
 | 1 | `/login` → workstation/dashboard | 登录与主导航 |
 | 2 | `/presales/workbench`、`/presales/lifecycle` | 售前工作台 / 方案与待询价（lifecycle） |
-| 3 | `/engineering/module-library`、`/engineering/module-analytics` | 标准模块库与复用看板 |
-| 4 | `/finance/cashflow-risk` | 现金流风险 |
-| 5 | `/supply-chain/kit-readiness`、`/supply-chain/outsourcing-iqc` | 齐套就绪 / 外协 IQC |
-| 6 | `/resources/capacity-load` | 产能负荷 |
-| 7 | `/service/warranty-spare-parts` | 质保备件 |
+| 3 | `/presales/document-suite` | 售前五件套同源工作台（需求→技术方案→报价→技术协议→商务合同） |
+| 4 | `/engineering/module-library`、`/engineering/module-analytics` | 标准模块库与复用看板 |
+| 5 | `/finance/cashflow-risk` | 现金流风险 |
+| 6 | `/finance/margin-waterfall` | 单项目毛利瀑布穿透 + 双口径三费对比 + 终验复盘 |
+| 7 | `/supply-chain/kit-readiness`、`/supply-chain/outsourcing-iqc` | 齐套就绪 / 外协 IQC |
+| 8 | `/resources/capacity-load` | 产能负荷 |
+| 9 | `/service/warranty-spare-parts` | 质保备件 |
+
+合计：**登录 + 主导航 + 11 个业务页 = 13 项路径**（硬断言全程生效）。
 
 ## 硬断言（任一项失败即不合）
 

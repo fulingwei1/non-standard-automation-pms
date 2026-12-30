@@ -61,12 +61,40 @@ else
   python3 scripts/init_db.py
 fi
 
+# Platform superuser is seeded without tenant_id; tenant-scoped boards (margin waterfall,
+# kit readiness, etc.) require a company context. Bind admin to a demo/default tenant for smoke.
+echo "==> [verify-pms] bind admin -> demo tenant for board smoke"
+python3 - <<'PY'
+import sqlite3
+import os
+db = os.environ["SQLITE_DB_PATH"]
+con = sqlite3.connect(db)
+cur = con.cursor()
+row = cur.execute(
+    "SELECT id, tenant_code FROM tenants WHERE tenant_code IN (?, ?) ORDER BY CASE tenant_code WHEN ? THEN 0 ELSE 1 END LIMIT 1",
+    ("LOCAL_DEMO", "DEFAULT", "LOCAL_DEMO"),
+).fetchone()
+if not row:
+    row = cur.execute("SELECT id, tenant_code FROM tenants ORDER BY id ASC LIMIT 1").fetchone()
+if not row:
+    raise SystemExit("no tenant row after init_db; cannot bind admin")
+tid = int(row[0])
+code = row[1]
+cur.execute(
+    "UPDATE users SET tenant_id = ?, is_tenant_admin = 1 WHERE username = ?",
+    (tid, "admin"),
+)
+con.commit()
+con.close()
+print(f"    admin.tenant_id={tid} ({code})")
+PY
+
 echo "==> [verify-pms] start backend :${BACKEND_PORT}"
 python3 -m uvicorn app.main:app --host 127.0.0.1 --port "${BACKEND_PORT}" >"${ARTIFACTS_DIR}/backend.log" 2>&1 &
 BACKEND_PID=$!
 
-echo "==> [verify-pms] wait backend health (startup may seed permissions, up to 3 min)"
-BACKEND_WAIT_SECS="${VERIFY_BACKEND_WAIT_SECS:-180}"
+echo "==> [verify-pms] wait backend health (startup may seed permissions, up to 6 min)"
+BACKEND_WAIT_SECS="${VERIFY_BACKEND_WAIT_SECS:-360}"
 for i in $(seq 1 "${BACKEND_WAIT_SECS}"); do
   if curl -sf "http://127.0.0.1:${BACKEND_PORT}/health" >/dev/null 2>&1 \
     || curl -sf "http://127.0.0.1:${BACKEND_PORT}/api/health" >/dev/null 2>&1 \
@@ -126,6 +154,12 @@ for i in $(seq 1 "${FRONTEND_WAIT_SECS}"); do
   fi
   sleep 1
 done
+
+echo "==> [verify-pms] warm vite entry (avoid first-nav cold compile timeout)"
+curl -sf "${BASE_URL}/login" >/dev/null || true
+curl -sf "${BASE_URL}/src/main.jsx" >/dev/null || true
+# Give Tailwind/Vite a beat to finish first CSS/module compile
+sleep 2
 
 echo "==> [verify-pms] run Playwright acceptance (RECORD_VIDEO=${RECORD_VIDEO})"
 export VERIFY_BASE_URL="${BASE_URL}"

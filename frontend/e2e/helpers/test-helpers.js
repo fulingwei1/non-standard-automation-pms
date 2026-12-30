@@ -8,9 +8,13 @@ export async function login(page, username = 'admin', password = 'admin123') {
   await page.getByPlaceholder('请输入用户名').fill(username);
   await page.getByPlaceholder('请输入密码').fill(password);
   await page.getByRole('button', { name: /登录|登錄|login/i }).click();
-  
-  // 等待导航完成
-  await page.waitForURL(/dashboard|workstation/, { timeout: 10000 });
+
+  // Leave login first; HomeRedirect may stay on "/" while permissions load (cold Vite can exceed 10s).
+  await page.waitForURL((url) => !String(url.pathname || url).includes("/login"), {
+    timeout: 60_000,
+  });
+  // Admin → /workstation/*; role workbenches → /workbench/*; generic → /dashboard
+  await page.waitForURL(/dashboard|workstation|workbench/, { timeout: 60_000 });
 }
 
 /**

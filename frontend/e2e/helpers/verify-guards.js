@@ -72,9 +72,17 @@ export async function visitAndAssert({ page, state, expect, path, shotName, arti
   state.pageErrors.length = 0;
 
   await page.goto(path, { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
-  // Give React a beat to paint / throw
-  await page.waitForTimeout(500);
+  // Do NOT wait for networkidle: shell polls notifications/approvals forever.
+  await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => {});
+  // Give React/lazy route a beat to paint / throw / finish first API wave
+  await page.waitForTimeout(800);
+  // Route guards / first data wave: wait out transient placeholders before screenshot.
+  await page
+    .getByText(/权限验证中|正在进入工作台|^Loading\.\.\.$/)
+    .first()
+    .waitFor({ state: "hidden", timeout: 60_000 })
+    .catch(() => {});
+  await page.waitForTimeout(800);
 
   if (artifactsDir) {
     await page.screenshot({

@@ -20,9 +20,11 @@ const ARTIFACTS =
 const CORE_PAGES = [
   { path: "/presales/workbench", shot: "presales-workbench" },
   { path: "/presales/lifecycle", shot: "presales-lifecycle" },
+  { path: "/presales/document-suite", shot: "document-suite" },
   { path: "/engineering/module-library", shot: "module-library" },
   { path: "/engineering/module-analytics", shot: "module-analytics" },
   { path: "/finance/cashflow-risk", shot: "cashflow-risk" },
+  { path: "/finance/margin-waterfall", shot: "margin-waterfall" },
   { path: "/supply-chain/kit-readiness", shot: "kit-readiness" },
   { path: "/supply-chain/outsourcing-iqc", shot: "outsourcing-iqc" },
   { path: "/resources/capacity-load", shot: "capacity-load" },
@@ -52,13 +54,13 @@ test.describe("verify-pms core flows", () => {
     await expect(page.getByText(/页面出了点问题/)).toHaveCount(0);
     checklist.push({ step: "login_page", ok: true });
 
-    // 2) Login + main nav / workstation
+    // 2) Login + main nav / workstation / workbench
     await login(page, "admin", "admin123");
-    await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
-    await expect(page).toHaveURL(/dashboard|workstation/);
+    await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+    await expect(page).toHaveURL(/dashboard|workstation|workbench/);
     // Sidebar / main shell should be present
     const nav = page.locator("nav, aside, [data-testid='sidebar'], .ant-layout-sider").first();
-    await expect(nav).toBeVisible({ timeout: 15_000 });
+    await expect(nav).toBeVisible({ timeout: 30_000 });
     await page.screenshot({
       path: path.join(ARTIFACTS, "screenshots", "main-nav.png"),
       fullPage: true,
