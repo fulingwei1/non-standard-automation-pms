@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
-  useLocation } from
-"react-router-dom";
-import { App as AntdApp, ConfigProvider, theme } from "antd";
+  useLocation,
+} from "react-router-dom";
+import { App as AntdApp, ConfigProvider } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { Toaster } from "sonner";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
@@ -14,137 +14,74 @@ import { MainLayout } from "./components/layout/MainLayout";
 import { AppRoutes } from "./routes/routeConfig";
 import { PermissionProvider } from "./context/PermissionContext";
 import { AuthProvider } from "./context/AuthContext";
+import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { buildAntdTheme } from "./lib/antdTheme";
 
-// Pages
 import Login from "./pages/Login";
 
-// Ant Design 深色主题配置 - 匹配项目设计系统
-const antdDarkTheme = {
-  algorithm: theme.darkAlgorithm,
-  token: {
-    // 主色调 - 紫色 (匹配 --color-primary: #8b5cf6)
-    colorPrimary: "#8b5cf6",
-    colorLink: "#8b5cf6",
-    colorLinkHover: "#a78bfa",
-
-    // 背景色 (匹配 --surface-* 变量)
-    colorBgContainer: "#18181b", // surface-200
-    colorBgElevated: "#27272a", // surface-300
-    colorBgLayout: "#09090b", // surface-50
-    colorBgSpotlight: "#3f3f46", // surface-400
-
-    // 边框色 (匹配 --border-color)
-    colorBorder: "rgba(255, 255, 255, 0.08)",
-    colorBorderSecondary: "rgba(255, 255, 255, 0.05)",
-
-    // 文字色 (匹配 --text-* 变量)
-    colorText: "#f8fafc", // text-primary
-    colorTextSecondary: "#94a3b8", // text-secondary
-    colorTextTertiary: "#64748b", // text-tertiary
-    colorTextQuaternary: "#475569", // text-muted
-
-    // 圆角
-    borderRadius: 8,
-    borderRadiusLG: 12,
-    borderRadiusSM: 6,
-
-    // 字体
-    fontFamily: "'Inter var', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-  },
-  components: {
-    Card: {
-      colorBgContainer: "#18181b",
-      colorBorderSecondary: "rgba(255, 255, 255, 0.08)"
-    },
-    Table: {
-      colorBgContainer: "#18181b",
-      headerBg: "#27272a",
-      rowHoverBg: "#27272a",
-      borderColor: "rgba(255, 255, 255, 0.08)"
-    },
-    Input: {
-      colorBgContainer: "#27272a",
-      colorBorder: "rgba(255, 255, 255, 0.08)"
-    },
-    Select: {
-      colorBgContainer: "#27272a",
-      colorBgElevated: "#27272a",
-      optionSelectedBg: "#3f3f46"
-    },
-    Modal: {
-      contentBg: "#18181b",
-      headerBg: "#18181b"
-    },
-    Tabs: {
-      colorBgContainer: "transparent",
-      itemSelectedColor: "#8b5cf6",
-      inkBarColor: "#8b5cf6"
-    },
-    Button: {
-      colorBgContainer: "#27272a",
-      defaultBorderColor: "rgba(255, 255, 255, 0.08)"
-    },
-    Tag: {
-      colorBgContainer: "#27272a"
-    },
-    Statistic: {
-      colorTextDescription: "#94a3b8"
-    },
-    Progress: {
-      defaultColor: "#8b5cf6"
-    }
-  }
-};
-
-// 登录页面包装组件，用于处理路由
 function LoginRoute({ onLoginSuccess, isAuthenticated }) {
-  const _location = useLocation();
+  useLocation();
 
-  // 如果已认证，重定向到根路径（按角色自动分流到主工作台）
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
 
-  // 未认证时显示登录页面
   return <Login onLoginSuccess={onLoginSuccess} />;
+}
+
+function ThemedAppShell({ children }) {
+  const { theme, isDark } = useTheme();
+  const antdTheme = useMemo(() => buildAntdTheme(theme), [theme]);
+
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", isDark ? "#0B1120" : "#F6F8FB");
+    }
+  }, [isDark]);
+
+  return (
+    <ConfigProvider theme={antdTheme} locale={zhCN}>
+      <AntdApp>
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          theme={isDark ? "dark" : "light"}
+        />
+        {children}
+      </AntdApp>
+    </ConfigProvider>
+  );
 }
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
-    !!localStorage.getItem("token")
+    !!localStorage.getItem("token"),
   );
-  // 使用 ref 来跟踪上一次的 token 值，避免不必要的状态更新
   const lastTokenRef = useRef(localStorage.getItem("token"));
 
-  // 监听 localStorage 中 token 的变化，同步认证状态
   useEffect(() => {
     const checkAuth = () => {
       const token = localStorage.getItem("token");
-      // 只有当 token 实际发生变化时才更新状态
       if (token !== lastTokenRef.current) {
         lastTokenRef.current = token;
         setIsAuthenticated(!!token);
       }
     };
 
-    // 初始检查
     checkAuth();
-
-    // 监听 storage 事件（跨标签页同步）
     window.addEventListener("storage", checkAuth);
-
     return () => {
       window.removeEventListener("storage", checkAuth);
     };
-  }, []); // 空依赖数组，只在挂载时执行一次
+  }, []);
 
   const handleLogout = () => {
-    // 清理所有登录相关的数据
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     lastTokenRef.current = null;
     setIsAuthenticated(false);
-    // 跳转到登录页
     window.location.href = "/login";
   };
 
@@ -152,58 +89,48 @@ function App() {
     const token = localStorage.getItem("token");
     lastTokenRef.current = token;
     setIsAuthenticated(!!token);
-    // 登录成功后，跳转逻辑由 ProtectedRoute 处理
-    // 不需要在这里手动跳转，避免页面重新加载导致的闪退
-    // ProtectedRoute 会在根路径 '/' 时自动跳转到对应的 dashboard
   };
 
-  // 始终使用 Router，这样 /login 路径才能正常工作
   return (
     <ErrorBoundary>
-      <ConfigProvider theme={antdDarkTheme} locale={zhCN}>
-        <AntdApp>
-          <Toaster position="top-right" richColors closeButton theme="dark" />
+      <ThemeProvider>
+        <ThemedAppShell>
           <Router>
             <Routes>
-              {/* 登录路由 */}
               <Route
                 path="/login"
                 element={
-                <LoginRoute
-                  onLoginSuccess={handleLoginSuccess}
-                  isAuthenticated={isAuthenticated} />
+                  <LoginRoute
+                    onLoginSuccess={handleLoginSuccess}
+                    isAuthenticated={isAuthenticated}
+                  />
+                }
+              />
 
-                } />
-
-              {/* 未认证时，所有其他路径都重定向到登录页 */}
-              {!isAuthenticated ?
-              <Route path="*" element={<Navigate to="/login" replace />} /> : (
-
-              /* 已认证时，显示主应用 */
-              <>
+              {!isAuthenticated ? (
+                <Route path="*" element={<Navigate to="/login" replace />} />
+              ) : (
                 <Route
                   path="*"
                   element={
-                  <AuthProvider>
-                    <PermissionProvider>
-                      <MainLayout onLogout={handleLogout}>
+                    <AuthProvider>
+                      <PermissionProvider>
+                        <MainLayout onLogout={handleLogout}>
                           <ErrorBoundary>
                             <AppRoutes />
                           </ErrorBoundary>
-                      </MainLayout>
-                    </PermissionProvider>
-                  </AuthProvider>
+                        </MainLayout>
+                      </PermissionProvider>
+                    </AuthProvider>
                   }
                 />
-              </>)
-
-              }
+              )}
             </Routes>
           </Router>
-        </AntdApp>
-      </ConfigProvider>
-    </ErrorBoundary>);
-
+        </ThemedAppShell>
+      </ThemeProvider>
+    </ErrorBoundary>
+  );
 }
 
 export default App;

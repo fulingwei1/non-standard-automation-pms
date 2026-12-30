@@ -34,8 +34,8 @@ export function SummaryCards({ summary }) {
       {items.map((item) => (
         <Card key={item.label} hover={false}>
           <CardContent className="pt-6">
-            <div className="text-sm text-slate-400">{item.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-white">{item.value}</div>
+            <div className="text-sm text-muted-foreground">{item.label}</div>
+            <div className="mt-2 text-2xl font-semibold text-foreground">{item.value}</div>
           </CardContent>
         </Card>
       ))}
@@ -72,7 +72,7 @@ export function StatusBadge({ status }) {
 export function DataTable({ columns, rows, empty, loading, rowKey, renderExpanded }) {
   if (!rows?.length) {
     return (
-      <p className="py-6 text-center text-sm text-slate-400">
+      <p className="py-6 text-center text-sm text-muted-foreground">
         {loading ? "加载中…" : empty || "暂无数据"}
       </p>
     );
@@ -93,7 +93,7 @@ export function DataTable({ columns, rows, empty, loading, rowKey, renderExpande
             <Fragment key={rowKey ? rowKey(row) : row.id}>
               <TableRow>
                 {columns.map((c) => (
-                  <TableCell key={c.key} className="whitespace-nowrap px-3 text-slate-200">
+                  <TableCell key={c.key} className="whitespace-nowrap px-3 text-foreground">
                     {c.render ? c.render(row) : row[c.key] ?? "-"}
                   </TableCell>
                 ))}
@@ -114,7 +114,7 @@ export function DataTable({ columns, rows, empty, loading, rowKey, renderExpande
 export function Pager({ page, total = 0, pages = 0, onChange }) {
   if (!total) return null;
   return (
-    <div className="flex items-center justify-end gap-3 text-sm text-slate-400">
+    <div className="flex items-center justify-end gap-3 text-sm text-muted-foreground">
       <span>共 {total} 条，第 {page}/{Math.max(pages, 1)} 页</span>
       <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         上一页
@@ -160,7 +160,7 @@ export function SourceInput({ id, label, placeholder, value, onChange }) {
   return (
     <div className="space-y-2">
       {value.file ? (
-        <div className="flex items-center gap-3 text-sm text-slate-200">
+        <div className="flex items-center gap-3 text-sm text-foreground">
           <span>已选择文件：{value.file.name}</span>
           <Button size="sm" variant="ghost" onClick={() => onChange({ text: "", file: null })}>
             移除文件
@@ -176,7 +176,7 @@ export function SourceInput({ id, label, placeholder, value, onChange }) {
           onChange={(e) => onChange({ text: e.target.value, file: null })}
         />
       )}
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5 focus-within:ring-2 focus-within:ring-primary">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-surface-200 focus-within:ring-2 focus-within:ring-primary">
         上传文件（CSV / Excel / JSON）
         <input
           type="file"

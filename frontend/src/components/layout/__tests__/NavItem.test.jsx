@@ -80,8 +80,8 @@ describe('NavItem 组件', () => {
       const { container } = renderNavItem({ activePath: '/test' });
 
       const link = screen.getByRole('link');
-      expect(link).toHaveClass('text-white');
-      expect(link).toHaveClass('bg-white/[0.08]');
+      expect(link).toHaveClass('text-primary');
+      expect(link).toHaveClass('bg-primary/10');
 
       // 应该有激活指示器
       const indicator = container.querySelector('.bg-primary');
@@ -92,11 +92,11 @@ describe('NavItem 组件', () => {
       const { container } = renderNavItem({ activePath: '/different-path' });
 
       const link = screen.getByRole('link');
-      // 未激活时应该是灰色
-      expect(link).toHaveClass('text-slate-400');
+      // 未激活时使用次级文字色
+      expect(link).toHaveClass('text-muted-foreground');
       
-      // 不应该有激活指示器
-      const indicator = container.querySelector('.bg-primary');
+      // 不应该有激活指示器（layoutId 条）
+      const indicator = container.querySelector('.absolute.left-0.bg-primary');
       expect(indicator).not.toBeInTheDocument();
     });
   });
@@ -140,14 +140,14 @@ describe('NavItem 组件', () => {
     it('已收藏时应该显示填充的星星', () => {
       const { container } = renderNavItem({ isFavorite: true });
 
-      const star = container.querySelector('.fill-yellow-400');
+      const star = container.querySelector('.fill-amber-500');
       expect(star).toBeInTheDocument();
     });
 
     it('未收藏时星星应该是空心的', () => {
       const { container } = renderNavItem({ isFavorite: false });
 
-      const star = container.querySelector('.text-slate-500');
+      const star = container.querySelector('.text-muted-foreground');
       expect(star).toBeInTheDocument();
     });
 
@@ -238,7 +238,7 @@ describe('NavItem 组件', () => {
       const { container } = renderNavItem({ disabled: true });
 
       // Lock图标应该存在
-      const lockIcon = container.querySelector('.text-slate-600');
+      const lockIcon = container.querySelector('.text-muted-foreground\\/60');
       expect(lockIcon).toBeInTheDocument();
     });
 
@@ -247,7 +247,7 @@ describe('NavItem 组件', () => {
 
       const wrapper = container.querySelector('.cursor-not-allowed');
       expect(wrapper).toBeInTheDocument();
-      expect(wrapper).toHaveClass('text-slate-600');
+      expect(wrapper).toHaveClass('text-muted-foreground/60');
     });
 
     it('禁用时应该显示禁用原因', () => {
@@ -290,8 +290,8 @@ describe('NavItem 组件', () => {
 
       const link = screen.getByRole('link');
       // 未激活状态下检查hover类
-      expect(link).toHaveClass('hover:text-white');
-      expect(link).toHaveClass('hover:bg-white/[0.04]');
+      expect(link).toHaveClass('hover:text-foreground');
+      expect(link).toHaveClass('hover:bg-surface-200/80');
     });
 
     it('收起状态时应该居中对齐', () => {

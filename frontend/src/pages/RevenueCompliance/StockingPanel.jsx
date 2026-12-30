@@ -78,21 +78,21 @@ export function StockingPanel({ canWrite, canApprove }) {
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md status-danger px-3 py-2 text-sm">{error}</p>
       )}
 
       {candidates.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div className="rounded-md status-warning px-3 py-2 text-sm">
           自动扫描到 {candidates.length} 条「无合同已发货」候选，请补登特批。
         </div>
       )}
 
       {canWrite && (
-        <div className="space-y-3 border-b border-slate-200 pb-4">
-          <h3 className="text-sm font-semibold text-slate-800">特批登记</h3>
+        <div className="space-y-3 border-b border-border pb-4">
+          <h3 className="text-sm font-semibold text-foreground">特批登记</h3>
           <div className="grid gap-2 md:grid-cols-3">
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
               placeholder="特批原因（必填）"
               value={form.special_reason}
               onChange={(e) =>
@@ -100,7 +100,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
               placeholder="预估金额"
               value={form.estimated_amount}
               onChange={(e) =>
@@ -108,7 +108,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
               placeholder="审批人用户ID（≠申请人）"
               value={form.approver_id}
               onChange={(e) =>
@@ -117,7 +117,7 @@ export function StockingPanel({ canWrite, canApprove }) {
             />
             <input
               type="date"
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
               value={form.expected_contract_date}
               onChange={(e) =>
                 setForm((f) => ({
@@ -127,7 +127,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
               placeholder="项目ID"
               value={form.project_id}
               onChange={(e) =>
@@ -136,7 +136,7 @@ export function StockingPanel({ canWrite, canApprove }) {
             />
             <button
               type="button"
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
+              className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
               onClick={create}
             >
               提交特批
@@ -147,7 +147,7 @@ export function StockingPanel({ canWrite, canApprove }) {
 
       <div className="overflow-x-auto">
         <table className="min-w-full text-left text-sm">
-          <thead className="border-b text-slate-500">
+          <thead className="border-b text-muted-foreground">
             <tr>
               <th className="py-2 pr-3">特批单号</th>
               <th className="py-2 pr-3">项目</th>
@@ -163,8 +163,8 @@ export function StockingPanel({ canWrite, canApprove }) {
               <tr
                 key={r.id}
                 className={
-                  "border-b border-slate-100 " +
-                  (r.is_overdue ? "bg-red-50" : "")
+                  "border-b border-border " +
+                  (r.is_overdue ? "bg-red-50 dark:bg-red-950/50" : "")
                 }
               >
                 <td className="py-2 pr-3">{r.stocking_no}</td>
@@ -172,7 +172,7 @@ export function StockingPanel({ canWrite, canApprove }) {
                 <td className="py-2 pr-3">{formatMoney(r.estimated_amount)}</td>
                 <td className="py-2 pr-3">{r.expected_contract_date}</td>
                 <td className="py-2 pr-3">
-                  <span className={r.is_overdue ? "font-medium text-red-700" : ""}>
+                  <span className={r.is_overdue ? "font-medium text-red-700 dark:text-red-300" : ""}>
                     {STATUS_LABELS[r.status] || r.status}
                     {r.is_overdue ? "（红灯）" : ""}
                   </span>
@@ -202,7 +202,7 @@ export function StockingPanel({ canWrite, canApprove }) {
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={7} className="py-4 text-slate-500">
+                <td colSpan={7} className="py-4 text-muted-foreground">
                   暂无先备货后签合同台账。
                 </td>
               </tr>

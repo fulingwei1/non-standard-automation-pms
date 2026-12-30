@@ -2,82 +2,168 @@
 @import "tailwindcss";
 
 /* ========================================
-   Global CSS Variables
+   Semantic Design Tokens — Light (default)
+   企业级浅色专业风：面向 CFO / 保代 / 审计师
    ======================================== */
 :root {
-  /* Surface colors */
-  --surface-0: #030304;
-  --surface-50: #09090b;
-  --surface-100: #121215;
-  --surface-200: #18181b;
-  --surface-300: #27272a;
-  --surface-400: #3f3f46;
+  color-scheme: light;
 
-  /* Text colors */
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
+  /* Canvas / surfaces */
+  --surface-0: #f6f8fb;
+  --surface-50: #ffffff;
+  --surface-100: #f8fafc;
+  --surface-200: #f1f5f9;
+  --surface-300: #e2e8f0;
+  --surface-400: #cbd5e1;
+  --surface-500: #94a3b8;
+
+  --card: #ffffff;
+  --card-muted: #f8fafc;
+  --sidebar: #ffffff;
+  --header: rgba(255, 255, 255, 0.9);
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
   --text-tertiary: #64748b;
-  --text-muted: #475569;
+  --text-muted: #94a3b8;
+  --foreground: #0f172a;
+  --muted-foreground: #64748b;
 
-  /* Brand colors */
-  --primary: #8b5cf6;
-  --primary-light: #a78bfa;
-  --primary-dark: #7c3aed;
-  --secondary: #6366f1;
+  /* Brand — enterprise blue */
+  --primary: #1d4ed8;
+  --primary-light: #3b82f6;
+  --primary-dark: #1e40af;
+  --primary-foreground: #ffffff;
+  --secondary: #1e40af;
 
-  /* Glow effects */
-  --violet-glow: rgba(139, 92, 246, 0.3);
-  --indigo-glow: rgba(99, 102, 241, 0.3);
-
-  /* Border */
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-color-hover: rgba(255, 255, 255, 0.15);
+  /* Borders / rings */
+  --border-color: #e2e8f0;
+  --border-color-hover: #cbd5e1;
+  --ring: rgba(29, 78, 216, 0.35);
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-md:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
   --shadow-lg:
-    0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 25px -5px var(--violet-glow);
+    0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-glow: 0 0 0 1px rgba(29, 78, 216, 0.08);
+
+  /* Status soft surfaces (light) */
+  --status-danger-bg: #fff1f2;
+  --status-danger-fg: #be123c;
+  --status-danger-border: #fecdd3;
+  --status-warning-bg: #fffbeb;
+  --status-warning-fg: #b45309;
+  --status-warning-border: #fde68a;
+  --status-success-bg: #ecfdf5;
+  --status-success-fg: #047857;
+  --status-success-border: #a7f3d0;
+  --status-info-bg: #eff6ff;
+  --status-info-fg: #1d4ed8;
+  --status-info-border: #bfdbfe;
+}
+
+/* ========================================
+   Semantic Design Tokens — Dark
+   深色科技风：高对比，禁止暗字 / 刺眼浅色卡片
+   ======================================== */
+.dark {
+  color-scheme: dark;
+
+  --surface-0: #0b1120;
+  --surface-50: #0f172a;
+  --surface-100: #111827;
+  --surface-200: #161f30;
+  --surface-300: #1f2937;
+  --surface-400: #273549;
+  --surface-500: #64748b;
+
+  --card: #111827;
+  --card-muted: #161f30;
+  --sidebar: #0f172a;
+  --header: rgba(15, 23, 42, 0.88);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #94a3b8;
+  --text-muted: #64748b;
+  --foreground: #f8fafc;
+  --muted-foreground: #94a3b8;
+
+  --primary: #3b82f6;
+  --primary-light: #60a5fa;
+  --primary-dark: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #60a5fa;
+
+  --border-color: #273549;
+  --border-color-hover: #334155;
+  --ring: rgba(59, 130, 246, 0.45);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md:
+    0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+  --shadow-lg:
+    0 10px 15px -3px rgba(0, 0, 0, 0.45), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
+  --shadow-glow: 0 0 0 1px rgba(59, 130, 246, 0.15);
+
+  --status-danger-bg: rgba(136, 19, 55, 0.35);
+  --status-danger-fg: #fda4af;
+  --status-danger-border: rgba(159, 18, 57, 0.55);
+  --status-warning-bg: rgba(120, 53, 15, 0.35);
+  --status-warning-fg: #fcd34d;
+  --status-warning-border: rgba(146, 64, 14, 0.55);
+  --status-success-bg: rgba(6, 78, 59, 0.35);
+  --status-success-fg: #6ee7b7;
+  --status-success-border: rgba(4, 120, 87, 0.55);
+  --status-info-bg: rgba(30, 58, 138, 0.35);
+  --status-info-fg: #93c5fd;
+  --status-info-border: rgba(30, 64, 175, 0.55);
 }
 
 /* ========================================
    Theme Configuration for Tailwind v4
    ======================================== */
 @theme {
-  /* Colors */
-  --color-surface-0: #030304;
-  --color-surface-50: #09090b;
-  --color-surface-100: #121215;
-  --color-surface-200: #18181b;
-  --color-surface-300: #27272a;
-  --color-surface-400: #3f3f46;
-  --color-surface-500: #52525b;
+  --color-surface-0: var(--surface-0);
+  --color-surface-50: var(--surface-50);
+  --color-surface-100: var(--surface-100);
+  --color-surface-200: var(--surface-200);
+  --color-surface-300: var(--surface-300);
+  --color-surface-400: var(--surface-400);
+  --color-surface-500: var(--surface-500);
 
-  --color-primary-50: #f5f3ff;
-  --color-primary-100: #ede9fe;
-  --color-primary-200: #ddd6fe;
-  --color-primary-300: #c4b5fd;
-  --color-primary-400: #a78bfa;
-  --color-primary-500: #8b5cf6;
-  --color-primary-600: #7c3aed;
-  --color-primary-700: #6d28d9;
-  --color-primary-800: #5b21b6;
-  --color-primary-900: #4c1d95;
-  --color-primary: #8b5cf6;
+  --color-background: var(--surface-0);
+  --color-card: var(--card);
+  --color-card-muted: var(--card-muted);
+  --color-sidebar: var(--sidebar);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border-color);
 
-  /* Font family */
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #1d4ed8;
+  --color-primary-700: #1e40af;
+  --color-primary-800: #1e3a8a;
+  --color-primary-900: #1e3a8a;
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
   --font-family-sans:
     "Inter var", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
 
-  /* Border radius */
   --radius-2xl: 1rem;
   --radius-3xl: 1.5rem;
   --radius-4xl: 2rem;
 
-  /* Animation */
   --animate-shimmer: shimmer 2s infinite linear;
 }
 
@@ -87,7 +173,7 @@
 *,
 *::before,
 *::after {
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-color);
 }
 
 html {
@@ -99,7 +185,7 @@ html {
 
 body {
   background-color: var(--surface-0);
-  color: white;
+  color: var(--text-primary);
   min-height: 100vh;
   font-family:
     "Inter var",
@@ -111,21 +197,18 @@ body {
     sans-serif;
 }
 
-/* Selection */
 ::selection {
-  background-color: rgba(139, 92, 246, 0.3);
-  color: white;
+  background-color: rgba(29, 78, 216, 0.2);
+  color: var(--text-primary);
 }
 
-/* Focus outline */
 :focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 2px rgba(139, 92, 246, 0.5),
+    0 0 0 2px var(--ring),
     0 0 0 4px var(--surface-0);
 }
 
-/* Headings */
 h1,
 h2,
 h3,
@@ -134,9 +217,9 @@ h5,
 h6 {
   font-weight: 600;
   letter-spacing: -0.025em;
+  color: var(--text-primary);
 }
 
-/* Links */
 a {
   color: var(--primary);
   transition: color 0.2s;
@@ -147,41 +230,77 @@ a:hover {
 }
 
 /* ========================================
-   Utility Classes
+   Semantic utility helpers
    ======================================== */
+.bg-card-surface {
+  background-color: var(--card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
 
-/* Text gradient */
+.bg-muted-surface {
+  background-color: var(--card-muted);
+}
+
+.text-foreground {
+  color: var(--foreground);
+}
+
+.text-muted-fg {
+  color: var(--muted-foreground);
+}
+
+.border-theme {
+  border-color: var(--border-color);
+}
+
+.status-danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  border: 1px solid var(--status-danger-border);
+}
+
+.status-warning {
+  background-color: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  border: 1px solid var(--status-warning-border);
+}
+
+.status-success {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border: 1px solid var(--status-success-border);
+}
+
+.status-info {
+  background-color: var(--status-info-bg);
+  color: var(--status-info-fg);
+  border: 1px solid var(--status-info-border);
+}
+
 .text-gradient {
-  background: linear-gradient(to right, white, #94a3b8);
+  background: linear-gradient(to right, var(--text-primary), var(--text-secondary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .text-gradient-primary {
-  background: linear-gradient(to right, #a78bfa, #818cf8);
+  background: linear-gradient(to right, var(--primary-light), var(--primary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-/* Glow effects */
-.glow-sm {
-  box-shadow: 0 0 15px -3px var(--violet-glow);
-}
-
-.glow {
-  box-shadow: 0 0 25px -5px var(--violet-glow);
-}
-
+.glow-sm,
+.glow,
 .glow-lg {
-  box-shadow: 0 0 50px -12px var(--violet-glow);
+  box-shadow: var(--shadow-glow);
 }
 
-/* Custom scrollbar */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+  scrollbar-color: var(--surface-400) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -194,15 +313,14 @@ a:hover {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-400);
   border-radius: 3px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--surface-500);
 }
 
-/* Hide scrollbar */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -212,7 +330,6 @@ a:hover {
   display: none;
 }
 
-/* Safe area padding for mobile */
 .safe-area-pt {
   padding-top: env(safe-area-inset-top);
 }
@@ -221,12 +338,11 @@ a:hover {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Shimmer animation for skeleton */
 .animate-shimmer {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.05) 50%,
+    color-mix(in srgb, var(--text-primary) 6%, transparent) 50%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -242,7 +358,6 @@ a:hover {
   }
 }
 
-/* Line clamp */
 .line-clamp-1 {
   overflow: hidden;
   display: -webkit-box;
@@ -264,9 +379,6 @@ a:hover {
   -webkit-line-clamp: 3;
 }
 
-/* ========================================
-   Animation Keyframes
-   ======================================== */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -312,16 +424,13 @@ a:hover {
 @keyframes pulse-glow {
   0%,
   100% {
-    box-shadow: 0 0 20px -5px var(--violet-glow);
+    box-shadow: var(--shadow-glow);
   }
   50% {
-    box-shadow: 0 0 30px -5px var(--violet-glow);
+    box-shadow: var(--shadow-md);
   }
 }
 
-/* ========================================
-   Page Transition Animations
-   ======================================== */
 @keyframes page-fade-in {
   from {
     opacity: 0;
@@ -352,9 +461,6 @@ a:hover {
   animation: page-fade-out 150ms ease-in both;
 }
 
-/* ========================================
-   List Item Animations
-   ======================================== */
 @keyframes list-item-in {
   from {
     opacity: 0;
@@ -385,15 +491,11 @@ a:hover {
   animation: list-item-out 150ms ease-in both;
 }
 
-/* Staggered list items via CSS custom property */
 .animate-list-stagger {
   animation: list-item-in 200ms ease-out both;
   animation-delay: calc(var(--stagger-index, 0) * 40ms);
 }
 
-/* ========================================
-   Button Ripple Effect
-   ======================================== */
 .btn-ripple {
   position: relative;
   overflow: hidden;
@@ -405,7 +507,7 @@ a:hover {
   inset: 0;
   background: radial-gradient(
     circle at var(--ripple-x, 50%) var(--ripple-y, 50%),
-    rgba(255, 255, 255, 0.3) 0%,
+    color-mix(in srgb, var(--primary-foreground) 30%, transparent) 0%,
     transparent 60%
   );
   opacity: 0;
@@ -419,23 +521,15 @@ a:hover {
   transition: transform 300ms ease-out, opacity 200ms ease-out;
 }
 
-/* ========================================
-   Card Hover Float Effect
-   ======================================== */
 .card-hover-float {
   transition: transform 250ms ease-out, box-shadow 250ms ease-out, border-color 250ms ease-out;
 }
 
 .card-hover-float:hover {
   transform: translateY(-2px);
-  box-shadow:
-    0 12px 24px -8px rgba(0, 0, 0, 0.4),
-    0 0 20px -5px rgba(139, 92, 246, 0.15);
+  box-shadow: var(--shadow-md);
 }
 
-/* ========================================
-   Content Refresh Animation
-   ======================================== */
 @keyframes content-refresh {
   0% {
     opacity: 0.5;
@@ -451,7 +545,6 @@ a:hover {
   animation: content-refresh 250ms ease-out both;
 }
 
-/* Skeleton pulse for loading states */
 @keyframes skeleton-pulse {
   0%, 100% {
     opacity: 0.4;
@@ -465,9 +558,6 @@ a:hover {
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
-/* ========================================
-   Modal Animations (enhanced)
-   ======================================== */
 @keyframes modal-backdrop-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -500,9 +590,6 @@ a:hover {
   }
 }
 
-/* ========================================
-   Respect prefers-reduced-motion
-   ======================================== */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -533,9 +620,6 @@ a:hover {
   }
 }
 
-/* ========================================
-   Print Styles
-   ======================================== */
 @media print {
   body {
     background: white;

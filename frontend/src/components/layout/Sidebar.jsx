@@ -322,36 +322,36 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
       className={cn(
         "fixed left-0 top-0 h-screen z-40",
         "flex flex-col",
-        "bg-surface-50/80 backdrop-blur-xl",
-        "border-r border-white/5",
+        "bg-sidebar backdrop-blur-xl",
+        "border-r border-border",
         "transition-all duration-300 ease-out",
-        collapsed ? "w-[72px]" : "w-60"
+        collapsed ? "w-[72px]" : "w-80"
       )}
     >
       {/* Logo */}
       <div
-        className={cn("flex items-center h-16 px-4", "border-b border-white/5")}
+        className={cn("flex items-center h-16 px-4", "border-b border-border")}
       >
         <div
           className={cn(
-            "flex items-center justify-center",
+            "flex items-center justify-center shrink-0",
             "w-10 h-10 rounded-xl",
-            "bg-gradient-to-br from-violet-600 to-indigo-600",
-            "shadow-lg shadow-violet-500/30"
+            "bg-primary",
+            "shadow-md shadow-primary/20"
           )}
         >
-          <Box className="h-5 w-5 text-white" />
+          <Box className="h-5 w-5 text-primary-foreground" />
         </div>
         <AnimatePresence>
           {!collapsed && (
             <motion.span
-              initial={{ opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: "auto" }}
-              exit={{ opacity: 0, width: 0 }}
-              className="ml-3 text-sm font-semibold text-white whitespace-nowrap overflow-hidden max-w-[160px] truncate"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="ml-3 text-sm font-semibold text-foreground leading-snug break-words"
               title={brandName}
             >
-              {isIpoStandalone ? brandName : "PMS 系统"}
+              {isIpoStandalone ? "序川 · IPO 合规平台" : "PMS 系统"}
             </motion.span>
           )}
         </AnimatePresence>
@@ -359,16 +359,16 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
 
       {/* Role indicator */}
       {!collapsed && (
-        <div className="px-4 py-3 border-b border-white/5">
+        <div className="px-4 py-3 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500/20 to-indigo-500/20 flex items-center justify-center">
-              <User className="w-4 h-4 text-violet-400" />
+            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+              <User className="w-4 h-4 text-primary" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">
+              <p className="text-sm font-medium text-foreground truncate">
                 {currentUser?.name || "用户"}
               </p>
-              <p className="text-xs text-slate-500 truncate">{roleInfo.name}</p>
+              <p className="text-xs text-muted-foreground truncate">{roleInfo.name}</p>
             </div>
           </div>
         </div>
@@ -376,9 +376,9 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
 
       {/* Search box */}
       {!collapsed && (
-        <div className="px-3 py-3 border-b border-white/5">
+        <div className="px-3 py-3 border-b border-border">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
               placeholder="搜索菜单..."
@@ -386,18 +386,19 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
               onChange={(e) => setSearchQuery(e.target.value)}
               className={cn(
                 "w-full pl-9 pr-8 py-2 rounded-lg",
-                "bg-surface-100/50 border border-white/10",
-                "text-sm text-white placeholder:text-slate-500",
-                "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50",
+                "bg-surface-200/80 dark:bg-surface-200 border border-border",
+                "text-sm text-foreground placeholder:text-muted-foreground",
+                "focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50",
                 "transition-all duration-200"
               )}
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-white/10 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-surface-300/70 dark:hover:bg-white/10 transition-colors"
               >
-                <X className="h-4 w-4 text-slate-500" />
+                <X className="h-4 w-4 text-muted-foreground" />
               </button>
             )}
           </div>
@@ -413,7 +414,7 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-xs font-medium text-slate-500 uppercase tracking-wider"
+                className="text-xs font-medium text-muted-foreground uppercase tracking-wider"
               >
                 {favoriteGroup.label}
               </motion.p>
@@ -459,20 +460,21 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
           debouncedSearchQuery &&
           filteredNavGroups.length === 0 && (
             <div className="px-3 py-8 text-center">
-              <p className="text-sm text-slate-500">未找到匹配的菜单项</p>
+              <p className="text-sm text-muted-foreground">未找到匹配的菜单项</p>
             </div>
           )}
       </nav>
 
       {/* Footer */}
-      <div className="p-3 border-t border-white/5 space-y-1">
+      <div className="p-3 border-t border-border space-y-1">
         {onLogout && (
           <button
+            type="button"
             onClick={onLogout}
             className={cn(
               "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl",
-              "text-sm font-medium text-red-400",
-              "hover:text-red-300 hover:bg-red-500/10",
+              "text-sm font-medium text-red-600 dark:text-red-400",
+              "hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/10",
               "transition-all duration-200",
               collapsed && "justify-center"
             )}
@@ -484,11 +486,12 @@ export function Sidebar({ collapsed = false, onToggle, onLogout, user }) {
 
         {onToggle && (
           <button
+            type="button"
             onClick={onToggle}
             className={cn(
               "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl",
-              "text-sm font-medium text-slate-400",
-              "hover:text-white hover:bg-white/[0.04]",
+              "text-sm font-medium text-muted-foreground",
+              "hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.04]",
               "transition-all duration-200",
               collapsed && "justify-center"
             )}

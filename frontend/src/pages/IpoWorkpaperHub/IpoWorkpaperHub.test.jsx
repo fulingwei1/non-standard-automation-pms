@@ -12,6 +12,26 @@ vi.mock("../../hooks/usePermission", () => ({
   }),
 }));
 
+vi.mock("../../hooks/useDeployMode", () => ({
+  useDeployMode: () => ({
+    isIpoStandalone: true,
+    brandName: "IPO",
+    config: {},
+  }),
+}));
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+  return {
+    ...actual,
+    Link: ({ to, children, ...props }) => (
+      <a href={to} {...props}>
+        {children}
+      </a>
+    ),
+  };
+});
+
 vi.mock("../../services/api/ipoWorkpaperHub", () => ({
   ipoWorkpaperHubApi: {
     getDashboard: vi.fn(),
@@ -60,16 +80,21 @@ describe("IpoWorkpaperHub", () => {
   });
 
   it("renders cycle health cards and findings ledger", async () => {
-    render(<IpoWorkpaperHub />);
+    const { container } = render(<IpoWorkpaperHub />);
     expect(await screen.findByText("发行人 IPO 合规总控台")).toBeInTheDocument();
     expect(screen.getByText("收入循环")).toBeInTheDocument();
     expect(screen.getByText("成本循环")).toBeInTheDocument();
+    expect(screen.getByText("总红灯数")).toBeInTheDocument();
+    expect(screen.getByText("3 步外挂接入引导")).toBeInTheDocument();
     expect(screen.getByText("ICF-261230-001")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
         name: /一键生成并下载 IPO 四大循环迎检底稿包/,
       })
     ).toBeInTheDocument();
+    // 5 张 KPI 卡桌面端一行：lg:grid-cols-5
+    const kpiGrid = container.querySelector(".lg\\:grid-cols-5");
+    expect(kpiGrid).toBeTruthy();
   });
 
   it("exports zip on click", async () => {

@@ -19,8 +19,8 @@ export default function ConsumptionTab({ data, category, onFilter }) {
             onClick={() => onFilter(cat.value)}
             className={`rounded-md border px-3 py-1.5 text-sm ${
               category === cat.value
-                ? "border-slate-800 bg-slate-800 text-white"
-                : "border-slate-300 bg-white text-slate-700"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-foreground"
             }`}
           >
             {cat.label}
@@ -28,9 +28,9 @@ export default function ConsumptionTab({ data, category, onFilter }) {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-slate-600">
+          <thead className="bg-surface-200 text-left text-muted-foreground">
             <tr>
               <th className="px-3 py-2">类别</th>
               <th className="px-3 py-2">标题</th>
@@ -44,15 +44,15 @@ export default function ConsumptionTab({ data, category, onFilter }) {
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td className="px-3 py-4 text-slate-500" colSpan={7}>
+                <td className="px-3 py-4 text-muted-foreground" colSpan={7}>
                   暂无异常耗用红灯
                 </td>
               </tr>
             ) : null}
             {items.map((row) => (
-              <tr key={row.id} className="border-t border-slate-100">
+              <tr key={row.id} className="border-t border-border">
                 <td className="px-3 py-2">
-                  <span className="font-medium text-red-600">{row.category}</span>
+                  <span className="font-medium text-red-600 dark:text-red-300">{row.category}</span>
                 </td>
                 <td className="px-3 py-2">{row.title}</td>
                 <td className="px-3 py-2">{row.project_code || "-"}</td>
@@ -61,7 +61,7 @@ export default function ConsumptionTab({ data, category, onFilter }) {
                 </td>
                 <td className="px-3 py-2 tabular-nums">{row.qty || "-"}</td>
                 <td className="px-3 py-2 tabular-nums">{row.amount}</td>
-                <td className="max-w-xs truncate px-3 py-2 text-slate-500">
+                <td className="max-w-xs truncate px-3 py-2 text-muted-foreground">
                   {row.detail || "-"}
                 </td>
               </tr>

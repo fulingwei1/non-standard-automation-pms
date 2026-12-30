@@ -30,7 +30,7 @@ const Input = React.forwardRef(
     return (
       <div className="relative">
         {Icon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
             {React.isValidElement(Icon) ? Icon : <Icon className="h-4 w-4" />}
           </div>
         )}
@@ -41,19 +41,19 @@ const Input = React.forwardRef(
           readOnly={inferredReadOnly ? true : readOnly}
           defaultValue={defaultValue}
           className={cn(
-            // Base styles
+            // Base styles — 跟随浅/深主题语义色
             "flex w-full h-11 rounded-xl text-sm",
-            "bg-white/[0.03] border border-white/10",
-            "text-white placeholder:text-slate-500",
+            "bg-card border border-border",
+            "text-foreground placeholder:text-muted-foreground",
             "transition-all duration-200",
             // Padding
             Icon ? "pl-10 pr-4" : "px-4",
             // Focus state
             "focus:outline-none focus:border-primary/50",
             "focus:ring-2 focus:ring-primary/20",
-            "focus:bg-white/[0.05]",
+            "focus:bg-surface-100",
             // Hover state
-            "hover:border-white/20 hover:bg-white/[0.04]",
+            "hover:border-primary/30 hover:bg-surface-100",
             // Error state
             error &&
               "border-red-500/50 focus:border-red-500 focus:ring-red-500/20",
@@ -75,12 +75,15 @@ const InputWithLabel = React.forwardRef(
     return (
       <div className={cn("space-y-2", className)}>
         {label && (
-          <label className="text-sm font-medium text-slate-300">{label}</label>
+          <label className="text-sm font-medium text-foreground">{label}</label>
         )}
         <Input ref={ref} error={error} {...props} />
         {(error || hint) && (
           <p
-            className={cn("text-xs", error ? "text-red-400" : "text-slate-500")}
+            className={cn(
+              "text-xs",
+              error ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
+            )}
           >
             {error || hint}
           </p>

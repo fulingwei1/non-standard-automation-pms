@@ -1,11 +1,12 @@
 .tcrb {
-  --tcrb-ink: #1c2430;
-  --tcrb-muted: #5b6675;
-  --tcrb-line: #d7dde5;
-  --tcrb-soft: #f3f6f9;
-  --tcrb-accent: #0f6a5a;
-  --tcrb-warn: #9a5b00;
-  --tcrb-hard: #9b1c1c;
+  /* 映射到全局主题变量，随浅色/深色模式切换 */
+  --tcrb-ink: var(--text-primary);
+  --tcrb-muted: var(--text-secondary);
+  --tcrb-line: var(--border-color);
+  --tcrb-soft: var(--surface-200);
+  --tcrb-accent: var(--primary);
+  --tcrb-warn: var(--status-warning-fg);
+  --tcrb-hard: var(--status-danger-fg);
   color: var(--tcrb-ink);
   max-width: 1120px;
   margin: 0 auto;
@@ -22,7 +23,7 @@
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--tcrb-line);
-  background: linear-gradient(180deg, #eef5f3 0%, transparent 100%);
+  background: linear-gradient(180deg, var(--surface-200) 0%, transparent 100%);
 }
 
 .tcrb-header h1 {
@@ -48,7 +49,8 @@
   border: 1px solid var(--tcrb-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.6rem;
-  background: #fff;
+  background: var(--card);
+  color: var(--tcrb-ink);
 }
 
 .tcrb-stats {
@@ -84,7 +86,7 @@
 
 .tcrb-btn {
   border: 1px solid var(--tcrb-line);
-  background: #fff;
+  background: var(--card);
   color: var(--tcrb-ink);
   padding: 0.45rem 0.85rem;
   border-radius: 0.3rem;
@@ -99,7 +101,7 @@
 .tcrb-btn.accent {
   background: var(--tcrb-accent);
   border-color: var(--tcrb-accent);
-  color: #fff;
+  color: var(--primary-foreground);
 }
 
 .tcrb-section {
@@ -120,7 +122,7 @@
 .tcrb-scroll {
   overflow: auto;
   border: 1px solid var(--tcrb-line);
-  background: #fff;
+  background: var(--card);
 }
 
 .tcrb table {

@@ -80,9 +80,9 @@ function Workbench({ canWrite, canSync, canPublish, initialTab }) {
 
 export default function ErpConnectorWorkbench({ initialTab = "connectors" }) {
   const { hasPermission, isLoading } = usePermission();
-  if (isLoading) return <div className="p-6 text-slate-400">正在加载权限…</div>;
+  if (isLoading) return <div className="p-6 text-muted-foreground">正在加载权限…</div>;
   if (!hasPermission("finance:erp_connector:read")) {
-    return <div className="p-6 text-slate-400">没有访问 ERP 数据接口与清洗的权限</div>;
+    return <div className="p-6 text-muted-foreground">没有访问 ERP 数据接口与清洗的权限</div>;
   }
   return (
     <Workbench

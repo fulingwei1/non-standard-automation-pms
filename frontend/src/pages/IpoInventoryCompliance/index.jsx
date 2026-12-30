@@ -137,11 +137,11 @@ export default function IpoInventoryCompliancePage() {
   };
 
   if (permLoading) {
-    return <p className="p-6 text-slate-600">正在核对权限…</p>;
+    return <p className="p-6 text-muted-foreground">正在核对权限…</p>;
   }
   if (!canRead) {
     return (
-      <p className="p-6 text-slate-600">
+      <p className="p-6 text-muted-foreground">
         当前账号缺少 finance:inventory_compliance:read 权限。
       </p>
     );
@@ -177,12 +177,12 @@ export default function IpoInventoryCompliancePage() {
       />
 
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-md status-danger px-4 py-3 text-sm">
           {error}
         </div>
       ) : null}
       {msg ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+        <div className="rounded-md status-success px-4 py-3 text-sm">
           {msg}
         </div>
       ) : null}

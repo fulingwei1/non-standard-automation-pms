@@ -92,7 +92,7 @@ export function MainLayout({ children, onLogout }) {
       <main
         className={cn(
           "pt-16 min-h-screen transition-all duration-300",
-          sidebarCollapsed ? "pl-[72px]" : "pl-60",
+          sidebarCollapsed ? "pl-[72px]" : "pl-80",
         )}
       >
         <div className="p-2 md:p-6">

@@ -172,7 +172,7 @@ export default function BatchDetail({ batch, meta, canSync, canPublish, onRerun 
         />
       )}
       {(revised > 0 || resolved > 0) && (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted-foreground">
           本批次更新已有记录 {revised} 条，消除既有红灯 {resolved} 条。
         </p>
       )}

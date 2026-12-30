@@ -2,15 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "../components/layout";
 import AuditWatermarkOverlay from "../components/audit/AuditWatermarkOverlay";
 import { externalAuditApi } from "../services/api/externalAudit";
+import ExternalAuditIssueDialog from "./ExternalAuditIssueDialog";
 
-const SCOPE_OPTIONS = [
-  { code: "revenue", label: "收入确认" },
-  { code: "inventory", label: "存货核查" },
-  { code: "voucher", label: "凭证查阅" },
-  { code: "workpaper", label: "底稿中心" },
-  { code: "ai_evidence", label: "AI 证据" },
-  { code: "rd_compliance", label: "研发合规" },
-];
+// 复用的主题样式，随浅色/深色模式切换
+const PRIMARY_BTN_CLASS =
+  "rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90";
+const FILTER_CLASS =
+  "rounded border border-border bg-card px-2 py-1 text-sm text-foreground";
 
 const EMPTY_FORM = {
   org_name: "",
@@ -96,16 +94,6 @@ export default function ExternalAuditAccessPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const toggleScope = (code) => {
-    setForm((prev) => {
-      const exists = prev.scopes.includes(code);
-      return {
-        ...prev,
-        scopes: exists ? prev.scopes.filter((s) => s !== code) : [...prev.scopes, code],
-      };
-    });
-  };
 
   const handleCopyToken = async () => {
     if (!issuedToken) return;
@@ -204,12 +192,12 @@ export default function ExternalAuditAccessPage() {
       />
 
       {error ? (
-        <div className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="status-danger rounded px-4 py-3 text-sm">
           {error}
         </div>
       ) : null}
       {message ? (
-        <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+        <div className="status-success rounded px-4 py-3 text-sm">
           {message}
         </div>
       ) : null}
@@ -222,33 +210,33 @@ export default function ExternalAuditAccessPage() {
           aria-modal="true"
           aria-labelledby="issued-token-title"
         >
-          <div className="w-full max-w-lg rounded bg-white p-5 shadow-lg">
-            <h3 id="issued-token-title" className="text-lg font-semibold text-amber-900">
+          <div className="w-full max-w-lg rounded border border-border bg-card p-5 text-foreground shadow-lg">
+            <h3 id="issued-token-title" className="text-lg font-semibold text-foreground">
               一次性访问令牌
             </h3>
-            <p className="mt-2 text-sm text-amber-800" data-testid="issued-token-warning">
+            <p className="status-warning mt-3 rounded px-3 py-2 text-sm" data-testid="issued-token-warning">
               该明文令牌仅展示一次，关闭后无法再次查看。请立即复制并妥善交给会计师/券商访客。
             </p>
             {issuedGrantNo ? (
-              <div className="mt-3 text-xs text-slate-600">
+              <div className="mt-3 text-xs text-muted-foreground">
                 授权编号：<span className="font-mono">{issuedGrantNo}</span>
               </div>
             ) : null}
             <code
-              className="mt-3 block break-all rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-slate-900"
+              className="mt-3 block break-all rounded border border-border bg-surface-200 px-3 py-2 text-sm text-foreground"
               data-testid="issued-token-value"
             >
               {issuedToken}
             </code>
             {copyHint ? (
-              <div className="mt-2 text-xs text-emerald-700" data-testid="issued-token-copy-hint">
+              <div className="mt-2 text-xs text-[var(--status-success-fg)]" data-testid="issued-token-copy-hint">
                 {copyHint}
               </div>
             ) : null}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
-                className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+                className={PRIMARY_BTN_CLASS}
                 data-testid="copy-issued-token-btn"
                 onClick={handleCopyToken}
               >
@@ -256,7 +244,7 @@ export default function ExternalAuditAccessPage() {
               </button>
               <button
                 type="button"
-                className="rounded border border-slate-300 px-3 py-2 text-sm"
+                className="rounded border border-border px-3 py-2 text-sm text-foreground hover:bg-surface-200"
                 data-testid="dismiss-issued-token-btn"
                 onClick={() => {
                   setIssuedToken(null);
@@ -279,19 +267,19 @@ export default function ExternalAuditAccessPage() {
           { label: "近7天拦截", value: dashboard?.blocked_last_7d ?? "-" },
           { label: "7天内到期", value: dashboard?.expiring_within_7d ?? "-" },
         ].map((card) => (
-          <div key={card.label} className="rounded border border-slate-200 bg-white px-4 py-3">
-            <div className="text-xs text-slate-500">{card.label}</div>
-            <div className="mt-1 text-2xl font-semibold text-slate-900">{card.value}</div>
+          <div key={card.label} className="rounded border border-border bg-card px-4 py-3">
+            <div className="text-xs text-muted-foreground">{card.label}</div>
+            <div className="mt-1 text-2xl font-semibold text-foreground">{card.value}</div>
           </div>
         ))}
       </section>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">授权管理</h2>
+          <h2 className="text-lg font-semibold text-foreground">授权管理</h2>
           <button
             type="button"
-            className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+            className={PRIMARY_BTN_CLASS}
             onClick={() => setShowIssue(true)}
             data-testid="issue-grant-btn"
           >
@@ -300,11 +288,11 @@ export default function ExternalAuditAccessPage() {
         </div>
 
         {loading ? (
-          <div className="text-sm text-slate-500">加载中…</div>
+          <div className="text-sm text-muted-foreground">加载中…</div>
         ) : (
-          <div className="overflow-x-auto rounded border border-slate-200">
+          <div className="overflow-x-auto rounded border border-border bg-card text-foreground">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-slate-600">
+              <thead className="bg-surface-200 text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">授权编号</th>
                   <th className="px-3 py-2">机构</th>
@@ -319,13 +307,13 @@ export default function ExternalAuditAccessPage() {
               </thead>
               <tbody>
                 {grants.map((g) => (
-                  <tr key={g.id} className="border-t border-slate-100">
+                  <tr key={g.id} className="border-t border-border">
                     <td className="px-3 py-2 font-mono text-xs">{g.grant_no}</td>
                     <td className="px-3 py-2">{g.org_name}</td>
                     <td className="px-3 py-2">{g.intermediary_type}</td>
                     <td className="px-3 py-2">
                       {g.visitor_name}
-                      <div className="text-xs text-slate-500">{g.visitor_email}</div>
+                      <div className="text-xs text-muted-foreground">{g.visitor_email}</div>
                     </td>
                     <td className="px-3 py-2 text-xs">{parseScopes(g.scopes_json)}</td>
                     <td className="px-3 py-2">{g.mask_level}</td>
@@ -336,7 +324,7 @@ export default function ExternalAuditAccessPage() {
                     <td className="px-3 py-2 space-x-2 whitespace-nowrap">
                       <button
                         type="button"
-                        className="text-xs text-blue-700 underline"
+                        className="text-xs text-primary underline"
                         onClick={() => handleExtend(g.id)}
                         disabled={g.status === "REVOKED"}
                       >
@@ -344,7 +332,7 @@ export default function ExternalAuditAccessPage() {
                       </button>
                       <button
                         type="button"
-                        className="text-xs text-red-700 underline"
+                        className="text-xs text-[var(--status-danger-fg)] underline"
                         onClick={() => handleRevoke(g.id)}
                         disabled={g.status === "REVOKED"}
                       >
@@ -355,7 +343,7 @@ export default function ExternalAuditAccessPage() {
                 ))}
                 {!grants.length ? (
                   <tr>
-                    <td className="px-3 py-6 text-center text-slate-500" colSpan={9}>
+                    <td className="px-3 py-6 text-center text-muted-foreground" colSpan={9}>
                       暂无外部授权
                     </td>
                   </tr>
@@ -368,10 +356,10 @@ export default function ExternalAuditAccessPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">审计访问与导出日志</h2>
+          <h2 className="text-lg font-semibold text-foreground">审计访问与导出日志</h2>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              className="rounded border border-slate-300 px-2 py-1 text-sm"
+              className={FILTER_CLASS}
               value={logFilters.action}
               onChange={(e) => setLogFilters((p) => ({ ...p, action: e.target.value }))}
             >
@@ -383,7 +371,7 @@ export default function ExternalAuditAccessPage() {
               <option value="AUTH_BLOCKED">AUTH_BLOCKED</option>
             </select>
             <select
-              className="rounded border border-slate-300 px-2 py-1 text-sm"
+              className={FILTER_CLASS}
               value={logFilters.blocked}
               onChange={(e) => setLogFilters((p) => ({ ...p, blocked: e.target.value }))}
             >
@@ -393,16 +381,16 @@ export default function ExternalAuditAccessPage() {
             </select>
             <button
               type="button"
-              className="rounded border border-slate-300 px-3 py-1 text-sm"
+              className="rounded border border-border bg-card px-3 py-1 text-sm text-foreground hover:bg-surface-200"
               onClick={handleExportLogs}
             >
               导出 CSV
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto rounded border border-slate-200">
+        <div className="overflow-x-auto rounded border border-border bg-card text-foreground">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="bg-surface-200 text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">时间</th>
                 <th className="px-3 py-2">机构</th>
@@ -414,7 +402,7 @@ export default function ExternalAuditAccessPage() {
             </thead>
             <tbody>
               {logs.map((log) => (
-                <tr key={log.id} className="border-t border-slate-100">
+                <tr key={log.id} className="border-t border-border">
                   <td className="px-3 py-2 text-xs">
                     {log.created_at ? String(log.created_at).slice(0, 19) : "-"}
                   </td>
@@ -427,7 +415,7 @@ export default function ExternalAuditAccessPage() {
               ))}
               {!logs.length ? (
                 <tr>
-                  <td className="px-3 py-6 text-center text-slate-500" colSpan={6}>
+                  <td className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
                     暂无访问日志
                   </td>
                 </tr>
@@ -438,114 +426,12 @@ export default function ExternalAuditAccessPage() {
       </section>
 
       {showIssue ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded bg-white p-5 shadow-lg"
-            onSubmit={handleIssue}
-            data-testid="issue-grant-dialog"
-          >
-            <h3 className="text-lg font-semibold">签发外部只读授权</h3>
-            <div className="mt-4 space-y-3">
-              <label className="block text-sm">
-                机构名称
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.org_name}
-                  onChange={(e) => setForm((p) => ({ ...p, org_name: e.target.value }))}
-                />
-              </label>
-              <label className="block text-sm">
-                中介类型
-                <select
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.intermediary_type}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, intermediary_type: e.target.value }))
-                  }
-                >
-                  <option value="BROKER">券商 BROKER</option>
-                  <option value="CPA">会计师 CPA</option>
-                  <option value="LAWYER">律师 LAWYER</option>
-                  <option value="OTHER">其他 OTHER</option>
-                </select>
-              </label>
-              <label className="block text-sm">
-                访客姓名
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.visitor_name}
-                  onChange={(e) => setForm((p) => ({ ...p, visitor_name: e.target.value }))}
-                />
-              </label>
-              <label className="block text-sm">
-                访客邮箱
-                <input
-                  required
-                  type="email"
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.visitor_email}
-                  onChange={(e) => setForm((p) => ({ ...p, visitor_email: e.target.value }))}
-                />
-              </label>
-              <div className="text-sm">
-                <div className="mb-1">核查范围</div>
-                <div className="flex flex-wrap gap-2">
-                  {SCOPE_OPTIONS.map((opt) => (
-                    <label key={opt.code} className="inline-flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={form.scopes.includes(opt.code)}
-                        onChange={() => toggleScope(opt.code)}
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <label className="block text-sm">
-                脱敏级别
-                <select
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.mask_level}
-                  onChange={(e) => setForm((p) => ({ ...p, mask_level: e.target.value }))}
-                >
-                  <option value="STANDARD">STANDARD</option>
-                  <option value="STRICT">STRICT</option>
-                  <option value="NONE">NONE</option>
-                </select>
-              </label>
-              <label className="block text-sm">
-                有效天数
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
-                  value={form.days_valid}
-                  onChange={(e) => setForm((p) => ({ ...p, days_valid: e.target.value }))}
-                />
-              </label>
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                className="rounded border border-slate-300 px-3 py-2 text-sm"
-                onClick={() => setShowIssue(false)}
-              >
-                取消
-              </button>
-              <button
-                type="submit"
-                className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
-                disabled={!form.scopes.length}
-              >
-                签发
-              </button>
-            </div>
-          </form>
-        </div>
+        <ExternalAuditIssueDialog
+          form={form}
+          setForm={setForm}
+          onSubmit={handleIssue}
+          onCancel={() => setShowIssue(false)}
+        />
       ) : null}
     </div>
   );

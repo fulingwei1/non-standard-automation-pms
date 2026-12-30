@@ -67,4 +67,8 @@ frontend-build:
 frontend-test:
 	cd frontend && pnpm test --run
 
-quality: lint-app guard-permission guard-ghost guard-tenant guard-hygiene test-guards frontend-build frontend-test
+.PHONY: guard-theme-tokens
+guard-theme-tokens:
+	cd frontend && node scripts/check_theme_tokens.mjs
+
+quality: lint-app guard-permission guard-ghost guard-tenant guard-hygiene guard-theme-tokens test-guards frontend-build frontend-test

@@ -54,7 +54,7 @@ export default function BatchesTab({
       render: (r) => (
         <div>
           <div>{meta.document_types[r.document_type]}</div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-muted-foreground">
             {meta.connector_types[r.connector_type]} · {SOURCE_MODES[r.source_mode]}
           </div>
         </div>
