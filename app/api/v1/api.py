@@ -1305,6 +1305,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[ipo-audit-pack]: {e}") from e
 
+    # 发行人 IPO 四大循环迎检底稿包
+    try:
+        from app.api.v1.endpoints.ipo_workpaper_hub import (
+            router as ipo_workpaper_hub_router,
+        )
+        api_router.include_router(ipo_workpaper_hub_router, tags=["ipo-workpaper-hub"])
+        print("✓ IPO四大循环迎检底稿模块加载成功")
+    except Exception as e:
+        print(f"✗ IPO四大循环迎检底稿模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[ipo-workpaper-hub]: {e}") from e
+
     # 设计评审门禁 + BOM 发布基线
     from app.api.v1.endpoints.design_review_gate import router as design_review_gate_router
     api_router.include_router(design_review_gate_router)

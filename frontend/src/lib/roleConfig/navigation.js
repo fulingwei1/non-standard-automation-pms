@@ -291,6 +291,12 @@ export const ROLE_NAV_CONFIGS = {
         { name: "成本毛利", path: "/project/management-center?tab=cost", icon: "CreditCard" },
         { name: "毛利成本红线", path: "/finance/margin-cost-redline", icon: "AlertTriangle" },
         { name: "现金流风险看板", path: "/finance/cashflow-risk", icon: "Coins", permission: "cashflow_risk:read" },
+        {
+          name: "发行人IPO合规总控台",
+          path: "/finance/ipo-workpaper-hub",
+          icon: "Shield",
+          permission: "finance:ipo_workpaper:read",
+        },
         { name: "回款跟踪", path: "/payments", icon: "Wallet" },
         { name: "企业预算中心", path: "/enterprise-budget-center", icon: "PieChart" },
       ],

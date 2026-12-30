@@ -32,6 +32,7 @@ export const MODULE_PERMISSIONS = {
     'finance:invoice:read',
     'finance:report:read',
     'finance:margin_waterfall:read',
+    'finance:ipo_workpaper:read',
     'payment:approve',
     'cost:accounting:read',
     'settlement:read',
