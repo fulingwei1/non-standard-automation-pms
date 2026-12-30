@@ -261,3 +261,42 @@ class TestPermissionCodesPresent:
         assert "system:external_audit:write" in src
         assert "system:external_audit:revoke" in src
         assert 'prefix="/system/external-audit"' in src
+
+
+class TestMiddlewareRouting:
+    """真实请求经过全局认证中间件时的外部令牌分流。"""
+
+    PORTAL = "/api/v1/system/external-audit/portal"
+
+    def test_prefix_matches_issued_token(self):
+        from app.core.middleware.auth_middleware import EXTERNAL_AUDIT_TOKEN_PREFIX
+        from app.services.external_audit.constants import TOKEN_PREFIX
+
+        assert EXTERNAL_AUDIT_TOKEN_PREFIX == TOKEN_PREFIX
+
+    def test_external_token_through_middleware(self, client, db_session: Session, tenant_id: int):
+        grant, raw = _issue(db_session, tenant_id, scopes=["revenue"])
+        headers = {"X-External-Audit-Token": raw}
+
+        ok = client.get(f"{self.PORTAL}/scopes/revenue", headers=headers)
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["data"]["scope"] == "revenue"
+
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            blocked = client.request(method, "/api/v1/projects/", headers=headers)
+            assert blocked.status_code == 403, blocked.text
+            assert blocked.json()["error_code"] == "EXTERNAL_AUDIT_FORBIDDEN"
+
+        assert client.get(f"{self.PORTAL}/scopes/inventory", headers=headers).status_code == 403
+        assert client.get("/api/v1/projects/", headers=headers).status_code == 403
+        unknown = {"X-External-Audit-Token": generate_raw_token()}
+        assert client.get(f"{self.PORTAL}/me", headers=unknown).status_code == 403
+
+        ExternalAuditGrantService(db_session).revoke(grant.id, tenant_id)
+        db_session.commit()
+        assert client.get(f"{self.PORTAL}/me", headers=headers).status_code == 403
+
+    def test_non_external_value_keeps_jwt_flow(self, client):
+        resp = client.get("/api/v1/projects/", headers={"X-External-Audit-Token": "garbage"})
+        assert resp.status_code == 401
+        assert resp.json()["error_code"] == "MISSING_TOKEN"

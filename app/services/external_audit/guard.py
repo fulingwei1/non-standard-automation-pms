@@ -29,15 +29,8 @@ class ExternalAuditGuard:
 
     @staticmethod
     def extract_token(request: Request) -> Optional[str]:
-        header = request.headers.get(TOKEN_HEADER) or request.headers.get(
-            TOKEN_HEADER.lower()
-        )
-        if header:
-            return header.strip()
-        auth = request.headers.get("Authorization") or ""
-        if auth.lower().startswith("external-audit "):
-            return auth.split(" ", 1)[1].strip()
-        return None
+        header = request.headers.get(TOKEN_HEADER)
+        return (header or "").strip() or None
 
     def _client_meta(self, request: Request) -> Tuple[Optional[str], Optional[str]]:
         forwarded = request.headers.get("X-Forwarded-For")

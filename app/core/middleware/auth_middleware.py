@@ -21,6 +21,9 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# 与 app.services.external_audit.constants.TOKEN_PREFIX 保持一致
+EXTERNAL_AUDIT_TOKEN_PREFIX = "eat_"
+
 
 class GlobalAuthMiddleware(BaseHTTPMiddleware):
     """
@@ -76,8 +79,11 @@ class GlobalAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 外部审计令牌：只读访客通道（不破坏既有 JWT / 多租户登录）
+        # 仅识别带 eat_ 前缀的外部令牌，其余请求继续走原有 JWT 认证
         external_token = request.headers.get("X-External-Audit-Token")
-        if external_token:
+        if isinstance(external_token, str) and external_token.strip().startswith(
+            EXTERNAL_AUDIT_TOKEN_PREFIX
+        ):
             from app.models.base import get_session
             from app.services.external_audit.guard import ExternalAuditGuard
 
