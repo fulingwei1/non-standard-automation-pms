@@ -14,6 +14,8 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "../../c
 import { usePermission } from "../../hooks/usePermission";
 import { useDeployMode } from "../../hooks/useDeployMode";
 import { ipoWorkpaperHubApi } from "../../services/api/ipoWorkpaperHub";
+import { DEFAULT_META, RDM_PATH } from "../ErpConnectorWorkbench/helpers";
+import RdmSummaryCard from "./RdmSummaryCard";
 
 const CYCLE_COLORS = {
   REVENUE: "border-sky-200 bg-sky-50",
@@ -193,12 +195,14 @@ export default function IpoWorkpaperHub() {
                 <p className="mt-1 text-slate-600">
                   接金蝶/用友或导入 CSV 清洗流水线。
                 </p>
-                <Link
-                  className="mt-2 inline-block text-sky-700 underline"
-                  to="/finance/erp-connector"
-                >
-                  打开 ERP 数据接口
-                </Link>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <Link className="text-sky-700 underline" to="/finance/erp-connector">
+                    打开 ERP 数据接口
+                  </Link>
+                  <Link className="text-sky-700 underline" to={RDM_PATH}>
+                    接入飞书 RDM
+                  </Link>
+                </div>
               </li>
               <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
                 <p className="font-medium text-sky-900">② AI 证据关联与勾稽</p>
@@ -287,6 +291,13 @@ export default function IpoWorkpaperHub() {
         </div>
       </div>
 
+      {dashboard?.rdm_summary ? (
+        <RdmSummaryCard
+          summary={dashboard.rdm_summary}
+          canOpenSource={hasPermission("finance:erp_connector:read")}
+        />
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">跨项目成本串项异常红灯</CardTitle>
@@ -315,9 +326,9 @@ export default function IpoWorkpaperHub() {
                 findings.map((f) => (
                   <tr key={f.id} className="border-b border-slate-100 align-top">
                     <td className="py-2 pr-3 font-mono text-xs">{f.finding_no}</td>
-                    <td className="py-2 pr-3">{f.anomaly_type}</td>
+                    <td className="py-2 pr-3">{DEFAULT_META.rd_alert_codes[f.anomaly_type] || f.anomaly_type}</td>
                     <td className="py-2 pr-3">{f.title}</td>
-                    <td className="py-2 pr-3">{f.project_id ?? "-"}</td>
+                    <td className="py-2 pr-3">{f.project_id ?? f.detail?.project_code ?? "-"}</td>
                     <td className="py-2 pr-3">
                       <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
                         {f.status}

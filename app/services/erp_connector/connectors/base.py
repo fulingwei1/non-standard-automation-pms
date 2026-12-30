@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.services.erp_connector.connectors.fields import COMMON_ALIASES
 from app.services.erp_connector.connectors.normalizer import Aliases, normalize, pick_fields
 from app.services.erp_connector.connectors.transport import ConnectorError, HttpSession
-from app.services.erp_connector.constants import DOC_VOUCHER, DOCUMENT_TYPES, MODE_ONLINE
+from app.services.erp_connector.constants import DOC_VOUCHER, MODE_ONLINE, check_document_type
 from app.services.erp_connector.parsing import period_range
 from app.services.erp_connector.payload import find_rows, parse_payload
 
@@ -72,10 +72,9 @@ class BaseErpConnector(ABC):
         """厂商特有字段的补充处理钩子。"""
         return fields
 
-    @staticmethod
-    def _check_document_type(document_type: str) -> None:
-        if document_type not in DOCUMENT_TYPES:
-            raise ValueError(f"不支持的单据类型: {document_type}")
+    @classmethod
+    def _check_document_type(cls, document_type: str) -> None:
+        check_document_type(cls.connector_type, document_type)
 
     # ---------- 在线查询 ----------
 

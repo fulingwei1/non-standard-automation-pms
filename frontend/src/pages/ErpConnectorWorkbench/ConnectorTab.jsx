@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
 import { Badge, Button, FormField, toast } from "../../components/ui";
 import { erpConnectorApi } from "../../services/api/erpConnector";
-import { EMPTY_CONNECTOR, fillForm, payload } from "./helpers";
+import { EMPTY_CONNECTOR, RDM_TYPE, fillForm, payload } from "./helpers";
 import ImportPanel from "./ImportPanel";
 import { DataTable, Notice, OptionSelect, Section } from "./shared";
 import { useAction, useRemote } from "./useRemote";
 
-const MODES = { OFFLINE: "离线导入", ONLINE: "在线拉取" };
+export const MODES = { OFFLINE: "离线导入", ONLINE: "在线拉取" };
 const ONLINE_FIELDS = [
   ["base_url", "API 地址", "https://erp.example.com"],
   ["username", "集成用户", "金蝶 / U9 登录用户"],
@@ -15,12 +15,20 @@ const ONLINE_FIELDS = [
   ["access_token", "访问令牌", "可选，加密保存", "password"],
 ];
 
-function ConnectorForm({ editing, types, busy, onSubmit, onCancel }) {
+const RDM_ONLINE_FIELDS = [
+  ["base_url", "API 地址", "https://rdm.example.com/api/export"],
+  ["access_token", "访问令牌", "加密保存，不回显", "password"],
+  ["app_key", "AppKey", "可选"],
+  ["app_secret", "AppSecret", "可选，加密保存", "password"],
+];
+
+export function ConnectorForm({ editing, types, busy, onSubmit, onCancel, defaults = EMPTY_CONNECTOR }) {
   const [form, setForm] = useState(() =>
     editing
       ? { ...fillForm(EMPTY_CONNECTOR, editing), app_secret: "", access_token: "" }
-      : EMPTY_CONNECTOR
+      : defaults
   );
+  const onlineFields = form.connector_type === RDM_TYPE ? RDM_ONLINE_FIELDS : ONLINE_FIELDS;
   const bind = (key) => ({
     name: `connector-${key}`,
     value: form[key],
@@ -28,7 +36,7 @@ function ConnectorForm({ editing, types, busy, onSubmit, onCancel }) {
   });
   const submit = async (e) => {
     e.preventDefault();
-    if (await onSubmit(form)) setForm(EMPTY_CONNECTOR);
+    if (await onSubmit(form)) setForm(defaults);
   };
 
   return (
@@ -39,9 +47,13 @@ function ConnectorForm({ editing, types, busy, onSubmit, onCancel }) {
           <FormField label="连接器名称" required {...bind("connector_name")} />
           <OptionSelect label="ERP 类型" options={types} disabled={Boolean(editing)} {...bind("connector_type")} />
           <OptionSelect label="连接模式" options={MODES} {...bind("connection_mode")} />
-          <FormField label="账套 / 组织编码" placeholder="同时作为缺省主体编码" {...bind("acct_id")} />
+          <FormField
+            label="账套 / 组织编码"
+            placeholder={form.connector_type === RDM_TYPE ? "可选，多套研发数据时用于区分" : "同时作为缺省主体编码"}
+            {...bind("acct_id")}
+          />
           {form.connection_mode === "ONLINE" &&
-            ONLINE_FIELDS.map(([key, label, hint, type]) => (
+            onlineFields.map(([key, label, hint, type]) => (
               <FormField
                 key={key}
                 label={label}
@@ -55,7 +67,7 @@ function ConnectorForm({ editing, types, busy, onSubmit, onCancel }) {
         </div>
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>保存连接器</Button>
-          {editing && <Button type="button" variant="ghost" onClick={onCancel}>取消</Button>}
+          {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>取消</Button>}
         </div>
       </form>
     </Section>
@@ -174,7 +186,7 @@ export default function ConnectorTab({ meta, canWrite, canSync, onChanged, onVie
           types={meta.connector_types}
           busy={busy}
           onSubmit={save}
-          onCancel={() => setEditing(null)}
+          onCancel={editing ? () => setEditing(null) : undefined}
         />
       )}
     </div>

@@ -7,7 +7,9 @@ from datetime import date
 from typing import Any, Dict, List, Sequence
 
 from app.services.ipo_workpaper_hub.adapters import SourceAdapters, _as_date, _d
+from app.services.erp_connector.constants import RD_ALERT_LABELS
 from app.services.ipo_workpaper_hub.constants import CYCLES
+from app.services.ipo_workpaper_hub.rdm_cycle import attach_rdm_cycle
 
 
 def _table(name: str, headers: List[str], rows: List[List[Any]]) -> Dict[str, Any]:
@@ -478,7 +480,8 @@ def build_all_cycles(
             adapters,
             period_start=period_start,
             period_end=period_end,
-            anomaly_findings=findings,
+            # 飞书 RDM 红灯只计入研发循环
+            anomaly_findings=[f for f in findings if f.get("anomaly_type") not in RD_ALERT_LABELS],
             margin_rows=margins,
         ),
         build_inventory_cycle(
@@ -487,11 +490,14 @@ def build_all_cycles(
             period_end=period_end,
             margin_rows=margins,
         ),
-        build_voucher_cycle(
-            adapters,
-            period_start=period_start,
-            period_end=period_end,
-            anomaly_findings=findings,
+        attach_rdm_cycle(
+            build_voucher_cycle(
+                adapters,
+                period_start=period_start,
+                period_end=period_end,
+                anomaly_findings=findings,
+            ),
+            adapters, period_start, period_end,
         ),
     ]
 

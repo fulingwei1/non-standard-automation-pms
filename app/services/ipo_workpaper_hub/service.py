@@ -106,6 +106,7 @@ class IpoWorkpaperHubService:
                 }
                 for c in cycles
             ],
+            "rdm_summary": next((c["rdm_summary"] for c in cycles if "rdm_summary" in c), None),
             "catalog": cycle_catalog(),
             "gaps": anomaly.get("gaps") or [],
         }

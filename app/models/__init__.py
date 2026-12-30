@@ -1030,6 +1030,7 @@ from app.models.erp_connector import (  # noqa: E402,F401
     ErpSyncBatch,
     ErpCleanedRecord,
     ErpCleaningError,
+    ErpRdComplianceAlert,
 )
 
 # 发出商品台账与存货盘点/函证（独立模块，注册进 metadata）
@@ -1285,6 +1286,7 @@ __all__.extend(
         "ErpSyncBatch",
         "ErpCleanedRecord",
         "ErpCleaningError",
+        "ErpRdComplianceAlert",
     ]
 )
 

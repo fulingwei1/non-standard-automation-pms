@@ -38,7 +38,9 @@ class ErpConnectorConfig(Base, TimestampMixin):
     connector_code = Column(String(64), nullable=False, comment="连接器编码")
     connector_name = Column(String(120), nullable=False, comment="连接器名称")
     connector_type = Column(
-        String(32), nullable=False, comment="KINGDEE_CLOUD/YONYOU_U9/YONYOU_NC/GENERIC_CSV"
+        String(32),
+        nullable=False,
+        comment="KINGDEE_CLOUD/YONYOU_U9/YONYOU_NC/GENERIC_CSV/FEISHU_RDM",
     )
     base_url = Column(String(500), comment="API 基址（离线模式可空）")
     app_key = Column(String(200), comment="AppKey / 应用ID")
@@ -104,13 +106,15 @@ class ErpSyncBatch(Base, TimestampMixin):
     source_key = Column(String(200), nullable=False, comment="来源标识（连接器类型+账套/配置）")
     default_entity_code = Column(String(100), comment="缺省主体编码")
     document_type = Column(
-        String(32), nullable=False, comment="VOUCHER/INVENTORY_MOVEMENT/SALES_INVOICE/BANK_RECEIPT"
+        String(32),
+        nullable=False,
+        comment="VOUCHER/INVENTORY_MOVEMENT/SALES_INVOICE/BANK_RECEIPT/RD_*",
     )
     source_mode = Column(
         String(20),
         nullable=False,
         default="MANUAL_IMPORT",
-        comment="ONLINE_PULL/MANUAL_IMPORT/TEMPLATE_SAMPLE/RERUN",
+        comment="ONLINE_PULL/MANUAL_IMPORT/TEMPLATE_SAMPLE/RERUN/WEBHOOK",
     )
     accounting_period = Column(String(7), comment="声明会计期间 YYYY-MM")
     status = Column(String(20), nullable=False, default="RUNNING", comment="RUNNING/SUCCESS/PARTIAL/FAILED")
@@ -204,3 +208,33 @@ class ErpCleaningError(Base, TimestampMixin):
     resolved = Column(Boolean, nullable=False, default=False, comment="是否已整改")
     resolved_at = Column(DateTime, comment="整改时间")
     resolved_by = Column(Integer, ForeignKey("users.id"), comment="整改人")
+
+
+class ErpRdComplianceAlert(Base, TimestampMixin):
+    """飞书 RDM 研发合规红灯；后续批次消除问题后置为失效并留痕。"""
+
+    __tablename__ = "erp_rd_compliance_alerts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "alert_code", "source_hash", name="uq_erp_rd_alert_record"),
+        Index("ix_erp_rd_alerts_batch", "tenant_id", "batch_id"),
+        Index("ix_erp_rd_alerts_date", "tenant_id", "is_active", "document_date"),
+        Index("ix_erp_rd_alerts_project", "tenant_id", "project_code"),
+        {"comment": "飞书 RDM 研发合规红灯告警"},
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = _tenant_column()
+    batch_id = Column(Integer, ForeignKey("erp_sync_batches.id"), nullable=False, comment="触发批次ID")
+    resolved_batch_id = Column(Integer, comment="消除该告警的批次ID")
+    alert_code = Column(String(40), nullable=False, comment="研发合规红灯编码")
+    severity = Column(String(16), nullable=False, default="RED", comment="严重度")
+    source_key = Column(String(200), nullable=False, comment="来源标识")
+    source_hash = Column(String(64), nullable=False, comment="关联清洗记录幂等键")
+    document_type = Column(String(32), nullable=False, comment="单据类型")
+    document_no = Column(String(100), nullable=False, comment="单据号")
+    document_date = Column(Date, nullable=False, comment="关联记录的业务日期")
+    project_code = Column(String(100), comment="项目编码")
+    amount_impact = Column(Numeric(14, 2), nullable=False, default=0, comment="涉及金额")
+    message = Column(String(500), nullable=False, comment="告警说明")
+    detail_json = Column(Text, comment="判定依据 JSON")
+    is_active = Column(Boolean, nullable=False, default=True, comment="是否仍然成立")

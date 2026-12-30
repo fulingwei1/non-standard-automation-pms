@@ -76,9 +76,14 @@ IPO_STANDALONE_MODULES: List[Dict[str, str]] = [
         "name": "组织架构中心",
     },
     {
+        "key": "feishu_rdm",
+        "path": "/finance/erp-connector/feishu-rdm",
+        "name": "飞书 RDM 对接",
+    },
+    {
         "key": "feishu_integration",
         "path": "/integrations/feishu",
-        "name": "飞书 RDM / 消息对接",
+        "name": "飞书消息通知",
     },
     {
         "key": "settings",

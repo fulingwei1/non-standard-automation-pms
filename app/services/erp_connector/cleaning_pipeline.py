@@ -11,6 +11,12 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.services.erp_connector import constants as c
 from app.services.erp_connector.parsing import period_of, period_range
+from app.services.erp_connector.rd_cleaning import (
+    assign_rd_line_numbers,
+    check_rd_amount,
+    check_rd_required,
+    infer_material_date,
+)
 
 Row = Dict[str, Any]
 Issue = Dict[str, Any]
@@ -52,6 +58,9 @@ def compute_source_hash(
 
 def assign_line_numbers(document_type: str, rows: List[Row]) -> None:
     """多行单据缺少行号时，用行维度指纹生成稳定行标识（不含金额）。"""
+    if document_type in c.RD_DOCUMENT_TYPES:
+        assign_rd_line_numbers(document_type, rows)
+        return
     if document_type not in c.MULTI_LINE_DOCUMENTS:
         return
     for row in rows:
@@ -152,6 +161,22 @@ def _check_period(ctx: CleaningContext, row: Row) -> Optional[Issue]:
 _RULES = (_check_required, _check_amount, _check_duplicate, _check_mapping, _check_period)
 
 
+def _rd_rule(check):
+    def rule(ctx: CleaningContext, row: Row) -> Optional[Issue]:
+        problem = check(ctx.document_type, row)
+        return _issue(*problem) if problem else None
+    return rule
+
+
+def _check_rd_period(ctx: CleaningContext, row: Row) -> Optional[Issue]:
+    # 立项清单跨期有效，不受声明期间限制
+    return None if ctx.document_type == c.DOC_RD_PROJECT else _check_period(ctx, row)
+
+
+# 研发主数据以 RDM 为准：已有映射照常套用，未映射不拦截
+_RD_RULES = (_rd_rule(check_rd_required), _rd_rule(check_rd_amount), _check_duplicate, _check_rd_period)
+
+
 def _mapped(ctx: CleaningContext, kind: Optional[str], code: Optional[str]) -> Optional[str]:
     return ctx.mappings.get(kind or "", {}).get(code) if code else None
 
@@ -161,7 +186,11 @@ def validate_row(ctx: CleaningContext, source: Row) -> Tuple[Optional[Row], Opti
     row = dict(source)
     if not row.get("entity_code") and ctx.default_entity_code:
         row["entity_code"] = ctx.default_entity_code
-    for rule in _RULES:
+    rules = _RULES
+    if ctx.document_type in c.RD_DOCUMENT_TYPES:
+        rules = _RD_RULES
+        infer_material_date(ctx.document_type, row, ctx.declared_period)
+    for rule in rules:
         issue = rule(ctx, row)
         if issue:
             return None, issue

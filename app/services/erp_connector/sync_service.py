@@ -28,7 +28,8 @@ from app.services.erp_connector.ledger_service import ErpLedgerService, restore_
 from app.services.erp_connector.mapping_service import ErpMasterMappingService
 from app.services.erp_connector.parsing import dumps_payload, loads_payload, parse_period
 from app.services.erp_connector.payload import parse_payload
-from app.services.erp_connector.templates import template_rows
+from app.services.erp_connector.rd_ingest import RdBatchIngest, rd_extras
+from app.services.erp_connector.templates import sample_rows
 
 _RECORD_COLUMNS = (
     "document_no", "line_no", "document_date", "accounting_period", "entity_code",
@@ -94,6 +95,7 @@ class ErpSyncService:
         use_builtin_template: bool = False,
         source_mode: str = c.SOURCE_MANUAL_IMPORT,
         operator_id: Optional[int] = None,
+        via_webhook: bool = False,
     ) -> Dict[str, Any]:
         if document_type not in c.DOCUMENT_TYPES:
             raise ValueError(f"不支持的单据类型: {document_type}")
@@ -105,10 +107,12 @@ class ErpSyncService:
             if not cfg.enabled:
                 raise ValueError("该连接器已停用")
             connector_type = cfg.connector_type
+        c.check_document_type(connector_type, document_type)
         batch = self._new_batch(
             tenant_id, operator_id, connector_id=cfg.id if cfg else None,
             connector_type=connector_type, source_key=source_key_for(connector_type, cfg),
-            document_type=document_type, accounting_period=period, source_mode=source_mode,
+            document_type=document_type, accounting_period=period,
+            source_mode=c.SOURCE_WEBHOOK if via_webhook else source_mode,
             default_entity_code=(default_entity_code or "").strip() or (cfg.acct_id if cfg else None),
         )
         if source_mode == c.SOURCE_ONLINE_PULL:
@@ -121,7 +125,7 @@ class ErpSyncService:
             if not _has_payload(payload):
                 if not use_builtin_template:
                     raise ValueError("请上传文件或粘贴 CSV/JSON 数据")
-                payload = template_rows(connector_type, document_type)
+                payload = sample_rows(connector_type, document_type)
                 batch.source_mode = c.SOURCE_TEMPLATE_SAMPLE
                 # 样例数据使用独立来源，避免占用真实单据的幂等键
                 batch.source_key = f"SAMPLE:{batch.source_key}"[:200]
@@ -211,16 +215,25 @@ class ErpSyncService:
             document_type=batch.document_type, mappings=self.mappings.active_maps(batch.tenant_id),
             declared_period=batch.accounting_period, default_entity_code=batch.default_entity_code,
         )
-        ctx.seen_hashes = self._existing_hashes(ctx, rows)
+        rd = None
+        if batch.document_type in c.RD_DOCUMENT_TYPES:
+            rd = RdBatchIngest(self.db, batch, ctx, rows, _RECORD_COLUMNS, self._record)
+        else:
+            ctx.seen_hashes = self._existing_hashes(ctx, rows)
         issues: List[Issue] = []
         for idx, row in enumerate(rows, start=1):
-            cleaned, issue = validate_row(ctx, row)
+            if rd:
+                issue = rd.accept(row)
+            else:
+                cleaned, issue = validate_row(ctx, row)
+                if cleaned:
+                    self.db.add(self._record(batch, cleaned))
             if issue:
                 issues.append(issue)
                 self.db.add(self._error(batch, idx, row, issue))
-            else:
-                self.db.add(self._record(batch, cleaned))
         self._finish(batch, len(rows), issues)
+        if rd:
+            rd.finish()
 
     @staticmethod
     def _finish(batch: ErpSyncBatch, total: int, issues: List[Issue]) -> None:
@@ -244,7 +257,9 @@ class ErpSyncService:
             tenant_id=batch.tenant_id, batch_id=batch.id, connector_type=batch.connector_type,
             source_key=batch.source_key, document_type=batch.document_type, source_hash=row["source_hash"],
             raw_payload_json=dumps_payload(row.get("raw") or {}),
-            normalized_json=dumps_payload({**values, "is_reversal": bool(row.get("is_reversal"))}),
+            normalized_json=dumps_payload({
+                **values, **rd_extras(row), "is_reversal": bool(row.get("is_reversal")),
+            }),
             **values,
         )
 

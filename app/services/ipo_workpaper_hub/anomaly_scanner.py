@@ -27,6 +27,8 @@ from app.services.ipo_workpaper_hub.constants import (
     TIMESHEET_TRANSFER_HOURS_THRESHOLD,
 )
 
+from app.services.ipo_workpaper_hub.rdm_cycle import rdm_findings
+
 ZERO = Decimal("0")
 
 
@@ -457,6 +459,7 @@ class CrossProjectCostAnomalyScanner:
                 rd_projects=rd_projects,
             )
         )
+        findings.extend(rdm_findings(self.adapters, period_start, period_end))
 
         by_type: Dict[str, int] = defaultdict(int)
         for f in findings:

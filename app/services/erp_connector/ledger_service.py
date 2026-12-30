@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.common.query_filters import apply_keyword_filter, apply_pagination
 from app.models.erp_connector import ErpCleanedRecord, ErpCleaningError, ErpSyncBatch
-from app.services.erp_connector.constants import ERR_DUPLICATE_RECORD, ERROR_LABELS
+from app.services.erp_connector.constants import ERR_DUPLICATE_RECORD, ERROR_LABELS, RD_DOCUMENT_TYPES
 from app.services.erp_connector.errors import NotFoundError
 from app.services.erp_connector.parsing import loads_payload
 
@@ -105,6 +105,13 @@ def serialize_error(row: ErpCleaningError) -> Dict[str, Any]:
     }
 
 
+def serialize_record(row: ErpCleanedRecord) -> Dict[str, Any]:
+    data = {f: _plain(getattr(row, f)) for f in _RECORD_FIELDS}
+    if row.document_type in RD_DOCUMENT_TYPES:
+        data["rd"] = loads_payload(row.normalized_json, {})
+    return data
+
+
 class ErpLedgerService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -132,6 +139,7 @@ class ErpLedgerService:
         limit: int = 20,
         status: Optional[str] = None,
         document_type: Optional[str] = None,
+        connector_type: Optional[str] = None,
         keyword: Optional[str] = None,
     ) -> Page:
         query = self.db.query(ErpSyncBatch).filter(ErpSyncBatch.tenant_id == tenant_id)
@@ -139,6 +147,8 @@ class ErpLedgerService:
             query = query.filter(ErpSyncBatch.status == status)
         if document_type:
             query = query.filter(ErpSyncBatch.document_type == document_type)
+        if connector_type:
+            query = query.filter(ErpSyncBatch.connector_type == connector_type)
         query = apply_keyword_filter(query, ErpSyncBatch, keyword, ["batch_no", "source_key"])
         total = query.count()
         rows = apply_pagination(query.order_by(ErpSyncBatch.id.desc()), offset, limit).all()
@@ -182,7 +192,7 @@ class ErpLedgerService:
         )
         total = query.count()
         rows = apply_pagination(query.order_by(ErpCleanedRecord.id), offset, limit).all()
-        return [{f: _plain(getattr(r, f)) for f in _RECORD_FIELDS} for r in rows], total
+        return [serialize_record(r) for r in rows], total
 
     def export_errors_csv(self, tenant_id: int, batch_id: int) -> str:
         """导出待整改脏数据：说明列 + 原始列，修改后可直接回传重跑。"""

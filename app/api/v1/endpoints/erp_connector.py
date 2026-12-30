@@ -19,6 +19,7 @@ from app.schemas.erp_connector import (
     ErpMasterMappingUpdate,
     ErpMasterMappingUpsert,
     ErpRerunRequest,
+    RdmWebhookRequest,
 )
 from app.services.erp_connector import (
     ErpConnectorConfigService,
@@ -32,6 +33,8 @@ from app.services.erp_connector import master_data
 from app.services.erp_connector.errors import NotFoundError
 from app.services.erp_connector.evidence_bridge import publish_evidence
 from app.services.erp_connector.payload import decode_upload
+from app.services.erp_connector.rd_compliance import RdComplianceService
+from app.services.erp_connector.rd_service import RdIntegrationService
 from app.services.erp_connector.templates import template_csv, template_rows
 
 router = APIRouter(prefix="/finance/erp-connector", tags=["finance-erp-connector"])
@@ -70,6 +73,8 @@ def get_meta(user: User = Depends(security.require_permission("finance:erp_conne
         "document_types": c.DOCUMENT_LABELS,
         "mapping_types": c.MAPPING_LABELS,
         "error_codes": c.ERROR_LABELS,
+        "rd_document_types": {k: c.DOCUMENT_LABELS[k] for k in c.RD_DOCUMENT_TYPES},
+        "rd_alert_codes": c.RD_ALERT_LABELS,
     })
 
 
@@ -255,10 +260,66 @@ def sync_import(
     return _ok(data, "清洗完成")
 
 
+@router.post("/rdm/webhook", response_model=ResponseModel, summary="接收飞书 RDM 推送")
+def rdm_webhook(
+    body: RdmWebhookRequest,
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:sync")),
+) -> Any:
+    bundles = {entity: getattr(body, entity) or [] for entity in c.RD_ENTITIES}
+    with _errors():
+        if body.records:
+            if not body.entity:
+                raise ValueError("推送 records 时必须指定 entity")
+            bundles[body.entity] = [*(bundles.get(body.entity) or []), *body.records]
+        batches = RdIntegrationService(db).receive(
+            _tenant_id(user), bundles, connector_id=body.connector_id,
+            accounting_period=body.accounting_period, operator_id=user.id,
+        )
+    return _ok({"event_id": body.event_id, "batches": batches}, "清洗完成")
+
+
+@router.post("/rdm/simulate", response_model=ResponseModel, summary="飞书 RDM 示例数据模拟同步")
+def rdm_simulate(
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:sync")),
+) -> Any:
+    with _errors():
+        batches = RdIntegrationService(db).simulate(_tenant_id(user), operator_id=user.id)
+    return _ok({"batches": batches}, "模拟同步完成")
+
+
+@router.get("/rdm/overview", response_model=ResponseModel, summary="飞书 RDM 接入概览")
+def rdm_overview(
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:read")),
+) -> Any:
+    return _ok(RdIntegrationService(db).overview(_tenant_id(user)))
+
+
+@router.get("/rdm/alerts", response_model=ResponseModel, summary="飞书 RDM 研发合规红灯")
+def list_rdm_alerts(
+    batch_id: Optional[int] = Query(None),
+    alert_code: Optional[str] = Query(None),
+    sample: Optional[bool] = Query(None, description="true 仅样例，false 仅真实数据"),
+    include_resolved: bool = Query(False),
+    keyword: Optional[str] = Query(None),
+    pagination: PaginationParams = Depends(get_pagination_query),
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:read")),
+) -> Any:
+    items, total = RdComplianceService(db).list_alerts(
+        _tenant_id(user), offset=pagination.offset, limit=pagination.limit, batch_id=batch_id,
+        alert_code=alert_code, sample=sample, include_resolved=include_resolved, keyword=keyword,
+    )
+    return _ok(pagination.to_response(items, total))
+
+
 @router.get("/batches", response_model=ResponseModel, summary="同步清洗批次台账")
 def list_batches(
     status: Optional[str] = Query(None),
     document_type: Optional[str] = Query(None),
+    connector_type: Optional[str] = Query(None),
     keyword: Optional[str] = Query(None),
     pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
@@ -266,7 +327,7 @@ def list_batches(
 ) -> Any:
     items, total = ErpLedgerService(db).list_batches(
         _tenant_id(user), offset=pagination.offset, limit=pagination.limit,
-        status=status, document_type=document_type, keyword=keyword,
+        status=status, document_type=document_type, connector_type=connector_type, keyword=keyword,
     )
     return _ok(pagination.to_response(items, total))
 

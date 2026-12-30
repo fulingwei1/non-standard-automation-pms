@@ -33,6 +33,10 @@ export const erpConnectorApi = {
   rerunBatch: (id, body = {}) => api.post(`${prefix}/batches/${id}/rerun`, body, slow),
   publishEvidence: (id) =>
     api.post(`${prefix}/batches/${id}/publish-evidence`, null, slow),
+
+  getRdmOverview: () => api.get(`${prefix}/rdm/overview`),
+  listRdmAlerts: (params) => api.get(`${prefix}/rdm/alerts`, { params }),
+  simulateRdm: () => api.post(`${prefix}/rdm/simulate`, null, slow),
 };
 
 export default erpConnectorApi;

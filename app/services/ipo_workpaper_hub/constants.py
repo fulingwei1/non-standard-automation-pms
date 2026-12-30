@@ -3,6 +3,8 @@
 
 from decimal import Decimal
 
+from app.services.erp_connector.constants import RD_ALERT_LABELS
+
 # 毛利率偏离同类均值阈值（百分点）
 MARGIN_DEVIATION_THRESHOLD_PCT = Decimal("15")
 
@@ -61,6 +63,12 @@ CYCLES = (
         "tables": (
             "finance_voucher_summary",
             "rd_expense_timesheet_consistency",
+            "rd_compliance_summary",
+            "rd_project_ledger",
+            "rd_timesheet_detail",
+            "rd_material_disposition_ledger",
+            "rd_expense_voucher_ledger",
+            "rd_compliance_redlights",
         ),
     },
 )
@@ -75,6 +83,7 @@ ANOMALY_LABELS = {
     ANOMALY_CROSS_TRANSFER: "跨项目工时领料集中异常转移",
     ANOMALY_POST_ACCEPTANCE_COGS: "终验后费用误入项目COGS",
     ANOMALY_RD_PROD_MIX: "研发与生产成本边界混同",
+    **RD_ALERT_LABELS,
 }
 
 ANOMALY_TO_CYCLE = {
@@ -82,6 +91,7 @@ ANOMALY_TO_CYCLE = {
     ANOMALY_CROSS_TRANSFER: CYCLE_COST,
     ANOMALY_POST_ACCEPTANCE_COGS: CYCLE_COST,
     ANOMALY_RD_PROD_MIX: CYCLE_VOUCHER,
+    **dict.fromkeys(RD_ALERT_LABELS, CYCLE_VOUCHER),
 }
 
 FINDING_STATUS_OPEN = "OPEN"

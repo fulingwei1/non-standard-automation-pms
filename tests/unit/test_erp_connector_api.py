@@ -111,3 +111,24 @@ def test_full_flow_and_cross_tenant(client, db_session):
     assert records["items"][0]["pms_account_code"] == "selling"
     page = _data(client.get(f"{BASE}/batches", params={"page": 2, "page_size": 1}, headers=a))
     assert (page["total"], page["pages"], page["items"][0]["id"]) == (2, 2, batch["id"])
+
+
+def test_feishu_rdm_endpoints(client, db_session):
+    a = _headers(db_session, _tenant(db_session), READ, SYNC)
+    b = _headers(db_session, _tenant(db_session), READ)
+    body = {"event_id": "evt-1", "entity": "rd_expense_vouchers", "records": [
+        {"period": "2026-03", "project_code": "RD1", "account_code": "6604", "amount": 10, "voucher_no": "V1"}]}
+    assert client.post(f"{BASE}/rdm/webhook", json=body, headers=b).status_code == 403
+    assert client.post(f"{BASE}/rdm/simulate", headers=b).status_code == 403
+    assert client.post(f"{BASE}/rdm/webhook", json={"records": [{}]}, headers=a).status_code == 422
+    pushed = _data(client.post(f"{BASE}/rdm/webhook", json=body, headers=a))
+    assert pushed["event_id"] == "evt-1" and pushed["batches"][0]["source_mode"] == "WEBHOOK"
+    assert len(_data(client.post(f"{BASE}/rdm/simulate", headers=a))["batches"]) == 4
+    alerts = _data(client.get(f"{BASE}/rdm/alerts", params={"sample": False}, headers=a))
+    assert alerts["total"] == 1 and alerts["items"][0]["alert_code"] == "RD_EXPENSE_WITHOUT_PROJECT"
+    assert _data(client.get(f"{BASE}/rdm/alerts", headers=b))["total"] == 0
+    overview = _data(client.get(f"{BASE}/rdm/overview", headers=a))
+    assert overview["live"]["records"]["RD_EXPENSE_VOUCHER"] == 1
+    batches = _data(client.get(f"{BASE}/batches", params={"connector_type": "FEISHU_RDM"}, headers=a))
+    assert batches["total"] == 5
+    assert "RD_PROJECT" in _data(client.get(f"{BASE}/meta", headers=a))["rd_document_types"]

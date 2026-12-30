@@ -48,8 +48,8 @@ def _code(row, ctx=None):
     return issue and issue["error_code"]
 
 
-@pytest.mark.parametrize("connector_type", c.CONNECTOR_TYPES)
-@pytest.mark.parametrize("document_type", c.DOCUMENT_TYPES)
+@pytest.mark.parametrize("connector_type", c.FINANCE_CONNECTOR_TYPES)
+@pytest.mark.parametrize("document_type", c.FINANCE_DOCUMENT_TYPES)
 def test_builtin_templates_pass_cleaning(connector_type, document_type):
     connector = create_connector(connector_type)
     rows = connector.parse(document_type, template_csv(connector_type, document_type))

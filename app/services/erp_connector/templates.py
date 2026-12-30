@@ -15,7 +15,9 @@ from app.services.erp_connector.constants import (
     DOC_INVENTORY_MOVEMENT,
     DOC_SALES_INVOICE,
     DOC_VOUCHER,
+    check_document_type,
 )
+from app.services.erp_connector.rd_templates import RD_SAMPLE_ISSUES, RD_TEMPLATES
 
 _PREFIX = {
     CONNECTOR_KINGDEE_CLOUD: "KD",
@@ -66,6 +68,9 @@ _SAMPLES: Dict[str, List[Dict[str, str]]] = {
 
 def template_rows(connector_type: str, document_type: str) -> List[Dict[str, str]]:
     aliases = create_connector(connector_type).aliases
+    check_document_type(connector_type, document_type)
+    if document_type in RD_TEMPLATES:
+        return [dict(r) for r in RD_TEMPLATES[document_type]]
     if document_type not in _SAMPLES:
         raise ValueError(f"不支持的单据类型: {document_type}")
     rows = []
@@ -73,6 +78,12 @@ def template_rows(connector_type: str, document_type: str) -> List[Dict[str, str
         values = {**sample, "document_no": f"{_PREFIX[connector_type]}-{sample['document_no']}"}
         rows.append({aliases.get(k, (k,))[0]: v for k, v in values.items()})
     return rows
+
+
+def sample_rows(connector_type: str, document_type: str) -> List[Dict[str, str]]:
+    """模拟同步使用的样例；研发样例附带可触发红灯的记录。"""
+    rows = template_rows(connector_type, document_type)
+    return rows + [dict(r) for r in RD_SAMPLE_ISSUES.get(document_type, [])]
 
 
 def template_csv(connector_type: str, document_type: str) -> str:

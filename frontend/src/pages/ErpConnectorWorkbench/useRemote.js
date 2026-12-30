@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "../../components/ui";
 import { errText, payload } from "./helpers";
 
-/** 加载远程数据；fetcher 变化或调用 reload 时重新请求。 */
-export function useRemote(fetcher, initial) {
+/** 加载远程数据；fetcher、refreshKey 变化或调用 reload 时重新请求。 */
+export function useRemote(fetcher, initial, refreshKey = 0) {
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,7 +25,7 @@ export function useRemote(fetcher, initial) {
     return () => {
       active = false;
     };
-  }, [fetcher, version]);
+  }, [fetcher, version, refreshKey]);
 
   return { data, loading, error, reload };
 }
