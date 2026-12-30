@@ -363,7 +363,7 @@ class ApprovalEngineCore:
             raise ValueError(f"任务状态不正确: {task.status}")
 
         self._ensure_instance_not_terminal(task.instance)
-        from app.services.presale_approval_bridge import ensure_approval_channel
+        from app.modules.presale.services.lifecycle.guards import ensure_approval_channel
 
         ensure_approval_channel(self, task.instance)
         if task.instance.entity_type=="TIMESHEET":

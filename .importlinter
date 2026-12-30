@@ -3,8 +3,8 @@ root_package = app
 include_external_packages = False
 
 ; 合同1：models 层不得依赖 services/api 层。
-; 注：本版 grimp 只统计模块级 import；函数级懒加载（gate_checks 等历史债，
-; 见 MODULE_MAP §7）不在合同范围内，属许可的解环手段，迁移时仍应清零。
+; 注：当前 grimp 也会统计函数级懒加载。gate_checks 等历史债（见 MODULE_MAP §7）
+; 逐条登记在 ignored_imports 中，新增跨层 import 仍会失败；迁移时逐条清零。
 [importlinter:contract:models-no-upward]
 name = models 不得 import services/api
 type = forbidden
@@ -22,6 +22,15 @@ source_modules =
     app.services
 forbidden_modules =
     app.api
+; 存量函数级懒加载，属许可的解环手段
+ignored_imports =
+    app.services.assembly_kit_service -> app.api.v1.endpoints.assembly_kit.kit_analysis.utils
+    app.services.production.plan_service -> app.api.v1.endpoints.production.utils
+    app.services.production.work_order_service -> app.api.v1.endpoints.production.utils
+    app.services.stage_advance_service -> app.api.v1.endpoints.installation_dispatch
+    app.services.stage_advance_service -> app.api.v1.endpoints.projects
+    app.services.stage_transition_checks -> app.api.v1.endpoints.projects.gate_checks
+    app.services.urgent_purchase_from_shortage_service -> app.api.v1.endpoints.purchase
 
 ; 合同3：业务模块彼此独立（modules/ 迁移的核心边界）。
 ; 目前 modules/ 下只有 registry，模块迁入时把包名加进来。
@@ -32,3 +41,11 @@ modules =
     app.modules.presale
     app.modules.ecn
 ; ↑ 兄弟业务模块逐个追加；registry/manifest 是共享基座不参与独立性判定
+; 存量跨模块依赖：售前复盘读取 ECN 成本；统一审批引擎调用售前流程守卫
+ignored_imports =
+    app.modules.presale.services.line_history -> app.modules.ecn.models.core
+    app.modules.presale.services.line_history -> app.modules.ecn.models.cost_record
+    app.services.approval_engine.engine.actions -> app.modules.presale.services.lifecycle.guards
+    app.services.approval_engine.engine.core -> app.modules.presale.services.lifecycle.guards
+    app.services.approval_engine.engine.submit -> app.modules.presale.services.lifecycle.guards
+    app.services.approval_engine.engine.timeout -> app.modules.presale.services.lifecycle.guards

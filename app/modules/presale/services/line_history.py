@@ -18,7 +18,8 @@ from app.models.production.quality_inspection import ReworkOrder
 from app.models.production.work_order import WorkOrder
 from app.models.issue import Issue
 from app.models.installation_dispatch import InstallationDispatchOrder
-from importlib import import_module
+from app.modules.ecn.models.core import Ecn
+from app.modules.ecn.models.cost_record import EcnCostRecord
 from app.services.payroll_cost.rules import TYPES
 from app.modules.presale.models.lifecycle import PresaleFlow
 from app.services.cost.cost_basis import (
@@ -244,15 +245,7 @@ def _snap(db, tid, project, *, include_rows=False):
         )
     ):
         problems.append("交付复盘金额与最新成本不一致，请先重新复盘")
-    # 运行时加载 ECN 模型，避免售前模块静态依赖 ECN 模块。
-    ecn_model = import_module("app.modules.ecn.models.core").Ecn
-    ecn_cost_model = import_module("app.modules.ecn.models.cost_record").EcnCostRecord
-    ecns = (
-        db.query(ecn_model)
-        .filter_by(tenant_id=tid, project_id=pid)
-        .order_by(ecn_model.id)
-        .all()
-    )
+    ecns = db.query(Ecn).filter_by(tenant_id=tid, project_id=pid).order_by(Ecn.id).all()
     related = [
         dict(
             id=e.id,
@@ -264,13 +257,13 @@ def _snap(db, tid, project, *, include_rows=False):
         for e in ecns
     ]
     ecn_costs = (
-        db.query(ecn_cost_model)
+        db.query(EcnCostRecord)
         .filter(
-            ecn_cost_model.tenant_id == tid,
-            ecn_cost_model.project_id == pid,
-            ecn_cost_model.ecn_id.in_([e.id for e in ecns]),
+            EcnCostRecord.tenant_id == tid,
+            EcnCostRecord.project_id == pid,
+            EcnCostRecord.ecn_id.in_([e.id for e in ecns]),
         )
-        .order_by(ecn_cost_model.id)
+        .order_by(EcnCostRecord.id)
         .all()
         if ecns
         else []
