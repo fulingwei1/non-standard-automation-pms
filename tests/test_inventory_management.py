@@ -20,6 +20,7 @@ from app.services.inventory_management_service import (
     InsufficientStockError,
     InventoryManagementService,
 )
+from tests.fixtures.inventory_fixtures import test_tenant
 
 
 class TestInventoryManagementService:
@@ -29,12 +30,18 @@ class TestInventoryManagementService:
     def setup_test_data(self, db: Session, test_tenant):
         """准备测试数据"""
         # 创建物料分类
-        category = MaterialCategory(category_code="TEST-CAT", category_name="测试分类", level=1)
+        category = MaterialCategory(
+            tenant_id=test_tenant.id,
+            category_code="TEST-CAT",
+            category_name="测试分类",
+            level=1,
+        )
         db.add(category)
         db.flush()
 
         # 创建测试物料
         material = Material(
+            tenant_id=test_tenant.id,
             material_code="TEST-MAT-001",
             material_name="测试物料A",
             category_id=category.id,
@@ -147,7 +154,9 @@ class TestInventoryManagementService:
         expected_price = (
             Decimal("100") * Decimal("50") + Decimal("200") * Decimal("60")
         ) / Decimal("300")
-        assert abs(stock.unit_price - expected_price) < Decimal("0.01")
+        assert abs(stock.unit_price - expected_price) < Decimal("0.0001")
+        assert stock.quantity == Decimal("300")
+        assert stock.total_value == Decimal("17000")
 
     def test_insufficient_stock_error(self, db: Session, setup_test_data):
         """测试库存不足异常"""
@@ -423,9 +432,12 @@ class TestInventoryManagementService:
         # 分析库龄
         result = service.analyze_aging()
 
-        assert len(result) > 0
-        assert "aging_category" in result[0]
-        assert "days_in_stock" in result[0]
+        assert len(result["details"]) == 1
+        detail = result["details"][0]
+        assert detail["material_id"] == material.id
+        assert detail["aging_category"] == "0-30天"
+        assert detail["days_in_stock"] == 0
+        assert result["aging_summary"]["0-30天"]["total_quantity"] == 100
 
     # ============ 库存查询测试 ============
 

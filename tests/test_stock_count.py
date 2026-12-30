@@ -17,6 +17,7 @@ from app.models.inventory_tracking import (
 from app.models.material import Material, MaterialCategory
 from app.services.inventory_management_service import InventoryManagementService
 from app.services.stock_count_service import StockCountService
+from tests.fixtures.inventory_fixtures import test_tenant
 
 
 class TestStockCountService:
@@ -26,7 +27,12 @@ class TestStockCountService:
     def setup_test_data(self, db: Session, test_tenant):
         """准备测试数据"""
         # 创建物料分类
-        category = MaterialCategory(category_code="TEST-CAT", category_name="测试分类", level=1)
+        category = MaterialCategory(
+            tenant_id=test_tenant.id,
+            category_code="TEST-CAT",
+            category_name="测试分类",
+            level=1,
+        )
         db.add(category)
         db.flush()
 
@@ -34,6 +40,7 @@ class TestStockCountService:
         materials = []
         for i in range(5):
             material = Material(
+                tenant_id=test_tenant.id,
                 material_code=f"TEST-MAT-{i+1:03d}",
                 material_name=f"测试物料{chr(65+i)}",
                 category_id=category.id,
@@ -47,7 +54,7 @@ class TestStockCountService:
 
         # 初始化库存
         inv_service = InventoryManagementService(db, test_tenant.id)
-        for material in materials:
+        for i, material in enumerate(materials):
             inv_service.purchase_in(
                 material_id=material.id,
                 quantity=Decimal(str((i + 1) * 100)),
@@ -75,6 +82,24 @@ class TestStockCountService:
         assert task.count_type == "FULL"
         assert task.status == "PENDING"
         assert task.total_items == 5  # 5个物料
+
+    def test_two_count_tasks_created_in_same_second(self, db, setup_test_data, monkeypatch):
+        """同一秒创建的任务必须分别保存，不能触发任务编号唯一键冲突。"""
+        class FrozenDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 1, 20, 12, 30, 15, tzinfo=tz)
+
+        monkeypatch.setattr("app.services.stock_count_service.datetime", FrozenDateTime)
+        service = StockCountService(db, setup_test_data["tenant_id"])
+        first = service.create_count_task(count_type="FULL", count_date=date.today(), created_by=1)
+        second = service.create_count_task(count_type="FULL", count_date=date.today(), created_by=1)
+        assert first.id != second.id
+        assert first.task_no != second.task_no
+        assert first.task_no.startswith("CNT-20260120123015-")
+        assert second.task_no.startswith("CNT-20260120123015-")
+        assert len(second.task_no) <= 50
+        assert first.total_items == second.total_items == 5
 
     def test_create_partial_count_task(self, db: Session, setup_test_data):
         """测试创建抽盘任务"""

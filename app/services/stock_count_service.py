@@ -7,6 +7,7 @@ Team 2: 物料全流程跟踪系统
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Dict, List, Optional
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -53,8 +54,8 @@ class StockCountService:
     ) -> StockCountTask:
         """创建盘点任务"""
 
-        # 生成盘点任务号
-        task_no = f"CNT-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        # 保留原有时间前缀，追加随机后缀，避免同秒并发创建导致唯一键冲突。
+        task_no = f"CNT-{datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:24]}"
 
         # 创建盘点任务
         task = StockCountTask(

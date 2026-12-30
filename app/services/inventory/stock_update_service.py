@@ -66,12 +66,14 @@ class StockUpdateService:
         stock_delta = Decimal(0)
 
         if transaction_type in ["PURCHASE_IN", "TRANSFER_IN", "RETURN"]:
+            # Capture the pre-receipt quantity for weighted-average valuation.
+            old_quantity = stock.quantity
             stock.quantity += quantity
             stock.available_quantity += quantity
             stock_delta = quantity
             stock.last_in_date = datetime.now()
             if transaction_type == "PURCHASE_IN" and unit_price > 0:
-                old_value = stock.quantity * stock.unit_price
+                old_value = old_quantity * stock.unit_price
                 new_value = quantity * unit_price
                 total_quantity = stock.quantity
                 if total_quantity > 0:
