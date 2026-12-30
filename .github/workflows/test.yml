@@ -36,22 +36,22 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r api/requirements.txt
-          pip install ruff pytest pytest-mock factory-boy faker httpx pytest-cov pytest-timeout pytest-asyncio email-validator
+          pip install -r requirements-dev.txt
+          pip install ruff==0.14.13
+          pip install pytest pytest-mock factory-boy faker pytest-cov pytest-timeout pytest-asyncio pytest-xdist
 
       - name: Ruff lint
         run: ruff check app/
 
+      # 与 ci.yml 保持一致：数据库、Redis、SECRET_KEY 由 tests/conftest.py 统一设置。
+      # 额外指定 DATABASE_URL 会触发共享库重建，改变外键检查状态。
       - name: Run tests with coverage
-        env:
-          DATABASE_URL: sqlite:///test.db
-          REDIS_URL: redis://localhost:6379/0
-          SECRET_KEY: test-secret-key-for-ci-at-least-32-characters-long  # 新增这行
         run: |
           python -m pytest tests/ \
-            -o 'addopts=' \
-            -q --tb=short \
+            --tb=short \
             --cov=app \
             --cov-report=xml \
+            -n auto --dist loadfile \
             --timeout=300
 
       - name: Upload coverage artifact

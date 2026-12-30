@@ -97,12 +97,12 @@ def test_feedback_recalculated_and_upserted(db_session, client, flow_sample):
     )
 
 
-def test_tenant_barrier_with_same_ticket_ids(client, db_session, flow_sample):
+def test_tenant_barrier_with_same_ticket_ids(client, db_session, flow_sample, test_tenant):
     op = Operator(client, flow_sample)
     op.intake()
     before = op.read()
     ids = [x["id"] for x in before["data"]["sources"]]
-    op.a["ticket"].tenant_id = 102
+    op.a["ticket"].tenant_id = test_tenant.id
     db_session.commit()
     for role in ("owner", "engineer", "approver"):
         assert client.get(op.url, headers=op.h[role]).status_code == 404
