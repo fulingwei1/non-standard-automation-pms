@@ -68,6 +68,9 @@ const FinanceVoucherExport = lazyLoad(
 const AiEvidenceWorkbench = lazyLoad(
   () => import("../../pages/AiEvidenceWorkbench")
 );
+const VoucherEvidencePage = lazyLoad(
+  () => import("../../pages/VoucherEvidence")
+);
 const IpoWorkpaperHub = lazyLoad(
   () => import("../../pages/IpoWorkpaperHub")
 );
@@ -247,6 +250,14 @@ export function FinanceRoutes() {
           <FinanceVoucherExport />,
           "finance_voucher:read",
           "财务凭证导出"
+        )}
+      />
+      <Route
+        path="/finance/voucher-evidence"
+        element={protect(
+          <VoucherEvidencePage />,
+          "finance:voucher_evidence:read",
+          "凭证外部证据勾稽"
         )}
       />
       <Route
