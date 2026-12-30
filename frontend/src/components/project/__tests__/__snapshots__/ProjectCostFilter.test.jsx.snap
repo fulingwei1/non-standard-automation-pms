@@ -175,7 +175,7 @@ exports[`ProjectCostFilter > Snapshot > matches snapshot with all filters active
       </svg>
     </button>
     <button
-      class="items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-10 px-4 py-2 btn-ripple hidden sm:flex"
+      class="items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-8 px-3 py-1.5 text-[13px] btn-ripple hidden sm:flex"
     >
       <svg
         aria-hidden="true"
@@ -197,7 +197,7 @@ exports[`ProjectCostFilter > Snapshot > matches snapshot with all filters active
       筛选
     </button>
     <button
-      class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-10 px-4 py-2 btn-ripple ml-auto"
+      class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-8 px-3 py-1.5 text-[13px] btn-ripple ml-auto"
     >
       <svg
         aria-hidden="true"
@@ -225,7 +225,7 @@ exports[`ProjectCostFilter > Snapshot > matches snapshot with all filters active
       导出Excel
     </button>
     <button
-      class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs text-slate-400 hover:text-white"
+      class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 h-7 px-2.5 text-xs text-slate-400 hover:text-white"
     >
       <svg
         aria-hidden="true"
@@ -259,12 +259,12 @@ exports[`ProjectCostFilter > Snapshot > matches snapshot with all filters active
       活跃筛选:
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       显示成本
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs"
     >
       仅超支项目
     </span>
@@ -325,7 +325,7 @@ exports[`ProjectCostFilter > Snapshot > matches snapshot with default props 1`] 
       </button>
     </div>
     <button
-      class="items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-10 px-4 py-2 btn-ripple hidden sm:flex"
+      class="items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-8 px-3 py-1.5 text-[13px] btn-ripple hidden sm:flex"
     >
       <svg
         aria-hidden="true"

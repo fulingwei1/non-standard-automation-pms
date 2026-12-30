@@ -2,15 +2,15 @@ import { useEffect, useRef } from "react";
 
 /**
  * Canvas 平铺半透明斜向水印，不影响点击交互。
- * text 建议含租户/访客/日期。
+ * 飞书风格：极淡可见、阅读零干扰。
  */
 export default function AuditWatermarkOverlay({
   text = "",
-  opacity = 0.12,
-  fontSize = 16,
+  opacity,
+  fontSize = 14,
   angle = -28,
-  gapX = 280,
-  gapY = 180,
+  gapX = 300,
+  gapY = 200,
   className = "",
 }) {
   const canvasRef = useRef(null);
@@ -29,13 +29,22 @@ export default function AuditWatermarkOverlay({
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
 
-      const ctx = canvas.getContext("2d");
+      let ctx;
+      try {
+        ctx = canvas.getContext("2d");
+      } catch {
+        return;
+      }
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.globalAlpha = opacity;
-      ctx.fillStyle = "#334155";
-      ctx.font = `${fontSize}px "Segoe UI", "PingFang SC", sans-serif`;
+
+      const isDark = document.documentElement.classList.contains("dark");
+      const resolvedOpacity =
+        typeof opacity === "number" ? opacity : isDark ? 0.045 : 0.04;
+      ctx.globalAlpha = resolvedOpacity;
+      ctx.fillStyle = isDark ? "#8F959E" : "#C9CDD4";
+      ctx.font = `${fontSize}px "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
@@ -53,7 +62,15 @@ export default function AuditWatermarkOverlay({
 
     paint();
     window.addEventListener("resize", paint);
-    return () => window.removeEventListener("resize", paint);
+    const mo = new MutationObserver(paint);
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+    return () => {
+      window.removeEventListener("resize", paint);
+      mo.disconnect();
+    };
   }, [text, opacity, fontSize, angle, gapX, gapY]);
 
   if (!text) return null;

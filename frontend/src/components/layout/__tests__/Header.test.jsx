@@ -106,7 +106,7 @@ describe('Header 组件', () => {
         <Header sidebarCollapsed={false} onLogout={mockOnLogout} />
       );
 
-      expect(container.querySelector('header')).toHaveClass('left-80');
+      expect(container.querySelector('header')).toHaveClass('left-[232px]');
 
       rerender(<Header sidebarCollapsed={true} onLogout={mockOnLogout} />);
       expect(container.querySelector('header')).toHaveClass('left-[72px]');

@@ -8,8 +8,8 @@ const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2",
     "text-sm font-medium whitespace-nowrap",
-    "rounded-xl transition-all duration-200",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+    "rounded-md transition-colors duration-150",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
     "disabled:pointer-events-none disabled:opacity-50",
   ],
   {
@@ -18,9 +18,9 @@ const buttonVariants = cva(
         default: [
           "bg-primary",
           "text-primary-foreground",
-          "shadow-sm shadow-primary/20",
-          "hover:bg-primary/90 hover:shadow-md",
-          "active:scale-[0.98]",
+          "shadow-none",
+          "hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF]",
+          "active:bg-[#1B4AC4] dark:active:bg-[#3370FF]",
         ],
         secondary: [
           "bg-surface-200",
@@ -31,12 +31,12 @@ const buttonVariants = cva(
         outline: [
           "border border-border",
           "text-foreground",
-          "bg-transparent",
-          "hover:bg-surface-200/80 hover:border-primary/40",
+          "bg-card",
+          "hover:bg-surface-200 hover:border-border",
         ],
         ghost: [
           "text-muted-foreground",
-          "hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05]",
+          "hover:text-foreground hover:bg-surface-200",
         ],
         destructive: [
           "bg-red-500/10",
@@ -57,13 +57,13 @@ const buttonVariants = cva(
         ],
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 px-3 text-xs",
-        lg: "h-12 px-6 text-base",
-        xl: "h-14 px-8 text-lg",
-        icon: "h-10 w-10",
-        "icon-sm": "h-8 w-8",
-        "icon-lg": "h-12 w-12",
+        default: "h-8 px-3 py-1.5 text-[13px]",
+        sm: "h-7 px-2.5 text-xs",
+        lg: "h-9 px-4 text-sm",
+        xl: "h-10 px-5 text-sm",
+        icon: "h-8 w-8",
+        "icon-sm": "h-7 w-7",
+        "icon-lg": "h-9 w-9",
       },
     },
     defaultVariants: {

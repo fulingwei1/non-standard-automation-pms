@@ -30,12 +30,14 @@ export function SummaryCards({ summary }) {
     { label: "待处理脏数据", value: summary?.pending_error_count ?? 0 },
   ];
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {items.map((item) => (
         <Card key={item.label} hover={false}>
-          <CardContent className="pt-6">
-            <div className="text-sm text-muted-foreground">{item.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-foreground">{item.value}</div>
+          <CardContent className="p-3 pt-3">
+            <div className="text-[13px] text-muted-foreground">{item.label}</div>
+            <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+              {item.value}
+            </div>
           </CardContent>
         </Card>
       ))}

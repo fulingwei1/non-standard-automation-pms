@@ -2,20 +2,22 @@ import { cva } from "class-variance-authority";
 import { cn } from "../../lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0",
   {
     variants: {
       variant: {
-        default: "bg-primary/15 text-primary border border-primary/30",
+        default: "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
         secondary:
-          "bg-surface-200 text-muted-foreground border border-border",
+          "bg-surface-200 text-muted-foreground",
         success:
-          "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30",
+          "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
         warning:
-          "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30",
+          "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
         danger:
-          "bg-red-500/15 text-red-700 dark:text-red-400 border border-red-500/30",
-        info: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30",
+          "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
+        destructive:
+          "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
+        info: "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
         outline: "bg-transparent text-muted-foreground border border-border",
       },
     },

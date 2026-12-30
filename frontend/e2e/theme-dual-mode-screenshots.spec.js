@@ -49,9 +49,13 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
       timeout: 30_000,
     });
     await expect(page.getByText("四大循环合规健康度总览")).toBeVisible();
-    await expect(page.getByText("AI 证据识别关联")).toBeVisible();
+    await expect(page.getByRole("link", { name: "AI 证据工作台" }).first()).toBeVisible();
+    // 飞书外框：侧栏无重复用户块；报告期在工具栏；5 列 KPI
+    await expect(page.locator("aside").getByText("系统管理员")).toHaveCount(0);
+    await expect(page.getByLabel("报告期")).toBeVisible();
+    await expect(page.locator(".lg\\:grid-cols-5").first()).toBeVisible();
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_hub_light.png"),
+      path: path.join(ARTIFACTS, "feishu_ipo_hub_light.png"),
       fullPage: true,
     });
 
@@ -66,7 +70,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     await ensureDarkTheme(page);
     await page.waitForTimeout(500);
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_hub_dark.png"),
+      path: path.join(ARTIFACTS, "feishu_ipo_hub_dark.png"),
       fullPage: true,
     });
 
@@ -80,7 +84,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     ).toBeVisible({ timeout: 45_000 });
     await page.waitForTimeout(800);
 
-    // 防回归：浅色模式下激活 Tab 不可白底白字；select/textarea 不可纯黑底
+    // 防回归：飞书下划线 Tab 激活态应为可读主色字；select/textarea 不可纯黑底
     const activeTab = page.getByRole("tab", { name: "飞书研发工作台" });
     await expect(activeTab).toHaveAttribute("aria-selected", "true");
     const tabColor = await activeTab.evaluate((el) => {
@@ -95,12 +99,11 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     };
     const luminance = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     const textLum = luminance(parseRgb(tabColor.color));
-    const bgLum = luminance(parseRgb(tabColor.bg));
+    // 下划线 Tab 背景常透明；浅色模式激活字应偏暗/偏蓝（低亮度）
     expect(
-      bgLum - textLum,
-      `active tab contrast too low: color=${tabColor.color} bg=${tabColor.bg} class=${tabColor.className}`,
-    ).toBeGreaterThan(0.35);
-    expect(bgLum).toBeGreaterThan(0.85);
+      textLum,
+      `active underline-tab text should be dark/brand in light mode: color=${tabColor.color} class=${tabColor.className}`,
+    ).toBeLessThan(0.55);
 
     const controls = page.locator("main select, main textarea");
     const controlCount = await controls.count();
@@ -114,7 +117,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     }
 
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_erp_rdm_light.png"),
+      path: path.join(ARTIFACTS, "feishu_erp_rdm_light.png"),
       fullPage: true,
     });
 
@@ -127,7 +130,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     });
     await page.waitForTimeout(800);
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_audit_access_light.png"),
+      path: path.join(ARTIFACTS, "feishu_audit_access_light.png"),
       fullPage: true,
     });
 

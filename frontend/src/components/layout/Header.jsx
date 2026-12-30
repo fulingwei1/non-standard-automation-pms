@@ -144,18 +144,18 @@ export function Header({ sidebarCollapsed = false, user, onLogout }) {
     <header
       className={cn(
         "fixed top-0 right-0 z-30",
-        "h-16 flex items-center justify-between px-6",
-        "bg-[var(--header)] backdrop-blur-xl",
+        "h-[52px] flex items-center justify-between px-4",
+        "bg-[var(--header)]",
         "border-b border-border",
         "transition-all duration-300",
-        sidebarCollapsed ? "left-[72px]" : "left-80",
+        sidebarCollapsed ? "left-[72px]" : "left-[232px]",
       )}
     >
-      <div className="flex items-center gap-4 flex-1">
-        <div className="hidden md:block text-sm text-muted-foreground">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="hidden md:block text-[13px] text-muted-foreground truncate">
           <span className="text-foreground font-medium">{welcomeMessage}</span>
           {displayName && displayName !== "用户" && (
-            <span className="ml-2">，{displayName}</span>
+            <span className="ml-1.5">，{displayName}</span>
           )}
         </div>
 
@@ -163,24 +163,24 @@ export function Header({ sidebarCollapsed = false, user, onLogout }) {
           type="button"
           onClick={() => {}}
           className={cn(
-            "flex items-center gap-3 px-4 py-2 rounded-xl",
-            "bg-surface-200/70 dark:bg-white/[0.04] border border-border",
-            "text-sm text-muted-foreground",
-            "hover:bg-surface-300/60 dark:hover:bg-white/[0.06]",
-            "transition-all duration-200",
-            "hidden md:flex md:min-w-[280px]",
+            "flex items-center gap-2 h-8 px-3 rounded-md",
+            "bg-surface-200 border border-transparent",
+            "text-[13px] text-muted-foreground",
+            "hover:bg-surface-300/80",
+            "transition-colors duration-150",
+            "hidden md:flex md:min-w-[240px] md:max-w-[360px]",
           )}
         >
-          <Search className="h-4 w-4 shrink-0" />
+          <Search className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{searchPlaceholder}</span>
-          <div className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="ml-auto flex items-center gap-0.5 text-[11px] text-muted-foreground">
             <Command className="h-3 w-3" />
             <span>K</span>
           </div>
         </button>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <ThemeToggle />
 
         <button
@@ -188,15 +188,15 @@ export function Header({ sidebarCollapsed = false, user, onLogout }) {
           aria-label="通知中心"
           onClick={() => navigate("/notifications")}
           className={cn(
-            "relative p-2.5 rounded-xl",
+            "relative p-1.5 rounded-md",
             "text-muted-foreground hover:text-foreground",
-            "hover:bg-surface-200/80 dark:hover:bg-white/[0.05]",
-            "transition-colors duration-200",
+            "hover:bg-surface-200",
+            "transition-colors duration-150",
           )}
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-[11px] font-semibold leading-5 text-white text-center">
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-[4px] bg-[var(--status-danger-fg)] text-[10px] font-semibold leading-4 text-white text-center">
               {unreadBadge}
             </span>
           )}
@@ -207,28 +207,28 @@ export function Header({ sidebarCollapsed = false, user, onLogout }) {
             <button
               type="button"
               className={cn(
-                "flex items-center gap-3 pl-3 pr-2 py-1.5 rounded-xl",
-                "hover:bg-surface-200/80 dark:hover:bg-white/[0.05]",
-                "transition-colors duration-200",
+                "flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-md",
+                "hover:bg-surface-200",
+                "transition-colors duration-150",
               )}
             >
-              <Avatar className="h-8 w-8">
+              <Avatar className="h-7 w-7">
                 {currentUser?.avatar && (
                   <AvatarImage src={currentUser.avatar} />
                 )}
-                <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                   {displayName[0]?.toUpperCase() || "用"}
                 </AvatarFallback>
               </Avatar>
-              <div className="text-left">
-                <p className="text-sm font-medium text-foreground">
+              <div className="text-left hidden sm:block">
+                <p className="text-[13px] font-medium text-foreground leading-tight">
                   {displayName}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground leading-tight">
                   {displayUsername || displayRole || "用户"}
                 </p>
               </div>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">

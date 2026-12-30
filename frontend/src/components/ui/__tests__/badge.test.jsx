@@ -86,7 +86,7 @@ describe('Badge', () => {
     it('has base rounded-full class', () => {
       const { container } = render(<Badge>圆角</Badge>);
       const badge = container.querySelector('span');
-      expect(badge).toHaveClass('rounded-full');
+      expect(badge).toHaveClass('rounded-[4px]');
     });
 
     it('has inline-flex display', () => {
@@ -152,7 +152,7 @@ describe('Badge', () => {
     it('has correct padding classes', () => {
       const { container } = render(<Badge>填充</Badge>);
       const badge = container.querySelector('span');
-      expect(badge).toHaveClass('px-2.5');
+      expect(badge).toHaveClass('px-2');
       expect(badge).toHaveClass('py-0.5');
     });
 

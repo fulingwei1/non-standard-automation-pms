@@ -5,125 +5,131 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ========================================
-   Semantic Design Tokens — Light (default)
-   企业级浅色专业风：面向 CFO / 保代 / 审计师
+   Semantic Design Tokens — Light (Feishu)
+   飞书经典浅色：清爽、扁平、1px 细线分层
    ======================================== */
 :root {
   color-scheme: light;
 
   /* Canvas / surfaces */
-  --surface-0: #f6f8fb;
+  --surface-0: #f5f6f7;
   --surface-50: #ffffff;
-  --surface-100: #f8fafc;
-  --surface-200: #f1f5f9;
-  --surface-300: #e2e8f0;
-  --surface-400: #cbd5e1;
-  --surface-500: #94a3b8;
+  --surface-100: #f5f6f7;
+  --surface-200: #f2f3f5;
+  --surface-300: #dee0e3;
+  --surface-400: #bbbfc4;
+  --surface-500: #8f959e;
 
   --card: #ffffff;
-  --card-muted: #f8fafc;
+  --card-muted: #f5f6f7;
   --sidebar: #ffffff;
-  --header: rgba(255, 255, 255, 0.9);
+  --header: #ffffff;
 
   /* Text */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-tertiary: #64748b;
-  --text-muted: #94a3b8;
-  --foreground: #0f172a;
-  --muted-foreground: #64748b;
+  --text-primary: #1f2329;
+  --text-secondary: #646a73;
+  --text-tertiary: #8f959e;
+  --text-muted: #8f959e;
+  --foreground: #1f2329;
+  --muted-foreground: #646a73;
 
-  /* Brand — enterprise blue */
-  --primary: #1d4ed8;
-  --primary-light: #3b82f6;
-  --primary-dark: #1e40af;
+  /* Brand — Feishu blue */
+  --primary: #3370ff;
+  --primary-light: #4e83fd;
+  --primary-dark: #245bdb;
   --primary-foreground: #ffffff;
-  --secondary: #1e40af;
+  --primary-soft: #e8f0ff;
+  --secondary: #245bdb;
 
   /* Borders / rings */
-  --border-color: #e2e8f0;
-  --border-color-hover: #cbd5e1;
-  --ring: rgba(29, 78, 216, 0.35);
+  --border-color: #dee0e3;
+  --border-color-hover: #bbbfc4;
+  --ring: rgba(51, 112, 255, 0.28);
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md:
-    0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
-  --shadow-lg:
-    0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.04);
-  --shadow-glow: 0 0 0 1px rgba(29, 78, 216, 0.08);
+  /* Shadows — Feishu uses hairline borders; keep shadows near-zero */
+  --shadow-sm: 0 1px 2px rgba(31, 35, 41, 0.04);
+  --shadow-md: 0 1px 2px rgba(31, 35, 41, 0.04);
+  --shadow-lg: 0 1px 2px rgba(31, 35, 41, 0.06);
+  --shadow-glow: 0 0 0 1px rgba(51, 112, 255, 0.08);
 
-  /* Status soft surfaces (light) */
-  --status-danger-bg: #fff1f2;
-  --status-danger-fg: #be123c;
-  --status-danger-border: #fecdd3;
-  --status-warning-bg: #fffbeb;
-  --status-warning-fg: #b45309;
-  --status-warning-border: #fde68a;
-  --status-success-bg: #ecfdf5;
-  --status-success-fg: #047857;
-  --status-success-border: #a7f3d0;
-  --status-info-bg: #eff6ff;
-  --status-info-fg: #1d4ed8;
-  --status-info-border: #bfdbfe;
+  /* Status soft surfaces (Feishu Tag) */
+  --status-danger-bg: #feeceb;
+  --status-danger-fg: #f54a45;
+  --status-danger-border: #fdd2d0;
+  --status-warning-bg: #fff3e6;
+  --status-warning-fg: #ff8800;
+  --status-warning-border: #ffe0b8;
+  --status-success-bg: #e8f8f0;
+  --status-success-fg: #00b365;
+  --status-success-border: #b8ebd0;
+  --status-info-bg: #e8f0ff;
+  --status-info-fg: #3370ff;
+  --status-info-border: #c2d4ff;
+
+  /* Feishu table */
+  --table-header-bg: #f5f6f7;
+  --table-row-hover: #f5f6f7;
+  --table-header-height: 38px;
+  --table-row-height: 44px;
 }
 
 /* ========================================
-   Semantic Design Tokens — Dark
-   深色科技风：高对比，禁止暗字 / 刺眼浅色卡片
+   Semantic Design Tokens — Dark (Feishu)
    ======================================== */
 .dark {
   color-scheme: dark;
 
-  --surface-0: #0b1120;
-  --surface-50: #0f172a;
-  --surface-100: #111827;
-  --surface-200: #161f30;
-  --surface-300: #1f2937;
-  --surface-400: #273549;
-  --surface-500: #64748b;
+  --surface-0: #14161a;
+  --surface-50: #1f2329;
+  --surface-100: #1f2329;
+  --surface-200: #2b3038;
+  --surface-300: #373c43;
+  --surface-400: #50555c;
+  --surface-500: #8f959e;
 
-  --card: #111827;
-  --card-muted: #161f30;
-  --sidebar: #0f172a;
-  --header: rgba(15, 23, 42, 0.88);
+  --card: #1f2329;
+  --card-muted: #2b3038;
+  --sidebar: #1f2329;
+  --header: #1f2329;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-tertiary: #94a3b8;
-  --text-muted: #64748b;
-  --foreground: #f8fafc;
-  --muted-foreground: #94a3b8;
+  --text-primary: #f2f3f5;
+  --text-secondary: #a6aab0;
+  --text-tertiary: #8f959e;
+  --text-muted: #8f959e;
+  --foreground: #f2f3f5;
+  --muted-foreground: #a6aab0;
 
-  --primary: #3b82f6;
-  --primary-light: #60a5fa;
-  --primary-dark: #1d4ed8;
+  --primary: #4e83fd;
+  --primary-light: #6b9aff;
+  --primary-dark: #3370ff;
   --primary-foreground: #ffffff;
-  --secondary: #60a5fa;
+  --primary-soft: rgba(51, 112, 255, 0.15);
+  --secondary: #6b9aff;
 
-  --border-color: #273549;
-  --border-color-hover: #334155;
-  --ring: rgba(59, 130, 246, 0.45);
+  --border-color: #373c43;
+  --border-color-hover: #50555c;
+  --ring: rgba(78, 131, 253, 0.4);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md:
-    0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
-  --shadow-lg:
-    0 10px 15px -3px rgba(0, 0, 0, 0.45), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
-  --shadow-glow: 0 0 0 1px rgba(59, 130, 246, 0.15);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-glow: 0 0 0 1px rgba(78, 131, 253, 0.18);
 
-  --status-danger-bg: rgba(136, 19, 55, 0.35);
-  --status-danger-fg: #fda4af;
-  --status-danger-border: rgba(159, 18, 57, 0.55);
-  --status-warning-bg: rgba(120, 53, 15, 0.35);
-  --status-warning-fg: #fcd34d;
-  --status-warning-border: rgba(146, 64, 14, 0.55);
-  --status-success-bg: rgba(6, 78, 59, 0.35);
-  --status-success-fg: #6ee7b7;
-  --status-success-border: rgba(4, 120, 87, 0.55);
-  --status-info-bg: rgba(30, 58, 138, 0.35);
-  --status-info-fg: #93c5fd;
-  --status-info-border: rgba(30, 64, 175, 0.55);
+  --status-danger-bg: rgba(245, 74, 69, 0.16);
+  --status-danger-fg: #f98981;
+  --status-danger-border: rgba(245, 74, 69, 0.35);
+  --status-warning-bg: rgba(255, 136, 0, 0.16);
+  --status-warning-fg: #ffb84d;
+  --status-warning-border: rgba(255, 136, 0, 0.35);
+  --status-success-bg: rgba(0, 179, 101, 0.16);
+  --status-success-fg: #34d399;
+  --status-success-border: rgba(0, 179, 101, 0.35);
+  --status-info-bg: rgba(78, 131, 253, 0.16);
+  --status-info-fg: #4e83fd;
+  --status-info-border: rgba(78, 131, 253, 0.35);
+
+  --table-header-bg: #2b3038;
+  --table-row-hover: #2b3038;
 }
 
 /* ========================================
@@ -146,26 +152,27 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border-color);
 
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #1d4ed8;
-  --color-primary-700: #1e40af;
-  --color-primary-800: #1e3a8a;
-  --color-primary-900: #1e3a8a;
+  --color-primary-50: #e8f0ff;
+  --color-primary-100: #d6e4ff;
+  --color-primary-200: #b3ccff;
+  --color-primary-300: #8fb3ff;
+  --color-primary-400: #6b9aff;
+  --color-primary-500: #4e83fd;
+  --color-primary-600: #3370ff;
+  --color-primary-700: #245bdb;
+  --color-primary-800: #1b4ac4;
+  --color-primary-900: #143799;
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
   --font-family-sans:
-    "Inter var", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Inter var", "Inter", sans-serif;
 
-  --radius-2xl: 1rem;
-  --radius-3xl: 1.5rem;
-  --radius-4xl: 2rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.75rem;
+  --radius-4xl: 1rem;
 
   --animate-shimmer: shimmer 2s infinite linear;
 }
@@ -199,14 +206,14 @@
   .form-control-theme {
     color-scheme: inherit;
     background-color: #ffffff;
-    color: #0f172a;
-    border-color: #e2e8f0;
+    color: #1f2329;
+    border-color: #dee0e3;
   }
 
   .dark .form-control-theme {
-    background-color: #0f172a;
-    color: #f1f5f9;
-    border-color: #334155;
+    background-color: #2b3038;
+    color: #f2f3f5;
+    border-color: #373c43;
   }
 
   option {
@@ -219,7 +226,6 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 body {
@@ -227,17 +233,22 @@ body {
   color: var(--text-primary);
   min-height: 100vh;
   font-family:
-    "Inter var",
-    "Inter",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     Roboto,
+    "Helvetica Neue",
+    Arial,
+    "Inter var",
+    "Inter",
     sans-serif;
 }
 
 ::selection {
-  background-color: rgba(29, 78, 216, 0.2);
+  background-color: rgba(51, 112, 255, 0.18);
   color: var(--text-primary);
 }
 
@@ -255,7 +266,7 @@ h4,
 h5,
 h6 {
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
   color: var(--text-primary);
 }
 
@@ -266,7 +277,7 @@ a:not([class]) {
 }
 
 a:not([class]):hover {
-  color: var(--primary-light);
+  color: var(--primary-dark);
 }
 
 /* ========================================
@@ -275,7 +286,7 @@ a:not([class]):hover {
 .bg-card-surface {
   background-color: var(--card);
   border: 1px solid var(--border-color);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .bg-muted-surface {
@@ -316,6 +327,81 @@ a:not([class]):hover {
   background-color: var(--status-info-bg);
   color: var(--status-info-fg);
   border: 1px solid var(--status-info-border);
+}
+
+/* Feishu Tag */
+.feishu-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+.feishu-tag-blue {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+}
+
+.feishu-tag-green {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+
+.feishu-tag-orange {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+
+.feishu-tag-red {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+/* Feishu table density */
+.feishu-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.feishu-table thead {
+  background: var(--table-header-bg);
+}
+
+.feishu-table th {
+  height: var(--table-header-height);
+  padding: 0 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.feishu-table td {
+  height: var(--table-row-height);
+  padding: 0 12px;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.feishu-table tbody tr:hover {
+  background: var(--table-row-hover);
+}
+
+.feishu-table .empty-cell {
+  text-align: center;
+  color: var(--text-tertiary);
+  height: 120px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .text-gradient {
@@ -562,12 +648,13 @@ a:not([class]):hover {
 }
 
 .card-hover-float {
-  transition: transform 250ms ease-out, box-shadow 250ms ease-out, border-color 250ms ease-out;
+  transition: border-color 150ms ease-out;
 }
 
 .card-hover-float:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  transform: none;
+  box-shadow: none;
+  border-color: var(--border-color-hover);
 }
 
 @keyframes content-refresh {

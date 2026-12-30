@@ -6,9 +6,9 @@ import ExternalAuditIssueDialog from "./ExternalAuditIssueDialog";
 
 // 复用的主题样式，随浅色/深色模式切换
 const PRIMARY_BTN_CLASS =
-  "rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90";
+  "rounded-md bg-primary px-3 py-1.5 text-[13px] text-primary-foreground hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF]";
 const FILTER_CLASS =
-  "form-control-theme rounded border border-slate-200 bg-white px-2 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+  "form-control-theme h-8 rounded-md border border-[#DEE0E3] bg-white px-2 text-[13px] text-[#1F2329] dark:border-[#373C43] dark:bg-[#2B3038] dark:text-[#F2F3F5]";
 
 const EMPTY_FORM = {
   org_name: "",
@@ -184,7 +184,7 @@ export default function ExternalAuditAccessPage() {
 
   return (
     <div className="relative space-y-6" data-testid="external-audit-access-page">
-      <AuditWatermarkOverlay text={watermarkText} />
+      <AuditWatermarkOverlay text={watermarkText} opacity={0.04} />
 
       <PageHeader
         title="外部审计访问授权"
@@ -259,17 +259,19 @@ export default function ExternalAuditAccessPage() {
         </div>
       ) : null}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
-          { label: "生效中授权", value: dashboard?.active_grants ?? "-" },
-          { label: "近7天访问", value: dashboard?.access_last_7d ?? "-" },
-          { label: "近7天导出", value: dashboard?.exports_last_7d ?? "-" },
-          { label: "近7天拦截", value: dashboard?.blocked_last_7d ?? "-" },
-          { label: "7天内到期", value: dashboard?.expiring_within_7d ?? "-" },
+          { label: "生效中授权", value: dashboard?.active_grants ?? "—" },
+          { label: "近7天访问", value: dashboard?.access_last_7d ?? "—" },
+          { label: "近7天导出", value: dashboard?.exports_last_7d ?? "—" },
+          { label: "近7天拦截", value: dashboard?.blocked_last_7d ?? "—" },
+          { label: "7天内到期", value: dashboard?.expiring_within_7d ?? "—" },
         ].map((card) => (
-          <div key={card.label} className="rounded border border-border bg-card px-4 py-3">
+          <div key={card.label} className="rounded-lg border border-border bg-card px-3 py-3">
             <div className="text-xs text-muted-foreground">{card.label}</div>
-            <div className="mt-1 text-2xl font-semibold text-foreground">{card.value}</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              {card.value}
+            </div>
           </div>
         ))}
       </section>
@@ -290,41 +292,41 @@ export default function ExternalAuditAccessPage() {
         {loading ? (
           <div className="text-sm text-muted-foreground">加载中…</div>
         ) : (
-          <div className="overflow-x-auto rounded border border-border bg-card text-foreground">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-surface-200 text-muted-foreground">
+          <div className="overflow-x-auto rounded-lg border border-border bg-card text-foreground">
+            <table className="feishu-table min-w-full">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2">授权编号</th>
-                  <th className="px-3 py-2">机构</th>
-                  <th className="px-3 py-2">类型</th>
-                  <th className="px-3 py-2">访客</th>
-                  <th className="px-3 py-2">范围</th>
-                  <th className="px-3 py-2">脱敏</th>
-                  <th className="px-3 py-2">状态</th>
-                  <th className="px-3 py-2">到期</th>
-                  <th className="px-3 py-2">操作</th>
+                  <th>授权编号</th>
+                  <th>机构</th>
+                  <th>类型</th>
+                  <th>访客</th>
+                  <th>范围</th>
+                  <th>脱敏</th>
+                  <th>状态</th>
+                  <th>到期</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
                 {grants.map((g) => (
-                  <tr key={g.id} className="border-t border-border">
-                    <td className="px-3 py-2 font-mono text-xs">{g.grant_no}</td>
-                    <td className="px-3 py-2">{g.org_name}</td>
-                    <td className="px-3 py-2">{g.intermediary_type}</td>
-                    <td className="px-3 py-2">
+                  <tr key={g.id}>
+                    <td className="font-mono text-xs tabular-nums">{g.grant_no}</td>
+                    <td>{g.org_name}</td>
+                    <td>{g.intermediary_type}</td>
+                    <td>
                       {g.visitor_name}
                       <div className="text-xs text-muted-foreground">{g.visitor_email}</div>
                     </td>
-                    <td className="px-3 py-2 text-xs">{parseScopes(g.scopes_json)}</td>
-                    <td className="px-3 py-2">{g.mask_level}</td>
-                    <td className="px-3 py-2">{g.status}</td>
-                    <td className="px-3 py-2 text-xs">
-                      {g.expires_at ? String(g.expires_at).slice(0, 19) : "-"}
+                    <td className="text-xs">{parseScopes(g.scopes_json)}</td>
+                    <td>{g.mask_level}</td>
+                    <td>{g.status}</td>
+                    <td className="text-xs tabular-nums">
+                      {g.expires_at ? String(g.expires_at).slice(0, 19) : "—"}
                     </td>
-                    <td className="px-3 py-2 space-x-2 whitespace-nowrap">
+                    <td className="space-x-2 whitespace-nowrap">
                       <button
                         type="button"
-                        className="text-xs text-primary underline"
+                        className="text-xs text-primary hover:underline"
                         onClick={() => handleExtend(g.id)}
                         disabled={g.status === "REVOKED"}
                       >
@@ -332,7 +334,7 @@ export default function ExternalAuditAccessPage() {
                       </button>
                       <button
                         type="button"
-                        className="text-xs text-[var(--status-danger-fg)] underline"
+                        className="text-xs text-[var(--status-danger-fg)] hover:underline"
                         onClick={() => handleRevoke(g.id)}
                         disabled={g.status === "REVOKED"}
                       >
@@ -343,7 +345,7 @@ export default function ExternalAuditAccessPage() {
                 ))}
                 {!grants.length ? (
                   <tr>
-                    <td className="px-3 py-6 text-center text-muted-foreground" colSpan={9}>
+                    <td className="empty-cell" colSpan={9}>
                       暂无外部授权
                     </td>
                   </tr>
@@ -388,34 +390,34 @@ export default function ExternalAuditAccessPage() {
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto rounded border border-border bg-card text-foreground">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-surface-200 text-muted-foreground">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card text-foreground">
+          <table className="feishu-table min-w-full">
+            <thead>
               <tr>
-                <th className="px-3 py-2">时间</th>
-                <th className="px-3 py-2">机构</th>
-                <th className="px-3 py-2">访客</th>
-                <th className="px-3 py-2">动作</th>
-                <th className="px-3 py-2">路径</th>
-                <th className="px-3 py-2">拦截</th>
+                <th>时间</th>
+                <th>机构</th>
+                <th>访客</th>
+                <th>动作</th>
+                <th>路径</th>
+                <th>拦截</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((log) => (
-                <tr key={log.id} className="border-t border-border">
-                  <td className="px-3 py-2 text-xs">
-                    {log.created_at ? String(log.created_at).slice(0, 19) : "-"}
+                <tr key={log.id}>
+                  <td className="text-xs tabular-nums">
+                    {log.created_at ? String(log.created_at).slice(0, 19) : "—"}
                   </td>
-                  <td className="px-3 py-2">{log.org_name || "-"}</td>
-                  <td className="px-3 py-2">{log.visitor_name || "-"}</td>
-                  <td className="px-3 py-2">{log.action}</td>
-                  <td className="px-3 py-2 text-xs">{log.target_path || "-"}</td>
-                  <td className="px-3 py-2">{log.blocked ? "是" : "否"}</td>
+                  <td>{log.org_name || "—"}</td>
+                  <td>{log.visitor_name || "—"}</td>
+                  <td>{log.action}</td>
+                  <td className="text-xs">{log.target_path || "—"}</td>
+                  <td>{log.blocked ? "是" : "否"}</td>
                 </tr>
               ))}
               {!logs.length ? (
                 <tr>
-                  <td className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
+                  <td className="empty-cell" colSpan={6}>
                     暂无访问日志
                   </td>
                 </tr>

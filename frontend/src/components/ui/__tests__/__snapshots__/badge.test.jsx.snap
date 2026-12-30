@@ -3,7 +3,7 @@
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 1`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-primary/15 text-primary border border-primary/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
   >
     default
   </span>
@@ -13,7 +13,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 1`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 2`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
   >
     secondary
   </span>
@@ -23,7 +23,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 2`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 3`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
   >
     success
   </span>
@@ -33,7 +33,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 3`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 4`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-amber-500/15 text-amber-400 border border-amber-500/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
   >
     warning
   </span>
@@ -43,7 +43,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 4`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 5`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-red-500/15 text-red-400 border border-red-500/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
   >
     danger
   </span>
@@ -53,7 +53,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 5`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 6`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-blue-500/15 text-blue-400 border border-blue-500/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
   >
     info
   </span>
@@ -63,7 +63,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 6`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for all variants 7`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-transparent text-slate-400 border border-white/20"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors bg-transparent text-muted-foreground border border-border"
   >
     outline
   </span>
@@ -73,7 +73,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for all variants 7`] = `
 exports[`Badge > Snapshot Tests > matches snapshot for default badge 1`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-primary/15 text-primary border border-primary/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
   >
     默认标签
   </span>
@@ -83,7 +83,7 @@ exports[`Badge > Snapshot Tests > matches snapshot for default badge 1`] = `
 exports[`Badge > Snapshot Tests > matches snapshot with custom className 1`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-primary/15 text-primary border border-primary/30 custom-styles"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-info-bg)] text-[var(--status-info-fg)] custom-styles"
   >
     自定义样式
   </span>
@@ -93,7 +93,7 @@ exports[`Badge > Snapshot Tests > matches snapshot with custom className 1`] = `
 exports[`Badge > Snapshot Tests > matches snapshot with icon 1`] = `
 <div>
   <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+    class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
   >
     <svg
       class="icon"

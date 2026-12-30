@@ -21,6 +21,7 @@ export function Tabs({ value, defaultValue, onValueChange, children, className }
   );
 }
 
+/** 飞书下划线式分段 Tab */
 export function TabsList({ children, className, style, ...props }) {
   return (
     <div
@@ -28,7 +29,7 @@ export function TabsList({ children, className, style, ...props }) {
       {...props}
       style={style}
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-lg bg-slate-100 p-1 text-slate-600 dark:bg-slate-800/80 dark:text-slate-400",
+        "inline-flex h-10 items-center justify-start gap-0 border-b border-border bg-transparent p-0 text-muted-foreground",
         className,
       )}
     >
@@ -53,10 +54,13 @@ export function TabsTrigger({ value, children, className }) {
       aria-selected={isActive}
       onClick={handleClick}
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+        "relative inline-flex h-10 items-center justify-center whitespace-nowrap px-3 text-[13px] font-medium transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+        "disabled:pointer-events-none disabled:opacity-50",
+        "border-b-2 -mb-px",
         isActive
-          ? "bg-white text-slate-900 shadow-sm border border-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
-          : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+          ? "border-primary text-primary bg-transparent"
+          : "border-transparent text-muted-foreground hover:text-foreground",
         className,
       )}
     >
@@ -71,5 +75,5 @@ export function TabsContent({ value, children, className }) {
 
   if (selectedValue !== value) return null;
 
-  return <div className={cn("mt-6", className)}>{children}</div>;
+  return <div className={cn("mt-4", className)}>{children}</div>;
 }

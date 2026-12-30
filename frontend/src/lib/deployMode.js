@@ -96,7 +96,7 @@ export const IPO_STANDALONE_NAV_GROUPS = [
         permissionLabel: "飞书消息通知",
       },
       {
-        name: "AI 证据识别关联",
+        name: "AI 证据工作台",
         path: "/finance/ai-evidence",
         icon: "FileSearch",
         permission: "finance:ai_evidence:read",

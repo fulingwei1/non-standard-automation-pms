@@ -79,13 +79,13 @@ export function PageHeader({
   }
 
   return (
-    <div className={cn("mb-8", className)}>
+    <div className={cn("mb-4", className)}>
       {/* Breadcrumbs */}
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav className="flex items-center gap-1 text-sm mb-4">
+        <nav className="flex items-center gap-1 text-[13px] mb-2">
           {(breadcrumbs || []).map((crumb, index) => (
             <div key={index} className="flex items-center gap-1">
-              {index > 0 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+              {index > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
               {crumb.href || crumb.to || crumb.path ? (
                 <Link
                   to={crumb.href || crumb.to || crumb.path}
@@ -101,25 +101,27 @@ export function PageHeader({
         </nav>
       )}
 
-      {/* Title and Actions */}
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-3">
+      {/* Title and Actions — 飞书：标题与工具栏同排紧凑 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
           {HeaderIcon && (
-            <div className="text-primary">
-              {isValidElement(HeaderIcon) ? HeaderIcon : <HeaderIcon className="h-6 w-6" />}
+            <div className="text-primary shrink-0">
+              {isValidElement(HeaderIcon) ? HeaderIcon : <HeaderIcon className="h-5 w-5" />}
             </div>
           )}
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-foreground leading-tight">
               {title}
             </h1>
             {displayDescription && (
-              <p className="mt-1 text-sm text-muted-foreground">{displayDescription}</p>
+              <p className="mt-0.5 text-[13px] text-muted-foreground line-clamp-1">
+                {displayDescription}
+              </p>
             )}
           </div>
         </div>
         {resolvedActions.length > 0 && (
-          <div className="flex items-center gap-3">{resolvedActions}</div>
+          <div className="flex flex-wrap items-center gap-2">{resolvedActions}</div>
         )}
       </div>
     </div>

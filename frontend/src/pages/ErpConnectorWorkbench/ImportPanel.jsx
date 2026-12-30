@@ -105,7 +105,15 @@ export default function ImportPanel({ meta, connectors, onChanged, onViewBatch, 
           {...bind("document_type")}
           value={documentType}
         />
-        <FormField label="声明会计期间" type="month" {...bind("accounting_period")} />
+        <FormField
+          label="声明会计期间"
+          type="text"
+          inputMode="numeric"
+          placeholder="2026-12"
+          pattern="\\d{4}-\\d{2}"
+          title="格式 YYYY-MM，例如 2026-12"
+          {...bind("accounting_period")}
+        />
         {!rdmOnly && (
           <FormField
             label="缺省主体编码"
