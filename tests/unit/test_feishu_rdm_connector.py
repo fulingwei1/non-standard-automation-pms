@@ -83,6 +83,7 @@ def test_disposition_values(label, code):
 @pytest.mark.parametrize("doc,raw,field", [
     (c.DOC_RD_PROJECT, project(end_date="2025-01-01"), "end_date"),
     (c.DOC_RD_PROJECT, project(code=""), "project_code"),
+    (c.DOC_RD_PROJECT, project(end_date="9999999999"), "end_date"),
     (c.DOC_RD_TIMESHEET, hours("30"), "hours"),
     (c.DOC_RD_TIMESHEET, hours(attendance_hours="x"), "attendance_hours"),
     (c.DOC_RD_MATERIAL_DISPOSITION, material("送人"), "disposition_type"),
@@ -98,6 +99,8 @@ def test_bitable_shape_and_counter_entries():
         "员工": [{"id": "ou_1", "name": "张三"}], "日期": 1773072000000,
         "项目编码": [{"text": "RD", "type": "text"}, {"text": "1", "type": "text"}], "工时": 6}})
     assert (row["document_no"], row["project_code"], row["document_date"]) == ("rec1", "RD1", date(2026, 3, 10))
+    assert create_connector(RDM).map_row(c.DOC_RD_TIMESHEET, {"record_id": "rec1", "fields": {"员工": "张三"}})[
+        "raw"] == {"record_id": "rec1", "员工": "张三"}
     rows = create_connector(RDM).parse(c.DOC_RD_EXPENSE_VOUCHER, [
         {"凭证字号": "记-1", "日期": "2026-03-31", "科目代码": "6604", "借方": "50", "核算项目": "RD1"},
         {"凭证字号": "记-1", "日期": "2026-03-31", "科目代码": "1002", "贷方": "50"}])

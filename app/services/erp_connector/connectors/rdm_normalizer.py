@@ -63,9 +63,9 @@ def flatten_row(row: Row) -> Row:
 def _date(value: Any) -> Optional[date]:
     """兼容飞书毫秒/秒级时间戳。"""
     text = to_text(value) or ""
-    if text.isdigit() and len(text) in (10, 13):
+    if text.isascii() and text.isdigit() and len(text) in (10, 13):
         seconds = int(text) / (1000 if len(text) == 13 else 1)
-        return datetime.fromtimestamp(seconds, _CST).date()
+        return parse_date(datetime.fromtimestamp(seconds, _CST).date().isoformat())
     return parse_date(value)
 
 
@@ -182,7 +182,8 @@ def normalize_rdm(document_type: str, raw: Row) -> Row:
     if document_type == c.DOC_RD_PROJECT:
         shared = {k: shared[k] for k in ("entity_code", "entity_name", "project_code", "summary")}
     f = {**pick_fields(flat, shared), **_common_fields(f)}
-    row = normalize(document_type, f, raw)
+    # 保存压平后的原始行，整改 CSV 才能逐列修改后回传
+    row = normalize(document_type, f, flat)
     row["is_reversal"] = parse_flag(f.get("is_reversal"))
     row["approval_status"] = (to_text(f.get("approval_status")) or "")[:50] or None
     row["has_record_id"] = bool(row["document_no"])
