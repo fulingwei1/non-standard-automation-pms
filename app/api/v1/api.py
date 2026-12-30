@@ -1482,6 +1482,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[voucher-evidence]: {e}") from e
 
+    # ERP 数据接口及清洗流水线（金蝶云星空 / 用友 U9·NC）
+    try:
+        from app.api.v1.endpoints.erp_connector import (
+            router as erp_connector_router,
+        )
+        api_router.include_router(erp_connector_router)
+        print("✓ ERP数据接口及清洗流水线模块加载成功")
+    except Exception as e:
+        print(f"✗ ERP数据接口及清洗流水线模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[erp-connector]: {e}") from e
+
     # IPO 收入确认合规（规则引擎 / 先备货治理 / 六单穿行）
     try:
         from app.api.v1.endpoints.revenue_compliance import (

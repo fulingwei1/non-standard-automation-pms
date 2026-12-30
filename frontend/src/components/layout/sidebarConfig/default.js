@@ -536,6 +536,13 @@ export const defaultNavGroups = [
         permissionLabel: "凭证外部证据勾稽"
       },
       {
+        name: "ERP数据接口与清洗",
+        path: "/finance/erp-connector",
+        icon: "Database",
+        permission: "finance:erp_connector:read",
+        permissionLabel: "ERP数据接口与清洗"
+      },
+      {
         name: "IPO收入确认合规",
         path: "/finance/revenue-compliance",
         icon: "FileCheck",
