@@ -84,28 +84,28 @@ CREATE TABLE IF NOT EXISTS presale_commercial_redline_configs (
 	CONSTRAINT uq_presale_commercial_redline_tenant UNIQUE (tenant_id)
 );
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:agreement:read','查看售前技术协议','PRESALE','READ',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:agreement:read','查看售前技术协议','PRESALE','READ','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:agreement:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:agreement:write','拟定/编辑售前技术协议','PRESALE','EDIT',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:agreement:write','拟定/编辑售前技术协议','PRESALE','EDIT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:agreement:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:agreement:approve','评审/定稿售前技术协议','PRESALE','APPROVE',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:agreement:approve','评审/定稿售前技术协议','PRESALE','APPROVE','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:agreement:approve');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:contract_draft:read','查看售前商务合同草稿','PRESALE','READ',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:contract_draft:read','查看售前商务合同草稿','PRESALE','READ','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:contract_draft:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:contract_draft:write','拟定/编辑售前商务合同草稿','PRESALE','EDIT',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:contract_draft:write','拟定/编辑售前商务合同草稿','PRESALE','EDIT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:contract_draft:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale:contract_draft:approve','审批/转正式售前商务合同','PRESALE','APPROVE',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale:contract_draft:approve','审批/转正式售前商务合同','PRESALE','APPROVE','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale:contract_draft:approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

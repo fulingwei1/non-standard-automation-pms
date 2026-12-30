@@ -106,20 +106,20 @@ CREATE TABLE IF NOT EXISTS finance_voucher_export_batches (
 CREATE INDEX IF NOT EXISTS ix_fve_batches_tenant_period
 	ON finance_voucher_export_batches (tenant_id, period);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'feishu:config','配置飞书消息通知','INTEGRATION','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'feishu:config','配置飞书消息通知','INTEGRATION','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='feishu:config');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance_voucher:read','查看财务凭证导出','FINANCE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance_voucher:read','查看财务凭证导出','FINANCE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance_voucher:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance_voucher:config','配置财务凭证科目映射','FINANCE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance_voucher:config','配置财务凭证科目映射','FINANCE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance_voucher:config');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance_voucher:export','导出财务凭证','FINANCE','EXPORT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance_voucher:export','导出财务凭证','FINANCE','EXPORT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance_voucher:export');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

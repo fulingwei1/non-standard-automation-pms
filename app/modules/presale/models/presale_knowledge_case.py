@@ -2,7 +2,8 @@
 售前AI知识库案例模型
 """
 
-from sqlalchemy import BLOB, Boolean, Column, DECIMAL, ForeignKey, Integer, JSON, String, TIMESTAMP, Text
+from sqlalchemy import Boolean, Column, DECIMAL, ForeignKey, Integer, JSON, LargeBinary, String, TIMESTAMP, Text
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.sql import func
 
 from app.models.base import Base
@@ -26,7 +27,12 @@ class PresaleKnowledgeCase(Base):
     success_factors = Column(Text, nullable=True, comment="成功要素")
     lessons_learned = Column(Text, nullable=True, comment="失败教训")
     tags = Column(JSON, nullable=True, comment="标签数组")
-    embedding = Column(BLOB, nullable=True, comment="向量嵌入")
+    # SQLite/PG: LargeBinary；MySQL: MEDIUMBLOB（避免 PG 上 BLOB 类型不存在）
+    embedding = Column(
+        LargeBinary().with_variant(MEDIUMBLOB(), "mysql", "mariadb"),
+        nullable=True,
+        comment="向量嵌入",
+    )
     quality_score = Column(DECIMAL(3, 2), nullable=True, default=0.5, comment="案例质量评分 0-1")
     is_public = Column(Boolean, default=True, comment="是否公开")
     created_at = Column(TIMESTAMP, server_default=func.now(), comment="创建时间")

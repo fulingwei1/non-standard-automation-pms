@@ -61,26 +61,26 @@ CREATE INDEX IF NOT EXISTS idx_budget_presale_snapshot
 CREATE INDEX IF NOT EXISTS idx_budget_initiation
 	ON project_budgets (project_id, is_initiation_baseline);
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'budget:read', '查看预算', 'BUDGET', 'VIEW', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'budget:read', '查看预算', 'BUDGET', 'VIEW', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'budget:read');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'budget:create', '创建预算', 'BUDGET', 'CREATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'budget:create', '创建预算', 'BUDGET', 'CREATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'budget:create');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'budget:update', '更新预算', 'BUDGET', 'UPDATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'budget:update', '更新预算', 'BUDGET', 'UPDATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'budget:update');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'budget:approve', '审批/锁定立项预算', 'BUDGET', 'APPROVE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'budget:approve', '审批/锁定立项预算', 'BUDGET', 'APPROVE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'budget:approve');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'budget:delete', '删除预算', 'BUDGET', 'DELETE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'budget:delete', '删除预算', 'BUDGET', 'DELETE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'budget:delete');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'cost:accounting:read', '成本核算只读', 'COST', 'READ', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'cost:accounting:read', '成本核算只读', 'COST', 'READ', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'cost:accounting:read');

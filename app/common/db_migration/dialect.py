@@ -126,7 +126,9 @@ def split_sql_statements(sql_script: str) -> Iterable[str]:
     """
     轻量 SQL 分句。
 
-    特殊处理 CREATE TRIGGER ... BEGIN ... END; 避免按分号误切。
+    特殊处理：
+    - CREATE TRIGGER ... BEGIN ... END; 避免按分号误切
+    - PostgreSQL dollar-quote（DO $$ ... $$; / $tag$ ... $tag$;）整块保留
     """
     cleaned_script = re.sub(r"/\*.*?\*/", "", sql_script, flags=re.S)
     lines_out = []
@@ -136,32 +138,57 @@ def split_sql_statements(sql_script: str) -> Iterable[str]:
         lines_out.append(line)
     text = "\n".join(lines_out)
 
+    # 先抽出 dollar-quoted 块，替换为占位符，避免内部分号被切开
+    dollar_blocks: list[str] = []
+
+    def _stash_dollar(match: re.Match[str]) -> str:
+        dollar_blocks.append(match.group(0).rstrip())
+        return f"__DOLLAR_BLOCK_{len(dollar_blocks) - 1}__"
+
+    # $tag$ ... $tag$ 或 $$ ... $$（含 DO 函数体）
+    text_masked = re.sub(
+        r"\$([A-Za-z_][A-Za-z0-9_]*)\$.*?\$\1\$|\$\$.*?\$\$",
+        _stash_dollar,
+        text,
+        flags=re.S,
+    )
+
     buffer: list[str] = []
     in_trigger = False
-    for chunk in text.split(";"):
+    for chunk in text_masked.split(";"):
         piece = chunk.strip()
         if not piece:
             continue
         upper = piece.upper()
         if in_trigger:
             buffer.append(piece)
-            # TRIGGER 体以 END 结束
             if re.search(r"\bEND\s*$", upper):
-                yield ";\n".join(buffer)
+                merged = ";\n".join(buffer)
+                for idx, block in enumerate(dollar_blocks):
+                    merged = merged.replace(f"__DOLLAR_BLOCK_{idx}__", block)
+                yield merged
                 buffer = []
                 in_trigger = False
             continue
         if upper.startswith("CREATE TRIGGER") or upper.startswith("CREATE TEMP TRIGGER"):
             buffer = [piece]
             if re.search(r"\bEND\s*$", upper):
-                yield ";\n".join(buffer)
+                merged = ";\n".join(buffer)
+                for idx, block in enumerate(dollar_blocks):
+                    merged = merged.replace(f"__DOLLAR_BLOCK_{idx}__", block)
+                yield merged
                 buffer = []
             else:
                 in_trigger = True
             continue
+        for idx, block in enumerate(dollar_blocks):
+            piece = piece.replace(f"__DOLLAR_BLOCK_{idx}__", block)
         yield piece
     if buffer:
-        yield ";\n".join(buffer)
+        merged = ";\n".join(buffer)
+        for idx, block in enumerate(dollar_blocks):
+            merged = merged.replace(f"__DOLLAR_BLOCK_{idx}__", block)
+        yield merged
 
 
 def is_transaction_control(statement: str) -> bool:

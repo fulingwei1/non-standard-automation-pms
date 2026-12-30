@@ -117,22 +117,22 @@ CREATE INDEX IF NOT EXISTS idx_rd_scrap_prototype ON rd_scrap_disposals (prototy
 CREATE INDEX IF NOT EXISTS idx_rd_scrap_status ON rd_scrap_disposals (status);
 CREATE INDEX IF NOT EXISTS idx_rd_scrap_tenant ON rd_scrap_disposals (tenant_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'rd_prototype:read','研发样机台账查看','rd_prototype','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'rd_prototype:read','研发样机台账查看','rd_prototype','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_prototype:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'rd_prototype:write','研发样机台账维护','rd_prototype','WRITE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'rd_prototype:write','研发样机台账维护','rd_prototype','WRITE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_prototype:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'rd_prototype:scrap','研发报废处置','rd_prototype','SCRAP',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'rd_prototype:scrap','研发报废处置','rd_prototype','SCRAP','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_prototype:scrap');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'rd_prototype:approve','研发报废审批','rd_prototype','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'rd_prototype:approve','研发报废审批','rd_prototype','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_prototype:approve');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'rd_prototype:export','研发样机报废导出','rd_prototype','EXPORT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'rd_prototype:export','研发样机报废导出','rd_prototype','EXPORT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_prototype:export');

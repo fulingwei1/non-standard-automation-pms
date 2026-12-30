@@ -207,20 +207,20 @@ ALTER TABLE ecn_variation_orders ADD COLUMN IF NOT EXISTS source_ref_id INTEGER;
 ALTER TABLE ecn_variation_orders ADD COLUMN IF NOT EXISTS overage_man_days NUMERIC(10, 2);
 ALTER TABLE ecn_variation_orders ALTER COLUMN ecn_id DROP NOT NULL;
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'acceptance_loss:read','查看验收止损台账/预警','ACCEPTANCE_LOSS','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'acceptance_loss:read','查看验收止损台账/预警','ACCEPTANCE_LOSS','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='acceptance_loss:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'acceptance_loss:create','创建窝工单/催签记录/技术协议指标','ACCEPTANCE_LOSS','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'acceptance_loss:create','创建窝工单/催签记录/技术协议指标','ACCEPTANCE_LOSS','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='acceptance_loss:create');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'acceptance_loss:update','更新窝工确认/预警处理/条款配置','ACCEPTANCE_LOSS','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'acceptance_loss:update','更新窝工确认/预警处理/条款配置','ACCEPTANCE_LOSS','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='acceptance_loss:update');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'acceptance_loss:manage','管理租户止损阈值与FAT硬门禁','ACCEPTANCE_LOSS','MANAGE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'acceptance_loss:manage','管理租户止损阈值与FAT硬门禁','ACCEPTANCE_LOSS','MANAGE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='acceptance_loss:manage');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'acceptance_loss:approve','特批放行/超期驻场VO确认','ACCEPTANCE_LOSS','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'acceptance_loss:approve','特批放行/超期驻场VO确认','ACCEPTANCE_LOSS','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='acceptance_loss:approve');
 
 INSERT INTO role_api_permissions(role_id, permission_id)

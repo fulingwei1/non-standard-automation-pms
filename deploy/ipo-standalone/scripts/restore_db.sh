@@ -3,7 +3,6 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPOSE_FILE="${ROOT_DIR}/docker-compose.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 
 cd "${ROOT_DIR}"
@@ -24,10 +23,10 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1090
-set -a
-source "${ENV_FILE}"
-set +a
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_load_env.sh"
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_compose.sh"
 
 echo "警告：即将覆盖数据库 ${POSTGRES_DB:-ipo}"
 read -r -p "输入 YES 继续: " confirm
@@ -37,14 +36,14 @@ if [[ "${confirm}" != "YES" ]]; then
 fi
 
 echo "停止后端以避免写入冲突..."
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" stop backend || true
+compose stop backend || true
 
 echo "恢复中..."
-gunzip -c "${BACKUP_FILE}" | docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
+gunzip -c "${BACKUP_FILE}" | compose exec -T db \
   psql -U "${POSTGRES_USER:-ipo}" -d "${POSTGRES_DB:-ipo}"
 
 echo "启动后端..."
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" start backend
+compose start backend
 
 echo "恢复完成"
 "${ROOT_DIR}/scripts/healthcheck.sh"

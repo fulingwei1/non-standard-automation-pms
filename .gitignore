@@ -167,3 +167,9 @@ reports/
 .gstack/db-backups/
 .gstack/qa-reports/
 .gstack/tmp/
+
+# IPO standalone host-net rendered nginx
+deploy/ipo-standalone/.nginx.host.rendered.conf
+
+deploy/ipo-standalone/backups/
+deploy/ipo-standalone/.nginx.host.rendered.conf

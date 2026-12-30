@@ -58,14 +58,14 @@ CREATE INDEX IF NOT EXISTS ix_mror_tenant_project
 CREATE INDEX IF NOT EXISTS ix_mror_tenant_status
     ON module_reuse_override_requests (tenant_id, status);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale_configurator:read','查看售前模块配置器','STANDARD_MODULE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale_configurator:read','查看售前模块配置器','STANDARD_MODULE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale_configurator:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'presale_configurator:write','维护售前模块配置器','STANDARD_MODULE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'presale_configurator:write','维护售前模块配置器','STANDARD_MODULE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='presale_configurator:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:reuse_override','模块复用率放行审批','STANDARD_MODULE','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:reuse_override','模块复用率放行审批','STANDARD_MODULE','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:reuse_override');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

@@ -211,17 +211,17 @@ CREATE TABLE IF NOT EXISTS module_cost_allocations (
 CREATE INDEX IF NOT EXISTS ix_mca_cost_source
     ON module_cost_allocations (tenant_id, cost_source_type, cost_source_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:read','查看标准模块库','STANDARD_MODULE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:read','查看标准模块库','STANDARD_MODULE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:write','维护标准模块库','STANDARD_MODULE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:write','维护标准模块库','STANDARD_MODULE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:review','评审标准模块版本','STANDARD_MODULE','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:review','评审标准模块版本','STANDARD_MODULE','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:review');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:publish','发布标准模块版本','STANDARD_MODULE','PUBLISH',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:publish','发布标准模块版本','STANDARD_MODULE','PUBLISH','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:publish');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

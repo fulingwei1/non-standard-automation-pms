@@ -121,16 +121,16 @@ CREATE TABLE IF NOT EXISTS period_adjustment_entries (
 CREATE INDEX IF NOT EXISTS ix_pc_adj_tenant_period
 	ON period_adjustment_entries (tenant_id, open_period_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'period_closing:read','财务关账查看','period_closing','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'period_closing:read','财务关账查看','period_closing','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='period_closing:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'period_closing:close','财务关账执行','period_closing','EXECUTE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'period_closing:close','财务关账执行','period_closing','EXECUTE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='period_closing:close');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'period_closing:reopen','财务反关账审批','period_closing','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'period_closing:reopen','财务反关账审批','period_closing','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='period_closing:reopen');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

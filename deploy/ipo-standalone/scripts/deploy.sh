@@ -4,7 +4,6 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT_DIR}/../.." && pwd)"
-COMPOSE_FILE="${ROOT_DIR}/docker-compose.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 
 cd "${ROOT_DIR}"
@@ -14,10 +13,8 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1090
-set -a
-source "${ENV_FILE}"
-set +a
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_load_env.sh"
 
 export APP_DEPLOY_MODE="${APP_DEPLOY_MODE:-ipo_standalone}"
 export VITE_DEPLOY_MODE="${VITE_DEPLOY_MODE:-ipo_standalone}"
@@ -47,8 +44,11 @@ if [[ ! -d "${REPO_ROOT}/frontend/dist" ]]; then
   exit 1
 fi
 
-echo "==> 拉取/构建并启动 IPO 轻模式编排"
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d --build
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_compose.sh"
+
+echo "==> 拉取/构建并启动 IPO 轻模式编排（network=${IPO_NETWORK_MODE}）"
+compose up -d --build
 
 echo "==> 等待健康检查"
 "${ROOT_DIR}/scripts/healthcheck.sh"
@@ -56,3 +56,4 @@ echo "==> 等待健康检查"
 echo "==> 部署完成。访问 http://localhost:${HTTP_PORT:-8080}"
 echo "    登录后默认进入：/finance/ipo-workpaper-hub"
 echo "    运行时配置：http://localhost:${HTTP_PORT:-8080}/api/runtime-config"
+echo "    网络模式：${IPO_NETWORK_MODE}"

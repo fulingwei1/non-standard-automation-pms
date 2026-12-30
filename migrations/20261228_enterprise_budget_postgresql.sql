@@ -137,18 +137,18 @@ CREATE TABLE IF NOT EXISTS enterprise_budget_audit_logs (
 CREATE INDEX IF NOT EXISTS ix_eb_audit_tenant_entity ON enterprise_budget_audit_logs (tenant_id, entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS ix_eb_audit_created ON enterprise_budget_audit_logs (tenant_id, created_at);
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'enterprise_budget:read', '全面预算查看', 'ENTERPRISE_BUDGET', 'VIEW', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'enterprise_budget:read', '全面预算查看', 'ENTERPRISE_BUDGET', 'VIEW', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'enterprise_budget:read');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'enterprise_budget:create', '全面预算编制', 'ENTERPRISE_BUDGET', 'CREATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'enterprise_budget:create', '全面预算编制', 'ENTERPRISE_BUDGET', 'CREATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'enterprise_budget:create');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'enterprise_budget:update', '全面预算更新', 'ENTERPRISE_BUDGET', 'UPDATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'enterprise_budget:update', '全面预算更新', 'ENTERPRISE_BUDGET', 'UPDATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'enterprise_budget:update');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'enterprise_budget:approve', '全面预算审批', 'ENTERPRISE_BUDGET', 'APPROVE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'enterprise_budget:approve', '全面预算审批', 'ENTERPRISE_BUDGET', 'APPROVE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'enterprise_budget:approve');

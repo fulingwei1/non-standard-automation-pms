@@ -208,12 +208,12 @@ CREATE INDEX IF NOT EXISTS ix_wmc_return_project ON wmc_returns (tenant_id, proj
 CREATE INDEX IF NOT EXISTS ix_wmc_over_status ON wmc_over_issues (tenant_id, status);
 CREATE INDEX IF NOT EXISTS ix_wmc_posting_project ON wmc_cost_postings (tenant_id, project_id, status);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,description,is_active,is_system,created_at,updated_at)
-SELECT 'workshop_material:read','车间材料成本只读','workshop_material','VIEW','查看车间领退料与结转',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,description,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'workshop_material:read','车间材料成本只读','workshop_material','VIEW','查看车间领退料与结转','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='workshop_material:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,description,is_active,is_system,created_at,updated_at)
-SELECT 'workshop_material:manage','车间材料成本管理','workshop_material','MANAGE','领退料与结转记账',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,description,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'workshop_material:manage','车间材料成本管理','workshop_material','MANAGE','领退料与结转记账','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='workshop_material:manage');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,description,is_active,is_system,created_at,updated_at)
-SELECT 'workshop_material:approve','车间超领审批','workshop_material','APPROVE','超BOM领料审批放行',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,description,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'workshop_material:approve','车间超领审批','workshop_material','APPROVE','超BOM领料审批放行','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='workshop_material:approve');

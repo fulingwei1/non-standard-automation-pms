@@ -82,28 +82,28 @@ CREATE INDEX IF NOT EXISTS ix_cfr_followup_tenant_plan ON cfr_collection_followu
 CREATE INDEX IF NOT EXISTS ix_cfr_followup_tenant_next ON cfr_collection_followups(tenant_id, next_follow_up_date);
 CREATE INDEX IF NOT EXISTS ix_cfr_followup_tenant_aging ON cfr_collection_followups(tenant_id, aging_bucket);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:read','查看回款风控与资金占用','FINANCE','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:read','查看回款风控与资金占用','FINANCE','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:calculate','测算资金占用与净毛利','FINANCE','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:calculate','测算资金占用与净毛利','FINANCE','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:calculate');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:config','配置回款风控参数','FINANCE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:config','配置回款风控参数','FINANCE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:config');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:collect','登记催收跟进','FINANCE','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:collect','登记催收跟进','FINANCE','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:collect');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:special_ship_request','申请带欠款特批发货','FINANCE','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:special_ship_request','申请带欠款特批发货','FINANCE','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:special_ship_request');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'cashflow_risk:special_ship_approve','审批带欠款特批发货','FINANCE','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'cashflow_risk:special_ship_approve','审批带欠款特批发货','FINANCE','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='cashflow_risk:special_ship_approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

@@ -128,17 +128,17 @@ CREATE TABLE IF NOT EXISTS ecl_staffing_audits (
 );
 CREATE INDEX IF NOT EXISTS idx_ecl_staffing_audit_req ON ecl_staffing_audits (tenant_id, request_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'capacity_load:read','查看工程师产能负荷热力图与冲突','CAPACITY_LOAD','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'capacity_load:read','查看工程师产能负荷热力图与冲突','CAPACITY_LOAD','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='capacity_load:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'capacity_load:write','维护产能分配/可用工时并检测冲突','CAPACITY_LOAD','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'capacity_load:write','维护产能分配/可用工时并检测冲突','CAPACITY_LOAD','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='capacity_load:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'capacity_load:request','发起借调/外包补位申请','CAPACITY_LOAD','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'capacity_load:request','发起借调/外包补位申请','CAPACITY_LOAD','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='capacity_load:request');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'capacity_load:approve','审批借调/外包补位申请','CAPACITY_LOAD','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'capacity_load:approve','审批借调/外包补位申请','CAPACITY_LOAD','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='capacity_load:approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

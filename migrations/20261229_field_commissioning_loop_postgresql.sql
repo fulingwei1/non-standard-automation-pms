@@ -135,20 +135,20 @@ CREATE TABLE IF NOT EXISTS field_commissioning_knowledge (
 CREATE INDEX IF NOT EXISTS idx_field_knowledge_model ON field_commissioning_knowledge (tenant_id, machine_model);
 CREATE INDEX IF NOT EXISTS idx_field_knowledge_category ON field_commissioning_knowledge (tenant_id, category);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'field_commissioning:read','查看现场调试任务','FIELD_COMMISSIONING','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'field_commissioning:read','查看现场调试任务','FIELD_COMMISSIONING','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='field_commissioning:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'field_commissioning:create','创建现场调试任务','FIELD_COMMISSIONING','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'field_commissioning:create','创建现场调试任务','FIELD_COMMISSIONING','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='field_commissioning:create');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'field_commissioning:update','更新现场调试任务/问题上报/工时差旅','FIELD_COMMISSIONING','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'field_commissioning:update','更新现场调试任务/问题上报/工时差旅','FIELD_COMMISSIONING','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='field_commissioning:update');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'field_commissioning:manage','管理现场调试配置','FIELD_COMMISSIONING','MANAGE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'field_commissioning:manage','管理现场调试配置','FIELD_COMMISSIONING','MANAGE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='field_commissioning:manage');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'field_commissioning:sign','现场客户签字确认','FIELD_COMMISSIONING','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'field_commissioning:sign','现场客户签字确认','FIELD_COMMISSIONING','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='field_commissioning:sign');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

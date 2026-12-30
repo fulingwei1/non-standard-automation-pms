@@ -158,20 +158,20 @@ CREATE TABLE IF NOT EXISTS fat_sat_releases (
 );
 CREATE INDEX IF NOT EXISTS ix_fat_sat_release_type ON fat_sat_releases (tenant_id, checklist_type, status);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'fat_sat_checklist:read','查看FAT/SAT点检','FAT_SAT_CHECKLIST','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'fat_sat_checklist:read','查看FAT/SAT点检','FAT_SAT_CHECKLIST','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='fat_sat_checklist:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'fat_sat_checklist:create','创建FAT/SAT点检执行单','FAT_SAT_CHECKLIST','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'fat_sat_checklist:create','创建FAT/SAT点检执行单','FAT_SAT_CHECKLIST','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='fat_sat_checklist:create');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'fat_sat_checklist:update','更新FAT/SAT点检结果','FAT_SAT_CHECKLIST','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'fat_sat_checklist:update','更新FAT/SAT点检结果','FAT_SAT_CHECKLIST','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='fat_sat_checklist:update');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'fat_sat_checklist:manage','管理FAT/SAT点检模板','FAT_SAT_CHECKLIST','MANAGE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'fat_sat_checklist:manage','管理FAT/SAT点检模板','FAT_SAT_CHECKLIST','MANAGE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='fat_sat_checklist:manage');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'fat_sat_checklist:sign','FAT/SAT双签放行','FAT_SAT_CHECKLIST','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'fat_sat_checklist:sign','FAT/SAT双签放行','FAT_SAT_CHECKLIST','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='fat_sat_checklist:sign');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

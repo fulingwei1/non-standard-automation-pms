@@ -150,14 +150,14 @@ CREATE INDEX IF NOT EXISTS ix_erp_cleaning_errors_tenant ON erp_cleaning_errors 
 CREATE INDEX IF NOT EXISTS ix_erp_cleaning_errors_batch ON erp_cleaning_errors (tenant_id, batch_id);
 CREATE INDEX IF NOT EXISTS ix_erp_cleaning_errors_code ON erp_cleaning_errors (tenant_id, error_code);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:erp_connector:read','查看ERP数据接口与清洗','FINANCE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:read','查看ERP数据接口与清洗','FINANCE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:erp_connector:write','配置ERP连接器与主数据映射','FINANCE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:write','配置ERP连接器与主数据映射','FINANCE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:erp_connector:sync','执行ERP同步与清洗重跑','FINANCE','EXECUTE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:erp_connector:sync','执行ERP同步与清洗重跑','FINANCE','EXECUTE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:erp_connector:sync');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

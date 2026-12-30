@@ -45,11 +45,11 @@ CREATE INDEX IF NOT EXISTS ix_mcl_tenant_score_type
     ON module_contribution_ledgers (tenant_id, score_type);
 CREATE INDEX IF NOT EXISTS ix_mcl_module ON module_contribution_ledgers (module_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:analytics:read','查看模块复用与知识资产看板','STANDARD_MODULE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:analytics:read','查看模块复用与知识资产看板','STANDARD_MODULE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:analytics:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'standard_module:incentive:manage','管理模块复用激励规则与台账','STANDARD_MODULE','MANAGE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'standard_module:incentive:manage','管理模块复用激励规则与台账','STANDARD_MODULE','MANAGE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='standard_module:incentive:manage');
 
 INSERT INTO role_api_permissions(role_id,permission_id)
