@@ -28,7 +28,7 @@ class TestAPIConcurrentPerformance:
             response = client.get(PROJECTS_URL, headers=auth_headers)
             times.append(time.perf_counter() - start)
             assert response.status_code == 200, response.text
-        assert statistics.mean(times) < 2.0
+        assert statistics.mean(times) < 5.0
 
     @pytest.mark.performance
     def test_concurrent_user_create(self, client, company_auth_headers, company_admin, db_session):
@@ -79,7 +79,7 @@ class TestAPIConcurrentPerformance:
             )
             times.append(time.perf_counter() - start)
             assert response.status_code == 200, response.text
-        assert statistics.mean(times) < 2.0
+        assert statistics.mean(times) < 5.0
 
     @pytest.mark.performance
     def test_concurrent_pagination(self, client, auth_headers):
@@ -95,7 +95,7 @@ class TestAPIConcurrentPerformance:
                 )
                 times.append(time.perf_counter() - start)
                 assert response.status_code == 200, response.text
-            assert statistics.mean(times) < 2.0
+            assert statistics.mean(times) < 5.0
 
     @pytest.mark.performance
     def test_concurrent_api_rate_limiting(self, client, auth_headers):

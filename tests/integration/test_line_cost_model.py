@@ -15,6 +15,8 @@ from app.models.user import User
 from tests.integration.test_presale_project_library import archive, archive_headers, BASE
 from tests.integration.test_presale_lifecycle import flow_sample, Operator, _employee
 
+pytestmark = pytest.mark.timeout(600)
+
 PROFILE = dict(
     family="动力电池 EOL 测试线",
     stations=12,

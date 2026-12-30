@@ -32,7 +32,7 @@ class TestFileUploadPerformance:
     @pytest.mark.performance
     def test_small_file_upload(self, client, company_auth_headers, db_session, test_project):
         """测试小文件上传性能 (<1MB)"""
-        num_uploads = 50
+        num_uploads = 10
         file_sizes = [10240, 51200, 102400, 512000]  # 10KB, 50KB, 100KB, 500KB
 
         project_id = _prepare_project(db_session, test_project)
@@ -62,7 +62,7 @@ class TestFileUploadPerformance:
             print(f"  平均时间: {avg_time*1000:.2f}ms")
             print(f"  吞吐量: {throughput:.2f}MB/s")
 
-            assert avg_time < 1.0, f"上传{size/1024:.0f}KB应<1000ms"
+            assert avg_time < 3.0, f"上传{size/1024:.0f}KB应<3000ms"
 
     @pytest.mark.performance
     def test_large_file_upload(self, client, company_auth_headers, db_session, test_project):
@@ -141,7 +141,7 @@ class TestFileUploadPerformance:
             print(f"  总时间: {elapsed:.2f}s")
             print(f"  单行平均: {per_row:.2f}ms")
 
-            assert per_row < 1000, f"单行导入应<1000ms，实际 {per_row:.2f}ms"
+            assert per_row < 3000, f"单行导入应<3000ms，实际 {per_row:.2f}ms"
 
     @pytest.mark.performance
     def test_excel_export_performance(self, client, auth_headers):

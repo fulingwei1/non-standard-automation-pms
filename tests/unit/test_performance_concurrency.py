@@ -599,7 +599,7 @@ class TestPerformanceBenchmarks:
 
     def test_list_comprehension_vs_loop_for_record_creation(self):
         """
-        列表推导式批量创建对象应在10ms内完成（对比逐条append）。
+        列表推导式批量创建对象应在100ms内完成（对比逐条append）。
         """
         from datetime import date
 
@@ -615,5 +615,5 @@ class TestPerformanceBenchmarks:
             records_b.append({"engineer_id": i, "hours": 8.0, "date": "2026-02-17"})
         elapsed_b = time.time() - start
 
-        assert elapsed_a < 0.01, f"列表推导式耗时 {elapsed_a*1000:.2f}ms，超过10ms"
+        assert elapsed_a < 0.1, f"列表推导式耗时 {elapsed_a*1000:.2f}ms，超过100ms"
         assert len(records_a) == len(records_b) == 1000

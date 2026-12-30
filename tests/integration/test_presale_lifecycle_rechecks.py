@@ -2,12 +2,15 @@
 
 from decimal import Decimal
 from uuid import uuid4
+import pytest
 from tests.integration.test_presale_lifecycle import Operator, seed_finished
 from tests.integration.test_presale_lifecycle import archive, flow_sample  # noqa: F401
 from app.modules.presale.models.lifecycle import PresaleEvent
 from app.modules.presale.models.presale_knowledge_case import PresaleKnowledgeCase
 from app.models.project import Project, ProjectCost
 from app.models.acceptance import AcceptanceOrder
+
+pytestmark = pytest.mark.timeout(600)
 
 
 def test_feedback_recalculated_and_upserted(db_session, client, flow_sample):
