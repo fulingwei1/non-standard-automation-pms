@@ -26,6 +26,19 @@ def _auth_headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _commit_legacy_rows(db_session: Session, rows: list) -> None:
+    """写入引用已不存在父记录的历史数据；仅在写入期间关闭外键检查。"""
+    db_session.commit()
+    enforced = db_session.execute(text("PRAGMA foreign_keys")).scalar()
+    db_session.execute(text("PRAGMA foreign_keys=OFF"))
+    try:
+        db_session.add_all(rows)
+        db_session.commit()
+    finally:
+        db_session.rollback()
+        db_session.execute(text(f"PRAGMA foreign_keys={'ON' if enforced else 'OFF'}"))
+
+
 def test_list_endpoints_coerce_legacy_null_response_fields(
     client: TestClient, db_session: Session, admin_token: str
 ):
@@ -90,8 +103,9 @@ def test_list_endpoints_coerce_legacy_null_response_fields(
         role_code=f"ROLE_NULL_{unique}",
         role_name=f"空排序角色-{unique}",
     )
-    db_session.add_all([review, order, tag, level, employee, qualification, competency_model, role])
-    db_session.commit()
+    _commit_legacy_rows(
+        db_session, [review, order, tag, level, employee, qualification, competency_model, role]
+    )
 
     db_session.execute(
         text(
