@@ -363,6 +363,12 @@ export const allMenuGroups = [
         icon: "CheckCircle2",
       },
       {
+        id: "assembly-shipping",
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
+      },
+      {
         id: "material-analysis",
         name: "齐套分析",
         path: "/material-analysis",
@@ -554,6 +560,24 @@ export const allMenuGroups = [
         name: "现金流风险看板",
         path: "/finance/cashflow-risk",
         icon: "Coins",
+      },
+      {
+        id: "voucher-evidence",
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+      },
+      {
+        id: "ipo-workpaper-hub",
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+      },
+      {
+        id: "inventory-compliance",
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
       },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {

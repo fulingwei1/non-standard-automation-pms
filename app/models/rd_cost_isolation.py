@@ -292,6 +292,99 @@ class RdExpenseReclassification(Base, TimestampMixin):
     )
 
 
+class RdAttendanceRecord(Base, TimestampMixin):
+    """员工考勤日台账（IPO 考勤-工时交叉硬校验）"""
+
+    __tablename__ = "rd_attendance_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True, comment="主键ID")
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, comment="员工用户ID")
+    attendance_date = Column(Date, nullable=False, comment="考勤日期")
+    employee_name = Column(String(100), nullable=True, comment="员工姓名")
+    department_id = Column(Integer, nullable=True, comment="部门ID")
+    clock_in_at = Column(DateTime, nullable=True, comment="打卡签到时间")
+    clock_out_at = Column(DateTime, nullable=True, comment="打卡签退时间")
+    effective_work_hours = Column(
+        Numeric(10, 2), nullable=False, default=0, comment="有效在岗工时"
+    )
+    overtime_hours = Column(
+        Numeric(10, 2), nullable=False, default=0, comment="加班工时"
+    )
+    status = Column(
+        String(20),
+        nullable=False,
+        default="NORMAL",
+        comment="NORMAL|LEAVE|HALF_LEAVE|ABSENT|BUSINESS_TRIP|OVERTIME",
+    )
+    source = Column(
+        String(30),
+        nullable=False,
+        default="MANUAL",
+        comment="MANUAL|CSV_IMPORT|FEISHU_SYNC",
+    )
+    notes = Column(Text, nullable=True, comment="备注")
+    created_by = Column(Integer, nullable=True, comment="录入人")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "user_id",
+            "attendance_date",
+            name="uq_rd_attendance_tenant_user_date",
+        ),
+        Index("idx_rd_attendance_tenant_date", "tenant_id", "attendance_date"),
+        Index("idx_rd_attendance_tenant_user", "tenant_id", "user_id"),
+        Index("idx_rd_attendance_tenant_dept", "tenant_id", "department_id"),
+        {"comment": "研发费用隔离-考勤日台账"},
+    )
+
+
+class RdTimesheetAttendanceException(Base, TimestampMixin):
+    """工时-考勤例外审批留痕（严禁无痕绕过）"""
+
+    __tablename__ = "rd_timesheet_attendance_exceptions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True, comment="主键ID")
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, comment="租户ID")
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, comment="填报人用户ID")
+    attendance_date = Column(Date, nullable=False, comment="例外对应考勤日期")
+    timesheet_ref = Column(String(64), nullable=True, comment="关联工时引用")
+    rd_project_id = Column(Integer, nullable=True, comment="关联研发项目ID")
+    exception_type = Column(
+        String(40),
+        nullable=False,
+        default="OTHER",
+        comment="ON_SITE|FORGOT_CLOCK|BUSINESS_TRIP|OTHER",
+    )
+    reason = Column(Text, nullable=False, comment="例外原因")
+    requested_hours = Column(
+        Numeric(10, 2), nullable=True, comment="拟放行研发工时"
+    )
+    status = Column(
+        String(20),
+        nullable=False,
+        default="PENDING",
+        comment="PENDING|APPROVED|REJECTED",
+    )
+    requested_by = Column(Integer, nullable=False, comment="申请人")
+    approved_by = Column(Integer, nullable=True, comment="审批人")
+    approved_at = Column(DateTime, nullable=True, comment="审批时间")
+    approval_notes = Column(Text, nullable=True, comment="审批意见")
+
+    __table_args__ = (
+        Index("idx_rd_ts_att_exc_tenant", "tenant_id"),
+        Index("idx_rd_ts_att_exc_status", "tenant_id", "status"),
+        Index(
+            "idx_rd_ts_att_exc_user_date",
+            "tenant_id",
+            "user_id",
+            "attendance_date",
+        ),
+        {"comment": "研发工时-考勤例外审批留痕"},
+    )
+
+
 __all__ = [
     "RdContractBoundaryRule",
     "RdProjectClassification",
@@ -300,4 +393,6 @@ __all__ = [
     "RdTimesheetKeywordRule",
     "RdTimesheetComplianceCheck",
     "RdExpenseReclassification",
+    "RdAttendanceRecord",
+    "RdTimesheetAttendanceException",
 ]

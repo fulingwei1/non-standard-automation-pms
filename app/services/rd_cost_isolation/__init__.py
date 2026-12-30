@@ -6,6 +6,8 @@ from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.services.rd_cost_isolation.attendance import AttendanceLedgerMixin
+from app.services.rd_cost_isolation.attendance_crosscheck import AttendanceCrossCheckMixin
 from app.services.rd_cost_isolation.boundary import BoundaryMixin
 from app.services.rd_cost_isolation.dashboard import DashboardMixin
 from app.services.rd_cost_isolation.expense import ExpenseMixin
@@ -17,6 +19,8 @@ class RdCostIsolationService(
     TimesheetMixin,
     ExpenseMixin,
     DashboardMixin,
+    AttendanceLedgerMixin,
+    AttendanceCrossCheckMixin,
 ):
     """研发成本硬隔离业务服务入口"""
 

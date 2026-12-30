@@ -358,6 +358,13 @@ export const defaultNavGroups = [
         permissionAny: ["assembly:task:read", "production:board:read"],
         permissionLabel: "装配中心"
       },
+      {
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
+        permissionAny: ["production:assembly:read", "production:shipment:read"],
+        permissionLabel: "装配发运闭环"
+      },
       { name: "领料管理", path: "/material-requisitions", icon: "Package", permission: "material:requisition:read", permissionLabel: "领料管理" },
       {
         name: "现场资源",
@@ -476,6 +483,13 @@ export const defaultNavGroups = [
       },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
       {
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+        permission: "finance:inventory_compliance:read",
+        permissionLabel: "IPO存货账实核查"
+      },
+      {
         name: "客户信用与应收账龄",
         path: "/finance/credit-aging-provision",
         icon: "CreditCard",
@@ -489,6 +503,13 @@ export const defaultNavGroups = [
         permission: "cashflow_risk:read",
         permissionLabel: "现金流风险看板"
       },
+      {
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+        permission: "finance:ipo_workpaper:read",
+        permissionLabel: "发行人IPO合规总控台"
+      },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
       {
@@ -500,6 +521,20 @@ export const defaultNavGroups = [
       },
       { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
       { name: "财务凭证导出", path: "/finance/voucher-export", icon: "FileText", permission: "finance_voucher:read", permissionLabel: "财务凭证导出" },
+      {
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+        permission: "finance:voucher_evidence:read",
+        permissionLabel: "凭证外部证据勾稽"
+      },
+      {
+        name: "IPO收入确认合规",
+        path: "/finance/revenue-compliance",
+        icon: "FileCheck",
+        permission: "finance:revenue_compliance:read",
+        permissionLabel: "IPO收入确认合规"
+      },
       { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
       { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
       { name: "毛利瀑布穿透", path: "/finance/margin-waterfall", icon: "TrendingDown", permission: "finance:margin_waterfall:read", permissionLabel: "毛利瀑布穿透与终验复盘" },

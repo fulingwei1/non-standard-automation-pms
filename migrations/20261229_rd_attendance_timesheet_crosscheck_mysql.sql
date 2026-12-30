@@ -1,0 +1,50 @@
+-- 北交所 IPO：考勤与研发工时交叉硬校验（MySQL）
+
+CREATE TABLE IF NOT EXISTS rd_attendance_records (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL COMMENT '租户ID',
+    user_id INT NOT NULL COMMENT '员工用户ID',
+    attendance_date DATE NOT NULL COMMENT '考勤日期',
+    employee_name VARCHAR(100) NULL COMMENT '员工姓名',
+    department_id INT NULL COMMENT '部门ID',
+    clock_in_at DATETIME NULL COMMENT '打卡签到时间',
+    clock_out_at DATETIME NULL COMMENT '打卡签退时间',
+    effective_work_hours DECIMAL(10, 2) NOT NULL DEFAULT 0 COMMENT '有效在岗工时',
+    overtime_hours DECIMAL(10, 2) NOT NULL DEFAULT 0 COMMENT '加班工时',
+    status VARCHAR(20) NOT NULL DEFAULT 'NORMAL' COMMENT 'NORMAL|LEAVE|HALF_LEAVE|ABSENT|BUSINESS_TRIP|OVERTIME',
+    source VARCHAR(30) NOT NULL DEFAULT 'MANUAL' COMMENT 'MANUAL|CSV_IMPORT|FEISHU_SYNC',
+    notes TEXT NULL COMMENT '备注',
+    created_by INT NULL COMMENT '录入人',
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL,
+    CONSTRAINT uq_rd_attendance_tenant_user_date UNIQUE (tenant_id, user_id, attendance_date),
+    CONSTRAINT fk_rd_att_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+    CONSTRAINT fk_rd_att_user FOREIGN KEY (user_id) REFERENCES users (id),
+    INDEX idx_rd_attendance_tenant_date (tenant_id, attendance_date),
+    INDEX idx_rd_attendance_tenant_user (tenant_id, user_id),
+    INDEX idx_rd_attendance_tenant_dept (tenant_id, department_id)
+) COMMENT='研发费用隔离-考勤日台账';
+
+CREATE TABLE IF NOT EXISTS rd_timesheet_attendance_exceptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL COMMENT '租户ID',
+    user_id INT NOT NULL COMMENT '填报人用户ID',
+    attendance_date DATE NOT NULL COMMENT '例外对应考勤日期',
+    timesheet_ref VARCHAR(64) NULL COMMENT '关联工时引用',
+    rd_project_id INT NULL COMMENT '关联研发项目ID',
+    exception_type VARCHAR(40) NOT NULL DEFAULT 'OTHER' COMMENT 'ON_SITE|FORGOT_CLOCK|BUSINESS_TRIP|OTHER',
+    reason TEXT NOT NULL COMMENT '例外原因',
+    requested_hours DECIMAL(10, 2) NULL COMMENT '拟放行研发工时',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING|APPROVED|REJECTED',
+    requested_by INT NOT NULL COMMENT '申请人',
+    approved_by INT NULL COMMENT '审批人',
+    approved_at DATETIME NULL COMMENT '审批时间',
+    approval_notes TEXT NULL COMMENT '审批意见',
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL,
+    CONSTRAINT fk_rd_ts_att_exc_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+    CONSTRAINT fk_rd_ts_att_exc_user FOREIGN KEY (user_id) REFERENCES users (id),
+    INDEX idx_rd_ts_att_exc_tenant (tenant_id),
+    INDEX idx_rd_ts_att_exc_status (tenant_id, status),
+    INDEX idx_rd_ts_att_exc_user_date (tenant_id, user_id, attendance_date)
+) COMMENT='研发工时-考勤例外审批留痕';

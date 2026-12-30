@@ -56,11 +56,23 @@ const FixedAssetLifecyclePage = lazyLoad(
 const RelatedPartyControl = lazyLoad(
   () => import("../../pages/RelatedPartyControl")
 );
+const IpoInventoryCompliance = lazyLoad(
+  () => import("../../pages/IpoInventoryCompliance")
+);
 const FeishuIntegration = lazyLoad(
   () => import("../../pages/FeishuIntegration")
 );
 const FinanceVoucherExport = lazyLoad(
   () => import("../../pages/FinanceVoucherExport")
+);
+const VoucherEvidencePage = lazyLoad(
+  () => import("../../pages/VoucherEvidence")
+);
+const IpoWorkpaperHub = lazyLoad(
+  () => import("../../pages/IpoWorkpaperHub")
+);
+const RevenueCompliancePage = lazyLoad(
+  () => import("../../pages/RevenueCompliance")
 );
 
 const protect = (element, permission, moduleName) => (
@@ -110,6 +122,14 @@ export function FinanceRoutes() {
         )}
       />
       <Route
+        path="/finance/inventory-compliance"
+        element={protect(
+          <IpoInventoryCompliance />,
+          "finance:inventory_compliance:read",
+          "IPO存货账实核查"
+        )}
+      />
+      <Route
         path="/finance/credit-aging-provision"
         element={protect(
           <CreditAgingProvision />,
@@ -123,6 +143,14 @@ export function FinanceRoutes() {
           <CashflowRisk />,
           "cashflow_risk:read",
           "现金流风险看板"
+        )}
+      />
+      <Route
+        path="/finance/ipo-workpaper-hub"
+        element={protect(
+          <IpoWorkpaperHub />,
+          "finance:ipo_workpaper:read",
+          "发行人IPO合规总控台"
         )}
       />
       <Route
@@ -211,6 +239,22 @@ export function FinanceRoutes() {
           <FinanceVoucherExport />,
           "finance_voucher:read",
           "财务凭证导出"
+        )}
+      />
+      <Route
+        path="/finance/voucher-evidence"
+        element={protect(
+          <VoucherEvidencePage />,
+          "finance:voucher_evidence:read",
+          "凭证外部证据勾稽"
+        )}
+      />
+      <Route
+        path="/finance/revenue-compliance"
+        element={protect(
+          <RevenueCompliancePage />,
+          "finance:revenue_compliance:read",
+          "IPO收入确认合规"
         )}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
