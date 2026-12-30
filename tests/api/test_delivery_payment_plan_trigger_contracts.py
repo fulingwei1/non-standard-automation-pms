@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 from app.api.v1.endpoints.business_support_orders.delivery_orders.crud import (
     ship_delivery_order,
@@ -16,13 +17,14 @@ from app.models.business_support import (
     SalesOrder,
     SalesOrderItem,
 )
+from app.models.cashflow_risk import CfrSpecialShipApproval
 from app.models.production import QualityInspection, WorkOrder
 from app.models.project import Customer, Project, ProjectPaymentPlan
 from app.models.sales import Contract
 
 
-def test_shipping_delivery_order_creates_delivery_payment_invoice_request(db_session):
-    """设备发货后应自动触发 DELIVERY 发货款开票申请。"""
+def test_shipping_delivery_order_creates_delivery_payment_invoice_request(db_session, test_tenant):
+    """发货款未到位时先阻断发货；特批放行后应自动触发 DELIVERY 发货款开票申请。"""
     suffix = uuid4().hex[:8].upper()
     today = date.today()
 
@@ -171,11 +173,30 @@ def test_shipping_delivery_order_creates_delivery_payment_invoice_request(db_ses
     db_session.add(plan)
     db_session.commit()
 
-    ship_delivery_order(
-        delivery_order.id,
-        db=db_session,
-        current_user=SimpleNamespace(id=1, username="admin", real_name="系统管理员"),
+    operator = SimpleNamespace(
+        id=1, username="admin", real_name="系统管理员", tenant_id=test_tenant.id
     )
+    with pytest.raises(HTTPException) as blocked:
+        ship_delivery_order(delivery_order.id, db=db_session, current_user=operator)
+    assert blocked.value.status_code == 400
+    assert "发货前款项未到位" in blocked.value.detail
+
+    db_session.add(
+        CfrSpecialShipApproval(
+            tenant_id=test_tenant.id,
+            delivery_order_id=delivery_order.id,
+            project_id=project.id,
+            customer_id=customer.id,
+            request_no=f"SSA-DEL-{suffix}",
+            arrears_amount=plan.planned_amount,
+            justification="客户承诺发货后付款",
+            status="APPROVED",
+            requester_id=operator.id,
+        )
+    )
+    db_session.commit()
+
+    ship_delivery_order(delivery_order.id, db=db_session, current_user=operator)
 
     db_session.refresh(plan)
     invoice_request = (
