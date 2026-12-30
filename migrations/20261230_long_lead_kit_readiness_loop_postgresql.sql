@@ -73,20 +73,20 @@ CREATE INDEX IF NOT EXISTS idx_llk_disp_type ON long_lead_dispositions(dispositi
 CREATE INDEX IF NOT EXISTS idx_llk_disp_status ON long_lead_dispositions(status);
 CREATE INDEX IF NOT EXISTS idx_llk_disp_tenant ON long_lead_dispositions(tenant_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'long_lead_kit:read','查看长交期齐套与锁货','PROCUREMENT','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'long_lead_kit:read','查看长交期齐套与锁货','PROCUREMENT','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='long_lead_kit:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'long_lead_kit:write','长交期锁货与缺料处置发起','PROCUREMENT','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'long_lead_kit:write','长交期锁货与缺料处置发起','PROCUREMENT','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='long_lead_kit:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'long_lead_kit:config','配置长交期齐套阈值','PROCUREMENT','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'long_lead_kit:config','配置长交期齐套阈值','PROCUREMENT','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='long_lead_kit:config');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'long_lead_kit:approve','审批替代料/加急处置','PROCUREMENT','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'long_lead_kit:approve','审批替代料/加急处置','PROCUREMENT','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='long_lead_kit:approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

@@ -60,14 +60,14 @@ CREATE INDEX IF NOT EXISTS ix_eal_tenant_grant ON external_audit_access_logs (te
 CREATE INDEX IF NOT EXISTS ix_eal_tenant_blocked ON external_audit_access_logs (tenant_id, blocked);
 CREATE INDEX IF NOT EXISTS ix_eal_tenant_action ON external_audit_access_logs (tenant_id, action);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'system:external_audit:read','查看外部审计授权','SYSTEM','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'system:external_audit:read','查看外部审计授权','SYSTEM','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='system:external_audit:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'system:external_audit:write','签发外部审计授权','SYSTEM','WRITE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'system:external_audit:write','签发外部审计授权','SYSTEM','WRITE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='system:external_audit:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'system:external_audit:revoke','吊销外部审计授权','SYSTEM','REVOKE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'system:external_audit:revoke','吊销外部审计授权','SYSTEM','REVOKE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='system:external_audit:revoke');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

@@ -14,10 +14,8 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1090
-set -a
-source "${ENV_FILE}"
-set +a
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_load_env.sh"
 
 export APP_DEPLOY_MODE="${APP_DEPLOY_MODE:-ipo_standalone}"
 export VITE_DEPLOY_MODE="${VITE_DEPLOY_MODE:-ipo_standalone}"
@@ -47,8 +45,31 @@ if [[ ! -d "${REPO_ROOT}/frontend/dist" ]]; then
   exit 1
 fi
 
-echo "==> 拉取/构建并启动 IPO 轻模式编排"
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d --build
+# 内网部署不加载外部字体（CSP 也会拦截），并移除随构建产物带出的调试页
+DIST_DIR="${REPO_ROOT}/frontend/dist"
+for file in "${DIST_DIR}/index.html" "${DIST_DIR}"/assets/*.css; do
+  if grep -q 'https://rsms.me' "${file}"; then
+    sed -e '/<link[^>]*https:\/\/rsms\.me/d' \
+      -e 's#@import[^;]*https://rsms\.me[^;]*;##g' "${file}" > "${file}.tmp"
+    mv "${file}.tmp" "${file}"
+  fi
+done
+rm -f "${DIST_DIR}/check_role.html" "${DIST_DIR}/clear_and_login.html"
+
+compose() {
+  docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
+}
+
+echo "==> 构建后端镜像并启动 PostgreSQL / Redis"
+compose build backend
+compose up -d --wait db redis
+
+# 先建表再启动后端，否则后端启动时的基础数据初始化会因缺表失败
+echo "==> 执行数据库迁移"
+"${ROOT_DIR}/scripts/bootstrap_db.sh" --migrate-only
+
+echo "==> 启动 IPO 轻模式编排"
+compose up -d
 
 echo "==> 等待健康检查"
 "${ROOT_DIR}/scripts/healthcheck.sh"

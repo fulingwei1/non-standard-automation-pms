@@ -167,3 +167,6 @@ reports/
 .gstack/db-backups/
 .gstack/qa-reports/
 .gstack/tmp/
+
+# IPO 轻模式部署包的本地数据库备份
+deploy/ipo-standalone/backups/

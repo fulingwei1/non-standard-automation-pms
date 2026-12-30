@@ -145,6 +145,10 @@ class TestNormalizeOrigin:
         result = self.mw._normalize_origin("http://localhost:3000")
         assert result == "http://localhost:3000"
 
+    def test_keeps_port_prefixed_by_default_port(self):
+        assert self.mw._normalize_origin("http://localhost:8080") == "http://localhost:8080"
+        assert self.mw._normalize_origin("https://example.com:4433") == "https://example.com:4433"
+
     def test_empty_string(self):
         result = self.mw._normalize_origin("")
         assert result == ""

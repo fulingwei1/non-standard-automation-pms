@@ -37,10 +37,10 @@ CREATE INDEX IF NOT EXISTS ix_project_post_mortem_status
 	ON project_post_mortems (tenant_id, status);
 
 INSERT INTO api_permissions (
-	tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system
+	tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at
 ) VALUES
-(NULL, 'finance:margin_waterfall:read', '查看毛利瀑布穿透', 'FINANCE', 'VIEW', 'API', TRUE, TRUE),
-(NULL, 'project:post_mortem:read', '查看项目复盘报告', 'PROJECT', 'VIEW', 'API', TRUE, TRUE),
-(NULL, 'project:post_mortem:write', '编写项目复盘报告', 'PROJECT', 'EDIT', 'API', TRUE, TRUE),
-(NULL, 'project:post_mortem:approve', '定稿项目复盘报告', 'PROJECT', 'APPROVE', 'API', TRUE, TRUE)
+(NULL, 'finance:margin_waterfall:read', '查看毛利瀑布穿透', 'FINANCE', 'VIEW', 'API', TRUE, TRUE, NOW(), NOW()),
+(NULL, 'project:post_mortem:read', '查看项目复盘报告', 'PROJECT', 'VIEW', 'API', TRUE, TRUE, NOW(), NOW()),
+(NULL, 'project:post_mortem:write', '编写项目复盘报告', 'PROJECT', 'EDIT', 'API', TRUE, TRUE, NOW(), NOW()),
+(NULL, 'project:post_mortem:approve', '定稿项目复盘报告', 'PROJECT', 'APPROVE', 'API', TRUE, TRUE, NOW(), NOW())
 ON CONFLICT DO NOTHING;

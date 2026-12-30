@@ -24,10 +24,8 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1090
-set -a
-source "${ENV_FILE}"
-set +a
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_load_env.sh"
 
 echo "警告：即将覆盖数据库 ${POSTGRES_DB:-ipo}"
 read -r -p "输入 YES 继续: " confirm

@@ -250,8 +250,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         else:
             origin_base = origin.rstrip("/")
 
-        # 移除默认端口
-        origin_base = origin_base.replace(":443", "").replace(":80", "")
+        # 仅移除默认端口，避免把 :8080 截成 80
+        origin_base = origin_base.removesuffix(":443").removesuffix(":80")
 
         return origin_base
 

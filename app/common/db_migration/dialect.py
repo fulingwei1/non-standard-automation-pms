@@ -122,11 +122,28 @@ def _strip_sql_comments(statement: str) -> str:
     return "\n".join(lines).strip()
 
 
+_DOLLAR_QUOTE_RE = re.compile(r"\$((?:[A-Za-z_][A-Za-z0-9_]*)?)\$.*?\$\1\$", re.S)
+_DOLLAR_TOKEN_RE = re.compile(r"\x00(\d+)\x00")
+
+
+def _mask_dollar_quotes(script: str) -> tuple[str, List[str]]:
+    """把 PostgreSQL dollar-quote 块（$$...$$ / $tag$...$tag$）替换为占位符。"""
+    blocks: List[str] = []
+
+    def _stash(match: re.Match[str]) -> str:
+        blocks.append(match.group(0))
+        return f"\x00{len(blocks) - 1}\x00"
+
+    return _DOLLAR_QUOTE_RE.sub(_stash, script), blocks
+
+
 def split_sql_statements(sql_script: str) -> Iterable[str]:
     """
     轻量 SQL 分句。
 
-    特殊处理 CREATE TRIGGER ... BEGIN ... END; 避免按分号误切。
+    特殊处理，避免按分号误切：
+    - CREATE TRIGGER ... BEGIN ... END;
+    - PostgreSQL dollar-quote（DO $$ ... $$; / $tag$ ... $tag$;）
     """
     cleaned_script = re.sub(r"/\*.*?\*/", "", sql_script, flags=re.S)
     lines_out = []
@@ -134,12 +151,12 @@ def split_sql_statements(sql_script: str) -> Iterable[str]:
         if "--" in line:
             line = line[: line.index("--")]
         lines_out.append(line)
-    text = "\n".join(lines_out)
+    text, blocks = _mask_dollar_quotes("\n".join(lines_out))
 
     buffer: list[str] = []
     in_trigger = False
     for chunk in text.split(";"):
-        piece = chunk.strip()
+        piece = _DOLLAR_TOKEN_RE.sub(lambda m: blocks[int(m.group(1))], chunk.strip())
         if not piece:
             continue
         upper = piece.upper()

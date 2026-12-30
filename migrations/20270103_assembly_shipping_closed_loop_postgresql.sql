@@ -133,20 +133,20 @@ CREATE TABLE IF NOT EXISTS shipment_packing_items (
 CREATE INDEX IF NOT EXISTS idx_packing_shipment ON shipment_packing_items (shipment_id);
 CREATE INDEX IF NOT EXISTS idx_packing_category ON shipment_packing_items (tenant_id, category);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'production:assembly:read','查看车间装配联调进度','PRODUCTION','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'production:assembly:read','查看车间装配联调进度','PRODUCTION','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='production:assembly:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'production:assembly:write','维护车间装配联调进度','PRODUCTION','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'production:assembly:write','维护车间装配联调进度','PRODUCTION','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='production:assembly:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'production:shipment:read','查看装箱发运签收','PRODUCTION','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'production:shipment:read','查看装箱发运签收','PRODUCTION','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='production:shipment:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'production:shipment:write','维护装箱发运签收','PRODUCTION','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'production:shipment:write','维护装箱发运签收','PRODUCTION','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='production:shipment:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'production:shipment:approve_override','审批发运财务/技术特批放行','PRODUCTION','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'production:shipment:approve_override','审批发运财务/技术特批放行','PRODUCTION','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='production:shipment:approve_override');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

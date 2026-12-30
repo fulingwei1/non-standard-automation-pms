@@ -72,20 +72,20 @@ CREATE INDEX IF NOT EXISTS idx_margin_alert_requested_by ON margin_alert_records
 CREATE INDEX IF NOT EXISTS idx_margin_alert_current_approver ON margin_alert_records(current_approver_id);
 CREATE INDEX IF NOT EXISTS idx_margin_alert_records_tenant ON margin_alert_records(tenant_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'margin_alert:read','查看毛利率预警','SALES','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'margin_alert:read','查看毛利率预警','SALES','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='margin_alert:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'margin_alert:config','配置毛利率预警阈值','SALES','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'margin_alert:config','配置毛利率预警阈值','SALES','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='margin_alert:config');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'margin_alert:request','申请低毛利特批','SALES','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'margin_alert:request','申请低毛利特批','SALES','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='margin_alert:request');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'margin_alert:approve','审批毛利率特批','SALES','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'margin_alert:approve','审批毛利率特批','SALES','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='margin_alert:approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

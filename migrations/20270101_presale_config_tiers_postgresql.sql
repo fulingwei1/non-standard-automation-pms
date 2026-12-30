@@ -26,20 +26,20 @@ CREATE TABLE IF NOT EXISTS presale_flow_config_tiers (
 CREATE INDEX IF NOT EXISTS idx_presale_flow_config_tiers
 	ON presale_flow_config_tiers (tenant_id, flow_id, is_active);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'quote_tier:read','查看多档配置报价','SALES','READ',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'quote_tier:read','查看多档配置报价','SALES','READ','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='quote_tier:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'quote_tier:manage','维护多档配置报价','SALES','EDIT',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'quote_tier:manage','维护多档配置报价','SALES','EDIT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='quote_tier:manage');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'quote_tier:export','导出客户版多档对比PDF','SALES','EXPORT',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'quote_tier:export','导出客户版多档对比PDF','SALES','EXPORT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='quote_tier:export');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'quote_tier:export_internal','导出内部评审版多档对比PDF','SALES','EXPORT',TRUE,TRUE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'quote_tier:export_internal','导出内部评审版多档对比PDF','SALES','EXPORT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='quote_tier:export_internal');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

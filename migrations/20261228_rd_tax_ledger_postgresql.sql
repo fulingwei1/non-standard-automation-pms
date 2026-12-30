@@ -143,16 +143,16 @@ CREATE INDEX idx_rd_tax_expense_year ON rd_tax_expense_entries (tenant_id, fisca
 CREATE INDEX idx_rd_tax_expense_category ON rd_tax_expense_entries (tenant_id, category);
 
 INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
-SELECT 'rd_tax_ledger:read','查看研发税务辅助账','RD_TAX_LEDGER','VIEW','API',1,1,NOW(),NOW()
+SELECT 'rd_tax_ledger:read','查看研发税务辅助账','RD_TAX_LEDGER','VIEW','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_tax_ledger:read');
 INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
-SELECT 'rd_tax_ledger:write','编辑研发税务辅助账','RD_TAX_LEDGER','EDIT','API',1,1,NOW(),NOW()
+SELECT 'rd_tax_ledger:write','编辑研发税务辅助账','RD_TAX_LEDGER','EDIT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_tax_ledger:write');
 INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
-SELECT 'rd_tax_ledger:export','导出研发税务辅助账','RD_TAX_LEDGER','EXPORT','API',1,1,NOW(),NOW()
+SELECT 'rd_tax_ledger:export','导出研发税务辅助账','RD_TAX_LEDGER','EXPORT','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_tax_ledger:export');
 INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
-SELECT 'rd_tax_ledger:approve','审批研发立项','RD_TAX_LEDGER','APPROVE','API',1,1,NOW(),NOW()
+SELECT 'rd_tax_ledger:approve','审批研发立项','RD_TAX_LEDGER','APPROVE','API',TRUE,TRUE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='rd_tax_ledger:approve');
 INSERT INTO role_api_permissions(role_id,permission_id)
 SELECT r.id,p.id FROM roles r,api_permissions p

@@ -60,16 +60,16 @@ CREATE INDEX IF NOT EXISTS idx_ipo_finding_tenant_type
 CREATE INDEX IF NOT EXISTS idx_ipo_finding_tenant_project
     ON ipo_compliance_findings(tenant_id, project_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ipo_workpaper:read','查看IPO四大循环迎检底稿','FINANCE','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ipo_workpaper:read','查看IPO四大循环迎检底稿','FINANCE','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ipo_workpaper:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ipo_workpaper:write','管理IPO合规整改台账','FINANCE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ipo_workpaper:write','管理IPO合规整改台账','FINANCE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ipo_workpaper:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ipo_workpaper:export','导出IPO四大循环迎检底稿包','FINANCE','EXPORT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ipo_workpaper:export','导出IPO四大循环迎检底稿包','FINANCE','EXPORT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ipo_workpaper:export');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

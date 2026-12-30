@@ -95,18 +95,18 @@ CREATE INDEX IF NOT EXISTS idx_supplier_perf_score_period
 CREATE INDEX IF NOT EXISTS idx_supplier_perf_score_grade
     ON supplier_perf_period_scores (grade);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'supplier_performance:read','供应商绩效与IPO核查查看','supplier_performance','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'supplier_performance:read','供应商绩效与IPO核查查看','supplier_performance','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='supplier_performance:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'supplier_performance:write','供应商绩效与IPO核查维护','supplier_performance','WRITE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'supplier_performance:write','供应商绩效与IPO核查维护','supplier_performance','WRITE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='supplier_performance:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'supplier_performance:evaluate','供应商绩效评分计算','supplier_performance','EVALUATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'supplier_performance:evaluate','供应商绩效评分计算','supplier_performance','EVALUATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='supplier_performance:evaluate');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'supplier_performance:export','供应商IPO尽调导出','supplier_performance','EXPORT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'supplier_performance:export','供应商IPO尽调导出','supplier_performance','EXPORT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='supplier_performance:export');

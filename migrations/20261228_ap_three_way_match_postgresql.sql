@@ -239,16 +239,16 @@ CREATE INDEX IF NOT EXISTS idx_ap_alloc_payment ON ap_payment_allocations (payme
 CREATE INDEX IF NOT EXISTS idx_ap_alloc_ledger ON ap_payment_allocations (ledger_id);
 
 -- 权限种子
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'ap_three_way_match:read','三单匹配只读','ap_three_way_match','READ',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'ap_three_way_match:read','三单匹配只读','ap_three_way_match','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='ap_three_way_match:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'ap_three_way_match:write','三单匹配写','ap_three_way_match','WRITE',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'ap_three_way_match:write','三单匹配写','ap_three_way_match','WRITE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='ap_three_way_match:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'ap_three_way_match:approve','三单匹配审批','ap_three_way_match','APPROVE',1,0,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'ap_three_way_match:approve','三单匹配审批','ap_three_way_match','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='ap_three_way_match:approve');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

@@ -126,20 +126,20 @@ CREATE TABLE IF NOT EXISTS wear_part_repurchase_reminders (
 CREATE INDEX IF NOT EXISTS ix_wear_reminder_status ON wear_part_repurchase_reminders (tenant_id, status);
 CREATE INDEX IF NOT EXISTS ix_wear_reminder_remind ON wear_part_repurchase_reminders (tenant_id, remind_date);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'warranty_spare:read','查看质保台账与售后备件工作台','WARRANTY_SPARE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'warranty_spare:read','查看质保台账与售后备件工作台','WARRANTY_SPARE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='warranty_spare:read');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'warranty_spare:write','维护设备质保与易损件清单','WARRANTY_SPARE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'warranty_spare:write','维护设备质保与易损件清单','WARRANTY_SPARE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='warranty_spare:write');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'warranty_spare:quote','有偿售后/备件报价与收款','WARRANTY_SPARE','CREATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'warranty_spare:quote','有偿售后/备件报价与收款','WARRANTY_SPARE','CREATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='warranty_spare:quote');
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'warranty_spare:dashboard','查看售后盈亏与质保看板','WARRANTY_SPARE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'warranty_spare:dashboard','查看售后盈亏与质保看板','WARRANTY_SPARE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='warranty_spare:dashboard');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

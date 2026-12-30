@@ -16,7 +16,7 @@ services:
     volumes:
       - ipo_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ipo} -d ${POSTGRES_DB:-ipo}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-ipo} -d ${POSTGRES_DB:-ipo}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -49,6 +49,9 @@ services:
       context: ../..
       dockerfile: docker/Dockerfile
     container_name: ipo-standalone-backend
+    # uvicorn 0.32 多 worker 模式下，子进程 5 秒内未响应心跳即被杀掉；
+    # 应用导入耗时远超 5 秒，因此固定单 worker
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-server-header"]
     restart: unless-stopped
     env_file:
       - .env
@@ -72,10 +75,11 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
-      interval: 30s
+      interval: 15s
       timeout: 10s
       retries: 5
-      start_period: 40s
+      # 路由规模大，冷启动导入通常需要 1~3 分钟
+      start_period: 300s
     networks:
       - ipo_standalone_net
     security_opt:

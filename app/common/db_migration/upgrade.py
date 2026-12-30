@@ -172,8 +172,11 @@ def _execute_sql_file(engine: Engine, path: Path, dialect: str) -> tuple[int, in
                 continue
             try:
                 with conn.begin_nested():
-                    # 使用驱动原生执行，避免 JSON 中的 :24 等被当成绑定参数
-                    conn.exec_driver_sql(statement)
+                    # 驱动原生执行且不传参数：JSON 中的 :24、LIKE/RAISE 中的 %
+                    # 在各方言下都按原文执行，不被当成绑定参数或格式化占位符
+                    conn.exec_driver_sql(
+                        statement, execution_options={"no_parameters": True}
+                    )
                 applied += 1
             except Exception as exc:  # noqa: BLE001 - 迁移需按语句容错
                 msg = str(exc)

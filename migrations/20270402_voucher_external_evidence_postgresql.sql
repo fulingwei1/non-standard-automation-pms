@@ -75,14 +75,14 @@ CREATE INDEX IF NOT EXISTS ix_vem_tenant_flag ON voucher_evidence_matches (tenan
 CREATE INDEX IF NOT EXISTS ix_vem_tenant_voucher ON voucher_evidence_matches (tenant_id, voucher_no);
 CREATE INDEX IF NOT EXISTS ix_vem_tenant_evidence ON voucher_evidence_matches (tenant_id, evidence_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:voucher_evidence:read','查看凭证外部证据勾稽','FINANCE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:voucher_evidence:read','查看凭证外部证据勾稽','FINANCE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:voucher_evidence:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:voucher_evidence:write','维护凭证外部证据与勾稽','FINANCE','EDIT',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:voucher_evidence:write','维护凭证外部证据与勾稽','FINANCE','EDIT','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:voucher_evidence:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:voucher_evidence:verify','核销/补证/转整改凭证证据红灯','FINANCE','APPROVE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:voucher_evidence:verify','核销/补证/转整改凭证证据红灯','FINANCE','APPROVE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:voucher_evidence:verify');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

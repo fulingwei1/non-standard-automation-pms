@@ -13,10 +13,8 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1090
-set -a
-source "${ENV_FILE}"
-set +a
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/_load_env.sh"
 
 BACKUP_DIR="${BACKUP_DIR:-${ROOT_DIR}/backups}"
 mkdir -p "${BACKUP_DIR}"

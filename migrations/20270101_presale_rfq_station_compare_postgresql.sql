@@ -19,20 +19,20 @@ ALTER TABLE presale_solution_cost ADD COLUMN IF NOT EXISTS station_group VARCHAR
 CREATE INDEX IF NOT EXISTS idx_presale_cost_station
     ON presale_solution_cost (solution_id, station_group);
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'presale:rfq:request', '售前发起采购询比价', 'PRESALE', 'CREATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'presale:rfq:request', '售前发起采购询比价', 'PRESALE', 'CREATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'presale:rfq:request');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'presale:rfq:read', '查看售前关联询比价进度', 'PRESALE', 'READ', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'presale:rfq:read', '查看售前关联询比价进度', 'PRESALE', 'READ', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'presale:rfq:read');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'presale:rfq:apply', '将定标报价回填核价行', 'PRESALE', 'UPDATE', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'presale:rfq:apply', '将定标报价回填核价行', 'PRESALE', 'UPDATE', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'presale:rfq:apply');
 
-INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system)
-SELECT NULL, 'presale:solution:compare', '方案版本对比', 'PRESALE', 'READ', 'API', TRUE, TRUE
+INSERT INTO api_permissions (tenant_id, perm_code, perm_name, module, action, permission_type, is_active, is_system, created_at, updated_at)
+SELECT NULL, 'presale:solution:compare', '方案版本对比', 'PRESALE', 'READ', 'API', TRUE, TRUE, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM api_permissions WHERE perm_code = 'presale:solution:compare');
 
 INSERT INTO role_api_permissions (role_id, permission_id)

@@ -77,14 +77,14 @@ CREATE TABLE IF NOT EXISTS ai_evidence_audit_logs (
 CREATE INDEX IF NOT EXISTS ix_ai_evidence_audit_tenant_created ON ai_evidence_audit_logs (tenant_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_ai_evidence_audit_doc ON ai_evidence_audit_logs (tenant_id, document_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ai_evidence:read','AI证据识别只读','AI_EVIDENCE','READ',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ai_evidence:read','AI证据识别只读','AI_EVIDENCE','READ','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ai_evidence:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ai_evidence:write','AI证据识别写入','AI_EVIDENCE','WRITE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ai_evidence:write','AI证据识别写入','AI_EVIDENCE','WRITE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ai_evidence:write');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:ai_evidence:review','AI证据人工复核','AI_EVIDENCE','REVIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:ai_evidence:review','AI证据人工复核','AI_EVIDENCE','REVIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:ai_evidence:review');
 
 INSERT INTO role_api_permissions(role_id,permission_id)

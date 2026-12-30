@@ -320,13 +320,15 @@ def _memory_blacklist_jti_key(jti: str) -> str:
 def _ensure_persistent_blacklist_table(conn) -> None:
     from sqlalchemy import text
 
+    # PostgreSQL 没有 DATETIME 类型
+    time_type = "TIMESTAMP" if conn.dialect.name == "postgresql" else "DATETIME"
     conn.execute(
         text(
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS jwt_token_blacklist (
                 jti VARCHAR(128) PRIMARY KEY,
-                expires_at DATETIME NOT NULL,
-                revoked_at DATETIME NOT NULL
+                expires_at {time_type} NOT NULL,
+                revoked_at {time_type} NOT NULL
             )
             """
         )

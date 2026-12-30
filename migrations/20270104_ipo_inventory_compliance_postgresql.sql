@@ -104,11 +104,11 @@ CREATE TABLE IF NOT EXISTS ipo_stocktake_variances (
 CREATE INDEX IF NOT EXISTS ix_ipo_stk_var_status ON ipo_stocktake_variances (tenant_id, status);
 CREATE INDEX IF NOT EXISTS ix_ipo_stk_var_material ON ipo_stocktake_variances (tenant_id, material_id);
 
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:inventory_compliance:read','查看IPO存货账实核查','FINANCE','VIEW',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:inventory_compliance:read','查看IPO存货账实核查','FINANCE','VIEW','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:inventory_compliance:read');
-INSERT INTO api_permissions(perm_code,perm_name,module,action,is_active,is_system,created_at,updated_at)
-SELECT 'finance:inventory_compliance:write','维护IPO存货账实核查','FINANCE','UPDATE',TRUE,FALSE,NOW(),NOW()
+INSERT INTO api_permissions(perm_code,perm_name,module,action,permission_type,is_active,is_system,created_at,updated_at)
+SELECT 'finance:inventory_compliance:write','维护IPO存货账实核查','FINANCE','UPDATE','API',TRUE,FALSE,NOW(),NOW()
 WHERE NOT EXISTS(SELECT 1 FROM api_permissions WHERE perm_code='finance:inventory_compliance:write');
 
 INSERT INTO role_api_permissions(role_id,permission_id)
