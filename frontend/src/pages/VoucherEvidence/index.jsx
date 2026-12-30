@@ -255,7 +255,7 @@ export default function VoucherEvidencePage() {
         <div>
           <label className="text-xs text-muted-foreground">红灯类型</label>
           <select
-            className="block w-48 rounded border border-border bg-card px-2 py-2 text-sm text-foreground"
+            className="form-control-theme block w-48 rounded border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             value={flagFilter}
             onChange={(e) => setFlagFilter(e.target.value)}
           >
@@ -303,7 +303,7 @@ export default function VoucherEvidencePage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <textarea
-              className="min-h-40 w-full rounded border border-border bg-card p-3 text-sm text-foreground"
+              className="form-control-theme min-h-40 w-full rounded border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
               placeholder='CSV: evidence_type,external_ref_no,counterparty_name,amount,evidence_date&#10;或 JSON: [{"evidence_type":"BANK_RECEIPT",...}]'

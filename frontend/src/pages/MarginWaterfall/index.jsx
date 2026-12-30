@@ -461,7 +461,7 @@ export default function MarginWaterfallPage() {
               <label className="block">
                 <span className="mb-1 block font-medium">经验教训</span>
                 <textarea
-                  className="min-h-[88px] w-full rounded-md border border-border bg-card text-foreground px-3 py-2"
+                  className="form-control-theme min-h-[88px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   value={lessons}
                   onChange={(e) => setLessons(e.target.value)}
                   disabled={postMortem?.status === "APPROVED"}
@@ -470,7 +470,7 @@ export default function MarginWaterfallPage() {
               <label className="block">
                 <span className="mb-1 block font-medium">改进动作</span>
                 <textarea
-                  className="min-h-[88px] w-full rounded-md border border-border bg-card text-foreground px-3 py-2"
+                  className="form-control-theme min-h-[88px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   value={actions}
                   onChange={(e) => setActions(e.target.value)}
                   disabled={postMortem?.status === "APPROVED"}

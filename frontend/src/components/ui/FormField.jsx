@@ -1,8 +1,9 @@
 import { forwardRef } from "react";
+import { AlertCircle } from "lucide-react";
+import { FORM_CONTROL_THEME } from "../../lib/formControlTheme";
 import { cn } from "../../lib/utils";
 import { Input } from "./input";
 import { Label } from "./label";
-import { AlertCircle } from "lucide-react";
 
 /**
  * Form field component with label, input, and error message
@@ -83,10 +84,8 @@ export const FormTextarea = forwardRef(
           id={name}
           name={name}
           className={cn(
-            "flex min-h-[80px] w-full rounded-md border border-border bg-card px-3 py-2",
-            "text-sm text-foreground placeholder:text-muted-foreground",
-            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background",
-            "disabled:cursor-not-allowed disabled:opacity-50",
+            FORM_CONTROL_THEME,
+            "flex min-h-[80px] w-full rounded-md px-3 py-2 text-sm",
             showError &&
               "border-red-500 focus:border-red-500 focus:ring-red-500",
           )}
@@ -138,10 +137,8 @@ export const FormSelect = forwardRef(
           id={name}
           name={name}
           className={cn(
-            "flex h-10 w-full rounded-md border border-border bg-card px-3 py-2",
-            "text-sm text-foreground",
-            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background",
-            "disabled:cursor-not-allowed disabled:opacity-50",
+            FORM_CONTROL_THEME,
+            "flex h-10 w-full rounded-md px-3 py-2 text-sm",
             showError &&
               "border-red-500 focus:border-red-500 focus:ring-red-500",
           )}

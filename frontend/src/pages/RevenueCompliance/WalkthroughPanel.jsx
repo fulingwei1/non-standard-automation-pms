@@ -64,7 +64,7 @@ export function WalkthroughPanel() {
 
       <div className="flex flex-wrap items-center gap-2">
         <input
-          className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+          className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           placeholder="按合同ID查询"
           value={contractId}
           onChange={(e) => setContractId(e.target.value)}

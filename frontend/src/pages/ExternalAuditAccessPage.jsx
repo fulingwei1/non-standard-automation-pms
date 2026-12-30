@@ -8,7 +8,7 @@ import ExternalAuditIssueDialog from "./ExternalAuditIssueDialog";
 const PRIMARY_BTN_CLASS =
   "rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90";
 const FILTER_CLASS =
-  "rounded border border-border bg-card px-2 py-1 text-sm text-foreground";
+  "form-control-theme rounded border border-slate-200 bg-white px-2 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
 const EMPTY_FORM = {
   org_name: "",

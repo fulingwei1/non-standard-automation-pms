@@ -8,7 +8,7 @@ const SCOPE_OPTIONS = [
 ];
 
 const FIELD_CLASS =
-  "mt-1 w-full rounded border border-border bg-card-muted px-2 py-1 text-foreground";
+  "form-control-theme mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
 /** 签发外部只读授权的表单弹窗 */
 export default function ExternalAuditIssueDialog({ form, setForm, onSubmit, onCancel }) {

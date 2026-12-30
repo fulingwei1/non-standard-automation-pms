@@ -88,7 +88,7 @@ export default function StaleVarianceTab({
             className="grid gap-3 rounded-lg border border-border bg-card-muted p-4 md:grid-cols-3"
           >
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="物料编码"
               value={form.material_code}
               onChange={(e) =>
@@ -97,7 +97,7 @@ export default function StaleVarianceTab({
               required
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="物料名称"
               value={form.material_name}
               onChange={(e) =>
@@ -106,7 +106,7 @@ export default function StaleVarianceTab({
               required
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="仓位"
               value={form.location}
               onChange={(e) =>
@@ -114,7 +114,7 @@ export default function StaleVarianceTab({
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="账面数量"
               type="number"
               step="0.0001"
@@ -124,7 +124,7 @@ export default function StaleVarianceTab({
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="实盘数量"
               type="number"
               step="0.0001"
@@ -134,7 +134,7 @@ export default function StaleVarianceTab({
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="单价"
               type="number"
               step="0.01"
@@ -144,7 +144,7 @@ export default function StaleVarianceTab({
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-3 py-2 text-sm md:col-span-2"
+              className="form-control-theme rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 md:col-span-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="差异原因"
               value={form.reason}
               onChange={(e) =>

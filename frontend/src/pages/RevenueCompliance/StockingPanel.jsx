@@ -92,7 +92,7 @@ export function StockingPanel({ canWrite, canApprove }) {
           <h3 className="text-sm font-semibold text-foreground">特批登记</h3>
           <div className="grid gap-2 md:grid-cols-3">
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="特批原因（必填）"
               value={form.special_reason}
               onChange={(e) =>
@@ -100,7 +100,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="预估金额"
               value={form.estimated_amount}
               onChange={(e) =>
@@ -108,7 +108,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="审批人用户ID（≠申请人）"
               value={form.approver_id}
               onChange={(e) =>
@@ -117,7 +117,7 @@ export function StockingPanel({ canWrite, canApprove }) {
             />
             <input
               type="date"
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={form.expected_contract_date}
               onChange={(e) =>
                 setForm((f) => ({
@@ -127,7 +127,7 @@ export function StockingPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               placeholder="项目ID"
               value={form.project_id}
               onChange={(e) =>

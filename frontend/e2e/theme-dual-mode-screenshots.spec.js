@@ -79,6 +79,40 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
       page.getByText(/飞书|RDM|研发工作台|ERP/).first(),
     ).toBeVisible({ timeout: 45_000 });
     await page.waitForTimeout(800);
+
+    // 防回归：浅色模式下激活 Tab 不可白底白字；select/textarea 不可纯黑底
+    const activeTab = page.getByRole("tab", { name: "飞书研发工作台" });
+    await expect(activeTab).toHaveAttribute("aria-selected", "true");
+    const tabColor = await activeTab.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { color: s.color, bg: s.backgroundColor, className: el.className };
+    });
+    const parseRgb = (v) => {
+      const m = String(v).match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+      const nums = String(v).match(/(\d+(?:\.\d+)?)/g);
+      return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
+    };
+    const luminance = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const textLum = luminance(parseRgb(tabColor.color));
+    const bgLum = luminance(parseRgb(tabColor.bg));
+    expect(
+      bgLum - textLum,
+      `active tab contrast too low: color=${tabColor.color} bg=${tabColor.bg} class=${tabColor.className}`,
+    ).toBeGreaterThan(0.35);
+    expect(bgLum).toBeGreaterThan(0.85);
+
+    const controls = page.locator("main select, main textarea");
+    const controlCount = await controls.count();
+    expect(controlCount).toBeGreaterThan(0);
+    for (let i = 0; i < Math.min(controlCount, 8); i += 1) {
+      const bg = await controls.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(
+        luminance(parseRgb(bg)),
+        `light-mode control#${i} should not be near-black (got ${bg})`,
+      ).toBeGreaterThan(0.7);
+    }
+
     await page.screenshot({
       path: path.join(ARTIFACTS, "ipo_erp_rdm_light.png"),
       fullPage: true,

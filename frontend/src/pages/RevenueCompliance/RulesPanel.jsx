@@ -100,7 +100,7 @@ export function RulesPanel({ canWrite, canApprove }) {
           <h3 className="text-sm font-semibold text-foreground">配置确认规则</h3>
           <div className="flex flex-wrap gap-2">
             <select
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={form.recognition_mode}
               onChange={(e) =>
                 setForm((f) => ({ ...f, recognition_mode: e.target.value }))
@@ -113,7 +113,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               ))}
             </select>
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="合同ID（可空=租户默认）"
               value={form.contract_id}
               onChange={(e) =>
@@ -171,7 +171,7 @@ export function RulesPanel({ canWrite, canApprove }) {
           <h3 className="text-sm font-semibold text-foreground">发起收入确认</h3>
           <div className="flex flex-wrap gap-2">
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="合同ID"
               value={recog.contract_id}
               onChange={(e) =>
@@ -179,7 +179,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="不含税金额"
               value={recog.recognized_amount}
               onChange={(e) =>
@@ -187,7 +187,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               }
             />
             <select
-              className="rounded border border-border bg-card text-foreground px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={recog.recognition_mode}
               onChange={(e) =>
                 setRecog((f) => ({ ...f, recognition_mode: e.target.value }))

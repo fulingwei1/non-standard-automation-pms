@@ -32,9 +32,11 @@ const SCOPES = [
   "components/ui/badge.jsx",
   "components/ui/table.jsx",
   "components/ui/input.jsx",
+  "components/ui/textarea.jsx",
   "components/ui/FormField.jsx",
   "components/ui/card.jsx",
   "components/ui/button.jsx",
+  "lib/formControlTheme.js",
   "context/ThemeContext.jsx",
   "App.jsx",
 ];
@@ -43,8 +45,15 @@ const SCOPES = [
  * 裸浅色表面（无 dark: 配套时在深色模式下会刺眼白块）
  * 允许同行出现 dark: 则放行。
  */
-const BARE_SURFACE =
+const BARE_LIGHT_SURFACE =
   /\b(?:bg-white|bg-slate-50|bg-gray-50|bg-zinc-50|bg-neutral-50|bg-blue-50|bg-sky-50|bg-indigo-50|bg-amber-50|bg-yellow-50|bg-emerald-50|bg-green-50|bg-rose-50|bg-red-50|bg-orange-50|bg-violet-50|bg-purple-50)\b/;
+
+/**
+ * 仅暗色写死的背景（无 dark: 前缀）——浅色模式下会在白卡片里出现纯黑控件/区块。
+ * `dark:bg-slate-900` 放行；裸 `bg-slate-900` / `bg-zinc-900` / `bg-slate-800` 拦截。
+ */
+const BARE_DARK_SURFACE =
+  /(?<![\w-])(?<!dark:)bg-(?:slate|zinc|neutral|gray)-(?:800|900)(?:\/[\d.]+)?\b/;
 
 const ALLOW_IF_DARK_NEARBY = /dark:/;
 
@@ -77,6 +86,24 @@ function collectFiles() {
   return [...new Set(files)];
 }
 
+function scanLine(line, filePath) {
+  const trimmed = line.trim();
+  if (trimmed.startsWith("//") || trimmed.startsWith("*")) return null;
+  if (filePath.endsWith(".css") && line.includes("var(--")) return null;
+
+  // 1) 裸浅色表面且无 dark: 配套
+  if (BARE_LIGHT_SURFACE.test(line) && !ALLOW_IF_DARK_NEARBY.test(line)) {
+    return "bare-light-surface";
+  }
+
+  // 2) 裸暗色背景（非 dark:bg-*）
+  if (BARE_DARK_SURFACE.test(line)) {
+    return "bare-dark-surface";
+  }
+
+  return null;
+}
+
 function scanFile(filePath) {
   const rel = relative(FRONTEND_ROOT, filePath);
   const text = readFileSync(filePath, "utf8");
@@ -84,13 +111,13 @@ function scanFile(filePath) {
   const hits = [];
 
   lines.forEach((line, idx) => {
-    if (line.trim().startsWith("//") || line.trim().startsWith("*")) return;
-    if (!BARE_SURFACE.test(line)) return;
-    // 同行已有 dark: 配套 → 允许
-    if (ALLOW_IF_DARK_NEARBY.test(line)) return;
-    // CSS 变量映射文件放行注释行
-    if (filePath.endsWith(".css") && line.includes("var(--")) return;
-    hits.push({ line: idx + 1, text: line.trim().slice(0, 160) });
+    const kind = scanLine(line, filePath);
+    if (!kind) return;
+    hits.push({
+      line: idx + 1,
+      kind,
+      text: line.trim().slice(0, 160),
+    });
   });
 
   return hits.length ? { rel, hits } : null;
@@ -108,12 +135,12 @@ function main() {
   }
 
   console.error(
-    `[theme-tokens] FAIL — ${violations.length} file(s) with bare light surfaces (add dark: or use semantic tokens):\n`,
+    `[theme-tokens] FAIL — ${violations.length} file(s) with bare light/dark surfaces (add dark: pair or use semantic tokens):\n`,
   );
   for (const v of violations) {
     console.error(`  ${v.rel}`);
     for (const h of v.hits.slice(0, 12)) {
-      console.error(`    L${h.line}: ${h.text}`);
+      console.error(`    L${h.line} [${h.kind}]: ${h.text}`);
     }
     if (v.hits.length > 12) {
       console.error(`    … +${v.hits.length - 12} more`);
