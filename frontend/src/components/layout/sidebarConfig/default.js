@@ -483,6 +483,13 @@ export const defaultNavGroups = [
       },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
       {
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+        permission: "finance:inventory_compliance:read",
+        permissionLabel: "IPO存货账实核查"
+      },
+      {
         name: "客户信用与应收账龄",
         path: "/finance/credit-aging-provision",
         icon: "CreditCard",
@@ -513,6 +520,13 @@ export const defaultNavGroups = [
         icon: "ShieldAlert",
         permission: "finance:voucher_evidence:read",
         permissionLabel: "凭证外部证据勾稽"
+      },
+      {
+        name: "IPO收入确认合规",
+        path: "/finance/revenue-compliance",
+        icon: "FileCheck",
+        permission: "finance:revenue_compliance:read",
+        permissionLabel: "IPO收入确认合规"
       },
       { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
       { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },

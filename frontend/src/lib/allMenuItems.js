@@ -567,6 +567,12 @@ export const allMenuGroups = [
         path: "/finance/voucher-evidence",
         icon: "ShieldAlert",
       },
+      {
+        id: "inventory-compliance",
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+      },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {
         id: "payment-approval",
