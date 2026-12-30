@@ -1102,6 +1102,13 @@ from app.models.acceptance_compliance import (  # noqa: E402,F401
     AcceptanceComplianceAuditLog,
 )
 
+# AI 文档识别及证据关联
+from app.models.ai_evidence import (  # noqa: E402,F401
+    AiEvidenceDocument,
+    AiEvidenceLink,
+    AiEvidenceAuditLog,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -1123,6 +1130,9 @@ __all__.extend(
         "ConditionalAcceptanceRelease",
         "ConditionalAcceptanceItem",
         "AcceptanceComplianceAuditLog",
+        "AiEvidenceDocument",
+        "AiEvidenceLink",
+        "AiEvidenceAuditLog",
         "LongLeadKitConfig",
         "LongLeadMaterialMark",
         "LongLeadKitSnapshot",

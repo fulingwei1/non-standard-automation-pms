@@ -1233,6 +1233,8 @@ def create_api_router() -> APIRouter:
         router as acceptance_compliance_router,
     )
     api_router.include_router(acceptance_compliance_router)
+    from app.api.v1.endpoints.ai_evidence import router as ai_evidence_router
+    api_router.include_router(ai_evidence_router)
 
     # ==================== 研发样机与报废台账 ====================
     try:

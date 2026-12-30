@@ -62,6 +62,9 @@ const FeishuIntegration = lazyLoad(
 const FinanceVoucherExport = lazyLoad(
   () => import("../../pages/FinanceVoucherExport")
 );
+const AiEvidenceWorkbench = lazyLoad(
+  () => import("../../pages/AiEvidenceWorkbench")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -100,6 +103,14 @@ export function FinanceRoutes() {
       <Route
         path="/ipo-audit-evidence"
         element={protect(<IpoAuditEvidenceCenter />, "ipo_audit:read", "IPO审计证据中心")}
+      />
+      <Route
+        path="/finance/ai-evidence"
+        element={protect(
+          <AiEvidenceWorkbench />,
+          "finance:ai_evidence:read",
+          "AI文档识别及证据关联"
+        )}
       />
       <Route
         path="/finance/inventory-aging-impairment"
