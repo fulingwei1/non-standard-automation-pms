@@ -390,6 +390,7 @@ class AttendanceConsistencyRow(BaseModel):
     user_id: int
     employee_name: Optional[str] = None
     department_id: Optional[int] = None
+    department_source: Literal["ATTENDANCE", "TIMESHEET", "UNRESOLVED"]
     attendance_date: date
     attendance_status: Optional[str] = None
     attendance_hours: Optional[Decimal]

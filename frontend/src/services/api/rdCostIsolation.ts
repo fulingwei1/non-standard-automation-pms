@@ -48,6 +48,7 @@ export interface AttendanceConsistencyRow {
   user_id: number;
   employee_name?: string | null;
   department_id?: number | null;
+  department_source: "ATTENDANCE" | "TIMESHEET" | "UNRESOLVED";
   attendance_date: string;
   attendance_status?: string | null;
   attendance_hours: number | null;

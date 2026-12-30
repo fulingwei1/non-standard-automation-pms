@@ -244,24 +244,42 @@ class AttendanceCrossCheckMixin:
 
         att_by_key = {(r.user_id, r.attendance_date): r for r in attendance_rows}
         rd_by_key: Dict[tuple, Decimal] = {}
-        rd_details = {}
+        rd_names = {}
+        rd_departments = {}
         for ts in timesheets:
             key = (ts.user_id, ts.work_date)
-            # Match the recorded attendance department when present, otherwise use the
-            # historical timesheet department. Unknown departments stay in the unfiltered report.
-            att = att_by_key.get(key)
-            row_department = att.department_id if att is not None else ts.department_id
-            if department_id is not None and row_department != department_id:
-                continue
             rd_by_key[key] = rd_by_key.get(key, Decimal("0")) + to_decimal(ts.hours)
-            rd_details[key] = (ts.user_name, ts.department_id)
+            rd_names[key] = ts.user_name
+            rd_departments.setdefault(key, set()).add(ts.department_id)
 
-        att_keys = {
+        # Resolve one historical department per employee-day before filtering either source.
+        # Importing attendance with an omitted department must not remove an R&D claim.
+        # Without recorded attendance ownership, only an unambiguous historical timesheet
+        # department can assign the entire employee-day and its attendance hours.
+        department_by_key = {}
+        department_source_by_key = {}
+        for key in set(att_by_key) | set(rd_by_key):
+            att = att_by_key.get(key)
+            if att is not None and att.department_id is not None:
+                department_by_key[key] = att.department_id
+                department_source_by_key[key] = "ATTENDANCE"
+            else:
+                candidates = rd_departments.get(key, set())
+                if len(candidates) == 1 and None not in candidates:
+                    department_by_key[key] = next(iter(candidates))
+                    department_source_by_key[key] = "TIMESHEET"
+                else:
+                    # Unknown or conflicting historical departments stay visible in the
+                    # unfiltered report; don't duplicate full-day attendance across departments.
+                    department_by_key[key] = None
+                    department_source_by_key[key] = "UNRESOLVED"
+
+        keys = sorted(
             key
-            for key, att in att_by_key.items()
-            if department_id is None or att.department_id == department_id
-        }
-        keys = sorted(att_keys | set(rd_by_key))
+            for key, resolved_department in department_by_key.items()
+            if department_id is None or resolved_department == department_id
+        )
+        att_keys = set(keys) & set(att_by_key)
         exceptions = (
             tenant_filter(
                 self.db.query(RdTimesheetAttendanceException),
@@ -320,8 +338,9 @@ class AttendanceCrossCheckMixin:
             rows.append(
                 AttendanceConsistencyRow(
                     user_id=user_id,
-                    employee_name=att.employee_name if att else rd_details[(user_id, day)][0],
-                    department_id=att.department_id if att else rd_details[(user_id, day)][1],
+                    employee_name=(att.employee_name if att else None) or rd_names.get((user_id, day)),
+                    department_id=department_by_key[(user_id, day)],
+                    department_source=department_source_by_key[(user_id, day)],
                     attendance_date=day,
                     attendance_status=status,
                     attendance_hours=att_hours + ot_hours if att is not None else None,
@@ -399,6 +418,7 @@ class AttendanceCrossCheckMixin:
                 "has_approved_exception",
                 "verification_status",
                 "verification_note",
+                "department_source",
             ]
         )
         for row in report.rows:
@@ -416,6 +436,7 @@ class AttendanceCrossCheckMixin:
                     "Y" if row.has_approved_exception else "N",
                     row.verification_status,
                     row.verification_note or "",
+                    row.department_source,
                 ]
             )
         writer.writerow([])

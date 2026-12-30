@@ -363,6 +363,77 @@ class TestConsistencyReport:
         assert other.total_count == other.pass_count == 1
         assert other.pending_count == 0
 
+    def test_department_fallback_is_stable_after_attendance_import(self, ctx):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        day = date(2026, 12, 17)
+        # One employee-day can have multiple R&D records; preserve the full six hours.
+        for hours in ("2", "4"):
+            ts = _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], day, hours)
+            ts.department_id = 1
+        db.commit()
+
+        before = svc.build_consistency_report(year=2026, month=12, department_id=1)
+        assert before.total_count == before.pending_count == 1
+        assert before.rd_hours_total == Decimal("6")
+        assert before.rows[0].department_source == "TIMESHEET"
+
+        # This is the ordinary CSV template: no department column.
+        svc.import_attendance_csv(
+            "user_id,attendance_date,effective_work_hours,status\n"
+            f"{ctx['u1'].id},2026-12-17,8,NORMAL\n"
+        )
+        after = svc.build_consistency_report(year=2026, month=12, department_id=1)
+        assert after.total_count == after.checked_count == after.pass_count == 1
+        assert after.pending_count == 0
+        assert after.rd_hours_total == Decimal("6")
+        assert after.attendance_hours_total == Decimal("8")
+        assert after.diff_hours_total == Decimal("-2")
+        assert after.coverage_rate == after.pass_rate == 100
+        assert after.rows[0].department_id == 1
+        assert after.rows[0].department_source == "TIMESHEET"
+        unfiltered = svc.build_consistency_report(year=2026, month=12)
+        assert unfiltered.rows == after.rows
+        unrelated = svc.build_consistency_report(year=2026, month=12, department_id=2)
+        assert unrelated.total_count == 0
+        detail = next(csv.DictReader(io.StringIO(svc.export_consistency_csv(
+            year=2026, month=12, department_id=1
+        ))))
+        assert detail["department_id"] == "1"
+        assert detail["department_source"] == "TIMESHEET"
+        assert Decimal(detail["rd_hours"]) == Decimal("6")
+        assert Decimal(detail["attendance_hours"]) == Decimal("8")
+
+    @pytest.mark.parametrize("department_ids", [(1, 2), (1, None), (None, None)])
+    def test_unresolved_department_stays_in_unfiltered_report(self, ctx, department_ids):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        day = date(2026, 12, 18)
+        for dept in department_ids:
+            ts = _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], day, "3")
+            ts.department_id = dept
+        db.commit()
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        report = svc.build_consistency_report(year=2026, month=12)
+        assert report.total_count == 1 and report.rd_hours_total == Decimal("6")
+        assert report.rows[0].department_id is None
+        assert report.rows[0].department_source == "UNRESOLVED"
+        for dept in (1, 2):
+            filtered = svc.build_consistency_report(year=2026, month=12, department_id=dept)
+            assert filtered.total_count == 0 and filtered.attendance_hours_total is None
+        # An explicit attendance report department resolves the whole employee-day.
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 department_id=2, effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        resolved = svc.build_consistency_report(year=2026, month=12, department_id=2)
+        assert resolved.rows[0].department_source == "ATTENDANCE"
+        assert resolved.rd_hours_total == Decimal("6")
+        assert resolved.attendance_hours_total == Decimal("8")
+
     def test_empty_month_and_attendance_only_do_not_count(self, ctx):
         svc = ctx["svc"]
         empty = svc.get_attendance_monthly_kpi(2026, 12)
