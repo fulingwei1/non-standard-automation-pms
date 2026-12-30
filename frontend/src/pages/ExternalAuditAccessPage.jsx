@@ -33,6 +33,22 @@ function parseScopes(scopesJson) {
   }
 }
 
+/** 兼容 Axios ResponseModel 信封：formatted / data.data / data */
+function unwrapApiPayload(response) {
+  return response?.formatted ?? response?.data?.data ?? response?.data ?? response ?? null;
+}
+
+function extractIssuedToken(response) {
+  const payload = unwrapApiPayload(response);
+  return (
+    payload?.raw_token ||
+    payload?.data?.raw_token ||
+    response?.formatted?.raw_token ||
+    response?.data?.data?.raw_token ||
+    null
+  );
+}
+
 export default function ExternalAuditAccessPage() {
   const [dashboard, setDashboard] = useState(null);
   const [grants, setGrants] = useState([]);
@@ -43,6 +59,8 @@ export default function ExternalAuditAccessPage() {
   const [showIssue, setShowIssue] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [issuedToken, setIssuedToken] = useState(null);
+  const [issuedGrantNo, setIssuedGrantNo] = useState(null);
+  const [copyHint, setCopyHint] = useState("");
   const [logFilters, setLogFilters] = useState({ action: "", blocked: "" });
 
   const watermarkText = useMemo(() => {
@@ -62,9 +80,11 @@ export default function ExternalAuditAccessPage() {
         externalAuditApi.listGrants({ page: 1, page_size: 50 }),
         externalAuditApi.listAccessLogs(params),
       ]);
-      setDashboard(dashRes?.data || dashRes || null);
-      setGrants(grantsRes?.items || grantsRes?.data?.items || []);
-      setLogs(logsRes?.items || logsRes?.data?.items || []);
+      setDashboard(unwrapApiPayload(dashRes));
+      const grantPayload = unwrapApiPayload(grantsRes);
+      const logPayload = unwrapApiPayload(logsRes);
+      setGrants(grantPayload?.items || grantsRes?.items || []);
+      setLogs(logPayload?.items || logsRes?.items || []);
     } catch (err) {
       console.error("Failed to load external audit page:", err);
       setError(err?.message || "加载失败");
@@ -87,20 +107,48 @@ export default function ExternalAuditAccessPage() {
     });
   };
 
+  const handleCopyToken = async () => {
+    if (!issuedToken) return;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(issuedToken);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = issuedToken;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+      }
+      setCopyHint("已复制到剪贴板");
+    } catch (err) {
+      console.error("Copy token failed:", err);
+      setCopyHint("复制失败，请手动选中复制");
+    }
+  };
+
   const handleIssue = async (event) => {
     event.preventDefault();
     setMessage("");
     setError(null);
+    setCopyHint("");
     try {
       const res = await externalAuditApi.issueGrant({
         ...form,
         days_valid: Number(form.days_valid) || 30,
       });
-      const payload = res?.data || res;
-      setIssuedToken(payload?.raw_token || null);
+      const payload = unwrapApiPayload(res);
+      const token = extractIssuedToken(res);
+      if (!token) {
+        setError("授权已创建，但未返回一次性令牌，请检查接口响应");
+        await load();
+        return;
+      }
+      setIssuedToken(token);
+      setIssuedGrantNo(payload?.grant?.grant_no || payload?.grant_no || null);
       setShowIssue(false);
       setForm(EMPTY_FORM);
-      setMessage("授权已签发，请立即保存令牌（仅显示一次）");
+      setMessage("授权已签发。明文令牌仅展示一次，请立即复制并交给访客。");
       await load();
     } catch (err) {
       setError(err?.message || "签发失败");
@@ -168,18 +216,58 @@ export default function ExternalAuditAccessPage() {
 
       {issuedToken ? (
         <div
-          className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-          data-testid="issued-token-banner"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          data-testid="issued-token-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="issued-token-title"
         >
-          <div className="font-medium">请妥善保存以下令牌（仅显示一次）</div>
-          <code className="mt-2 block break-all rounded bg-white px-2 py-1">{issuedToken}</code>
-          <button
-            type="button"
-            className="mt-2 text-xs underline"
-            onClick={() => setIssuedToken(null)}
-          >
-            我已保存，关闭提示
-          </button>
+          <div className="w-full max-w-lg rounded bg-white p-5 shadow-lg">
+            <h3 id="issued-token-title" className="text-lg font-semibold text-amber-900">
+              一次性访问令牌
+            </h3>
+            <p className="mt-2 text-sm text-amber-800" data-testid="issued-token-warning">
+              该明文令牌仅展示一次，关闭后无法再次查看。请立即复制并妥善交给会计师/券商访客。
+            </p>
+            {issuedGrantNo ? (
+              <div className="mt-3 text-xs text-slate-600">
+                授权编号：<span className="font-mono">{issuedGrantNo}</span>
+              </div>
+            ) : null}
+            <code
+              className="mt-3 block break-all rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-slate-900"
+              data-testid="issued-token-value"
+            >
+              {issuedToken}
+            </code>
+            {copyHint ? (
+              <div className="mt-2 text-xs text-emerald-700" data-testid="issued-token-copy-hint">
+                {copyHint}
+              </div>
+            ) : null}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+                data-testid="copy-issued-token-btn"
+                onClick={handleCopyToken}
+              >
+                一键复制令牌
+              </button>
+              <button
+                type="button"
+                className="rounded border border-slate-300 px-3 py-2 text-sm"
+                data-testid="dismiss-issued-token-btn"
+                onClick={() => {
+                  setIssuedToken(null);
+                  setIssuedGrantNo(null);
+                  setCopyHint("");
+                }}
+              >
+                我已保存，关闭
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
 

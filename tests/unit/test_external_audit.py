@@ -226,26 +226,56 @@ class TestPortalExport:
         assert "csv" in csv_media
 
 
+def _ensure_tenant(db: Session, tenant_id: int, code: str) -> int:
+    from app.models.tenant import Tenant
+
+    existing = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if existing:
+        return existing.id
+    row = Tenant(
+        id=tenant_id,
+        tenant_code=code,
+        tenant_name=f"外部审计测试租户 {code}",
+        status="ACTIVE",
+    )
+    db.add(row)
+    db.flush()
+    return row.id
+
+
 class TestTenantIsolation:
     def test_cross_tenant_get_denied(self, db_session: Session):
         grant, _ = _issue(db_session, tenant_id=1, visitor_email="t1@example.com")
         svc = ExternalAuditGrantService(db_session)
         with pytest.raises(HTTPException) as exc:
-            svc.get(grant.id, tenant_id=2)
+            svc.get(grant.id, tenant_id=99999)
         assert exc.value.status_code == 404
 
     def test_dashboard_scoped(self, db_session: Session):
-        _issue(db_session, tenant_id=1, visitor_email="d1@example.com")
-        _issue(db_session, tenant_id=2, visitor_email="d2@example.com")
+        tid1 = _ensure_tenant(db_session, 1, "EAG-T1")
+        # 使用动态创建的第二租户，避免硬编码 id=2 在部分库不存在
+        from app.models.tenant import Tenant
+
+        other = Tenant(
+            tenant_code="EAG-T2",
+            tenant_name="外部审计测试租户 EAG-T2",
+            status="ACTIVE",
+        )
+        db_session.add(other)
+        db_session.flush()
+        tid2 = other.id
+
+        _issue(db_session, tenant_id=tid1, visitor_email="d1@example.com")
+        _issue(db_session, tenant_id=tid2, visitor_email="d2@example.com")
         ExternalAuditAccessLogService(db_session).write(
-            tenant_id=1,
+            tenant_id=tid1,
             action="VIEW",
             blocked=False,
             target_path="/x",
         )
         db_session.commit()
-        s1 = ExternalAuditGrantService(db_session).dashboard_summary(1)
-        s2 = ExternalAuditGrantService(db_session).dashboard_summary(2)
+        s1 = ExternalAuditGrantService(db_session).dashboard_summary(tid1)
+        s2 = ExternalAuditGrantService(db_session).dashboard_summary(tid2)
         assert s1["active_grants"] >= 1
         assert s2["active_grants"] >= 1
         assert s1["access_last_7d"] >= 1
