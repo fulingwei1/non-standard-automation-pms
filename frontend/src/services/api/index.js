@@ -60,6 +60,7 @@ export const salesAutomationApi = {
 export { salesExpenseComplianceApi } from "./salesExpenseCompliance.js";
 export { fieldCommissioningApi } from "./fieldCommissioning.js";
 export { capacityLoadApi } from "./capacityLoad.js";
+export { ipoInventoryComplianceApi } from "./ipoInventoryCompliance.js";
 
 // 需求提取与工程师推荐 API
 export const requirementExtractionApi = {

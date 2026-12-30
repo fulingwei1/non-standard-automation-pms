@@ -56,6 +56,9 @@ const FixedAssetLifecyclePage = lazyLoad(
 const RelatedPartyControl = lazyLoad(
   () => import("../../pages/RelatedPartyControl")
 );
+const IpoInventoryCompliance = lazyLoad(
+  () => import("../../pages/IpoInventoryCompliance")
+);
 const FeishuIntegration = lazyLoad(
   () => import("../../pages/FeishuIntegration")
 );
@@ -107,6 +110,14 @@ export function FinanceRoutes() {
           <InventoryAgingImpairment />,
           "inventory:view",
           "存货库龄与跌价准备"
+        )}
+      />
+      <Route
+        path="/finance/inventory-compliance"
+        element={protect(
+          <IpoInventoryCompliance />,
+          "finance:inventory_compliance:read",
+          "IPO存货账实核查"
         )}
       />
       <Route

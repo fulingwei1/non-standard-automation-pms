@@ -1027,6 +1027,12 @@ from app.models.shipped_goods_audit import (  # noqa: E402,F401
     SgaStockCountVariance,
     SgaStockCountApprovalLog,
     )
+from app.models.ipo_inventory_compliance import (  # noqa: E402,F401
+    IpoInventoryTenantConfig,
+    IpoInventoryAuditSnapshot,
+    IpoInventoryAuditFinding,
+    IpoStocktakeVariance,
+)
 from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcBomQuota,
     WmcIssue,

@@ -483,6 +483,13 @@ export const defaultNavGroups = [
       },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
       {
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+        permission: "finance:inventory_compliance:read",
+        permissionLabel: "IPO存货账实核查"
+      },
+      {
         name: "客户信用与应收账龄",
         path: "/finance/credit-aging-provision",
         icon: "CreditCard",
