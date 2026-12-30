@@ -4,6 +4,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT_DIR}/../.." && pwd)"
+COMPOSE_FILE="${ROOT_DIR}/docker-compose.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 
 cd "${ROOT_DIR}"
@@ -44,11 +45,31 @@ if [[ ! -d "${REPO_ROOT}/frontend/dist" ]]; then
   exit 1
 fi
 
-# shellcheck disable=SC1091
-source "${ROOT_DIR}/scripts/_compose.sh"
+# 内网部署不加载外部字体（CSP 也会拦截），并移除随构建产物带出的调试页
+DIST_DIR="${REPO_ROOT}/frontend/dist"
+for file in "${DIST_DIR}/index.html" "${DIST_DIR}"/assets/*.css; do
+  if grep -q 'https://rsms.me' "${file}"; then
+    sed -e '/<link[^>]*https:\/\/rsms\.me/d' \
+      -e 's#@import[^;]*https://rsms\.me[^;]*;##g' "${file}" > "${file}.tmp"
+    mv "${file}.tmp" "${file}"
+  fi
+done
+rm -f "${DIST_DIR}/check_role.html" "${DIST_DIR}/clear_and_login.html"
 
-echo "==> 拉取/构建并启动 IPO 轻模式编排（network=${IPO_NETWORK_MODE}）"
-compose up -d --build
+compose() {
+  docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
+}
+
+echo "==> 构建后端镜像并启动 PostgreSQL / Redis"
+compose build backend
+compose up -d --wait db redis
+
+# 先建表再启动后端，否则后端启动时的基础数据初始化会因缺表失败
+echo "==> 执行数据库迁移"
+"${ROOT_DIR}/scripts/bootstrap_db.sh" --migrate-only
+
+echo "==> 启动 IPO 轻模式编排"
+compose up -d
 
 echo "==> 等待健康检查"
 "${ROOT_DIR}/scripts/healthcheck.sh"
@@ -56,4 +77,3 @@ echo "==> 等待健康检查"
 echo "==> 部署完成。访问 http://localhost:${HTTP_PORT:-8080}"
 echo "    登录后默认进入：/finance/ipo-workpaper-hub"
 echo "    运行时配置：http://localhost:${HTTP_PORT:-8080}/api/runtime-config"
-echo "    网络模式：${IPO_NETWORK_MODE}"

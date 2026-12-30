@@ -39,7 +39,7 @@ class RoleService(BaseService[Role, RoleCreate, RoleUpdate, RoleResponse]):
             SELECT ap.perm_name
             FROM role_api_permissions rap
             JOIN api_permissions ap ON rap.permission_id = ap.id
-            WHERE rap.role_id = :role_id AND ap.is_active = 1
+            WHERE rap.role_id = :role_id AND ap.is_active
         """
         perm_result = self.db.execute(text(perm_sql), {"role_id": obj.id})
         permissions = [row[0] for row in perm_result.fetchall() if row and len(row) > 0 and row[0]]
@@ -114,7 +114,7 @@ class RoleService(BaseService[Role, RoleCreate, RoleUpdate, RoleResponse]):
                 SELECT rap.role_id, ap.perm_name
                 FROM role_api_permissions rap
                 JOIN api_permissions ap ON rap.permission_id = ap.id
-                WHERE rap.role_id IN ({placeholders}) AND ap.is_active = 1
+                WHERE rap.role_id IN ({placeholders}) AND ap.is_active
             """
             perm_result = self.db.execute(text(perm_sql_formatted))
             for role_id, perm_name in perm_result.fetchall():

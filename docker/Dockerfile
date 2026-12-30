@@ -1,5 +1,5 @@
 # 多阶段构建 Dockerfile
-FROM python:3.11-slim AS builder
+FROM python:3.11-slim as builder
 
 WORKDIR /app
 
@@ -38,27 +38,22 @@ COPY --from=builder /root/.local /root/.local
 # 确保脚本在 PATH 中
 ENV PATH=/root/.local/bin:$PATH
 
-# 复制应用代码（uploads/logs 常被 gitignore，目录在镜像内创建）
+# 复制应用代码
 COPY app/ ./app/
 COPY migrations/ ./migrations/
 COPY scripts/ ./scripts/
-# 可选种子/样例数据；编排会挂载 volume 覆盖 /app/data
 COPY data/ ./data/
 
-# uploads、logs 不入库；compose 挂载 volume 时仍需保证路径存在
+# uploads、logs 不入库，在镜像内创建运行时目录
 RUN mkdir -p data uploads logs && \
     chmod 755 data uploads logs
-
-COPY docker/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
 
 # 暴露端口
 EXPOSE 8000
 
-# 健康检查（应用导入路由较多，冷启动 start-period 需留足）
-HEALTHCHECK --interval=15s --timeout=10s --start-period=120s --retries=10 \
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# 默认单 worker；生产可设 UVICORN_WORKERS=2/4
-ENV UVICORN_WORKERS=1
-ENTRYPOINT ["/entrypoint.sh"]
+# 运行应用
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]

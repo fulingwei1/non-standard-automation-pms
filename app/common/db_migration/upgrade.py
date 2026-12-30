@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -21,7 +20,6 @@ from app.common.db_migration.dialect import (
     list_migration_files,
     split_sql_statements,
 )
-
 
 logger = logging.getLogger(__name__)
 
@@ -174,15 +172,11 @@ def _execute_sql_file(engine: Engine, path: Path, dialect: str) -> tuple[int, in
                 continue
             try:
                 with conn.begin_nested():
-                    # dollar-quote（DO $$...$$）需走 text()；其余用驱动原生执行，
-                    # 避免 JSON 字面量中的 :24 被 SQLAlchemy 当成绑定参数。
-                    # LIKE '%x%' 中的 % 在 psycopg2 下会被当成格式化占位符，需转义为 %%。
-                    if re.search(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$", statement):
-                        conn.execute(text(statement))
-                    elif "%" in statement:
-                        conn.exec_driver_sql(statement.replace("%", "%%"))
-                    else:
-                        conn.exec_driver_sql(statement)
+                    # 驱动原生执行且不传参数：JSON 中的 :24、LIKE/RAISE 中的 %
+                    # 在各方言下都按原文执行，不被当成绑定参数或格式化占位符
+                    conn.exec_driver_sql(
+                        statement, execution_options={"no_parameters": True}
+                    )
                 applied += 1
             except Exception as exc:  # noqa: BLE001 - 迁移需按语句容错
                 msg = str(exc)

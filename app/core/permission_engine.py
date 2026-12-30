@@ -32,13 +32,14 @@ def _permission_revision_scope(tenant_id: Optional[int]) -> str:
 
 
 def _ensure_permission_cache_revision_table(db: Session) -> None:
+    # TIMESTAMP 在 SQLite / MySQL / PostgreSQL 下均可用（PG 无 DATETIME）
     db.execute(
         text(
             """
             CREATE TABLE IF NOT EXISTS permission_cache_revisions (
                 scope VARCHAR(64) PRIMARY KEY,
                 revision INTEGER NOT NULL DEFAULT 0,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
         )
@@ -145,7 +146,7 @@ def _load_permissions_from_db(
             SELECT r.id, r.parent_id, r.inherit_permissions
             FROM roles r
             JOIN role_tree rt ON r.id = rt.parent_id
-            WHERE rt.inherit_permissions = 1
+            WHERE rt.inherit_permissions
         )
         SELECT DISTINCT ap.perm_code, ap.is_active
         FROM role_tree rt

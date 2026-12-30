@@ -1,191 +1,209 @@
 #!/usr/bin/env bash
-# IPO 轻模式冷启动一键验收（可重复执行）
-# 依赖：编排已启动（./scripts/deploy.sh），且已 bootstrap_db.sh
+# IPO 轻模式一键验收（可重复执行）
+# 用法：
+#   ADMIN_PASSWORD=xxx ./scripts/smoke_test.sh          # 验收已启动的服务
+#   ADMIN_PASSWORD=xxx ./scripts/smoke_test.sh --deploy # 先执行 deploy.sh + bootstrap_db.sh 再验收
+# 可选：BASE_URL、ORIGIN、ADMIN_USER、SKIP_BACKUP=1
+# 每次执行会签发并立即吊销一条外部审计授权，库中会留下该条已吊销记录。
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/.env"
-BASE_URL="${BASE_URL:-}"
-ADMIN_USER="${ADMIN_USER:-admin}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin123}"
-ORIGIN="${ORIGIN:-}"
 
 cd "${ROOT_DIR}"
-
-if [[ -f "${ENV_FILE}" ]]; then
-  # shellcheck disable=SC1091
-  source "${ROOT_DIR}/scripts/_load_env.sh"
-fi
-
 # shellcheck disable=SC1091
-source "${ROOT_DIR}/scripts/_compose.sh"
+source "${ROOT_DIR}/scripts/_load_env.sh"
+
+ADMIN_USER="${ADMIN_USER:-admin}"
+if [[ -z "${ADMIN_PASSWORD:-}" ]]; then
+  echo "请通过 ADMIN_PASSWORD 提供 ${ADMIN_USER} 的密码" >&2
+  exit 1
+fi
+export ADMIN_PASSWORD
+
+case "${1:-}" in
+  "") ;;
+  --deploy)
+    "${ROOT_DIR}/scripts/deploy.sh"
+    "${ROOT_DIR}/scripts/bootstrap_db.sh"
+    ;;
+  *)
+    echo "用法: $0 [--deploy]" >&2
+    exit 2
+    ;;
+esac
 
 HTTP_PORT="${HTTP_PORT:-8080}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${HTTP_PORT}}"
+# 写请求的 Origin 必须在 CORS_ORIGINS 白名单内，默认取第一项
+ORIGIN="${ORIGIN:-$(printf '%s' "${CORS_ORIGINS:-}" | grep -oE 'https?://[^", ]+' | head -1 || true)}"
 ORIGIN="${ORIGIN:-http://localhost:${HTTP_PORT}}"
+EXPECTED_BRAND="${APP_BRAND_NAME:-序川科技 · AI IPO 合规与尽调平台}"
+API="${BASE_URL}/api/v1"
+AUDIT="${API}/system/external-audit"
+
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "${WORK_DIR:?}"' EXIT
+BODY="${WORK_DIR}/body"
 
 pass=0
 fail=0
-skip=0
-
-log() { printf '%s\n' "$*"; }
-ok() { pass=$((pass + 1)); log "PASS  $*"; }
-bad() { fail=$((fail + 1)); log "FAIL  $*"; }
-note() { log "INFO  $*"; }
-
-need_jq() {
-  if ! command -v jq >/dev/null 2>&1; then
-    note "未安装 jq，部分 JSON 断言将用 python3 替代"
-  fi
+ok() { pass=$((pass + 1)); echo "PASS  $*"; }
+bad() { fail=$((fail + 1)); echo "FAIL  $*"; }
+summary() {
+  echo "----"
+  echo "验收结果: PASS=${pass} FAIL=${fail}"
+  (( fail == 0 )) || exit 1
 }
 
+# request METHOD URL [curl 参数...] → 设置 CODE，响应体写入 BODY
+request() {
+  local method="$1" url="$2"
+  shift 2
+  : > "${BODY}"
+  CODE="$(curl -sS --max-time 120 -o "${BODY}" -w '%{http_code}' -X "${method}" "$@" "${url}" || true)"
+}
+
+# json_get a.b.c → 取响应字段，缺失时输出空串
 json_get() {
-  local expr="$1"
-  python3 -c "import sys,json; d=json.load(sys.stdin); print(($expr))"
+  python3 -c '
+import json, sys
+try:
+    cur = json.load(open(sys.argv[1], encoding="utf-8"))
+    for key in sys.argv[2].split("."):
+        cur = cur[key]
+    sys.stdout.buffer.write(str(cur).encode("utf-8"))
+except (OSError, ValueError, KeyError, TypeError):
+    pass
+' "${BODY}" "$1"
 }
 
-http_code() {
-  local method="$1"; shift
-  local url="$1"; shift
-  curl -sS -o /tmp/ipo_smoke_body.json -w '%{http_code}' -X "${method}" "$@" "${url}"
-}
-
-assert_code() {
-  local want="$1"
-  local got="$2"
-  local label="$3"
-  if [[ "${got}" == "${want}" ]]; then
-    ok "${label} -> ${got}"
+expect_code() {
+  if [[ "${CODE}" == "$1" ]]; then
+    ok "$2 -> ${CODE}"
   else
-    bad "${label} -> ${got} (want ${want}); body=$(head -c 180 /tmp/ipo_smoke_body.json | tr '\n' ' ')"
+    bad "$2 -> ${CODE}（期望 $1）$(head -c 200 "${BODY}" | tr '\n' ' ')"
   fi
 }
 
-need_jq
-
-note "BASE_URL=${BASE_URL} network=${IPO_NETWORK_MODE:-unknown}"
-
-# 1) 健康与运行时配置
-code=$(http_code GET "${BASE_URL}/healthz")
-assert_code 200 "${code}" "GET /healthz"
-
-code=$(http_code GET "${BASE_URL}/health")
-assert_code 200 "${code}" "GET /health"
-
-code=$(http_code GET "${BASE_URL}/api/runtime-config")
-assert_code 200 "${code}" "GET /api/runtime-config"
-if grep -q 'ipo_standalone' /tmp/ipo_smoke_body.json; then
-  ok "runtime-config deploy_mode=ipo_standalone"
-else
-  bad "runtime-config 缺少 ipo_standalone: $(head -c 200 /tmp/ipo_smoke_body.json)"
-fi
-if grep -q 'ipo-workpaper-hub' /tmp/ipo_smoke_body.json; then
-  ok "runtime-config default_route 含 ipo-workpaper-hub"
-else
-  bad "runtime-config default_route 异常"
-fi
-
-code=$(http_code GET "${BASE_URL}/")
-assert_code 200 "${code}" "GET / (nginx spa)"
-
-# 2) 登录
-code=$(http_code POST "${BASE_URL}/api/v1/auth/login" \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  -H "Origin: ${ORIGIN}" \
-  --data-urlencode "username=${ADMIN_USER}" \
-  --data-urlencode "password=${ADMIN_PASSWORD}")
-assert_code 200 "${code}" "POST /api/v1/auth/login"
-TOKEN="$(python3 -c 'import json; print(json.load(open("/tmp/ipo_smoke_body.json")).get("access_token",""))')"
-if [[ -z "${TOKEN}" ]]; then
-  bad "登录未返回 access_token"
-  log "总计 PASS=${pass} FAIL=${fail}"
-  exit 1
-fi
-ok "拿到 JWT"
-
-auth_get() {
-  local url="$1"
-  http_code GET "${url}" -H "Authorization: Bearer ${TOKEN}" -H "Origin: ${ORIGIN}"
+expect_field() {
+  local got
+  got="$(json_get "$1")"
+  if [[ "${got}" == "$2" ]]; then ok "$1=$2"; else bad "$1=${got}（期望 $2）"; fi
 }
 
-# 3) IPO 八大模块核心读接口
-declare -a READ_URLS=(
-  "/api/v1/finance/erp-connector/meta"
-  "/api/v1/finance/erp-connector/dashboard"
-  "/api/v1/finance/revenue-compliance/dashboard"
-  "/api/v1/margin-waterfall/redlight"
-  "/api/v1/finance/inventory-compliance/summary"
-  "/api/v1/timesheet-cost-rd-bridge/rates"
-  "/api/v1/integrations/feishu/scenarios"
-  "/api/v1/finance/ai-evidence/dashboard"
-  "/api/v1/finance/voucher-evidence/dashboard"
-  "/api/v1/finance/ipo-workpaper/dashboard"
-  "/api/v1/system/external-audit/scopes"
-  "/api/v1/system/external-audit/dashboard"
-)
-for path in "${READ_URLS[@]}"; do
-  code=$(auth_get "${BASE_URL}${path}")
-  if [[ "${code}" =~ ^5 ]]; then
-    bad "GET ${path} -> ${code}"
-  else
-    assert_code 200 "${code}" "GET ${path}"
-  fi
-done
+check_entry() {
+  request GET "${BASE_URL}/healthz"
+  expect_code 200 "GET /healthz"
+  request GET "${BASE_URL}/health"
+  expect_code 200 "GET /health"
+  expect_field dependencies.database.status up
+  expect_field dependencies.redis.status up
 
-# 4) 外部审计签发 / 吊销闭环（需 Origin 以通过 CSRF）
-code=$(http_code POST "${BASE_URL}/api/v1/system/external-audit/grants" \
-  -H "Authorization: Bearer ${TOKEN}" \
-  -H 'Content-Type: application/json' \
-  -H "Origin: ${ORIGIN}" \
-  -d '{"org_name":"Smoke CPA","intermediary_type":"CPA","visitor_name":"Auditor","visitor_email":"smoke-auditor@example.com","scopes":["revenue","inventory"],"days_valid":7,"mask_level":"STANDARD","remark":"smoke_test.sh"}')
-assert_code 200 "${code}" "POST external-audit/grants"
-GRANT_ID="$(python3 - <<'PY'
-import json
-d=json.load(open("/tmp/ipo_smoke_body.json"))
-for path in [("data","grant","id"),("data","id"),("grant","id"),("id",)]:
-    cur=d; ok=True
-    for k in path:
-        if isinstance(cur, dict) and k in cur:
-            cur=cur[k]
-        else:
-            ok=False
-            break
-    if ok:
-        print(cur)
-        break
-PY
-)"
-if [[ -z "${GRANT_ID}" ]]; then
-  bad "签发响应缺少 grant id"
-else
-  ok "grant_id=${GRANT_ID}"
-  code=$(http_code POST "${BASE_URL}/api/v1/system/external-audit/grants/${GRANT_ID}/revoke" \
-    -H "Authorization: Bearer ${TOKEN}" \
-    -H 'Content-Type: application/json' \
-    -H "Origin: ${ORIGIN}" \
-    -d '{"reason":"smoke_test.sh revoke"}')
-  assert_code 200 "${code}" "POST external-audit/grants/{id}/revoke"
-fi
+  request GET "${BASE_URL}/api/runtime-config"
+  expect_code 200 "GET /api/runtime-config"
+  expect_field deploy_mode ipo_standalone
+  expect_field brand_name "${EXPECTED_BRAND}"
+  expect_field default_route /finance/ipo-workpaper-hub
 
-# 5) 运维脚本（非破坏）
-if [[ -x "${ROOT_DIR}/scripts/healthcheck.sh" ]]; then
-  if MAX_WAIT=60 "${ROOT_DIR}/scripts/healthcheck.sh" >/tmp/ipo_healthcheck.out 2>&1; then
-    ok "healthcheck.sh"
+  request GET "${BASE_URL}/"
+  expect_code 200 "GET /"
+  local asset
+  asset="$(grep -oE '/assets/[^"]+\.js' "${BODY}" | head -1 || true)"
+  if [[ -n "${asset}" ]]; then
+    request GET "${BASE_URL}${asset}"
+    expect_code 200 "GET 前端入口脚本"
   else
-    bad "healthcheck.sh"; tail -20 /tmp/ipo_healthcheck.out || true
+    bad "首页未引用前端入口脚本"
   fi
-fi
-if [[ -x "${ROOT_DIR}/scripts/backup_db.sh" ]]; then
-  if "${ROOT_DIR}/scripts/backup_db.sh" >/tmp/ipo_backup.out 2>&1; then
-    ok "backup_db.sh"
-  else
-    bad "backup_db.sh"; tail -20 /tmp/ipo_backup.out || true
-  fi
-fi
+  request GET "${BASE_URL}/finance/ipo-workpaper-hub"
+  expect_code 200 "GET /finance/ipo-workpaper-hub（SPA 回退）"
+}
 
-log "----"
-log "验收结果: PASS=${pass} FAIL=${fail}"
-if (( fail > 0 )); then
-  exit 1
+login() {
+  request POST "${API}/auth/login" \
+    --data-urlencode "username=${ADMIN_USER}" \
+    --data-urlencode "password=${ADMIN_PASSWORD}"
+  expect_code 200 "POST /auth/login"
+  TOKEN="$(json_get access_token)"
+  if [[ -z "${TOKEN}" ]]; then
+    bad "登录未返回 access_token"
+    summary
+  fi
+}
+
+auth_get() { request GET "$1" -H "Authorization: Bearer ${TOKEN}"; }
+auth_post() {
+  request POST "$1" -H "Authorization: Bearer ${TOKEN}" -H "Origin: ${ORIGIN}" \
+    -H 'Content-Type: application/json' -d "$2"
+}
+
+check_modules() {
+  local path
+  for path in \
+    /auth/me \
+    /auth/permissions \
+    /finance/erp-connector/dashboard \
+    /finance/revenue-compliance/dashboard \
+    /margin-waterfall/redlight \
+    /finance/inventory-compliance/summary \
+    "/timesheet-cost-rd-bridge/monthly?period=$(date +%Y-%m)" \
+    "/timesheet-cost-rd-bridge/ledger?period=$(date +%Y-%m)" \
+    /integrations/feishu/scenarios \
+    /finance/ai-evidence/dashboard \
+    /finance/voucher-evidence/dashboard \
+    /finance/ipo-workpaper/dashboard \
+    /finance/ipo-workpaper/findings \
+    /system/external-audit/dashboard; do
+    auth_get "${API}${path}"
+    expect_code 200 "GET ${path}"
+  done
+}
+
+check_external_audit() {
+  auth_post "${AUDIT}/grants" '{"org_name":"Smoke CPA","intermediary_type":"CPA","visitor_name":"Smoke Auditor","visitor_email":"smoke-auditor@example.com","scopes":["revenue","inventory"],"days_valid":1,"mask_level":"STANDARD","remark":"smoke_test.sh"}'
+  expect_code 200 "签发外部审计授权"
+  local grant_id audit_token
+  grant_id="$(json_get data.grant.id)"
+  audit_token="$(json_get data.raw_token)"
+  if [[ -z "${grant_id}" ]]; then
+    bad "签发响应缺少授权 ID"
+    return
+  fi
+
+  request GET "${AUDIT}/portal/me" -H "X-External-Audit-Token: ${audit_token}"
+  expect_code 200 "外部令牌访问 portal/me"
+
+  auth_post "${AUDIT}/grants/${grant_id}/revoke" '{"reason":"smoke_test.sh"}'
+  expect_code 200 "吊销外部审计授权"
+  expect_field data.status REVOKED
+
+  request GET "${AUDIT}/portal/me" -H "X-External-Audit-Token: ${audit_token}"
+  if [[ "${CODE}" == "401" || "${CODE}" == "403" ]]; then
+    ok "吊销后外部令牌被拒绝 -> ${CODE}"
+  else
+    bad "吊销后外部令牌访问 -> ${CODE}（期望 401/403）"
+  fi
+}
+
+run_script() {
+  if "$@" > "${WORK_DIR}/out" 2>&1; then
+    ok "$(basename "$1")"
+  else
+    bad "$(basename "$1")"
+    tail -20 "${WORK_DIR}/out"
+  fi
+}
+
+echo "INFO  BASE_URL=${BASE_URL} ORIGIN=${ORIGIN}"
+check_entry
+login
+check_modules
+check_external_audit
+
+MAX_WAIT=30 run_script "${ROOT_DIR}/scripts/healthcheck.sh"
+if [[ "${SKIP_BACKUP:-0}" != "1" ]]; then
+  # 备份写到临时目录，避免每次验收堆积备份文件
+  BACKUP_DIR="${WORK_DIR}/backups" run_script "${ROOT_DIR}/scripts/backup_db.sh"
 fi
-exit 0
+summary

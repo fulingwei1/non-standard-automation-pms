@@ -3,6 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+COMPOSE_FILE="${ROOT_DIR}/docker-compose.yml"
 ENV_FILE="${ROOT_DIR}/.env"
 
 cd "${ROOT_DIR}"
@@ -14,8 +15,6 @@ fi
 
 # shellcheck disable=SC1091
 source "${ROOT_DIR}/scripts/_load_env.sh"
-# shellcheck disable=SC1091
-source "${ROOT_DIR}/scripts/_compose.sh"
 
 BACKUP_DIR="${BACKUP_DIR:-${ROOT_DIR}/backups}"
 mkdir -p "${BACKUP_DIR}"
@@ -23,7 +22,7 @@ stamp="$(date +%Y%m%d_%H%M%S)"
 outfile="${BACKUP_DIR}/ipo_${POSTGRES_DB:-ipo}_${stamp}.sql.gz"
 
 echo "开始备份到 ${outfile}"
-compose exec -T db \
+docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
   pg_dump -U "${POSTGRES_USER:-ipo}" -d "${POSTGRES_DB:-ipo}" --clean --if-exists \
   | gzip -c > "${outfile}"
 
