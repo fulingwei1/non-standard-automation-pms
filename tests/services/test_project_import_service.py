@@ -545,9 +545,11 @@ class TestImportProjectsFromDataframe:
         db.add.assert_not_called()  # 更新时不调用 add
         mock_init_stages.assert_not_called()  # 更新时不初始化阶段
 
-    def test_import_row_with_missing_required_fields(self):
+    @patch("app.services.project_import_service.init_project_stages")
+    def test_import_row_with_missing_required_fields(self, mock_init_stages):
         """测试导入缺少必需字段的行"""
         db = _make_db()
+        db.query.return_value.filter.return_value.first.return_value = None
 
         df = pd.DataFrame(
             {

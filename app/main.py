@@ -64,9 +64,6 @@ if settings.CORS_ORIGINS:
         ],
     )
 
-# 安全HTTP响应头中间件
-setup_security_headers(app)
-
 # CSRF防护中间件
 app.add_middleware(CSRFMiddleware)
 
@@ -77,12 +74,11 @@ app.add_middleware(AuditMiddleware)
 # 注意：必须在 GlobalAuthMiddleware 之前添加，这样它会在认证之后执行
 app.add_middleware(TenantContextMiddleware)
 
-# 全局认证中间件 - 默认拒绝策略（最后添加，最先执行）
+# 全局认证中间件 - 默认拒绝策略
 # 注意：FastAPI中间件是后进先出(LIFO)，后添加的先执行
 app.add_middleware(GlobalAuthMiddleware)
 
 # 全局 IP 速率限制中间件（in-memory，无 Redis 依赖）
-# 位于 GlobalAuthMiddleware 之后 → 执行顺序最靠前，优先拒绝高频请求
 # 可通过环境变量 RATE_LIMIT_ENABLED=false 禁用
 import os
 
@@ -92,6 +88,10 @@ if os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false":
     )
 
     app.add_middleware(InMemoryRateLimitMiddleware)
+
+# 安全HTTP响应头必须最后添加，作为最外层中间件。
+# 全局认证 401、限流 429 等短路响应也要带上 X-Frame-Options 等安全头。
+setup_security_headers(app)
 
 # 认证路由优先注册到主应用，确保 /api/v1/auth/* 先于 stub 兜底匹配
 try:

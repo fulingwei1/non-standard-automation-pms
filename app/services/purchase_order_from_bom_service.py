@@ -118,14 +118,16 @@ def build_order_items(
     total_amount_with_tax = Decimal(0)
     remaining_qty_by_bom_item = remaining_qty_by_bom_item or {}
 
-    for idx, item in enumerate(items, start=1):
+    line_no = 0
+    for item in items:
         remaining_qty = remaining_qty_by_bom_item.get(
             item.id, (item.quantity or Decimal(0)) - (item.purchased_qty or Decimal(0))
         )
         if remaining_qty <= 0:
             continue
 
-        item_data = calculate_order_item(item, idx, remaining_qty)
+        line_no += 1
+        item_data = calculate_order_item(item, line_no, remaining_qty)
         order_items.append(item_data)
 
         total_amount += item_data["amount"]

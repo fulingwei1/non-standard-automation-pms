@@ -21,9 +21,7 @@ except ImportError:
     pytest.skip("Shortage smart alert models not available", allow_module_level=True)
 
 try:
-    from app.models.inventory import Inventory
     from app.models.material import Material
-    from app.models.production.work_order import WorkOrder
     from app.models.project import Project
     from app.services.shortage.demand_forecast_engine import DemandForecastEngine
     from app.services.shortage.smart_alert_engine import SmartAlertEngine
@@ -339,20 +337,18 @@ class TestDemandForecastEngine:
 class TestShortageAlertAPI:
     """智能预警API测试"""
 
-    @pytest.mark.asyncio
-    async def test_get_shortage_alerts(self, client, auth_headers):
+    def test_get_shortage_alerts(self, client, auth_headers):
         """测试获取预警列表"""
-        response = await client.get("/api/v1/shortage/smart/alerts", headers=auth_headers)
+        response = client.get("/api/v1/shortage/smart/alerts", headers=auth_headers)
 
         assert response.status_code == 200
         data = response.json()
         assert "total" in data
         assert "items" in data
 
-    @pytest.mark.asyncio
-    async def test_get_alert_detail(self, client, auth_headers, test_alert):
+    def test_get_alert_detail(self, client, auth_headers, test_alert):
         """测试获取预警详情"""
-        response = await client.get(
+        response = client.get(
             f"/api/v1/shortage/smart/alerts/{test_alert.id}", headers=auth_headers
         )
 
@@ -361,10 +357,9 @@ class TestShortageAlertAPI:
         assert data["id"] == test_alert.id
         assert data["alert_no"] == test_alert.alert_no
 
-    @pytest.mark.asyncio
-    async def test_trigger_scan(self, client, auth_headers):
+    def test_trigger_scan(self, client, auth_headers):
         """测试触发扫描"""
-        response = await client.post(
+        response = client.post(
             "/api/v1/shortage/smart/scan", headers=auth_headers, json={"days_ahead": 30}
         )
 
@@ -373,10 +368,9 @@ class TestShortageAlertAPI:
         assert "scanned_at" in data
         assert "alerts_generated" in data
 
-    @pytest.mark.asyncio
-    async def test_get_handling_solutions(self, client, auth_headers, test_alert):
+    def test_get_handling_solutions(self, client, auth_headers, test_alert):
         """测试获取处理方案"""
-        response = await client.get(
+        response = client.get(
             f"/api/v1/shortage/smart/alerts/{test_alert.id}/solutions", headers=auth_headers
         )
 
@@ -385,10 +379,9 @@ class TestShortageAlertAPI:
         assert "alert_id" in data
         assert "items" in data
 
-    @pytest.mark.asyncio
-    async def test_resolve_alert(self, client, auth_headers, test_alert):
+    def test_resolve_alert(self, client, auth_headers, test_alert):
         """测试解决预警"""
-        response = await client.post(
+        response = client.post(
             f"/api/v1/shortage/smart/alerts/{test_alert.id}/resolve",
             headers=auth_headers,
             json={"resolution_type": "PURCHASE", "resolution_note": "已安排采购"},
@@ -398,10 +391,9 @@ class TestShortageAlertAPI:
         data = response.json()
         assert data["success"] is True
 
-    @pytest.mark.asyncio
-    async def test_get_material_forecast(self, client, auth_headers, test_material):
+    def test_get_material_forecast(self, client, auth_headers, test_material):
         """测试获取物料预测"""
-        response = await client.get(
+        response = client.get(
             f"/api/v1/shortage/smart/forecast/{test_material.id}", headers=auth_headers
         )
 
@@ -410,10 +402,9 @@ class TestShortageAlertAPI:
         assert "forecast_no" in data
         assert "forecasted_demand" in data
 
-    @pytest.mark.asyncio
-    async def test_get_shortage_trend(self, client, auth_headers):
+    def test_get_shortage_trend(self, client, auth_headers):
         """测试缺料趋势分析"""
-        response = await client.get(
+        response = client.get(
             "/api/v1/shortage/smart/analysis/trend?days=30", headers=auth_headers
         )
 
@@ -423,10 +414,9 @@ class TestShortageAlertAPI:
         assert "by_level" in data
         assert "trend_data" in data
 
-    @pytest.mark.asyncio
-    async def test_get_root_cause(self, client, auth_headers):
+    def test_get_root_cause(self, client, auth_headers):
         """测试根因分析"""
-        response = await client.get(
+        response = client.get(
             "/api/v1/shortage/smart/analysis/root-cause?days=30", headers=auth_headers
         )
 
@@ -436,20 +426,18 @@ class TestShortageAlertAPI:
         assert "top_causes" in data
         assert "recommendations" in data
 
-    @pytest.mark.asyncio
-    async def test_get_project_impact(self, client, auth_headers):
+    def test_get_project_impact(self, client, auth_headers):
         """测试项目影响分析"""
-        response = await client.get("/api/v1/shortage/smart/impact/projects", headers=auth_headers)
+        response = client.get("/api/v1/shortage/smart/impact/projects", headers=auth_headers)
 
         assert response.status_code == 200
         data = response.json()
         assert "total_projects" in data
         assert "items" in data
 
-    @pytest.mark.asyncio
-    async def test_subscribe_notifications(self, client, auth_headers):
+    def test_subscribe_notifications(self, client, auth_headers):
         """测试订阅通知"""
-        response = await client.post(
+        response = client.post(
             "/api/v1/shortage/smart/notifications/subscribe",
             headers=auth_headers,
             json={"alert_levels": ["URGENT", "CRITICAL"], "notification_channels": ["EMAIL"]},
@@ -478,7 +466,7 @@ def test_material(db: Session):
 @pytest.fixture
 def test_project(db: Session):
     """测试项目"""
-    project = Project(project_no="PRJ001", project_name="测试项目")
+    project = Project(project_code="PRJ001", project_name="测试项目", stage="S1", status="ST01")
     db.add(project)
     db.commit()
     return project
@@ -488,6 +476,7 @@ def test_project(db: Session):
 def test_alert(db: Session, test_material, test_project):
     """测试预警"""
     alert = ShortageAlert(
+        tenant_id=1,
         alert_no="SA20260216001",
         project_id=test_project.id,
         material_id=test_material.id,
@@ -511,6 +500,7 @@ def test_alert(db: Session, test_material, test_project):
 def test_forecast(db: Session, test_material):
     """测试预测"""
     forecast = MaterialDemandForecast(
+        tenant_id=1,
         forecast_no="FC20260216001",
         material_id=test_material.id,
         forecast_start_date=datetime.now().date(),

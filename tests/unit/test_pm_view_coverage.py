@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.pm_view import PmViewDashboardAdapter
 
 class TestPmViewDashboardAdapterInit:
     def test_init(self):
-        service = PmViewDashboardAdapter(Mock())
+        service = PmViewDashboardAdapter(Mock(), Mock())
         assert service is not None

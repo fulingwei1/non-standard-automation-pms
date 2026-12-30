@@ -709,29 +709,34 @@ class TestDeptReportAdapter:
 # 20. data_integrity/export – ExportMixin
 # ─────────────────────────────────────────────────────────────────
 class TestExportMixin:
-    def _make_mixin(self, db):
-        from app.services.data_integrity.export import ExportMixin
+    def _make_service(self, db):
+        from app.services.data_integrity import DataIntegrityService
 
-        obj = ExportMixin.__new__(ExportMixin)
-        obj.db = db
-        return obj
+        return DataIntegrityService(db)
+
+    def _mock_empty_period(self, db):
+        period = MagicMock()
+        db.query.return_value.filter.return_value.first.return_value = period
+        db.query.return_value.all.return_value = []
 
     def test_export_data_quality_report_json(self):
         db = MagicMock()
-        mixin = self._make_mixin(db)
-        report_data = {"overall_completeness": 90.0, "reports": []}
-        with patch.object(mixin, "generate_data_quality_report", return_value=report_data):
-            result = mixin.export_data_quality_report(period_id=1, format="json")
-        assert result["overall_completeness"] == 90.0
+        self._mock_empty_period(db)
+        service = self._make_service(db)
+        result = service.export_data_quality_report(period_id=1, format="json")
+        assert result["period_id"] == 1
+        assert result["total_engineers"] == 0
+        assert result["reports"] == []
 
     def test_export_unsupported_format(self):
         db = MagicMock()
-        mixin = self._make_mixin(db)
-        report_data = {"key": "val"}
-        with patch.object(mixin, "generate_data_quality_report", return_value=report_data):
-            result = mixin.export_data_quality_report(period_id=1, format="html")
-        # Returns report as-is for unknown format
-        assert result == report_data
+        self._mock_empty_period(db)
+        service = self._make_service(db)
+        result = service.export_data_quality_report(period_id=1, format="html")
+        # Unknown format returns the generated report as-is
+        assert result["period_id"] == 1
+        assert result["total_engineers"] == 0
+        assert result["reports"] == []
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -1365,11 +1370,9 @@ class TestAcceptanceBonusTrigger:
         project = MagicMock()
         project.id = 1
         acceptance_order = MagicMock()
-        with (
-            patch("app.services.bonus.acceptance.get_active_rules", return_value=[]),
-            patch("app.services.bonus.acceptance.calculate_sales_bonus", return_value=None),
-            patch("app.services.bonus.acceptance.calculate_presale_bonus", return_value=None),
-            patch("app.services.bonus.acceptance.calculate_project_bonus", return_value=None),
+        with patch(
+            "app.services.bonus.acceptance_bonus_service.get_active_rules",
+            return_value=[],
         ):
             result = trigger.trigger_calculation(project, acceptance_order)
         assert isinstance(result, list)
@@ -1385,13 +1388,26 @@ class TestAcceptanceBonusTrigger:
         acceptance_order = MagicMock()
         mock_alloc = MagicMock()
         with (
-            patch("app.services.bonus.acceptance.get_active_rules", return_value=[MagicMock()]),
-            patch("app.services.bonus.acceptance.calculate_sales_bonus", return_value=mock_alloc),
-            patch("app.services.bonus.acceptance.calculate_presale_bonus", return_value=None),
-            patch("app.services.bonus.acceptance.calculate_project_bonus", return_value=mock_alloc),
+            patch(
+                "app.services.bonus.acceptance_bonus_service.get_active_rules",
+                return_value=[MagicMock()],
+            ),
+            patch(
+                "app.services.bonus.acceptance_bonus_service.calculate_sales_bonus",
+                return_value=mock_alloc,
+            ),
+            patch(
+                "app.services.bonus.acceptance_bonus_service.calculate_presale_bonus",
+                return_value=None,
+            ),
+            patch(
+                "app.services.bonus.acceptance_bonus_service.calculate_project_bonus",
+                return_value=mock_alloc,
+            ),
         ):
             result = trigger.trigger_calculation(project, acceptance_order)
         assert len(result) == 2
+        db.flush.assert_called_once()
 
 
 # ─────────────────────────────────────────────────────────────────

@@ -148,7 +148,7 @@ class TestSLAService:
         result = match_sla_policy(db_session, "硬件故障", "紧急")
         assert result is None
 
-    def test_create_sla_monitor(self, db_session):
+    def test_create_sla_monitor(self, db_session, mock_project):
         """测试创建SLA监控记录"""
         # 创建策略
         policy = SLAPolicy(
@@ -167,8 +167,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET001",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -192,7 +192,7 @@ class TestSLAService:
         assert monitor.response_status == "ON_TIME"
         assert monitor.resolve_status == "ON_TIME"
 
-    def test_update_sla_monitor_status_response_on_time(self, db_session):
+    def test_update_sla_monitor_status_response_on_time(self, db_session, mock_project):
         """测试更新SLA监控状态 - 响应按时"""
         # 创建策略
         policy = SLAPolicy(
@@ -211,8 +211,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET002",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -241,7 +241,7 @@ class TestSLAService:
         assert monitor.response_status == "ON_TIME"
         assert monitor.response_time_diff_hours == Decimal("-1")  # 提前1小时
 
-    def test_update_sla_monitor_status_response_overdue(self, db_session):
+    def test_update_sla_monitor_status_response_overdue(self, db_session, mock_project):
         """测试更新SLA监控状态 - 响应超时"""
         # 创建策略
         policy = SLAPolicy(
@@ -261,8 +261,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET003",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -291,7 +291,7 @@ class TestSLAService:
         assert monitor.response_status == "OVERDUE"
         assert monitor.response_time_diff_hours == Decimal("1")  # 超时1小时
 
-    def test_update_sla_monitor_status_resolve_on_time(self, db_session):
+    def test_update_sla_monitor_status_resolve_on_time(self, db_session, mock_project):
         """测试更新SLA监控状态 - 解决按时"""
         # 创建策略
         policy = SLAPolicy(
@@ -310,8 +310,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET004",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -340,7 +340,7 @@ class TestSLAService:
         assert monitor.resolve_status == "ON_TIME"
         assert monitor.resolve_time_diff_hours == Decimal("-1")  # 提前1小时
 
-    def test_update_sla_monitor_status_resolve_overdue(self, db_session):
+    def test_update_sla_monitor_status_resolve_overdue(self, db_session, mock_project):
         """测试更新SLA监控状态 - 解决超时"""
         # 创建策略
         policy = SLAPolicy(
@@ -360,8 +360,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET005",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -390,7 +390,7 @@ class TestSLAService:
         assert monitor.resolve_status == "OVERDUE"
         assert monitor.resolve_time_diff_hours == Decimal("1")  # 超时1小时
 
-    def test_sync_ticket_to_sla_monitor_with_existing_monitor(self, db_session):
+    def test_sync_ticket_to_sla_monitor_with_existing_monitor(self, db_session, mock_project):
         """测试同步工单到SLA监控 - 存在监控记录"""
         # 创建策略
         policy = SLAPolicy(
@@ -409,8 +409,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET006",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -444,7 +444,7 @@ class TestSLAService:
         assert result.actual_response_time == datetime(2023, 1, 1, 11, 0, 0)
         assert result.actual_resolve_time == datetime(2023, 1, 1, 15, 0, 0)
 
-    def test_sync_ticket_to_sla_monitor_without_monitor(self, db_session):
+    def test_sync_ticket_to_sla_monitor_without_monitor(self, db_session, mock_project):
         """测试同步工单到SLA监控 - 不存在监控记录"""
         # 创建策略
         policy = SLAPolicy(
@@ -463,8 +463,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET007",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -483,7 +483,7 @@ class TestSLAService:
         assert result.ticket_id == ticket.id
         assert result.actual_response_time == datetime(2023, 1, 1, 11, 0, 0)
 
-    def test_check_sla_warnings(self, db_session):
+    def test_check_sla_warnings(self, db_session, mock_project):
         """测试检查SLA预警"""
         # 创建策略
         policy = SLAPolicy(
@@ -503,8 +503,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET008",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -537,7 +537,7 @@ class TestSLAService:
         assert len(warnings) == 1
         assert warnings[0].id == monitor.id
 
-    def test_mark_warning_sent_response(self, db_session):
+    def test_mark_warning_sent_response(self, db_session, mock_project):
         """测试标记响应预警已发送"""
         # 创建策略
         policy = SLAPolicy(
@@ -556,8 +556,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET009",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",
@@ -587,7 +587,7 @@ class TestSLAService:
         assert monitor.response_warning_sent_at is not None
         assert monitor.resolve_warning_sent is False
 
-    def test_mark_warning_sent_resolve(self, db_session):
+    def test_mark_warning_sent_resolve(self, db_session, mock_project):
         """测试标记解决预警已发送"""
         # 创建策略
         policy = SLAPolicy(
@@ -606,8 +606,8 @@ class TestSLAService:
         # 创建工单
         ticket = ServiceTicket(
             ticket_no="TICKET010",
-            project_id=1,
-            customer_id=1,
+            project_id=mock_project.id,
+            customer_id=mock_project.customer_id,
             problem_type="硬件故障",
             problem_desc="硬件故障描述",
             urgency="紧急",

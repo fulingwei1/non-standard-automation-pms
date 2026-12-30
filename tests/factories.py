@@ -458,13 +458,11 @@ class LeadFactory(BaseFactory):
         model = Lead
 
     lead_code = factory.Sequence(lambda n: f"LD{date.today().strftime('%y%m%d')}{n:05d}")
-    lead_name = factory.Sequence(lambda n: f"测试线索{n}")
-    company_name = factory.Sequence(lambda n: f"潜在客户公司{n}")
+    customer_name = factory.Sequence(lambda n: f"潜在客户公司{n}")
     contact_name = factory.Sequence(lambda n: f"联系人{n}")
     contact_phone = factory.LazyFunction(lambda: f"136{random.randint(10000000, 99999999)}")
     source = "WEBSITE"
     status = "NEW"
-    estimated_amount = factory.LazyFunction(lambda: Decimal(str(random.uniform(10000, 1000000))))
 
 
 class OpportunityFactory(BaseFactory):

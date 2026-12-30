@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,8 +11,12 @@ from app.core import security
 
 def _build_client() -> TestClient:
     app = FastAPI()
-    app.dependency_overrides[deps.get_db] = lambda: object()
-    app.dependency_overrides[security.get_current_active_user] = lambda: SimpleNamespace(id=9)
+    db = MagicMock()
+    db.query.return_value.filter.return_value.first.return_value = None
+    app.dependency_overrides[deps.get_db] = lambda: db
+    app.dependency_overrides[security.get_current_active_user] = lambda: SimpleNamespace(
+        id=9, username="tester", real_name="测试员", department=None
+    )
     app.include_router(assessment_templates.router, prefix="/api/v1/sales")
     return TestClient(app)
 
@@ -25,7 +30,18 @@ def test_create_assessment_version_accepts_frontend_json_body(monkeypatch):
             assert assessment_id == 42
             assert change_summary == "客户补充技术要求"
             assert created_by == 9
-            return SimpleNamespace(id=77, version_no="V2.0")
+            return SimpleNamespace(
+                id=77,
+                assessment_id=42,
+                version_no="V2.0",
+                version_note="客户补充技术要求",
+                snapshot_data=None,
+                dimension_scores=None,
+                total_score=None,
+                decision=None,
+                evaluator_id=9,
+                evaluated_at=None,
+            )
 
     monkeypatch.setattr(
         assessment_templates,
@@ -52,7 +68,18 @@ def test_create_assessment_version_keeps_query_param_compatibility(monkeypatch):
             assert assessment_id == 42
             assert change_summary == "旧客户端摘要"
             assert created_by == 9
-            return SimpleNamespace(id=78, version_no="V1.1")
+            return SimpleNamespace(
+                id=78,
+                assessment_id=42,
+                version_no="V1.1",
+                version_note="旧客户端摘要",
+                snapshot_data=None,
+                dimension_scores=None,
+                total_score=None,
+                decision=None,
+                evaluator_id=9,
+                evaluated_at=None,
+            )
 
     monkeypatch.setattr(
         assessment_templates,
@@ -93,7 +120,25 @@ def test_create_assessment_risk_maps_frontend_payload_to_service(monkeypatch):
             assert risk_category == "TECHNICAL"
             assert risk_description == "客户指定部件交期不确定"
             assert mitigation_plan == "提前锁定备选供应商"
-            return SimpleNamespace(id=88, risk_code="RSK202606070001")
+            return SimpleNamespace(
+                id=88,
+                assessment_id=42,
+                risk_code="RSK202606070001",
+                risk_title="关键部件交期风险",
+                risk_category="TECHNICAL",
+                risk_description="客户指定部件交期不确定",
+                risk_level="HIGH",
+                status="OPEN",
+                mitigation_plan="提前锁定备选供应商",
+                probability="HIGH",
+                impact="HIGH",
+                risk_score=None,
+                contingency_plan=None,
+                owner_id=9,
+                due_date=None,
+                resolved_at=None,
+                resolution_notes=None,
+            )
 
     monkeypatch.setattr(
         assessment_templates,
@@ -179,7 +224,25 @@ def test_update_assessment_risk_status_maps_note_to_resolution_notes(monkeypatch
             assert risk_id == 7
             assert status == "RESOLVED"
             assert resolution_notes == "客户已确认接口尺寸"
-            return SimpleNamespace(id=7, status="RESOLVED")
+            return SimpleNamespace(
+                id=7,
+                assessment_id=42,
+                status="RESOLVED",
+                risk_code="RSK202606070002",
+                risk_title="治具兼容性风险",
+                risk_category="TECHNICAL",
+                risk_description="客户样品尺寸未冻结",
+                risk_level="HIGH",
+                mitigation_plan="冻结样品接口尺寸",
+                probability="HIGH",
+                impact="HIGH",
+                risk_score=None,
+                contingency_plan=None,
+                owner_id=9,
+                due_date=None,
+                resolved_at=None,
+                resolution_notes="客户已确认接口尺寸",
+            )
 
     monkeypatch.setattr(
         assessment_templates,

@@ -78,8 +78,11 @@ def admin_user(db_session):
     # ADMIN role 可能已被其他测试建过（跨文件共享 in-memory DB），先查后建
     role = db_session.query(Role).filter(Role.role_code == "ADMIN").first()
     if role is None:
-        role = Role(role_code="ADMIN", role_name="管理员")
+        role = Role(role_code="ADMIN", role_name="管理员", is_system=True)
         db_session.add(role)
+        db_session.flush()
+    elif not role.is_system:
+        role.is_system = True
         db_session.flush()
     db_session.add(UserRole(user_id=user.id, role_id=role.id))
     db_session.commit()  # 关键：提交到 in-memory DB，client 才能查到

@@ -20,11 +20,16 @@ PERMS = [
 @pytest.fixture
 def api_user(client, db_session):
     admin = db_session.query(User).filter_by(username="admin").one()
+    from tests.helpers.company_tenant import resolve_company_tenant_id
+
+    tid = resolve_company_tenant_id(db_session, admin)
     k = uuid4().hex[:8]
-    sample = dict(archive=dict(user=admin, suffix=k), headers={}, people={})
+    sample = dict(
+        archive=dict(user=admin, suffix=k, tenant_id=tid), headers={}, people={}
+    )
     _employee(db_session, client, sample, "wmc_api", PERMS)
     project = Project(
-        tenant_id=admin.tenant_id,
+        tenant_id=tid,
         project_code=f"PJ-API-{k}",
         project_name=f"API项目{k}",
         status="ACTIVE",

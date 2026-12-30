@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.material import Material
 from app.models.production import Worker, Workshop
 from app.models.sales import QuoteTemplate, QuoteTemplateVersion
 from app.models.user import User
@@ -254,9 +255,16 @@ def test_inventory_readonly_routes_tolerate_legacy_nulls(
         admin.tenant_id = 1
         db_session.commit()
     suffix = uuid4().hex[:8]
-    material_id = 900000 + int(suffix[:4], 16)
     stock_location = f"B14-LOC-{suffix}"
     task_no = f"B14-SCT-{suffix}"
+    material = Material(
+        tenant_id=admin.tenant_id or 1,
+        material_code=f"B14-MAT-{suffix}",
+        material_name="Batch 14 Material",
+    )
+    db_session.add(material)
+    db_session.flush()
+    material_id = material.id
 
     db_session.execute(
         text(
@@ -820,6 +828,7 @@ def test_engineer_list_uses_user_display_name_without_legacy_name_field(
                 solution_credits,
                 is_active,
                 is_superuser,
+                must_change_password,
                 created_at,
                 updated_at
             )
@@ -829,6 +838,7 @@ def test_engineer_list_uses_user_display_name_without_legacy_name_field(
                 :real_name,
                 100,
                 1,
+                0,
                 0,
                 CURRENT_TIMESTAMP,
                 CURRENT_TIMESTAMP

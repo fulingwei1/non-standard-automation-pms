@@ -12,8 +12,10 @@ from app.models.sales.quotes import QuoteItem, QuoteVersion
 from app.models.acceptance import AcceptanceOrder
 from app.modules.ecn.models.core import Ecn
 from app.models.user import User
-from tests.integration.test_presale_project_library import archive, BASE
+from tests.integration.test_presale_project_library import archive, archive_headers, BASE
 from tests.integration.test_presale_lifecycle import flow_sample, Operator, _employee
+
+pytestmark = pytest.mark.timeout(600)
 
 PROFILE = dict(
     family="动力电池 EOL 测试线",
@@ -84,7 +86,7 @@ SMALL = dict(
 
 
 def test_material_loss_keeps_net_quantity_and_blocks_duplicate_kinds(
-    client, admin_auth_headers, archive
+    client, archive_headers, archive
 ):
     def run(**fields):
         item = dict(
@@ -99,7 +101,7 @@ def test_material_loss_keeps_net_quantity_and_blocks_duplicate_kinds(
         item.update(fields)
         return client.post(
             BASE + "/preview",
-            headers=admin_auth_headers,
+            headers=archive_headers,
             json=dict(archive["body"], items=[item]),
         )
 
@@ -299,11 +301,11 @@ def test_empirical_estimation_includes_explicit_controls_once():
 
 
 def test_demo_seed_cannot_supply_costs_or_history(
-    client, archive, admin_auth_headers, db_session
+    client, archive, archive_headers, db_session
 ):
     from app.models.purchase import PurchaseOrder
 
-    h = admin_auth_headers
+    h = archive_headers
     p = archive["p"]
     order = db_session.get(PurchaseOrder, archive["purchase"].order_id)
     url = BASE + "/projects/" + str(p.id)
@@ -346,7 +348,7 @@ def test_demo_seed_cannot_supply_costs_or_history(
 
 
 def test_history_checklist_is_scoped_and_explains_missing_evidence(
-    client, archive, admin_auth_headers, db_session
+    client, archive, archive_headers, db_session
 ):
     admin = archive["user"]
     marker = uuid4().hex[:9]
@@ -394,7 +396,7 @@ def test_history_checklist_is_scoped_and_explains_missing_evidence(
         ).status_code
         == 403
     )
-    reply = client.get(path, headers=admin_auth_headers, params=req)
+    reply = client.get(path, headers=archive_headers, params=req)
     assert reply.status_code == 200, reply.text[:230]
     result = reply.json()
     assert result["page_size"] == 20 and result["total"] == 1
@@ -404,13 +406,13 @@ def test_history_checklist_is_scoped_and_explains_missing_evidence(
     assert "未取得最新终验通过记录" in card["readiness"]["problems"]
     assert "actual" not in card["readiness"] and "costs" not in card["readiness"]
     raw = client.get(
-        path, headers=admin_auth_headers, params=dict(keyword=marker)
+        path, headers=archive_headers, params=dict(keyword=marker)
     ).json()
     assert raw["total"] == 2 and "readiness" not in raw["items"][0]
 
 
 def test_history_capture_review_recheck_and_stale_draft(
-    client, archive, admin_auth_headers, db_session
+    client, archive, archive_headers, db_session
 ):
     db = db_session
     owner = archive["user"]
@@ -433,7 +435,7 @@ def test_history_capture_review_recheck_and_stale_draft(
             "approval:approve",
         ],
     )
-    h = admin_auth_headers
+    h = archive_headers
     rh = sample["headers"]["hist_reviewer"]
 
     def add(model, **kw):

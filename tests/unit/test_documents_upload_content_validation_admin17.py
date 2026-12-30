@@ -21,7 +21,7 @@ class FakeUploadFile:
 @pytest.mark.asyncio
 async def test_upload_project_document_rejects_mismatched_pdf_content():
     db = MagicMock()
-    current_user = SimpleNamespace(id=99)
+    current_user = SimpleNamespace(id=99, is_superuser=True)
 
     with (
         patch.object(crud_refactored, "get_or_404", return_value=SimpleNamespace(id=1)),

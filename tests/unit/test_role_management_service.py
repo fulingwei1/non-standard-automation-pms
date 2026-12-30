@@ -141,6 +141,7 @@ class TestRoleManagementService:
             mock_roles.append(role)
         
         mock_query = MagicMock()
+        mock_query.filter.return_value = mock_query
         mock_query.count.return_value = 3
         mock_query.offset.return_value.limit.return_value.all.return_value = mock_roles
         mock_db_session.query.return_value = mock_query

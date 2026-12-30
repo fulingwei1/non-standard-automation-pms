@@ -15,7 +15,11 @@ class TestPerformanceFeedbackServiceBusinessLogic:
             mock_db = MagicMock()
             service = PerformanceFeedbackService(mock_db)
 
-            result = service.generate_feedback_message(1)
+            mock_db.query.return_value.filter.return_value.first.side_effect = [
+                MagicMock(period_name="2026Q1"),
+                None,
+            ]
+            result = service.generate_feedback_message(1, 1)
 
             assert result is not None
         except ImportError:
@@ -29,7 +33,12 @@ class TestPerformanceFeedbackServiceBusinessLogic:
             mock_db = MagicMock()
             service = PerformanceFeedbackService(mock_db)
 
-            result = service.generate_personalized_feedback(1, 2025)
+            mock_db.query.return_value.filter.return_value.first.side_effect = [
+                None,
+                MagicMock(period_name="2026Q1"),
+                None,
+            ]
+            result = service.generate_personalized_feedback(1, 1)
 
             assert result is not None
         except ImportError:
@@ -57,7 +66,11 @@ class TestPerformanceFeedbackServiceBusinessLogic:
             mock_db = MagicMock()
             service = PerformanceFeedbackService(mock_db)
 
-            result = service.get_engineer_feedback(1)
+            mock_db.query.return_value.filter.return_value.first.side_effect = [
+                MagicMock(period_name="2026Q1"),
+                None,
+            ]
+            result = service.get_engineer_feedback(1, 1)
 
             assert result is not None
         except ImportError:

@@ -244,11 +244,15 @@ class ProjectDeliveryService:
         
         # 生成任务编号
         task_no = self._generate_task_no(schedule_id)
-        
+
+        # schema 自带 schedule_id，与方法参数重复，写入前剔除
+        task_data = task_in.model_dump()
+        task_data.pop("schedule_id", None)
+
         task = ProjectDeliveryTask(
             schedule_id=schedule_id,
             task_no=task_no,
-            **task_in.model_dump()
+            **task_data
         )
         
         self.db.add(task)

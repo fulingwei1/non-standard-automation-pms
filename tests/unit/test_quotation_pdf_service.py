@@ -17,19 +17,30 @@ from datetime import datetime
 from decimal import Decimal
 from unittest.mock import MagicMock, call, mock_open, patch
 
-# Mock reportlab before importing service
-sys.modules["reportlab"] = MagicMock()
-sys.modules["reportlab.lib"] = MagicMock()
-sys.modules["reportlab.lib.pagesizes"] = MagicMock()
-sys.modules["reportlab.lib.colors"] = MagicMock()
-sys.modules["reportlab.lib.styles"] = MagicMock()
-sys.modules["reportlab.lib.units"] = MagicMock()
-sys.modules["reportlab.platypus"] = MagicMock()
-sys.modules["reportlab.pdfbase"] = MagicMock()
-sys.modules["reportlab.pdfbase.ttfonts"] = MagicMock()
-
-from app.models.presale_ai_quotation import QuotationStatus, QuotationType
-from app.services.quotation_pdf_service import QuotationPDFService
+# 仅在导入报价 PDF 服务时临时替换 reportlab，随后立刻恢复，避免污染同 worker 后续用例
+_REPORTLAB_MODULES = (
+    "reportlab",
+    "reportlab.lib",
+    "reportlab.lib.pagesizes",
+    "reportlab.lib.colors",
+    "reportlab.lib.styles",
+    "reportlab.lib.units",
+    "reportlab.platypus",
+    "reportlab.pdfbase",
+    "reportlab.pdfbase.ttfonts",
+)
+_saved_reportlab = {name: sys.modules.get(name) for name in _REPORTLAB_MODULES}
+try:
+    for name in _REPORTLAB_MODULES:
+        sys.modules[name] = MagicMock()
+    from app.models.presale_ai_quotation import QuotationStatus, QuotationType
+    from app.services.quotation_pdf_service import QuotationPDFService
+finally:
+    for name, module in _saved_reportlab.items():
+        if module is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = module
 
 
 class TestQuotationPDFService(unittest.TestCase):

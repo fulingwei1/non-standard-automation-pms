@@ -1,36 +1,42 @@
 # -*- coding: utf-8 -*-
 """深入业务逻辑测试 - 权限服务"""
-import pytest
 from unittest.mock import MagicMock, patch
+
+from app.models.user import User
+from app.services.permission_service import PermissionService
 
 
 class TestPermissionServiceBusinessLogic:
     """权限服务业务逻辑测试"""
 
     def test_check_permission(self):
-        """测试检查权限"""
-        try:
-            from app.services.permission_service import PermissionService
+        db = MagicMock()
+        user = MagicMock(spec=User)
+        user.is_superuser = False
+        user.tenant_id = 1
 
-            mock_db = MagicMock()
-            service = PermissionService(mock_db)
+        with patch(
+            "app.core.permission_engine.load_permissions",
+            return_value={"project:read"},
+        ):
+            result = PermissionService.check_permission(
+                db, 1, "project:read", user=user
+            )
 
-            result = service.check_permission(1, "view")
-
-            assert result is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        assert result is True
 
     def test_check_any_permission(self):
-        """测试检查任意权限"""
-        try:
-            from app.services.permission_service import PermissionService
+        db = MagicMock()
+        user = MagicMock(spec=User)
+        user.is_superuser = False
+        user.tenant_id = 1
 
-            mock_db = MagicMock()
-            service = PermissionService(mock_db)
+        with patch(
+            "app.core.permission_engine.load_permissions",
+            return_value={"project:read"},
+        ):
+            result = PermissionService.check_any_permission(
+                db, 1, ["ecn:approve", "project:read"], user=user
+            )
 
-            result = service.check_any_permission(1, ["view", "edit"])
-
-            assert result is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        assert result is True

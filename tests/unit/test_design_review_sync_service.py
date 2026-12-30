@@ -37,7 +37,28 @@ class TestSyncFromTechnicalReview:
         from app.models.technical_review import TechnicalReview
         from app.services.design_review_sync_service import DesignReviewSyncService
 
-        review = TechnicalReview(review_no="TR001", status="IN_PROGRESS")
+        from app.models.project.core import Project
+        from app.models.user import User
+
+        user = User(username="review_sync_user", password_hash="hashed", real_name="评审用户")
+        db_session.add(user)
+        db_session.flush()
+        project = Project(project_code="PJ-RV-001", project_name="评审同步项目")
+        db_session.add(project)
+        db_session.flush()
+        review = TechnicalReview(
+            review_no="TR001",
+            review_type="PDR",
+            review_name="初步设计评审",
+            project_id=project.id,
+            project_no=project.project_code,
+            status="IN_PROGRESS",
+            scheduled_date=datetime(2026, 1, 1, 9, 0),
+            host_id=user.id,
+            presenter_id=user.id,
+            recorder_id=user.id,
+            created_by=user.id,
+        )
         db_session.add(review)
         db_session.flush()
 

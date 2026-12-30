@@ -102,8 +102,11 @@ class TestGenerateInitialPassword:
         """Test password has correct format."""
         password = generate_initial_password()
 
-        assert len(password) == 16
+        assert len(password) >= 12
         assert isinstance(password, str)
+        assert any(c.isupper() for c in password)
+        assert any(c.islower() for c in password)
+        assert any(c.isdigit() for c in password)
 
 
 class TestEdgeCases:

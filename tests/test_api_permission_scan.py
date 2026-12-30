@@ -662,6 +662,7 @@ class TestWhitelistMinimality:
             "/api/v1/auth/2fa/login",
             "/api/v1/auth/refresh",
             "/api/health",
+            "/api/runtime-config",
         }
         for path in GlobalAuthMiddleware.WHITE_LIST:
             if path.startswith("/api/"):

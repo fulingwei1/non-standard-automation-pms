@@ -119,10 +119,7 @@ class ProjectMeetingService:
             meeting.project_id = project_id
         else:
             # 添加到多项目关联列表
-            related_ids = meeting.related_project_ids or []
-            if not isinstance(related_ids, list):
-                related_ids = []
-
+            related_ids = list(meeting.related_project_ids or [])
             if project_id not in related_ids:
                 related_ids.append(project_id)
                 meeting.related_project_ids = related_ids
@@ -151,10 +148,10 @@ class ProjectMeetingService:
             meeting.project_id = None
 
         # 从多项目关联列表中移除
-        related_ids = meeting.related_project_ids or []
-        if isinstance(related_ids, list) and project_id in related_ids:
+        related_ids = list(meeting.related_project_ids or [])
+        if project_id in related_ids:
             related_ids.remove(project_id)
-            meeting.related_project_ids = related_ids if related_ids else None
+            meeting.related_project_ids = related_ids or None
 
         self.db.commit()
         return True

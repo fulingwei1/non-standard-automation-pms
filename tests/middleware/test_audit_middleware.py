@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from app.common.context import get_audit_context, set_audit_context
+from app.common.context import clear_audit_context, get_audit_context, set_audit_context
 from app.middleware.audit import AuditMiddleware
 
 
@@ -161,7 +161,7 @@ class TestAuditMiddlewareBoundaryConditions:
 
     def test_special_characters_in_user_agent(self, client):
         """测试User-Agent包含特殊字符"""
-        special_ua = "Mozilla/5.0 (测试; 中文; 特殊字符: !@#$%)"
+        special_ua = "Mozilla/5.0 (compatible; special-chars: !@#$%^&*)"
         response = client.get("/api/v1/test", headers={"User-Agent": special_ua})
 
         assert response.status_code == 200
@@ -237,8 +237,8 @@ class TestAuditContextManagement:
         """测试上下文正确清理"""
         set_audit_context(client_ip="192.168.1.1", user_agent="Test")
 
-        # 清理上下文
-        set_audit_context(client_ip=None, user_agent=None)
+        # 现行 set_audit_context 忽略 None，清理需走 clear_audit_context
+        clear_audit_context()
         context = get_audit_context()
 
         # 应该被清理

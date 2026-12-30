@@ -126,7 +126,7 @@ class APIKeyAuth:
                 "user_id": api_key_obj.user_id,
                 "tenant_id": api_key_obj.tenant_id,
                 "scopes": api_key_obj.scopes or [],
-                "metadata": api_key_obj.metadata or {},
+                "metadata": api_key_obj.extra_metadata or {},
             }
 
         except ImportError:

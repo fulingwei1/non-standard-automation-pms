@@ -38,23 +38,16 @@ def _ensure_api_permission(db: Session, code: str, name: str) -> ApiPermission:
 
 
 def _get_or_create_pmo_director_role(db: Session) -> Role:
-    role = db.query(Role).filter(Role.role_code == "pmo_director").first()
+    from app.common.db_migration.baseline import seed_baseline_roles
+
+    role = db.query(Role).filter(Role.role_code == "PMO_DIR").first()
     if role:
-        if role.data_scope != "ALL":
-            role.data_scope = "ALL"
-            db.flush()
         return role
 
-    role = Role(
-        role_code="pmo_director",
-        role_name="PMO总监",
-        description="PMO总监标准角色包",
-        data_scope="ALL",
-        is_system=True,
-        is_active=True,
-    )
-    db.add(role)
+    seed_baseline_roles(db)
     db.flush()
+    role = db.query(Role).filter(Role.role_code == "PMO_DIR").first()
+    assert role is not None
     return role
 
 

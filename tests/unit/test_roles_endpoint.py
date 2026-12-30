@@ -78,11 +78,11 @@ class TestRolesEndpoint:
         assert callable(delete_role)
 
     def test_list_permissions_endpoint(self):
-        """测试获取权限列表端点"""
-        from app.api.v1.endpoints.roles import list_permissions
-        
-        assert list_permissions is not None
-        assert callable(list_permissions)
+        """测试获取权限列表端点（现行函数名为 list_role_permissions）"""
+        from app.api.v1.endpoints.roles import list_role_permissions
+
+        assert list_role_permissions is not None
+        assert callable(list_role_permissions)
 
     def test_update_role_permissions_endpoint(self):
         """测试更新角色权限端点"""
@@ -141,11 +141,11 @@ class TestRolesEndpoint:
         assert callable(save_role_as_template)
 
     def test_get_all_config_endpoint(self):
-        """测试获取所有角色配置端点"""
-        from app.api.v1.endpoints.roles import get_all_config
-        
-        assert get_all_config is not None
-        assert callable(get_all_config)
+        """测试获取所有角色配置端点（现行函数名为 get_all_role_config）"""
+        from app.api.v1.endpoints.roles import get_all_role_config
+
+        assert get_all_role_config is not None
+        assert callable(get_all_role_config)
 
     def test_get_my_nav_groups_endpoint(self):
         """测试获取当前用户导航组端点"""

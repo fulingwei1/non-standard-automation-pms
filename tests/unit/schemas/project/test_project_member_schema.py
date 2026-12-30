@@ -1,93 +1,36 @@
 # -*- coding: utf-8 -*-
-"""
-ProjectMember Schema 测试
-"""
+"""ProjectMember Schema 测试"""
+
+from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
-try:
-    from app.schemas.project import ProjectMemberCreate, ProjectMemberUpdate
-
-    SCHEMA_AVAILABLE = True
-except ImportError:
-    SCHEMA_AVAILABLE = False
-    pytest.skip("ProjectMember schemas not available", allow_module_level=True)
+from app.schemas.project import ProjectMemberCreate, ProjectMemberUpdate
 
 
-@pytest.mark.skipif(not SCHEMA_AVAILABLE, reason="Schemas not available")
 class TestProjectMemberSchema:
-    """Test ProjectMember schema validation"""
+    """项目成员 Schema 验证"""
 
     def test_projectmember_create_valid(self):
-        """Test valid ProjectMember creation"""
-        try:
-            schema = ProjectMemberCreate(user_id=1, role_code="DEV")
-            assert schema.user_id == 1
-        except TypeError:
-            pass  # Schema requires fields
-
-    def test_projectmember_validation(self):
-        """Test ProjectMember validation"""
-        try:
-            schema = ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected if required fields missing
-
-    def test_projectmember_update(self):
-        """Test ProjectMember update"""
-        try:
-            schema = ProjectMemberUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
+        schema = ProjectMemberCreate(user_id=1, role_code="DEV")
+        assert schema.user_id == 1
+        assert schema.role_code == "DEV"
+        assert schema.allocation_pct == Decimal("100")
 
     def test_projectmember_required_fields(self):
-        """Test required fields"""
-        try:
+        with pytest.raises(ValidationError):
             ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected
+
+    def test_projectmember_update(self):
+        schema = ProjectMemberUpdate(role_code="PM", allocation_pct=Decimal("50"))
+        assert schema.role_code == "PM"
+        assert schema.allocation_pct == Decimal("50")
 
     def test_projectmember_optional_fields(self):
-        """Test optional fields"""
-        try:
-            schema = ProjectMemberUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
+        schema = ProjectMemberUpdate()
+        assert schema.role_code is None
 
-    def test_projectmember_field_types(self):
-        """Test field types"""
-        try:
-            schema = ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_projectmember_extra_fields_forbidden(self):
-        """Test extra fields forbidden"""
-        try:
-            ProjectMemberCreate(extra_field="not_allowed")
-        except (ValidationError, TypeError):
-            pass  # Expected
-
-    def test_projectmember_constraints(self):
-        """Test field constraints"""
-        try:
-            schema = ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_projectmember_nested_validation(self):
-        """Test nested validation"""
-        try:
-            schema = ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_projectmember_custom_validators(self):
-        """Test custom validators"""
-        try:
-            schema = ProjectMemberCreate()
-        except (ValidationError, TypeError):
-            pass
+    def test_projectmember_allocation_constraint(self):
+        with pytest.raises(ValidationError):
+            ProjectMemberCreate(user_id=1, role_code="DEV", allocation_pct=Decimal("120"))

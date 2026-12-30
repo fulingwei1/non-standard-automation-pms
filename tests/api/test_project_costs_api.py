@@ -22,12 +22,12 @@ def _auth_headers(token: str) -> dict:
 class TestProjectCostsAPI:
     """项目中心成本API测试"""
 
-    def test_list_project_costs(self, client: TestClient, admin_token: str):
+    def test_list_project_costs(self, client: TestClient, company_admin_token: str):
         """测试获取项目成本列表"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -56,12 +56,12 @@ class TestProjectCostsAPI:
             assert "page" in data
             assert "page_size" in data
 
-    def test_list_project_costs_with_pagination(self, client: TestClient, admin_token: str):
+    def test_list_project_costs_with_pagination(self, client: TestClient, company_admin_token: str):
         """测试分页参数"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -89,12 +89,12 @@ class TestProjectCostsAPI:
             assert data["page"] == 1
             assert data["page_size"] == 10
 
-    def test_list_project_costs_with_keyword(self, client: TestClient, admin_token: str):
+    def test_list_project_costs_with_keyword(self, client: TestClient, company_admin_token: str):
         """测试关键词搜索"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -118,12 +118,12 @@ class TestProjectCostsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_list_project_costs_with_cost_type_filter(self, client: TestClient, admin_token: str):
+    def test_list_project_costs_with_cost_type_filter(self, client: TestClient, company_admin_token: str):
         """测试成本类型筛选"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -147,12 +147,12 @@ class TestProjectCostsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_create_project_cost(self, client: TestClient, admin_token: str, test_employee):
+    def test_create_project_cost(self, client: TestClient, company_admin_token: str, test_employee):
         """测试创建项目成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         from tests.integration.test_cost_accounting_flow import _create_project
         project_id=_create_project(client,headers,test_employee,"新建项目成本",10000)
@@ -177,12 +177,12 @@ class TestProjectCostsAPI:
         assert data["cost_type"] == cost_data["cost_type"]
         assert data["project_id"] == project_id  # 确保项目ID正确
 
-    def test_get_project_cost_detail(self, client: TestClient, admin_token: str):
+    def test_get_project_cost_detail(self, client: TestClient, company_admin_token: str):
         """测试获取项目成本详情"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -228,12 +228,12 @@ class TestProjectCostsAPI:
         assert data["id"] == cost_id
         assert data["project_id"] == project_id
 
-    def test_get_project_cost_not_found(self, client: TestClient, admin_token: str):
+    def test_get_project_cost_not_found(self, client: TestClient, company_admin_token: str):
         """测试获取不存在的成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -254,12 +254,12 @@ class TestProjectCostsAPI:
 
         assert response.status_code == 404
 
-    def test_update_project_cost(self, client: TestClient, admin_token: str):
+    def test_update_project_cost(self, client: TestClient, company_admin_token: str):
         """测试更新项目成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -315,12 +315,12 @@ class TestProjectCostsAPI:
         assert data["description"] == update_data["description"]
         assert float(data["amount"]) == float(update_data["amount"])
 
-    def test_delete_project_cost(self, client: TestClient, admin_token: str):
+    def test_delete_project_cost(self, client: TestClient, company_admin_token: str):
         """测试删除项目成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -366,12 +366,12 @@ class TestProjectCostsAPI:
 
         assert response.status_code in [200, 204], response.text
 
-    def test_get_project_cost_summary(self, client: TestClient, admin_token: str):
+    def test_get_project_cost_summary(self, client: TestClient, company_admin_token: str):
         """测试获取项目成本汇总（自定义端点）"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -402,12 +402,12 @@ class TestProjectCostsAPI:
 class TestProjectCostsAdvanced:
     """项目成本高级测试"""
 
-    def test_cost_by_month(self, client: TestClient, admin_token: str):
+    def test_cost_by_month(self, client: TestClient, company_admin_token: str):
         """测试按月汇总成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -434,12 +434,12 @@ class TestProjectCostsAdvanced:
 
         assert response.status_code == 200, response.text
 
-    def test_cost_trend(self, client: TestClient, admin_token: str):
+    def test_cost_trend(self, client: TestClient, company_admin_token: str):
         """测试成本趋势"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -466,12 +466,12 @@ class TestProjectCostsAdvanced:
 
         assert response.status_code == 200, response.text
 
-    def test_cost_with_date_range(self, client: TestClient, admin_token: str):
+    def test_cost_with_date_range(self, client: TestClient, company_admin_token: str):
         """测试按日期范围筛选成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -498,12 +498,12 @@ class TestProjectCostsAdvanced:
 
         assert response.status_code == 200, response.text
 
-    def test_cost_approval(self, client: TestClient, admin_token: str):
+    def test_cost_approval(self, client: TestClient, company_admin_token: str):
         """测试成本审批"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -552,12 +552,12 @@ class TestProjectCostsAdvanced:
 
         assert response.status_code in [200, 400], response.text
 
-    def test_cost_budget_comparison(self, client: TestClient, admin_token: str):
+    def test_cost_budget_comparison(self, client: TestClient, company_admin_token: str):
         """测试成本预算对比"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)
@@ -585,12 +585,12 @@ class TestProjectCostsAdvanced:
 
         assert response.status_code == 200, response.text
 
-    def test_batch_create_costs(self, client: TestClient, admin_token: str):
+    def test_batch_create_costs(self, client: TestClient, company_admin_token: str):
         """测试批量创建成本"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         # 先获取项目列表
         projects_response = client.get(f"{settings.API_V1_PREFIX}/projects/", headers=headers)

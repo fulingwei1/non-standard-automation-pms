@@ -12,7 +12,8 @@ import logging
 import re
 
 try:
-    from jinja2 import Environment, StrictUndefined, TemplateSyntaxError
+    from jinja2 import StrictUndefined, TemplateSyntaxError
+    from jinja2.sandbox import SandboxedEnvironment as Environment  # 表达式可能来自用户配置
 except ImportError:  # pragma: no cover - 可选依赖
     Environment = None
     TemplateSyntaxError = Exception

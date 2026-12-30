@@ -5,6 +5,7 @@ J1组单元测试 - issue_scheduled_tasks.py
       daily_issue_statistics_snapshot, check_issue_assignment_timeout,
       check_issue_resolution_timeout
 """
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -26,6 +27,17 @@ def make_mock_db_ctx():
     return mock_ctx, mock_session
 
 
+@contextmanager
+def patch_issue_task_db(mock_ctx, tenant_ids=None):
+    """模拟数据库会话，并让租户循环产出活跃租户 ID。"""
+    if tenant_ids is None:
+        tenant_ids = [1]
+    with patch(f"{MODULE}.get_db_session", return_value=mock_ctx), patch(
+        f"{MODULE}.iter_active_tenants", return_value=list(tenant_ids)
+    ):
+        yield
+
+
 def make_mock_issue(
     issue_id=1,
     title="测试问题",
@@ -37,6 +49,7 @@ def make_mock_issue(
     created_at=None,
     updated_at=None,
     description="问题描述",
+    tenant_id=1,
 ):
     issue = MagicMock()
     issue.id = issue_id
@@ -50,6 +63,7 @@ def make_mock_issue(
     issue.updated_at = updated_at or datetime.now() - timedelta(days=8)
     issue.description = description
     issue.issue_code = f"ISS-{issue_id:04d}"
+    issue.tenant_id = tenant_id
     return issue
 
 
@@ -69,7 +83,7 @@ class TestCheckOverdueIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = []
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["overdue_issues"] == 0
@@ -85,7 +99,7 @@ class TestCheckOverdueIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["overdue_issues"] == 1
@@ -103,7 +117,7 @@ class TestCheckOverdueIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = existing_alert
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["alerts_created"] == 0
@@ -118,7 +132,7 @@ class TestCheckOverdueIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["alerts_created"] == 1
@@ -134,7 +148,7 @@ class TestCheckOverdueIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["alerts_created"] == 1
@@ -150,7 +164,7 @@ class TestCheckOverdueIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_overdue_issues()
 
         assert result["alerts_created"] == 1
@@ -184,7 +198,7 @@ class TestCheckBlockingIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = []
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         assert result["blocking_issues"] == 0
@@ -199,7 +213,7 @@ class TestCheckBlockingIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         assert result["blocking_issues"] == 1
@@ -216,7 +230,7 @@ class TestCheckBlockingIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = existing_alert
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         assert result["alerts_created"] == 0
@@ -230,7 +244,7 @@ class TestCheckBlockingIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         added = mock_session.add.call_args[0][0]
@@ -245,7 +259,7 @@ class TestCheckBlockingIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         assert result["alerts_created"] == 1
@@ -263,7 +277,7 @@ class TestCheckBlockingIssues:
         mock_session.query.return_value.filter.return_value.all.return_value = issues
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_blocking_issues()
 
         assert result["blocking_issues"] == 3
@@ -297,7 +311,7 @@ class TestCheckTimeoutIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = []
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_timeout_issues()
 
         assert result["timeout_count"] == 0
@@ -314,7 +328,7 @@ class TestCheckTimeoutIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_timeout_issues()
 
         assert result["timeout_count"] == 1
@@ -329,7 +343,7 @@ class TestCheckTimeoutIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_timeout_issues()
 
         assert issue.priority == "HIGH"
@@ -343,7 +357,7 @@ class TestCheckTimeoutIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_timeout_issues()
 
         assert issue.priority == "URGENT"
@@ -357,7 +371,7 @@ class TestCheckTimeoutIssues:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_timeout_issues()
 
         assert issue.priority == "URGENT"
@@ -399,7 +413,7 @@ class TestDailyIssueStatisticsSnapshot:
         )
         mock_session.query.return_value.count.return_value = 10
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = daily_issue_statistics_snapshot()
 
         assert "total_issues" in result
@@ -423,19 +437,22 @@ class TestDailyIssueStatisticsSnapshot:
         )
         mock_session.query.return_value.count.side_effect = call_counts * 5
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = daily_issue_statistics_snapshot()
 
         assert result is not None
-        # 返回值包含必要字段
+        # 返回值包含必要字段（当前实现按租户汇总）
         for key in [
+            "tenant_count",
             "total_issues",
-            "open_issues",
-            "processing_issues",
-            "resolved_issues",
             "timestamp",
         ]:
             assert key in result
+        added = mock_session.add.call_args[0][0]
+        assert added.tenant_id == 1
+        assert added.open_issues is not None
+        assert added.processing_issues is not None
+        assert added.resolved_issues is not None
 
     def test_exception_returns_error(self):
         """异常返回 error 字段"""
@@ -463,11 +480,13 @@ class TestDailyIssueStatisticsSnapshot:
         )
         mock_session.query.return_value.count.return_value = 0
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = daily_issue_statistics_snapshot()
 
         assert result["total_issues"] == 0
-        assert result["open_issues"] == 0
+        assert result["tenant_count"] == 1
+        added = mock_session.add.call_args[0][0]
+        assert added.open_issues == 0
 
 
 # ============================================================================
@@ -488,7 +507,7 @@ class TestCheckIssueAssignmentTimeout:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = []
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_assignment_timeout()
 
         assert result["unassigned_issues"] == 0
@@ -508,7 +527,7 @@ class TestCheckIssueAssignmentTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_assignment_timeout()
 
         assert result["unassigned_issues"] == 1
@@ -527,7 +546,7 @@ class TestCheckIssueAssignmentTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = existing
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_assignment_timeout()
 
         assert result["alerts_created"] == 0
@@ -543,7 +562,7 @@ class TestCheckIssueAssignmentTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_assignment_timeout()
 
         added = mock_session.add.call_args[0][0]
@@ -580,7 +599,7 @@ class TestCheckIssueResolutionTimeout:
         mock_ctx, mock_session = make_mock_db_ctx()
         mock_session.query.return_value.filter.return_value.all.return_value = []
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_resolution_timeout()
 
         assert result["overdue_resolution_issues"] == 0
@@ -600,7 +619,7 @@ class TestCheckIssueResolutionTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_resolution_timeout()
 
         assert result["overdue_resolution_issues"] == 1
@@ -621,7 +640,7 @@ class TestCheckIssueResolutionTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = existing
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_resolution_timeout()
 
         assert result["alerts_created"] == 0
@@ -640,7 +659,7 @@ class TestCheckIssueResolutionTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_resolution_timeout()
 
         added = mock_session.add.call_args[0][0]
@@ -660,7 +679,7 @@ class TestCheckIssueResolutionTimeout:
         mock_session.query.return_value.filter.return_value.all.return_value = [issue]
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        with patch(f"{MODULE}.get_db_session", return_value=mock_ctx):
+        with patch_issue_task_db(mock_ctx):
             result = check_issue_resolution_timeout()
 
         added = mock_session.add.call_args[0][0]

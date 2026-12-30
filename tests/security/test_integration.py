@@ -8,32 +8,21 @@
 from unittest.mock import patch
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
+
+def _csrf_text(response) -> str:
+    """从统一错误体或 FastAPI detail 中提取 CSRF 提示。"""
+    payload = response.json()
+    parts = [
+        str(payload.get("detail", "")),
+        str(payload.get("message", "")),
+        str(payload.get("code", "")),
+    ]
+    return " ".join(parts)
 
 
 class TestSecurityIntegration:
     """安全机制集成测试"""
-
-    @pytest.fixture
-    def client(self):
-        """测试客户端"""
-        return TestClient(app)
-
-    @pytest.fixture
-    def auth_headers(self, client):
-        """认证头"""
-        response = client.post(
-            "/api/v1/auth/login", json={"username": "admin", "password": "admin"}
-        )
-        if response.status_code == 200:
-            token = response.json()["data"]["access_token"]
-            return {
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-            }
-        return {"Content-Type": "application/json"}
 
     # ============================================
     # 1. 完整的API请求流程测试
@@ -41,14 +30,14 @@ class TestSecurityIntegration:
 
     @patch("app.core.csrf.settings.DEBUG", False)
     @patch("app.core.csrf.settings.CORS_ORIGINS", ["https://app.example.com"])
-    def test_complete_api_request_flow(self, client, auth_headers):
+    def test_complete_api_request_flow(self, client, admin_headers):
         """测试：完整的API请求流程（认证+CSRF+安全头）"""
-        headers = {**auth_headers, "Origin": "https://app.example.com"}
+        headers = {**admin_headers, "Origin": "https://app.example.com"}
 
-        response = client.get("/api/v1/roles", headers=headers)
+        response = client.get("/api/v1/roles/", headers=headers)
 
         # 请求应该成功（或因权限失败，但不是CSRF失败）
-        assert response.status_code != 403 or "CSRF" not in response.json().get("detail", "")
+        assert response.status_code != 403 or "CSRF" not in _csrf_text(response)
 
         # 响应应该有完整的安全头
         assert "X-Frame-Options" in response.headers
@@ -65,18 +54,21 @@ class TestSecurityIntegration:
         response = client.put("/api/v1/roles/1/permissions", json={"permission_ids": [1, 2, 3]})
         # 应该在认证层被拦截
         assert response.status_code in [401, 403]
+        assert "X-Frame-Options" in response.headers
 
     @patch("app.core.csrf.settings.DEBUG", False)
-    def test_csrf_after_authentication(self, client, auth_headers):
+    def test_csrf_after_authentication(self, client, admin_headers):
         """测试：通过认证后仍然检查CSRF"""
         # 有JWT Token，但没有Origin
         response = client.put(
-            "/api/v1/roles/1/permissions", headers=auth_headers, json={"permission_ids": [1, 2, 3]}
+            "/api/v1/roles/1/permissions",
+            headers=admin_headers,
+            json={"permission_ids": [1, 2, 3]},
         )
 
         # 应该在CSRF层被拦截
         assert response.status_code == 403
-        assert "CSRF" in response.json()["detail"]
+        assert "CSRF" in _csrf_text(response)
 
     # ============================================
     # 3. 安全头在所有响应中测试
@@ -84,13 +76,14 @@ class TestSecurityIntegration:
 
     def test_security_headers_on_error_responses(self, client):
         """测试：错误响应也应该有安全头"""
-        # 404错误
+        # 未认证访问受保护接口，全局认证返回 401，仍应带安全头
         response = client.get("/nonexistent")
         assert "X-Frame-Options" in response.headers
         assert "Content-Security-Policy" in response.headers
 
         # 401错误
-        response = client.get("/api/v1/roles")
+        response = client.get("/api/v1/roles/")
+        assert response.status_code == 401
         assert "X-Frame-Options" in response.headers
 
     def test_security_headers_on_success_responses(self, client):
@@ -114,7 +107,10 @@ class TestSecurityIntegration:
 
     def test_auth_endpoint_security(self, client):
         """测试：认证端点的安全策略"""
-        response = client.post("/api/v1/auth/login", json={"username": "test", "password": "test"})
+        response = client.post(
+            "/api/v1/auth/login",
+            data={"username": "test", "password": "test"},
+        )
 
         # 认证端点应该有安全头
         assert "X-Frame-Options" in response.headers
@@ -125,16 +121,16 @@ class TestSecurityIntegration:
 
     @patch("app.core.csrf.settings.DEBUG", False)
     @patch("app.core.csrf.settings.CORS_ORIGINS", ["https://app.example.com"])
-    def test_protected_endpoint_security(self, client, auth_headers):
+    def test_protected_endpoint_security(self, client, admin_headers):
         """测试：受保护端点的安全策略"""
-        headers = {**auth_headers, "Origin": "https://app.example.com"}
+        headers = {**admin_headers, "Origin": "https://app.example.com"}
 
-        response = client.get("/api/v1/roles", headers=headers)
+        response = client.get("/api/v1/roles/", headers=headers)
 
         # 受保护端点需要：认证 + CSRF验证 + 安全头
         assert "X-Frame-Options" in response.headers
         # 不应该因CSRF失败
-        assert response.status_code != 403 or "CSRF" not in response.json().get("detail", "")
+        assert response.status_code != 403 or "CSRF" not in _csrf_text(response)
 
     # ============================================
     # 5. 速率限制测试（如果配置了）
@@ -158,28 +154,34 @@ class TestSecurityIntegration:
     # 6. 跨域请求测试
     # ============================================
 
-    @patch("app.core.csrf.settings.CORS_ORIGINS", ["https://app.example.com"])
-    def test_cors_allowed_origin(self, client, auth_headers):
-        """测试：允许的跨域请求"""
-        headers = {**auth_headers, "Origin": "https://app.example.com"}
+    def test_cors_allowed_origin(self, client):
+        """测试：允许的跨域预检请求"""
+        headers = {
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+        }
 
-        response = client.options("/api/v1/roles", headers=headers)
+        response = client.options("/api/v1/roles/", headers=headers)
 
         # CORS预检请求应该成功
         assert response.status_code in [200, 204]
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:3000"
 
     @patch("app.core.csrf.settings.DEBUG", False)
     @patch("app.core.csrf.settings.CORS_ORIGINS", ["https://app.example.com"])
-    def test_cors_blocked_origin(self, client, auth_headers):
+    def test_cors_blocked_origin(self, client, admin_headers):
         """测试：拒绝的跨域请求"""
-        headers = {**auth_headers, "Origin": "https://evil.com"}
+        headers = {**admin_headers, "Origin": "https://evil.com"}
 
         response = client.put(
-            "/api/v1/roles/1/permissions", headers=headers, json={"permission_ids": [1, 2, 3]}
+            "/api/v1/roles/1/permissions",
+            headers=headers,
+            json={"permission_ids": [1, 2, 3]},
         )
 
         # 应该被CSRF防护拦截
         assert response.status_code == 403
+        assert "CSRF" in _csrf_text(response)
 
     # ============================================
     # 7. 环境差异测试

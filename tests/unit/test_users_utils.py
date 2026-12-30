@@ -299,7 +299,7 @@ class TestPrepareEmployeeForNewUser(unittest.TestCase):
 
         # Mock ensure_employee_unbound
         with patch("app.api.v1.endpoints.users.utils.ensure_employee_unbound"):
-            user_in = UserCreate(username="test", password="pass123", employee_id=100)
+            user_in = UserCreate(username="test", password="Pass1234", employee_id=100)
             result = prepare_employee_for_new_user(mock_db, user_in)
 
             self.assertEqual(result, mock_employee)
@@ -311,7 +311,7 @@ class TestPrepareEmployeeForNewUser(unittest.TestCase):
         mock_filter = mock_query.filter.return_value
         mock_filter.first.return_value = None
 
-        user_in = UserCreate(username="test", password="pass123", employee_id=999)
+        user_in = UserCreate(username="test", password="Pass1234", employee_id=999)
 
         with self.assertRaises(HTTPException) as context:
             prepare_employee_for_new_user(mock_db, user_in)
@@ -331,7 +331,7 @@ class TestPrepareEmployeeForNewUser(unittest.TestCase):
         mock_filter.first.return_value = mock_employee
 
         with patch("app.api.v1.endpoints.users.utils.ensure_employee_unbound"):
-            user_in = UserCreate(username="test", password="pass123", employee_no="EMP001")
+            user_in = UserCreate(username="test", password="Pass1234", employee_no="EMP001")
             result = prepare_employee_for_new_user(mock_db, user_in)
 
             self.assertEqual(result, mock_employee)
@@ -348,7 +348,7 @@ class TestPrepareEmployeeForNewUser(unittest.TestCase):
 
         user_in = UserCreate(
             username="newuser",
-            password="pass123",
+            password="Pass1234",
             real_name="新用户",
             department="技术部",
             position="工程师",
@@ -376,7 +376,7 @@ class TestPrepareEmployeeForNewUser(unittest.TestCase):
         mock_db.query.return_value.filter.return_value.first.return_value = None
 
         user_in = UserCreate(
-            username="newuser", password="pass123", employee_no="CUSTOM001", real_name="新用户"
+            username="newuser", password="Pass1234", employee_no="CUSTOM001", real_name="新用户"
         )
 
         result = prepare_employee_for_new_user(mock_db, user_in)

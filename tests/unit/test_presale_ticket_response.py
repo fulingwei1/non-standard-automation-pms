@@ -76,7 +76,11 @@ def test_build_ticket_response_exposes_ticket_deliverables():
             "deliverable_type": "SOLUTION",
             "file_path": "/files/solution-v1.pdf",
             "file_url": "/files/solution-v1.pdf",
+            "is_required": True,
             "status": "SUBMITTED",
+            "reviewer_id": None,
+            "review_time": None,
+            "review_comment": None,
             "created_at": datetime(2026, 6, 7, 11, 0, 0),
             "updated_at": datetime(2026, 6, 7, 11, 5, 0),
         }

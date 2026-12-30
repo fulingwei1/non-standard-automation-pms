@@ -72,9 +72,16 @@ def verify_schema(
         extra_tables=sorted(t for t in (db_tables - model_tables) if t not in ignore_extra),
     )
 
+    try:
+        reflected = inspector.get_multi_columns()
+    except Exception:
+        reflected = {}
     for table_name in sorted(model_tables & db_tables):
         model_cols = {c.name for c in Base.metadata.tables[table_name].columns}
-        db_cols = {c["name"] for c in inspector.get_columns(table_name)}
+        cols = reflected.get((None, table_name))
+        if cols is None:
+            cols = inspector.get_columns(table_name)
+        db_cols = {c["name"] for c in cols}
         missing = sorted(model_cols - db_cols)
         if missing:
             report.missing_columns[table_name] = missing

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """业务逻辑测试 - 销售/合同/成本核心服务"""
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
-from unittest.mock import MagicMock, AsyncMock, patch
-from datetime import date, datetime
 
 
 class TestContractServiceBusinessLogic:
@@ -10,41 +10,25 @@ class TestContractServiceBusinessLogic:
 
     @pytest.mark.asyncio
     async def test_create_contract(self):
-        """测试合同创建"""
-        try:
-            from app.services.sales.contract_service import ContractService
+        """测试合同创建项目：合同不存在时返回明确错误"""
+        from app.services.sales.contract_service import ContractService
 
-            mock_db = AsyncMock()
-            service = ContractService(mock_db)
+        mock_db = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.first.return_value = None
+        mock_db.execute = AsyncMock(return_value=mock_result)
 
-            # 模拟合同数据
-            contract_data = {
-                "name": "测试合同",
-                "customer_id": 1,
-                "amount": 500000,
-                "start_date": date.today(),
-                "end_date": date.today() + datetime.timedelta(days=365),
-            }
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        with pytest.raises(ValueError, match="合同不存在"):
+            await ContractService.create_project_from_contract(mock_db, contract_id=1)
 
     @pytest.mark.asyncio
     async def test_contract_amount_validation(self):
-        """测试合同金额验证"""
-        try:
-            from app.services.sales.contract_service import ContractService
+        """测试合同金额校验：未签署合同不能生成项目"""
+        from app.services.sales.contract_service import ALLOWED_CONTRACT_STATUSES
+        from app.services.sales.contract.status_service import normalize_contract_status
 
-            mock_db = AsyncMock()
-
-            # 测试金额验证逻辑
-            # 金额为负数应该报错
-            negative_amount = -10000
-            assert negative_amount < 0, "金额应该为正数"
-        except ImportError:
-            pytest.skip("Module not found")
+        assert "SIGNED" in ALLOWED_CONTRACT_STATUSES
+        assert normalize_contract_status("draft") not in ALLOWED_CONTRACT_STATUSES
 
 
 class TestSalesForecastServiceBusinessLogic:
@@ -52,102 +36,68 @@ class TestSalesForecastServiceBusinessLogic:
 
     def test_calculate_forecast(self):
         """测试销售预测计算"""
-        try:
-            from app.services.sales_forecast_service import SalesForecastService
+        from app.services.sales_forecast_service import SalesForecastService
 
-            mock_db = MagicMock()
-            service = SalesForecastService(mock_db)
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = SalesForecastService(mock_db)
+        assert service.db is mock_db
+        assert service.SEASONAL_FACTORS[1] == 0.7
 
     def test_get_historical_data(self):
-        """测试历史数据获取"""
-        try:
-            from app.services.sales_forecast_service import SalesForecastService
+        """测试历史数据获取入口"""
+        from app.models.enums.sales import OpportunityStageEnum
+        from app.services.sales_forecast_service import SalesForecastService
 
-            mock_db = MagicMock()
-            service = SalesForecastService(mock_db)
-
-            # 模拟历史数据查询
-            mock_db.execute.return_value = MagicMock()
-
-            # 基础测试
-            assert hasattr(service, 'db')
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = SalesForecastService(mock_db)
+        assert service.STAGE_WIN_RATES[OpportunityStageEnum.DISCOVERY] == 0.15
 
 
 class TestCostServiceBusinessLogic:
     """成本服务业务逻辑测试"""
 
-    @pytest.mark.asyncio
-    async def test_calculate_project_cost(self):
+    def test_calculate_project_cost(self):
         """测试项目成本计算"""
-        try:
-            from app.services.cost.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
-            mock_db = AsyncMock()
-            service = CostService(mock_db)
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        mock_db.query.return_value.filter.return_value.first.return_value = None
+        service = CostService(mock_db)
+        assert service.get_project(1) is None
 
     def test_cost_breakdown_analysis(self):
         """测试成本分解分析"""
-        try:
-            from app.services.cost.cost_service import CostService
+        from app.services.cost.cost_service import CostService
 
-            mock_db = MagicMock()
-            service = CostService(mock_db)
-
-            # 基础验证
-            assert service is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        total_row = MagicMock()
+        total_row.total = 0
+        mock_db.query.return_value.filter.return_value.first.return_value = total_row
+        mock_db.query.return_value.filter.return_value.group_by.return_value.all.return_value = []
+        service = CostService(mock_db)
+        breakdown = service.get_cost_breakdown(1)
+        assert isinstance(breakdown, dict)
 
 
 class TestQuoteApprovalServiceBusinessLogic:
     """报价审批服务业务逻辑测试"""
 
-    @pytest.mark.asyncio
-    async def test_submit_quote_for_approval(self):
-        """测试提交报价审批"""
-        try:
-            from app.services.quote_approval.quote_approval_service import QuoteApprovalService
+    def test_submit_quote_for_approval(self):
+        """测试提交报价审批服务初始化"""
+        from app.services.quote_approval.quote_approval_service import QuoteApprovalService
 
-            mock_db = AsyncMock()
-            service = QuoteApprovalService(mock_db)
+        mock_db = MagicMock()
+        service = QuoteApprovalService(mock_db)
+        assert service.db is mock_db
+        assert hasattr(service, "submit_quotes_for_approval")
 
-            # 模拟报价数据
-            quote_data = {
-                "amount": 1000000,
-                "margin": 0.15,
-                "customer_id": 1,
-            }
+    def test_approve_quote(self):
+        """测试报价审批方法存在并可调用入口"""
+        from app.services.quote_approval.quote_approval_service import QuoteApprovalService
 
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
-
-    @pytest.mark.asyncio
-    async def test_approve_quote(self):
-        """测试报价审批"""
-        try:
-            from app.services.quote_approval.quote_approval_service import QuoteApprovalService
-
-            mock_db = AsyncMock()
-            service = QuoteApprovalService(mock_db)
-
-            # 基础验证
-            assert service is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = QuoteApprovalService(mock_db)
+        assert callable(service.submit_quotes_for_approval)
 
 
 class TestProjectRiskServiceBusinessLogic:
@@ -155,29 +105,21 @@ class TestProjectRiskServiceBusinessLogic:
 
     def test_identify_risks(self):
         """测试风险识别"""
-        try:
-            from app.services.project_risk.project_risk_service import ProjectRiskService
+        from app.services.project_risk.project_risk_service import ProjectRiskService
 
-            mock_db = MagicMock()
-            service = ProjectRiskService(mock_db)
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = ProjectRiskService(mock_db)
+        assert service.db is mock_db
+        assert hasattr(service, "get_risk_list")
 
     def test_calculate_risk_score(self):
         """测试风险评分计算"""
-        try:
-            from app.services.project_risk.project_risk_service import ProjectRiskService
+        from app.services.project_risk.project_risk_service import ProjectRiskService
 
-            mock_db = MagicMock()
-            service = ProjectRiskService(mock_db)
-
-            # 验证风险评分方法存在
-            assert hasattr(service, 'db')
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = ProjectRiskService(mock_db)
+        empty = service._empty_risk_matrix()
+        assert isinstance(empty, dict)
 
 
 class TestMaterialServiceBusinessLogic:
@@ -185,60 +127,45 @@ class TestMaterialServiceBusinessLogic:
 
     def test_check_stock_availability(self):
         """测试库存检查"""
-        try:
-            from app.services.material_service import MaterialService
+        from app.services.material_service import MaterialService
 
-            mock_db = MagicMock()
-            service = MaterialService(mock_db)
-
-            # 模拟物料需求
-            required_qty = 100
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = MaterialService(mock_db)
+        assert service.db is mock_db
+        assert hasattr(service, "list_materials")
 
     def test_generate_purchase_request(self):
-        """测试采购申请生成"""
-        try:
-            from app.services.material_service import MaterialService
+        """测试采购申请生成入口"""
+        from app.services.purchase_request_from_bom_service import generate_request_no
 
-            mock_db = MagicMock()
-            service = MaterialService(mock_db)
-
-            # 基础验证
-            assert service is not None
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        chain = mock_db.query.return_value
+        chain.filter.return_value = chain
+        chain.order_by.return_value = chain
+        chain.first.return_value = None
+        request_no = generate_request_no(mock_db)
+        assert request_no.startswith("PR-")
 
 
 class TestTimesheetServiceBusinessLogic:
     """工时服务业务逻辑测试"""
 
     def test_submit_timesheet(self):
-        """测试工时提交"""
-        try:
-            from app.services.timesheet.timesheet_service import TimesheetService
+        """测试工时提交/汇总服务"""
+        from app.services.timesheet.timesheet_aggregation_service import (
+            TimesheetAggregationService,
+        )
 
-            mock_db = MagicMock()
-            service = TimesheetService(mock_db)
-
-            # 基础验证
-            assert service.db == mock_db
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = TimesheetAggregationService(mock_db)
+        assert service.db is mock_db
+        assert hasattr(service, "aggregate_monthly_timesheet")
 
     def test_validate_hours(self):
         """测试工时验证"""
-        try:
-            from app.services.timesheet.timesheet_service import TimesheetService
+        from app.services.timesheet.timesheet_quality_service import TimesheetQualityService
 
-            mock_db = MagicMock()
-            service = TimesheetService(mock_db)
-
-            # 验证工时合理性
-            hours = 8
-            assert 0 < hours <= 24, "工时应该合理"
-        except ImportError:
-            pytest.skip("Module not found")
+        mock_db = MagicMock()
+        service = TimesheetQualityService(mock_db)
+        hours = 8
+        assert service.MIN_DAILY_HOURS <= hours <= service.MAX_DAILY_HOURS

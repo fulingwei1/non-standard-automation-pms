@@ -22,6 +22,8 @@ from app.modules.presale.models.lifecycle import PresaleFlow, PresaleEvent
 from app.modules.presale.models.presale_knowledge_case import PresaleKnowledgeCase
 from tests.integration.test_presale_project_library import archive  # noqa: F401
 
+pytestmark = pytest.mark.timeout(600)
+
 PREFIX = "/api/v1/presale/flows"
 RAW = "FCT 功能测试设备。产品：电源控制板；工艺：扫码、通电、功能测试；节拍：35秒；精度：±0.5%；接口：MES、CAN；现场空间：3m×4m；安全：防护门互锁；验收标准：连续运行8小时，数据可追溯。"
 
@@ -44,7 +46,7 @@ def insert_approval(db, tenant_id, kind, uid):
 
 
 @pytest.fixture
-def flow_sample(db_session, admin_auth_headers, archive, client):
+def flow_sample(db_session, archive, client):
     db = db_session
     user = archive["user"]
     # 与其他用例提交的同名测试项目区分，确保查询使用本次询盘型号。
@@ -73,7 +75,7 @@ def flow_sample(db_session, admin_auth_headers, archive, client):
     people = {}
     for role in ("engineer", "approver"):
         actor = User(
-            tenant_id=user.tenant_id,
+            tenant_id=archive["p"].tenant_id,
             username=role + archive["suffix"],
             real_name="测试" + role,
             password_hash=user.password_hash,
@@ -104,11 +106,11 @@ def flow_sample(db_session, admin_auth_headers, archive, client):
         {"task_name": "装配调试"}
     )
     nodes = {
-        kind: insert_approval(db, user.tenant_id, kind, people["approver"].id)
+        kind: insert_approval(db, archive["p"].tenant_id, kind, people["approver"].id)
         for kind in ("QUOTE", "CONTRACT")
     }
     db.commit()
-    headers = {"owner": admin_auth_headers}
+    headers = {"owner": archive["headers"]}
     for role, actor in people.items():
         response = client.post(
             "/api/v1/auth/login",
@@ -633,7 +635,12 @@ def test_shared_standards_are_limited_to_sourced_purchases(
     db_session.commit()
     assert not prices()
     std.cost_source = "PURCHASE_HISTORY"
-    std.tenant_id = 999999
+    from app.models.tenant import Tenant
+
+    other = Tenant(tenant_code="OTHER-STD", tenant_name="其他租户", status="ACTIVE")
+    db_session.add(other)
+    db_session.flush()
+    std.tenant_id = other.id
     db_session.commit()
     assert not prices()
 
@@ -670,8 +677,17 @@ def _employee(db, client, sample, role, codes):
     )
 
     owner = sample["archive"]["user"]
+    project = sample["archive"].get("p")
+    if project is not None and project.tenant_id:
+        tenant_id = project.tenant_id
+    elif sample["archive"].get("tenant_id"):
+        tenant_id = sample["archive"]["tenant_id"]
+    else:
+        from tests.helpers.company_tenant import resolve_company_tenant_id
+
+        tenant_id = resolve_company_tenant_id(db, owner)
     actor = User(
-        tenant_id=owner.tenant_id,
+        tenant_id=tenant_id,
         username=role + sample["archive"]["suffix"],
         real_name="模拟" + role,
         password_hash=owner.password_hash,

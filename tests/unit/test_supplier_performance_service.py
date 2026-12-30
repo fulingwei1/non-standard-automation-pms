@@ -100,7 +100,7 @@ def _seed_order_with_receipt(
         receipt_date=receipt_date,
         status="COMPLETED",
         inspect_status="DONE",
-        created_by=1,
+        created_by=None,
     )
     db.add(receipt)
     db.flush()

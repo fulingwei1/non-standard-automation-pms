@@ -34,6 +34,8 @@ def _make_user(user_id=1, role="developer", is_active=True):
     user = MagicMock()
     user.id = user_id
     user.role = role
+    # 现行逻辑按 User.position 匹配岗位费率与技能
+    user.position = role
     user.is_active = is_active
     return user
 
@@ -149,7 +151,7 @@ class TestCalculatePerformanceScore:
         user = _make_user()
         wbs = _make_wbs()
         task = MagicMock()
-        task.planned_end_date = date(2025, 6, 1)
+        task.plan_end_date = date(2025, 6, 1)
         task.actual_end_date = date(2025, 5, 28)
         mock_db.query.return_value.filter.return_value.limit.return_value.all.return_value = [task]
         assert optimizer._calculate_performance_score(user, wbs) == 100.0

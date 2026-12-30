@@ -119,15 +119,19 @@ class TestSQLInjectionProtection:
     @pytest.mark.security
     def test_parameterized_queries(self, client, auth_headers):
         """测试参数化查询保护"""
-        # 正常查询应该成功
-        response = client.get("/api/projects/search?q=test", headers=auth_headers)
+        # 正常查询应该成功（现行项目列表关键词参数为 keyword）
+        response = client.get(
+            "/api/v1/projects/", params={"keyword": "test"}, headers=auth_headers
+        )
         assert response.status_code == 200
 
         # 特殊字符应该被安全处理
         special_chars = ["'", '"', ";", "--", "/*", "*/", "xp_", "sp_"]
 
         for char in special_chars:
-            response = client.get(f"/api/projects/search?q={char}", headers=auth_headers)
+            response = client.get(
+                "/api/v1/projects/", params={"keyword": char}, headers=auth_headers
+            )
             assert response.status_code in [200, 400], f"未正确处理特殊字符: {char}"
 
     @pytest.mark.security
@@ -145,7 +149,7 @@ class TestSQLInjectionProtection:
             assert response.status_code in [400, 404]
 
     @pytest.mark.security
-    def test_nosql_injection(self, client, auth_headers):
+    def test_nosql_injection(self, client, admin_headers):
         """测试NoSQL注入 (MongoDB等)"""
         payloads = [
             {"$gt": ""},
@@ -154,13 +158,16 @@ class TestSQLInjectionProtection:
         ]
 
         for payload in payloads:
-            response = client.post(
-                "/api/users/search", json={"username": payload}, headers=auth_headers
+            # 现行用户检索是 GET keyword，不接受 Mongo 操作符对象
+            response = client.get(
+                "/api/v1/users/",
+                params={"keyword": str(payload)},
+                headers=admin_headers,
             )
 
-            # 应该拒绝或安全处理
+            # 应该拒绝或按字符串关键词安全处理
             assert response.status_code in [200, 400]
             if response.status_code == 200:
                 data = response.json()
-                # 不应该返回所有用户
-                assert not (isinstance(data, list) and len(data) > 100)
+                items = data.get("items", data) if isinstance(data, dict) else data
+                assert not (isinstance(items, list) and len(items) > 100)

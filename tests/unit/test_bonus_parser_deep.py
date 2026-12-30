@@ -85,12 +85,12 @@ class TestBonusAllocationParserBusinessLogic:
             from app.services.bonus.bonus_allocation_parser import validate_required_columns
 
             mock_df = MagicMock()
-            mock_df.columns = ["姓名", "奖金金额", "部门"]
+            mock_df.columns = ["计算记录ID*", "受益人ID*", "发放金额*", "发放日期*"]
 
-            # 应该通过验证
-            result = validate_required_columns(mock_df, ["姓名", "奖金金额"])
+            # 现行签名只接收 DataFrame，校验通过时返回 None
+            result = validate_required_columns(mock_df)
 
-            assert result == True
+            assert result is None
         except ImportError:
             pytest.skip("Module not found")
 
@@ -105,7 +105,7 @@ class TestBonusAllocationParserBusinessLogic:
 
             # 缺少必需列应该抛出异常
             with pytest.raises(HTTPException):
-                validate_required_columns(mock_df, ["姓名", "奖金金额", "缺失列"])
+                validate_required_columns(mock_df)
         except ImportError:
             pytest.skip("Module not found")
 
@@ -262,22 +262,44 @@ class TestBonusAllocationParserIntegration:
     def test_parse_complete_file(self):
         """测试解析完整文件"""
         try:
+            import pandas as pd
             from app.services.bonus.bonus_allocation_parser import parse_allocation_sheet
 
             mock_db = MagicMock()
+            mock_calculation = MagicMock()
+            mock_calculation.calculated_amount = Decimal("25000")
+            mock_user = MagicMock()
+            mock_db.query.return_value.filter.return_value.first.side_effect = [
+                mock_calculation,
+                mock_user,
+                mock_calculation,
+                mock_user,
+                mock_calculation,
+            ]
 
-            # Mock文件内容
-            with patch('app.services.bonus.bonus_allocation_parser.parse_excel_file') as mock_parse:
-                mock_df = MagicMock()
-                mock_df.iterrows.return_value = [
-                    (0, {"姓名": "张三", "奖金金额": 10000, "部门": "销售部"}),
-                    (1, {"姓名": "李四", "奖金金额": 15000, "部门": "技术部"}),
+            mock_df = pd.DataFrame(
+                [
+                    {
+                        "计算记录ID*": 1,
+                        "受益人ID*": 11,
+                        "计算金额*": 10000,
+                        "发放金额*": 10000,
+                        "发放日期*": "2026-01-15",
+                    },
+                    {
+                        "计算记录ID*": 1,
+                        "受益人ID*": 12,
+                        "计算金额*": 15000,
+                        "发放金额*": 15000,
+                        "发放日期*": "2026-01-15",
+                    },
                 ]
-                mock_parse.return_value = mock_df
+            )
 
-                with patch('app.services.bonus.bonus_allocation_parser.validate_required_columns'):
-                    result = parse_allocation_sheet(mock_db, b"mock content", 1)
+            valid_rows, parse_errors = parse_allocation_sheet(mock_df, mock_db)
 
-                    assert isinstance(result, list)
+            assert isinstance(valid_rows, list)
+            assert parse_errors == {}
+            assert len(valid_rows) == 2
         except ImportError:
             pytest.skip("Module not found")

@@ -89,6 +89,8 @@ def setup_test_data(db):
         ]
 
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="TEST20260125001",
             customer_id=customer.id,
             total_amount=100000.00,

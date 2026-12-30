@@ -1,93 +1,38 @@
 # -*- coding: utf-8 -*-
-"""
-Invoice Schema 测试
-"""
+"""Invoice Schema 测试"""
+
+from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
-try:
-    from app.schemas.finance import InvoiceCreate, InvoiceUpdate
-
-    SCHEMA_AVAILABLE = True
-except ImportError:
-    SCHEMA_AVAILABLE = False
-    pytest.skip("Invoice schemas not available", allow_module_level=True)
+from app.schemas.sales.invoices import InvoiceCreate, InvoiceUpdate
 
 
-@pytest.mark.skipif(not SCHEMA_AVAILABLE, reason="Schemas not available")
 class TestInvoiceSchema:
-    """Test Invoice schema validation"""
+    """发票 Schema 验证"""
 
     def test_invoice_create_valid(self):
-        """Test valid Invoice creation"""
-        try:
-            schema = InvoiceCreate()
-            assert schema is not None
-        except TypeError:
-            pass  # Schema requires fields
+        schema = InvoiceCreate(contract_id=1, invoice_amount=Decimal("1000.00"))
+        assert schema.contract_id == 1
+        assert schema.invoice_amount == Decimal("1000.00")
 
-    def test_invoice_validation(self):
-        """Test Invoice validation"""
-        try:
-            schema = InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected if required fields missing
-
-    def test_invoice_update(self):
-        """Test Invoice update"""
-        try:
-            schema = InvoiceUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
+    def test_invoice_amount_alias(self):
+        schema = InvoiceCreate(contract_id=1, amount=Decimal("200.00"))
+        assert schema.invoice_amount == Decimal("200.00")
 
     def test_invoice_required_fields(self):
-        """Test required fields"""
-        try:
+        with pytest.raises(ValidationError):
             InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass  # Expected
+
+    def test_invoice_requires_positive_amount(self):
+        with pytest.raises(ValidationError):
+            InvoiceCreate(contract_id=1)
+
+    def test_invoice_update(self):
+        schema = InvoiceUpdate(status="ISSUED", invoice_amount=Decimal("300.00"))
+        assert schema.status == "ISSUED"
 
     def test_invoice_optional_fields(self):
-        """Test optional fields"""
-        try:
-            schema = InvoiceUpdate()
-            assert schema is not None
-        except (ValidationError, TypeError):
-            pass
-
-    def test_invoice_field_types(self):
-        """Test field types"""
-        try:
-            schema = InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_invoice_extra_fields_forbidden(self):
-        """Test extra fields forbidden"""
-        try:
-            InvoiceCreate(extra_field="not_allowed")
-        except (ValidationError, TypeError):
-            pass  # Expected
-
-    def test_invoice_constraints(self):
-        """Test field constraints"""
-        try:
-            schema = InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_invoice_nested_validation(self):
-        """Test nested validation"""
-        try:
-            schema = InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass
-
-    def test_invoice_custom_validators(self):
-        """Test custom validators"""
-        try:
-            schema = InvoiceCreate()
-        except (ValidationError, TypeError):
-            pass
+        schema = InvoiceUpdate()
+        assert schema.status is None

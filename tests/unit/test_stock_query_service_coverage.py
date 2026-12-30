@@ -6,5 +6,5 @@ from app.services.inventory.stock_query_service import StockQueryService
 
 class TestStockQueryServiceInit:
     def test_init(self):
-        service = StockQueryService(Mock())
+        service = StockQueryService(Mock(), 1)
         assert service is not None

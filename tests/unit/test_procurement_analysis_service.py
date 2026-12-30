@@ -30,9 +30,10 @@ class TestPriceAnalyzer:
         """测试获取价格波动数据 - 空数据"""
         from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
-        analyzer = PriceAnalyzer(db_session)
-        result = analyzer.get_price_fluctuation_data(
-            start_date=date.today() - timedelta(days=30), end_date=date.today()
+        result = PriceAnalyzer.get_price_fluctuation_data(
+            db_session,
+            start_date=date.today() - timedelta(days=30),
+            end_date=date.today(),
         )
 
         assert isinstance(result, (list, dict))
@@ -41,9 +42,11 @@ class TestPriceAnalyzer:
         """测试获取价格波动数据 - 指定物料"""
         from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
-        analyzer = PriceAnalyzer(db_session)
-        result = analyzer.get_price_fluctuation_data(
-            material_id=1, start_date=date.today() - timedelta(days=30), end_date=date.today()
+        result = PriceAnalyzer.get_price_fluctuation_data(
+            db_session,
+            material_code="MAT-001",
+            start_date=date.today() - timedelta(days=30),
+            end_date=date.today(),
         )
 
         assert isinstance(result, (list, dict))
@@ -52,9 +55,11 @@ class TestPriceAnalyzer:
         """测试获取价格波动数据 - 指定供应商"""
         from app.services.procurement_analysis.price_analysis import PriceAnalyzer
 
-        analyzer = PriceAnalyzer(db_session)
-        result = analyzer.get_price_fluctuation_data(
-            supplier_id=1, start_date=date.today() - timedelta(days=30), end_date=date.today()
+        result = PriceAnalyzer.get_price_fluctuation_data(
+            db_session,
+            category_id=1,
+            start_date=date.today() - timedelta(days=30),
+            end_date=date.today(),
         )
 
         assert isinstance(result, (list, dict))

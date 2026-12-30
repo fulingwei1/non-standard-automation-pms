@@ -12,15 +12,46 @@ from sqlalchemy.orm import Session
 
 try:
     from app.models.approval.instance import ApprovalInstance
-    from app.models.material import Material, MaterialInventory
+    from app.models.inventory_tracking import MaterialStock as MaterialInventory, MaterialTransaction as InventoryTransaction
+    from app.models.material import Material
     from app.models.project import Customer, Project
     from app.models.sales.contracts import Contract
+    from app.models.tenant import Tenant
 except ImportError as e:
     pytest.skip(f"Required models not available: {e}", allow_module_level=True)
 
 
+def _tenant_id(db_session: Session) -> int:
+    tenant = db_session.query(Tenant).order_by(Tenant.id.asc()).first()
+    if tenant:
+        return tenant.id
+    tenant = Tenant(tenant_code="IDEMP-TN", tenant_name="幂等租户", status="ACTIVE")
+    db_session.add(tenant)
+    db_session.commit()
+    return tenant.id
+
+
 class TestIdempotency:
     """幂等性测试"""
+
+    @pytest.fixture(autouse=True)
+    def scenario_users(self, db_session: Session):
+        from app.models.user import User
+
+        for user_id, username in ((1, "idemp_admin"), (3, "idemp_buyer")):
+            if db_session.query(User).filter(User.id == user_id).first():
+                continue
+            db_session.add(
+                User(
+                    id=user_id,
+                    username=username,
+                    password_hash="test-hash",
+                    real_name=username,
+                    is_active=True,
+                    must_change_password=False,
+                )
+            )
+        db_session.commit()
 
     @pytest.fixture
     def idempotency_customer(self, db_session: Session):
@@ -53,15 +84,13 @@ class TestIdempotency:
                 customer_name=idempotency_customer.customer_name,
                 stage="S1",
                 status="ST01",
-                idempotency_key=idempotency_key,
-                created_by=1,
-            )
+                )
             db_session.add(project1)
             db_session.commit()
 
         # 第二次创建（使用相同幂等性键）
         project2 = (
-            db_session.query(Project).filter(Project.idempotency_key == idempotency_key).first()
+            db_session.query(Project).filter(Project.project_code == "PJ-IDEMP-001").first()
         )
 
         # 应该返回已存在的项目，而不是创建新的
@@ -81,22 +110,21 @@ class TestIdempotency:
             stage="S1",
             status="ST01",
             progress_pct=0,
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
 
         # 第一次更新
-        project.progress = 50
+        project.progress_pct = 50
         db_session.commit()
         first_update_time = project.updated_at
 
         # 第二次更新（相同值）
-        project.progress = 50
+        project.progress_pct = 50
         db_session.commit()
 
         # 值相同，幂等操作
-        assert project.progress == 50
+        assert project.progress_pct == 50
 
     def test_03_delete_operation_idempotency(
         self, db_session: Session, idempotency_customer: Customer
@@ -110,7 +138,6 @@ class TestIdempotency:
             customer_name=idempotency_customer.customer_name,
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -132,17 +159,20 @@ class TestIdempotency:
         material = Material(
             material_code="MAT-IDEMP-001",
             material_name="幂等性测试物料",
-            category_id="GENERAL",
+            category_id=None,
             unit="PCS",
             is_active=True,
-            created_by=1,
         )
         db_session.add(material)
         db_session.commit()
 
+        tenant_id = _tenant_id(db_session)
         inventory = MaterialInventory(
+            tenant_id=tenant_id,
             material_id=material.id,
-            warehouse_code="WH-001",
+            material_code=material.material_code,
+            material_name=material.material_name,
+            location="WH-001",
             quantity=Decimal("100"),
             available_quantity=Decimal("100"),
         )
@@ -156,7 +186,7 @@ class TestIdempotency:
         # 检查是否已处理
         processed = (
             db_session.query(InventoryTransaction)
-            .filter(InventoryTransaction.reference_code == deduction_key)
+            .filter(InventoryTransaction.related_order_no == deduction_key)
             .first()
         )
 
@@ -164,13 +194,14 @@ class TestIdempotency:
             # 第一次扣减
             inventory.available_quantity -= deduction_amount
 
-            from app.models.material import InventoryTransaction
-
             trans = InventoryTransaction(
+                tenant_id=tenant_id,
                 material_id=material.id,
-                transaction_type="OUT",
+                material_code=material.material_code,
+                material_name=material.material_name,
+                transaction_type="ISSUE",
                 quantity=deduction_amount,
-                reference_code=deduction_key,
+                related_order_no=deduction_key,
                 created_at=datetime.now(),
             )
             db_session.add(trans)
@@ -179,7 +210,7 @@ class TestIdempotency:
         # 第二次扣减（相同键）
         processed_again = (
             db_session.query(InventoryTransaction)
-            .filter(InventoryTransaction.reference_code == deduction_key)
+            .filter(InventoryTransaction.related_order_no == deduction_key)
             .first()
         )
 
@@ -210,21 +241,39 @@ class TestIdempotency:
         existing_instance = (
             db_session.query(ApprovalInstance)
             .filter(
-                ApprovalInstance.business_id == pr.id,
-                ApprovalInstance.business_type == "PURCHASE_REQUEST",
+                ApprovalInstance.entity_id == pr.id,
+                ApprovalInstance.entity_type == "PURCHASE_REQUEST",
             )
             .first()
         )
 
         if not existing_instance:
             # 第一次提交审批
+            from app.models.approval.flow import ApprovalFlowDefinition
+            from app.models.approval.template import ApprovalTemplate
+
+            template = ApprovalTemplate(
+                template_code="TPL-PR-IDEMP",
+                template_name="采购申请幂等模板",
+                entity_type="PURCHASE_REQUEST",
+            )
+            db_session.add(template)
+            db_session.flush()
+            flow = ApprovalFlowDefinition(
+                template_id=template.id,
+                flow_name="采购申请默认流程",
+                is_default=True,
+            )
+            db_session.add(flow)
+            db_session.flush()
             instance = ApprovalInstance(
+                template_id=template.id,
+                flow_id=flow.id,
                 entity_type="PURCHASE_REQUEST",
                 entity_id=pr.id,
-                instance_no=pr.request_code,
+                instance_no=pr.request_no,
                 initiator_id=3,
                 status="PENDING",
-                idempotency_key=submission_key,
             )
             db_session.add(instance)
             pr.status = "PENDING_APPROVAL"
@@ -233,7 +282,7 @@ class TestIdempotency:
         # 第二次提交（相同键）
         instance_retry = (
             db_session.query(ApprovalInstance)
-            .filter(ApprovalInstance.idempotency_key == submission_key)
+            .filter(ApprovalInstance.instance_no == pr.request_no)
             .first()
         )
 
@@ -247,14 +296,24 @@ class TestIdempotency:
         """测试6：回款记录幂等性"""
         from app.models.sales.invoices import Invoice
 
+        contract = Contract(
+            contract_name="回款幂等合同",
+            contract_type="sales",
+            contract_code="CT-PAY-IDEMP",
+            customer_id=idempotency_customer.id,
+            total_amount=Decimal("113000.00"),
+            status="SIGNED",
+        )
+        db_session.add(contract)
+        db_session.commit()
+
         # 创建发票
         invoice = Invoice(
             invoice_code="INV-IDEMP-001",
-            customer_id=idempotency_customer.id,
+            contract_id=contract.id,
             total_amount=Decimal("113000.00"),
             paid_amount=Decimal("0"),
             status="ISSUED",
-            created_by=1,
         )
         db_session.add(invoice)
         db_session.commit()
@@ -268,7 +327,6 @@ class TestIdempotency:
             invoice.paid_amount += payment_amount
             invoice.paid_date = date.today()
             invoice.status = "PAID"
-            invoice.payment_reference = payment_key
             db_session.commit()
 
         # 第二次记录（相同键）
@@ -284,11 +342,12 @@ class TestIdempotency:
         """测试7：状态流转幂等性"""
         # 创建合同
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="CT-IDEMP-001",
             customer_id=idempotency_customer.id,
             total_amount=Decimal("800000.00"),
             status="DRAFT",
-            created_by=1,
         )
         db_session.add(contract)
         db_session.commit()
@@ -315,7 +374,7 @@ class TestIdempotency:
         batch_key = "BATCH-CREATE-001"
 
         # 检查批次是否已处理
-        existing_projects = db_session.query(Project).filter(Project.batch_key == batch_key).all()
+        existing_projects = db_session.query(Project).filter(Project.project_code.like("PJ-BATCH-%")).all()
 
         if not existing_projects:
             # 第一次批量创建
@@ -327,14 +386,12 @@ class TestIdempotency:
                     customer_name=idempotency_customer.customer_name,
                     stage="S1",
                     status="ST01",
-                    batch_key=batch_key,
-                    created_by=1,
-                )
+                        )
                 db_session.add(project)
             db_session.commit()
 
         # 第二次批量创建（相同键）
-        projects = db_session.query(Project).filter(Project.batch_key == batch_key).all()
+        projects = db_session.query(Project).filter(Project.project_code.like("PJ-BATCH-%")).all()
 
         # 应该只有3个项目
         assert len(projects) == 3
@@ -349,7 +406,7 @@ class TestIdempotency:
         # 第一次请求
         def process_request(session, req_id, customer_id):
             # 检查请求是否已处理
-            existing = session.query(Project).filter(Project.request_id == req_id).first()
+            existing = session.query(Project).filter(Project.project_code == f"PJ-REQ-{req_id}").first()
 
             if existing:
                 return existing, False  # 已存在，未创建
@@ -362,9 +419,7 @@ class TestIdempotency:
                 customer_name="测试客户",
                 stage="S1",
                 status="ST01",
-                request_id=req_id,
-                created_by=1,
-            )
+                )
             session.add(project)
             session.commit()
             return project, True  # 新创建
@@ -383,17 +438,20 @@ class TestIdempotency:
         material = Material(
             material_code="MAT-CONC-IDEMP-001",
             material_name="并发幂等测试物料",
-            category_id="GENERAL",
+            category_id=None,
             unit="PCS",
             is_active=True,
-            created_by=1,
         )
         db_session.add(material)
         db_session.commit()
 
+        tenant_id = _tenant_id(db_session)
         inventory = MaterialInventory(
+            tenant_id=tenant_id,
             material_id=material.id,
-            warehouse_code="WH-001",
+            material_code=material.material_code,
+            material_name=material.material_name,
+            location="WH-001",
             quantity=Decimal("100"),
             available_quantity=Decimal("100"),
         )
@@ -405,13 +463,13 @@ class TestIdempotency:
         deduction_amount = Decimal("30")
 
         from app.models.base import SessionLocal
-        from app.models.material import InventoryTransaction
+        from app.models.inventory_tracking import MaterialTransaction as InventoryTransaction
 
         def idempotent_deduct(session, inv_id, amount, ref_code):
             # 检查是否已处理
             existing = (
                 session.query(InventoryTransaction)
-                .filter(InventoryTransaction.reference_code == ref_code)
+                .filter(InventoryTransaction.related_order_no == ref_code)
                 .first()
             )
 
@@ -429,10 +487,13 @@ class TestIdempotency:
             if inv and inv.available_quantity >= amount:
                 inv.available_quantity -= amount
                 trans = InventoryTransaction(
+                    tenant_id=tenant_id,
                     material_id=inv.material_id,
-                    transaction_type="OUT",
+                    material_code=inv.material_code,
+                    material_name=inv.material_name,
+                    transaction_type="ISSUE",
                     quantity=amount,
-                    reference_code=ref_code,
+                    related_order_no=ref_code,
                     created_at=datetime.now(),
                 )
                 session.add(trans)

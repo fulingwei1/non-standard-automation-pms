@@ -12,6 +12,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.base import Base
 
+# 确保全部 ORM 模型注册到 metadata，避免 create_all 漏表
+import app.models  # noqa: F401,E402
+
 
 @pytest.fixture(scope="function")
 def db_session():
@@ -59,6 +62,22 @@ def sample_department(db_session):
     db_session.commit()
     db_session.refresh(dept)
     return dept
+
+
+@pytest.fixture
+def sample_vendor(db_session):
+    """创建示例供应商"""
+    from app.models.vendor import Vendor
+
+    vendor = Vendor(
+        supplier_code="VEN001",
+        supplier_name="测试供应商",
+        vendor_type="MATERIAL",
+    )
+    db_session.add(vendor)
+    db_session.commit()
+    db_session.refresh(vendor)
+    return vendor
 
 
 @pytest.fixture

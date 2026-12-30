@@ -11,7 +11,7 @@
 
 import pytest
 from datetime import date, timedelta
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import Mock, MagicMock
 
 
 class TestRelationshipScoringService:
@@ -25,9 +25,8 @@ class TestRelationshipScoringService:
         db.query.return_value.filter.return_value = Mock()
         db.query.return_value.filter.return_value.all.return_value = []
         db.query.return_value.filter.return_value.order_by.return_value = Mock()
-        db.query.return_value.filter.return_value.order_by.return_value.desc.return_value = Mock()
-        db.query.return_value.filter.return_value.order_by.return_value.desc.return_value.first.return_value = None
-        db.query.return_value.filter.return_value.order_by.return_value.desc.return_value.limit.return_value = []
+        db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+        db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
         db.add = Mock()
         db.commit = Mock()
         db.rollback = Mock()
@@ -177,9 +176,11 @@ class TestRelationshipScoringService:
         mock_record2.maturity_level = "L2"
         mock_record2.estimated_win_rate = 35
 
-        # 使用 patch 来直接替换方法
-        with patch.object(service.db.query.return_value.filter.return_value.order_by.return_value.desc.return_value.limit, 'all', return_value=[mock_record1, mock_record2]):
-            history = service.get_customer_score_history(customer_id=1, limit=10)
+        mock_db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = [
+            mock_record1,
+            mock_record2,
+        ]
+        history = service.get_customer_score_history(customer_id=1, limit=10)
 
         # 验证
         assert len(history) == 2
@@ -464,9 +465,10 @@ class TestRelationshipScoringService:
         mock_record.support_level_score = 12
         mock_record.executive_engagement_score = 8
 
-        # 使用 patch 来直接替换方法
-        with patch.object(service.db.query.return_value.filter.return_value.order_by.return_value.desc.return_value, 'first', return_value=mock_record):
-            result = service.get_latest_score(customer_id=1)
+        mock_db.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
+            mock_record
+        )
+        result = service.get_latest_score(customer_id=1)
 
         # 验证
         assert result is not None

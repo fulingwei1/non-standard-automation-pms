@@ -12,7 +12,7 @@ def read_text(relative_path: str) -> str:
 
 def test_project_budget_approval_adapter_and_template_are_registered():
     init_source = read_text("app/utils/init_approval_data.py")
-    audit_source = read_text("tests/audit_p0/test_p0_02_approval_template_no_seed.py")
+    audit_source = read_text("scripts/audit_p0/test_p0_02_approval_template_no_seed.py")
 
     assert "PROJECT_BUDGET" in ADAPTER_REGISTRY
     assert "ProjectBudgetApprovalAdapter" in read_text(

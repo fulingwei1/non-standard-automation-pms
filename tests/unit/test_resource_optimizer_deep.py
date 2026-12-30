@@ -141,10 +141,14 @@ class TestAIResourceOptimizerBusinessLogic:
 
             mock_user = MagicMock()
             mock_user.id = 1
-            mock_user.role = "python"
+            mock_user.position = "python"
 
             mock_wbs = MagicMock()
+            mock_wbs.id = 1
+            mock_wbs.project_id = 1
+            mock_wbs.estimated_effort_hours = 10.0
             mock_wbs.required_skills = '[{"skill": "Python"}]'
+            mock_db.query.return_value.filter.return_value.all.return_value = []
 
             optimizer = AIResourceOptimizer(mock_db)
             optimizer.glm_service = MagicMock()
@@ -168,7 +172,7 @@ class TestAIResourceOptimizerBusinessLogic:
             optimizer = AIResourceOptimizer(mock_db)
 
             user = MagicMock()
-            user.role = "python"
+            user.position = "python"
             wbs = MagicMock()
             wbs.required_skills = '[{"skill": "Python"}, {"skill": "Java"}]'
 
@@ -232,7 +236,7 @@ class TestAIResourceOptimizerScoring:
             optimizer = AIResourceOptimizer(mock_db)
 
             user = MagicMock()
-            user.role = "python fastapi"
+            user.position = "python fastapi"
             wbs = MagicMock()
             wbs.required_skills = '[{"skill": "Python"}, {"skill": "FastAPI"}]'
 
@@ -251,7 +255,7 @@ class TestAIResourceOptimizerScoring:
             optimizer = AIResourceOptimizer(mock_db)
 
             user = MagicMock()
-            user.role = "python"
+            user.position = "python"
             wbs = MagicMock()
             wbs.required_skills = '[{"skill": "Python"}, {"skill": "FastAPI"}]'
 
@@ -270,7 +274,7 @@ class TestAIResourceOptimizerScoring:
             optimizer = AIResourceOptimizer(mock_db)
 
             user = MagicMock()
-            user.role = "java"
+            user.position = "java"
             wbs = MagicMock()
             wbs.required_skills = '[{"skill": "Python"}]'
 
@@ -312,7 +316,7 @@ class TestAIResourceOptimizerEdgeCases:
             optimizer = AIResourceOptimizer(mock_db)
 
             user = MagicMock()
-            user.role = ""
+            user.position = ""
             wbs = MagicMock()
             wbs.required_skills = '[{"skill": "Python"}]'
 
@@ -337,9 +341,14 @@ class TestAIResourceOptimizerEdgeCases:
             optimizer._calculate_performance_score = MagicMock(return_value=70.0)
 
             mock_user = MagicMock()
-            mock_user.role = "python"
+            mock_user.id = 1
+            mock_user.position = "python"
             mock_wbs = MagicMock()
+            mock_wbs.id = 1
+            mock_wbs.project_id = 1
+            mock_wbs.estimated_effort_hours = 10.0
             mock_wbs.required_skills = '[{"skill": "Python"}]'
+            mock_db.query.return_value.filter.return_value.all.return_value = []
 
             result = await optimizer._analyze_user_match(mock_user, mock_wbs, constraints={})
 

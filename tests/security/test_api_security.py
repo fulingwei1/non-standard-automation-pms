@@ -16,8 +16,8 @@ class TestAPISecurity:
 
         for endpoint in old_versions:
             response = client.get(endpoint)
-            # 旧版本应该被禁用或重定向
-            assert response.status_code in [404, 410, 301]
+            # 未认证默认拒绝；旧版本即使绕过认证也不应提供服务
+            assert response.status_code in [401, 404, 410, 301]
 
     @pytest.mark.security
     def test_http_method_security(self, client, auth_headers):
@@ -26,7 +26,7 @@ class TestAPISecurity:
         dangerous_methods = ["TRACE", "TRACK"]
 
         for method in dangerous_methods:
-            response = client.request(method, "/api/projects", headers=auth_headers)
+            response = client.request(method, "/api/v1/projects/", headers=auth_headers)
             assert response.status_code in [405, 501]
 
     @pytest.mark.security

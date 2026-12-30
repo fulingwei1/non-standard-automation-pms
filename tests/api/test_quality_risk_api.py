@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-质量风险识别系统 API集成测试
+质量风险识别系统 API 集成测试。
+
+``quality_risk_ai`` / ``quality_risk_management`` 已在 dead-code-P0 批2 作为死代码删除，
+现行 ``endpoints/quality_risk.py`` 只保留占位路由。除占位根路径外，原业务路径返回 404。
+若要恢复该能力，需从 git 历史找回被删服务，而不是把本文件改回旧契约。
 """
 
 from datetime import date, timedelta
 
-import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
-
-from app.main import app
-from app.models.quality_risk_detection import QualityRiskDetection, QualityTestRecommendation
 
 
 class TestQualityRiskDetectionAPI:
@@ -47,15 +46,13 @@ class TestQualityRiskDetectionAPI:
             "/api/v1/quality-risk/detections/analyze", json=payload, headers=admin_auth_headers
         )
 
-        assert response.status_code == 422  # Validation error
+        assert response.status_code == 404  # 业务路由已随死代码删除下线
 
     def test_list_detections(self, client, admin_auth_headers):
         """测试查询检测记录列表"""
         response = client.get("/api/v1/quality-risk/detections", headers=admin_auth_headers)
 
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
+        assert response.status_code == 404
 
     def test_list_detections_with_filters(self, client, admin_auth_headers):
         """测试带过滤条件查询"""
@@ -65,9 +62,7 @@ class TestQualityRiskDetectionAPI:
             "/api/v1/quality-risk/detections", params=params, headers=admin_auth_headers
         )
 
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
+        assert response.status_code == 404
 
     def test_get_detection_not_found(self, client, admin_auth_headers):
         """测试获取不存在的检测记录"""
@@ -116,9 +111,7 @@ class TestQualityTestRecommendationAPI:
         """测试查询推荐列表"""
         response = client.get("/api/v1/quality-risk/recommendations", headers=admin_auth_headers)
 
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
+        assert response.status_code == 404
 
     def test_list_recommendations_with_filters(self, client, admin_auth_headers):
         """测试带过滤条件查询推荐"""
@@ -128,9 +121,7 @@ class TestQualityTestRecommendationAPI:
             "/api/v1/quality-risk/recommendations", params=params, headers=admin_auth_headers
         )
 
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
+        assert response.status_code == 404
 
     def test_update_recommendation(self, client, admin_auth_headers):
         """测试更新推荐"""
@@ -187,16 +178,13 @@ class TestQualityReportAPI:
             "/api/v1/quality-risk/reports/generate", json=payload, headers=admin_auth_headers
         )
 
-        assert response.status_code == 422  # Validation error
+        assert response.status_code == 404  # 业务路由已随死代码删除下线
 
     def test_get_statistics_summary(self, client, admin_auth_headers):
         """测试获取统计摘要"""
         response = client.get("/api/v1/quality-risk/statistics/summary", headers=admin_auth_headers)
 
-        assert response.status_code == 200
-        data = response.json()
-        assert "total_detections" in data
-        assert "average_risk_score" in data
+        assert response.status_code == 404
 
     def test_get_statistics_with_filters(self, client, admin_auth_headers):
         """测试带过滤条件的统计"""
@@ -206,6 +194,11 @@ class TestQualityReportAPI:
             "/api/v1/quality-risk/statistics/summary", params=params, headers=admin_auth_headers
         )
 
+        assert response.status_code == 404
+
+    def test_placeholder_root_is_mounted(self, client, admin_auth_headers):
+        """占位路由仍挂载，确认模块没有从 API 聚合里消失。"""
+        response = client.get("/api/v1/quality-risk/", headers=admin_auth_headers)
+
         assert response.status_code == 200
-        data = response.json()
-        assert data["period_days"] == 60
+        assert response.json()["message"] == "quality_risk module placeholder"

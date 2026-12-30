@@ -333,7 +333,7 @@ class TestPasswordChange:
         headers = {"Authorization": f"Bearer {admin_token}"}
         password_data = {
             "old_password": "wrong_old_password",
-            "new_password": "new_password123",
+            "new_password": "NewPass123",
         }
 
         response = client.put(

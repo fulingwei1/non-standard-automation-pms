@@ -55,9 +55,10 @@ class TestXSSProtection:
         """测试DOM型XSS"""
         payload = "#<img src=x onerror=alert('XSS')>"
 
+        # 后端无 /projects 页面路由；未认证请求按默认拒绝返回 401
         response = client.get(f"/projects{payload}")
 
-        assert response.status_code in [200, 404]
+        assert response.status_code in [200, 401, 404]
         if response.status_code == 200:
             assert "<img src=x onerror=" not in response.text
 
@@ -69,10 +70,10 @@ class TestXSSProtection:
             "Referer": "javascript:alert(1)",
         }
 
-        response = client.get("/api/projects", headers=headers)
+        response = client.get("/api/v1/projects/", headers=headers)
 
-        # 应该安全处理或拒绝
-        assert response.status_code in [200, 400]
+        # 无 Bearer 时全局认证拒绝；带恶意头也不应 500
+        assert response.status_code in [200, 400, 401]
 
     @pytest.mark.security
     def test_content_security_policy(self, client):

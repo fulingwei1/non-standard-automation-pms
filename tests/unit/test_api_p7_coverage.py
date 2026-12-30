@@ -331,8 +331,9 @@ class TestDepartmentsRefactored:
         from app.api.v1.endpoints.organization.departments_refactored import get_department_tree
         db = _mock_db()
         db.query.return_value.filter.return_value.all.return_value = []
+        db.query.return_value.order_by.return_value.all.return_value = []
         db.query.return_value.all.return_value = []
-        result = get_department_tree(db=db, current_user=_mock_user())
+        result = get_department_tree(db=db, is_active=None, _current_user=_mock_user())
         assert result is not None
     def test_read_department_not_found(self):
         from app.api.v1.endpoints.organization import departments_refactored

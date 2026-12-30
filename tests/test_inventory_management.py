@@ -5,6 +5,7 @@ Team 2: 物料全流程跟踪系统
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
@@ -29,13 +30,14 @@ class TestInventoryManagementService:
     def setup_test_data(self, db: Session, test_tenant):
         """准备测试数据"""
         # 创建物料分类
-        category = MaterialCategory(category_code="TEST-CAT", category_name="测试分类", level=1)
+        suffix = uuid4().hex[:8]
+        category = MaterialCategory(category_code=f"CAT-{suffix}", category_name="测试分类", level=1)
         db.add(category)
         db.flush()
 
         # 创建测试物料
         material = Material(
-            material_code="TEST-MAT-001",
+            material_code=f"MAT-{suffix}-001",
             material_name="测试物料A",
             category_id=category.id,
             unit="件",
@@ -66,7 +68,7 @@ class TestInventoryManagementService:
         )
 
         assert transaction.id is not None
-        assert transaction.material_code == "TEST-MAT-001"
+        assert transaction.material_code == material.material_code
         assert transaction.quantity == Decimal("100")
         assert transaction.total_amount == Decimal("5000.00")
 
@@ -420,12 +422,15 @@ class TestInventoryManagementService:
             batch_number="BATCH-001",
         )
 
-        # 分析库龄
+        # 分析库龄（现行返回 {aging_summary, details}）
         result = service.analyze_aging()
 
-        assert len(result) > 0
-        assert "aging_category" in result[0]
-        assert "days_in_stock" in result[0]
+        assert isinstance(result, dict)
+        assert "details" in result
+        assert "aging_summary" in result
+        assert len(result["details"]) > 0
+        assert "aging_category" in result["details"][0]
+        assert "days_in_stock" in result["details"][0]
 
     # ============ 库存查询测试 ============
 

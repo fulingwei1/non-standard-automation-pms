@@ -5,7 +5,7 @@
 测试覆盖:
 - get_preset_template: 获取预设模板
 - init_preset_templates: 初始化预设模板
-- FULL_LIFECYCLE_TEMPLATE: 完整生命周期模板
+- TPL_FULL_LIFECYCLE_TEMPLATE: 完整生命周期模板
 - STANDARD_TEMPLATE: 标准模板
 - QUICK_TEMPLATE: 快速模板
 - REPEAT_TEMPLATE: 重复生产模板
@@ -23,7 +23,7 @@ class TestGetPresetTemplate:
         """测试获取完整生命周期模板"""
         from app.services.preset_stage_templates import get_preset_template
 
-        template = get_preset_template("FULL_LIFECYCLE")
+        template = get_preset_template("TPL_FULL_LIFECYCLE")
 
         assert template is not None
         assert "code" in template or "stages" in template or isinstance(template, (dict, list))
@@ -32,7 +32,7 @@ class TestGetPresetTemplate:
         """测试获取标准模板"""
         from app.services.preset_stage_templates import get_preset_template
 
-        template = get_preset_template("STANDARD")
+        template = get_preset_template("TPL_STANDARD")
 
         assert template is not None
 
@@ -40,7 +40,7 @@ class TestGetPresetTemplate:
         """测试获取快速模板"""
         from app.services.preset_stage_templates import get_preset_template
 
-        template = get_preset_template("QUICK")
+        template = get_preset_template("TPL_QUICK")
 
         assert template is not None
 
@@ -48,7 +48,7 @@ class TestGetPresetTemplate:
         """测试获取重复生产模板"""
         from app.services.preset_stage_templates import get_preset_template
 
-        template = get_preset_template("REPEAT")
+        template = get_preset_template("TPL_REPEAT")
 
         assert template is not None
 
@@ -95,7 +95,7 @@ class TestPresetTemplateStructure:
         """测试完整生命周期模板包含阶段"""
         from app.services.preset_stage_templates import get_preset_template
 
-        template = get_preset_template("FULL_LIFECYCLE")
+        template = get_preset_template("TPL_FULL_LIFECYCLE")
 
         if template and isinstance(template, dict):
             # 验证模板结构
@@ -105,9 +105,9 @@ class TestPresetTemplateStructure:
         """测试模板阶段数量"""
         from app.services.preset_stage_templates import get_preset_template
 
-        full = get_preset_template("FULL_LIFECYCLE")
-        standard = get_preset_template("STANDARD")
-        quick = get_preset_template("QUICK")
+        full = get_preset_template("TPL_FULL_LIFECYCLE")
+        standard = get_preset_template("TPL_STANDARD")
+        quick = get_preset_template("TPL_QUICK")
 
         # 完整模板应该有最多的阶段
         if full and standard and quick:
@@ -135,7 +135,7 @@ class TestPresetStageTemplatesModule:
     def test_template_codes(self):
         """测试模板代码常量"""
         # 验证模板代码
-        template_codes = ["FULL_LIFECYCLE", "STANDARD", "QUICK", "REPEAT"]
+        template_codes = ["TPL_FULL_LIFECYCLE", "TPL_STANDARD", "TPL_QUICK", "TPL_REPEAT"]
 
         for code in template_codes:
             from app.services.preset_stage_templates import get_preset_template

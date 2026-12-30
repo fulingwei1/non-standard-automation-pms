@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """深入业务逻辑测试 - 收入服务"""
 import pytest
-from unittest.mock import MagicMock, patch
+from decimal import Decimal
+from unittest.mock import MagicMock
 
 
 class TestRevenueServiceBusinessLogic:
@@ -13,11 +14,13 @@ class TestRevenueServiceBusinessLogic:
             from app.services.revenue_service import RevenueService
 
             mock_db = MagicMock()
-            service = RevenueService(mock_db)
+            mock_project = MagicMock()
+            mock_project.contract_amount = Decimal("100000")
+            mock_db.query.return_value.filter.return_value.first.return_value = mock_project
 
-            result = service.get_project_revenue(1)
+            result = RevenueService.get_project_revenue(mock_db, 1)
 
-            assert result is not None
+            assert result == Decimal("100000")
         except ImportError:
             pytest.skip("Module not found")
 
@@ -27,10 +30,12 @@ class TestRevenueServiceBusinessLogic:
             from app.services.revenue_service import RevenueService
 
             mock_db = MagicMock()
-            service = RevenueService(mock_db)
+            mock_project = MagicMock()
+            mock_project.contract_amount = Decimal("80000")
+            mock_db.query.return_value.filter.return_value.first.return_value = mock_project
 
-            result = service.get_projects_revenue()
+            result = RevenueService.get_projects_revenue(mock_db, [1, 2])
 
-            assert result is not None
+            assert result == {1: Decimal("80000"), 2: Decimal("80000")}
         except ImportError:
             pytest.skip("Module not found")

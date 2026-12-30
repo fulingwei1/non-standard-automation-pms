@@ -25,7 +25,11 @@ def scoped_pm(client, period_case):
 
     session = object_session(c["maker"])
     sample = dict(
-        archive=dict(user=c["maker"], suffix=uuid4().hex[:8]), headers={}, people={}
+        archive=dict(
+            user=c["maker"], suffix=uuid4().hex[:8], tenant_id=c["tid"]
+        ),
+        headers={},
+        people={},
     )
     pm = _employee(
         session, client, sample, "budgetpm", ["cost:read", "cost:write", "project:read"]

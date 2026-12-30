@@ -834,7 +834,9 @@ class TestSessionServiceEdgeCases(unittest.TestCase):
         # 传入会导致异常的数据
         invalid_ua = None
         result = SessionService._parse_user_agent(invalid_ua)
-        self.assertEqual(result, {})
+        self.assertEqual(result["browser"].strip(), "Unknown")
+        self.assertEqual(result["os"].strip(), "Unknown")
+        self.assertEqual(result["device"], "Unknown")
 
 
 if __name__ == "__main__":
