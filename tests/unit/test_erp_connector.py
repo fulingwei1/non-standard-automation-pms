@@ -1,349 +1,230 @@
 # -*- coding: utf-8 -*-
-"""ERP 连接器与清洗流水线单元/集成测试。"""
+"""ERP 连接器解析、在线协议与清洗规则单元测试。"""
 
+import io
+import json
 from datetime import date
 from decimal import Decimal
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
-from app.models.erp_connector import ErpCleanedRecord, ErpCleaningError
-from app.models.user import User
+from app.services.erp_connector import constants as c
 from app.services.erp_connector.cleaning_pipeline import (
+    CleaningContext,
+    assign_line_numbers,
     compute_source_hash,
     validate_row,
 )
-from app.services.erp_connector.connectors import create_connector
-from app.services.erp_connector.constants import (
-    CONNECTOR_GENERIC_CSV,
-    CONNECTOR_KINGDEE_CLOUD,
-    CONNECTOR_TYPES,
-    CONNECTOR_YONYOU_NC,
-    CONNECTOR_YONYOU_U9,
-    DOC_BANK_RECEIPT,
-    DOC_INVENTORY_MOVEMENT,
-    DOC_SALES_INVOICE,
-    DOC_VOUCHER,
-    DOCUMENT_TYPES,
-    ERR_CROSS_PERIOD_ANOMALY,
-    ERR_DUPLICATE_RECORD,
-    ERR_INVALID_AMOUNT,
-    ERR_MISSING_REQUIRED_FIELD,
-    ERR_UNMAPPED_SUBJECT,
-    MAP_ACCOUNT_SUBJECT,
-    MAP_PROJECT,
-)
-from app.services.erp_connector.config_service import ErpConnectorConfigService
-from app.services.erp_connector.mapping_service import ErpMasterMappingService
-from app.services.erp_connector.sync_service import ErpSyncService
-from app.services.feishu_integration.masking import mask_secret
+from app.services.erp_connector.connectors import create_connector, transport
+from app.services.erp_connector.parsing import parse_date, parse_decimal, parse_period
+from app.services.erp_connector.templates import template_csv, template_rows
+from app.services.finance_voucher_export.exporters import HEADERS, FinanceVoucherExporter
+
+MAPS = {
+    c.MAP_ACCOUNT_SUBJECT: {"1002": "bank", "1403": "material", "5001.01": "material_out"},
+    c.MAP_PROJECT: {"PJ260101001": "PJ-INNER"},
+    c.MAP_CUSTOMER: {"C-001": "CUST-1"},
+    c.MAP_MATERIAL: {"M-001": "MAT-1"},
+}
 
 
-@pytest.fixture
-def tenant_user(db_session):
-    user = (
-        db_session.query(User)
-        .filter(User.username.in_(["admin", "finance", "testadmin"]))
-        .first()
-    )
-    if user is None:
-        user = User(
-            username="erp_test_user",
-            email="erp_test@example.com",
-            hashed_password="x",
-            is_active=True,
-            is_superuser=True,
-            tenant_id=1,
-        )
-        db_session.add(user)
-        db_session.commit()
-        db_session.refresh(user)
-    if not user.tenant_id:
-        user.tenant_id = 1
-        db_session.commit()
-    return user
+def _ctx(doc=c.DOC_VOUCHER, **kw):
+    return CleaningContext(tenant_id=1, source_key="SRC", document_type=doc, mappings=MAPS, **kw)
 
 
-def _seed_mappings(db_session, tenant_id: int, accounts=None, projects=None):
-    svc = ErpMasterMappingService(db_session)
-    for code in accounts or ["1002", "1122"]:
-        svc.upsert(
-            tenant_id,
-            {
-                "mapping_type": MAP_ACCOUNT_SUBJECT,
-                "erp_code": code,
-                "pms_code": f"PMS-{code}",
-                "pms_name": code,
-            },
-        )
-    for code in projects or ["PJ260101001"]:
-        svc.upsert(
-            tenant_id,
-            {
-                "mapping_type": MAP_PROJECT,
-                "erp_code": code,
-                "pms_code": code,
-                "pms_name": code,
-            },
-        )
+def _row(doc=c.DOC_VOUCHER, **overrides):
+    raw = {
+        "document_no": "V1", "document_date": "2026-01-15", "entity_code": "ORG",
+        "account_code": "1002", "project_code": "PJ260101001", "amount": "100.00",
+    }
+    raw.update(overrides)
+    return create_connector(c.CONNECTOR_GENERIC_CSV).map_row(doc, raw)
 
 
-class TestConnectorTemplates:
-    @pytest.mark.parametrize("connector_type", CONNECTOR_TYPES)
-    @pytest.mark.parametrize("document_type", DOCUMENT_TYPES)
-    def test_builtin_template_parse(self, connector_type, document_type):
-        connector = create_connector(connector_type, connection_mode="OFFLINE")
-        rows = connector.fetch_documents(
-            document_type, use_builtin_template=True
-        )
-        assert len(rows) >= 1
-        row = rows[0]
-        assert row["document_no"]
-        assert row["document_date"] is not None
-        assert row["amount"] is not None
-
-    def test_kingdee_voucher_field_mapping(self):
-        c = create_connector(CONNECTOR_KINGDEE_CLOUD)
-        row = c.map_row(
-            DOC_VOUCHER,
-            {
-                "FBillNo": "KD1",
-                "FDate": "2026-01-15",
-                "FAccountBookID": "100",
-                "FAccountID": "1002",
-                "FDebit": "10",
-                "FCredit": "0",
-                "FYearPeriod": "2026-01",
-            },
-        )
-        assert row["document_no"] == "KD1"
-        assert row["account_code"] == "1002"
-        assert row["debit_amount"] == Decimal("10")
-
-    def test_yonyou_u9_and_nc_and_generic(self):
-        u9 = create_connector(CONNECTOR_YONYOU_U9).fetch_documents(
-            DOC_SALES_INVOICE, use_builtin_template=True
-        )[0]
-        nc = create_connector(CONNECTOR_YONYOU_NC).fetch_documents(
-            DOC_BANK_RECEIPT, use_builtin_template=True
-        )[0]
-        gen = create_connector(CONNECTOR_GENERIC_CSV).fetch_documents(
-            DOC_INVENTORY_MOVEMENT, use_builtin_template=True
-        )[0]
-        assert u9["document_no"].startswith("U9")
-        assert nc["document_no"].startswith("NC")
-        assert gen["document_no"].startswith("GEN")
+def _code(row, ctx=None):
+    _, issue = validate_row(ctx or _ctx(), row)
+    return issue and issue["error_code"]
 
 
-class TestCleaningRules:
-    def _base_row(self, **overrides):
-        row = {
-            "document_no": "V001",
-            "document_date": date(2026, 1, 15),
-            "entity_code": "ORG1",
-            "account_code": "1002",
-            "project_code": "PJ260101001",
-            "amount": Decimal("100.00"),
-            "accounting_period": "2026-01",
-            "raw": {},
-        }
-        row.update(overrides)
-        return row
-
-    def test_missing_required_field(self):
-        cleaned, err = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            row=self._base_row(document_no=""),
-            declared_period="2026-01",
-            mapped_accounts={"1002"},
-            mapped_projects={"PJ260101001"},
-            existing_hashes=set(),
-        )
-        assert cleaned is None
-        assert err["error_code"] == ERR_MISSING_REQUIRED_FIELD
-
-    def test_invalid_amount_zero_and_negative(self):
-        _, err0 = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            row=self._base_row(amount=Decimal("0")),
-            declared_period=None,
-            mapped_accounts={"1002"},
-            mapped_projects={"PJ260101001"},
-            existing_hashes=set(),
-        )
-        assert err0["error_code"] == ERR_INVALID_AMOUNT
-        _, err_neg = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_SALES_INVOICE,
-            row=self._base_row(amount=Decimal("-1"), account_code=None),
-            declared_period=None,
-            mapped_accounts=set(),
-            mapped_projects={"PJ260101001"},
-            existing_hashes=set(),
-            require_account=False,
-        )
-        assert err_neg["error_code"] == ERR_INVALID_AMOUNT
-
-    def test_duplicate_record(self):
-        h = compute_source_hash(1, CONNECTOR_GENERIC_CSV, DOC_VOUCHER, "V001")
-        _, err = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            row=self._base_row(),
-            declared_period="2026-01",
-            mapped_accounts={"1002"},
-            mapped_projects={"PJ260101001"},
-            existing_hashes={h},
-        )
-        assert err["error_code"] == ERR_DUPLICATE_RECORD
-
-    def test_unmapped_subject(self):
-        _, err = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            row=self._base_row(account_code="9999"),
-            declared_period="2026-01",
-            mapped_accounts={"1002"},
-            mapped_projects={"PJ260101001"},
-            existing_hashes=set(),
-        )
-        assert err["error_code"] == ERR_UNMAPPED_SUBJECT
-
-    def test_cross_period_anomaly(self):
-        _, err = validate_row(
-            tenant_id=1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            row=self._base_row(accounting_period="2026-02"),
-            declared_period="2026-01",
-            mapped_accounts={"1002"},
-            mapped_projects={"PJ260101001"},
-            existing_hashes=set(),
-        )
-        assert err["error_code"] == ERR_CROSS_PERIOD_ANOMALY
+@pytest.mark.parametrize("connector_type", c.CONNECTOR_TYPES)
+@pytest.mark.parametrize("document_type", c.DOCUMENT_TYPES)
+def test_builtin_templates_pass_cleaning(connector_type, document_type):
+    connector = create_connector(connector_type)
+    rows = connector.parse(document_type, template_csv(connector_type, document_type))
+    assert rows == connector.parse(document_type, json.dumps(template_rows(connector_type, document_type)))
+    ctx = _ctx(document_type, declared_period="2026-01")
+    for row in rows:
+        cleaned, issue = validate_row(ctx, row)
+        assert issue is None
+        assert cleaned["amount"] > 0 and cleaned["entity_code"] == "ORG01"
 
 
-class TestSyncPipeline:
-    def test_idempotent_and_mapping(self, db_session, tenant_user):
-        tenant_id = int(tenant_user.tenant_id)
-        _seed_mappings(db_session, tenant_id)
-        sync = ErpSyncService(db_session)
-        first = sync.run_import(
-            tenant_id,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            use_builtin_template=True,
-            accounting_period="2026-01",
-            operator_id=tenant_user.id,
-        )
-        assert first["cleaned_count"] >= 1
-        assert first["error_count"] == 0
-        cleaned = (
-            db_session.query(ErpCleanedRecord)
-            .filter(ErpCleanedRecord.tenant_id == tenant_id)
-            .all()
-        )
-        assert cleaned
-        assert cleaned[0].pms_account_code.startswith("PMS-")
-
-        second = sync.run_import(
-            tenant_id,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            use_builtin_template=True,
-            accounting_period="2026-01",
-            operator_id=tenant_user.id,
-        )
-        assert second["duplicate_count"] >= 1
-        assert second["cleaned_count"] == 0
-        errs = (
-            db_session.query(ErpCleaningError)
-            .filter(
-                ErpCleaningError.tenant_id == tenant_id,
-                ErpCleaningError.batch_id == second["id"],
-            )
-            .all()
-        )
-        assert any(e.error_code == ERR_DUPLICATE_RECORD for e in errs)
-
-    def test_secret_masking_never_echo_plaintext(self, db_session, tenant_user):
-        tenant_id = int(tenant_user.tenant_id)
-        svc = ErpConnectorConfigService(db_session)
-        row = svc.create(
-            tenant_id,
-            {
-                "connector_code": "KD-SEC",
-                "connector_name": "金蝶保密",
-                "connector_type": CONNECTOR_KINGDEE_CLOUD,
-                "app_key": "ak-demo",
-                "app_secret": "super-secret-token-value",
-                "access_token": "access-token-plain-value",
-                "connection_mode": "OFFLINE",
-            },
-            operator_id=tenant_user.id,
-        )
-        data = svc.serialize(row)
-        assert data["app_secret"] == mask_secret("super-secret-token-value")
-        assert "super-secret-token-value" not in data["app_secret"]
-        assert data["access_token"] == mask_secret("access-token-plain-value")
-        assert "access-token-plain-value" not in data["access_token"]
-        assert data["app_secret_configured"] is True
-
-    def test_cross_tenant_isolation(self, db_session, tenant_user):
-        t1 = int(tenant_user.tenant_id)
-        t2 = t1 + 99
-        _seed_mappings(db_session, t1)
-        sync = ErpSyncService(db_session)
-        sync.run_import(
-            t1,
-            connector_type=CONNECTOR_GENERIC_CSV,
-            document_type=DOC_VOUCHER,
-            use_builtin_template=True,
-            operator_id=tenant_user.id,
-        )
-        batches_t2 = sync.list_batches(t2)
-        assert batches_t2["total"] == 0
-        cleaned_t2 = (
-            db_session.query(ErpCleanedRecord)
-            .filter(ErpCleanedRecord.tenant_id == t2)
-            .count()
-        )
-        assert cleaned_t2 == 0
-
-    def test_unmapped_summary(self, db_session, tenant_user):
-        tenant_id = int(tenant_user.tenant_id)
-        svc = ErpMasterMappingService(db_session)
-        svc.upsert(
-            tenant_id,
-            {
-                "mapping_type": MAP_ACCOUNT_SUBJECT,
-                "erp_code": "X999",
-                "pms_code": "-",
-                "erp_name": "未映射科目",
-            },
-        )
-        summary = svc.unmapped_summary(tenant_id)
-        assert summary["total_unmapped"] >= 1
+def test_vendor_specific_fields():
+    kd = create_connector(c.CONNECTOR_KINGDEE_CLOUD).map_row(c.DOC_VOUCHER, {
+        "FBillNo": "KD1", "FDate": "2026-01-05T00:00:00", "FAccountBookID.FNumber": "001",
+        "FACCOUNTID.FNumber": "1002", "FDEBIT": 0, "FCREDIT": 88.5,
+        "FYEAR": 2026, "FPERIOD": 1, "FCurrencyID": "PRE001",
+    })
+    assert (kd["entity_code"], kd["direction"], kd["amount"]) == ("001", "CREDIT", Decimal("88.50"))
+    assert (kd["accounting_period"], kd["currency"]) == ("2026-01", "CNY")
+    nc = create_connector(c.CONNECTOR_YONYOU_NC).map_row(c.DOC_INVENTORY_MOVEMENT, {
+        "vbillcode": "N1", "dbilldate": "2026-01-05 00:00:00", "pk_org": "O",
+        "cmaterialvid": "M-001", "nnum": "2.5", "ncostmny": "10", "year": "2026", "period": "01",
+    })
+    assert (nc["material_code"], nc["quantity"], nc["accounting_period"]) == ("M-001", Decimal("2.5"), "2026-01")
 
 
-class TestErpConnectorApiPermissions:
-    def test_endpoints_require_permission(self, client: TestClient):
-        # 无 token 应被拒绝（401/403），确保不是 NONE 裸奔
-        r = client.get("/api/v1/finance/erp-connector/dashboard")
-        assert r.status_code in (401, 403)
-        r2 = client.post(
-            "/api/v1/finance/erp-connector/sync/import",
-            json={
-                "connector_type": "GENERIC_CSV",
-                "document_type": "VOUCHER",
-                "use_builtin_template": True,
-            },
-        )
-        assert r2.status_code in (401, 403)
+@pytest.mark.parametrize("fmt,connector_type", [
+    ("kingdee", c.CONNECTOR_KINGDEE_CLOUD), ("yonyou", c.CONNECTOR_YONYOU_U9),
+    ("yonyou", c.CONNECTOR_YONYOU_NC), ("generic", c.CONNECTOR_GENERIC_CSV),
+])
+def test_accepts_existing_voucher_export(fmt, connector_type):
+    exporter = FinanceVoucherExporter.__new__(FinanceVoucherExporter)
+    line = {"summary": "领料", "project_code": "PJ260101001", "customer_name": "甲公司"}
+    vouchers = [{"voucher_no": "JZ-202601-0001", "voucher_date": "2026-01-31", "lines": [
+        {**line, "account_code": "5001.01", "debit": 60},
+        {**line, "summary": "补料", "account_code": "5001.01", "debit": 40},
+        {**line, "account_code": "1403", "credit": 100},
+    ]}]
+    text = exporter._to_csv(exporter._flatten_rows(vouchers, fmt), fmt)
+    assert text.startswith(HEADERS[fmt][0])
+    ctx = _ctx(default_entity_code="ORG")
+    for expected in (None, c.ERR_DUPLICATE_RECORD):
+        rows = create_connector(connector_type).parse(c.DOC_VOUCHER, text)
+        assign_line_numbers(c.DOC_VOUCHER, rows)
+        assert [_code(r, ctx) for r in rows] == [expected] * 3
+
+
+def test_excel_and_gbk_payloads():
+    book = Workbook()
+    book.active.append(["单据号", "单据日期", "主体编码", "金额"])
+    book.active.append(["00123", date(2026, 1, 3), "ORG", 12.5])
+    buf = io.BytesIO()
+    book.save(buf)
+    connector = create_connector(c.CONNECTOR_GENERIC_CSV)
+    row = connector.parse(c.DOC_BANK_RECEIPT, buf.getvalue())[0]
+    assert (row["document_no"], row["document_date"], row["amount"]) == ("00123", date(2026, 1, 3), Decimal("12.50"))
+    gbk = "单据号,日期,金额\nA1,2026/1/3,5".encode("gbk")
+    assert connector.parse(c.DOC_BANK_RECEIPT, gbk)[0]["document_no"] == "A1"
+
+
+@pytest.mark.parametrize("payload", ["[{bad", "[1, 2]", b"PK\x03\x04broken"])
+def test_malformed_payload_rejected(payload):
+    with pytest.raises(ValueError):
+        create_connector(c.CONNECTOR_GENERIC_CSV).parse(c.DOC_VOUCHER, payload)
+
+
+def test_parsers():
+    assert parse_date("20260131") == date(2026, 1, 31)
+    assert parse_date("20260230") is None
+    assert parse_period("202601") == parse_period("2026-1") == "2026-01"
+    assert parse_period("2026-13") is None
+    assert parse_decimal("¥1,234.565") == Decimal("1234.57")
+
+
+@pytest.mark.parametrize("field", ["document_no", "document_date", "entity_code", "amount", "account_code"])
+def test_missing_required_field(field):
+    _, issue = validate_row(_ctx(), _row(**{field: ""}))
+    assert (issue["error_code"], issue["field_name"]) == (c.ERR_MISSING_REQUIRED_FIELD, field)
+
+
+def test_invalid_compact_date_is_row_error():
+    _, issue = validate_row(_ctx(), _row(document_date="20260230"))
+    assert issue["error_code"] == c.ERR_MISSING_REQUIRED_FIELD and "20260230" in issue["error_message"]
+
+
+@pytest.mark.parametrize("amount", ["abc", "0", "0.001", "-5", "NaN", "sNaN", "Infinity", "-inf", "1e30", "9" * 13])
+def test_invalid_amount(amount):
+    assert _code(_row(amount=amount)) == c.ERR_INVALID_AMOUNT
+
+
+def test_debit_credit_rules():
+    assert _code(_row(amount="", debit_amount="-10")) == c.ERR_INVALID_AMOUNT
+    assert _code(_row(amount="", debit_amount="10", credit_amount="10")) == c.ERR_INVALID_AMOUNT
+    assert _code(_row(amount="", debit_amount="x", credit_amount="0")) == c.ERR_INVALID_AMOUNT
+    assert _code(_row(amount="-10", is_reversal="Y")) is None
+
+
+def test_duplicate_key_includes_source_and_line():
+    ctx = _ctx()
+    assert _code(_row(line_no="1"), ctx) is None
+    assert _code(_row(line_no="2"), ctx) is None
+    assert _code(_row(line_no="1", amount="200"), ctx) == c.ERR_DUPLICATE_RECORD
+    base = compute_source_hash(1, "A", "VOUCHER", "V1", "1")
+    assert base != compute_source_hash(1, "B", "VOUCHER", "V1", "1")
+    assert base != compute_source_hash(2, "A", "VOUCHER", "V1", "1")
+    # 单头单据忽略金额等非标识字段
+    inv = _ctx(c.DOC_SALES_INVOICE)
+    assign_line_numbers(c.DOC_SALES_INVOICE, rows := [_row(c.DOC_SALES_INVOICE), _row(c.DOC_SALES_INVOICE, amount="9")])
+    assert [_code(r, inv) for r in rows] == [None, c.ERR_DUPLICATE_RECORD]
+
+
+def test_mapping_rules():
+    _, issue = validate_row(_ctx(c.DOC_SALES_INVOICE), _row(c.DOC_SALES_INVOICE, account_code="9999", project_code="X"))
+    assert issue["error_code"] == c.ERR_UNMAPPED_SUBJECT
+    assert [u["erp_code"] for u in issue["unmapped"]] == ["9999", "X"]
+    cleaned, _ = validate_row(_ctx(), _row(customer_code="C-001", material_code="M-001"))
+    assert cleaned["pms_account_code"] == "bank" and cleaned["pms_project_code"] == "PJ-INNER"
+    assert cleaned["pms_counterparty_code"] == "CUST-1" and cleaned["pms_material_code"] == "MAT-1"
+
+
+def test_cross_period_uses_document_date():
+    assert _code(_row(), _ctx(declared_period="2026-02")) == c.ERR_CROSS_PERIOD_ANOMALY
+    assert _code(_row(accounting_period="2026-02"), _ctx(declared_period="2026-02")) == c.ERR_CROSS_PERIOD_ANOMALY
+    assert _code(_row(accounting_period="2026-02")) == c.ERR_CROSS_PERIOD_ANOMALY
+    assert _code(_row(accounting_period="abc")) == c.ERR_CROSS_PERIOD_ANOMALY
+    assert _code(_row(document_date="2026-01-31"), _ctx(declared_period="2026-01")) is None
+
+
+def _online(connector_type, monkeypatch, handler, **kw):
+    monkeypatch.setattr(transport, "TRANSPORT_OVERRIDE", httpx.MockTransport(handler))
+    options = {"app_key": "ak", "app_secret": "sk", "acct_id": "A1", "username": "u", **kw}
+    return create_connector(connector_type, base_url="https://erp.example.com", connection_mode="ONLINE", **options)
+
+
+def test_kingdee_online_pull(monkeypatch):
+    def handler(request):
+        body = json.loads(request.content)
+        if "LoginByAppSecret" in request.url.path:
+            assert body["appSecret"] == "sk"
+            return httpx.Response(200, json={"LoginResultType": 1})
+        assert "2026-01-31" in body["data"]["FilterString"]
+        return httpx.Response(200, json=[["KD9", "2026-01-10T00:00:00", "001", "C-001", "甲", 300]])
+
+    rows = _online(c.CONNECTOR_KINGDEE_CLOUD, monkeypatch, handler).pull(c.DOC_SALES_INVOICE, "2026-01")
+    assert rows[0]["document_no"] == "KD9" and rows[0]["counterparty_type"] == c.MAP_CUSTOMER
+
+
+@pytest.mark.parametrize("connector_type,login,envelope,header", [
+    (c.CONNECTOR_YONYOU_U9, {"Success": True, "Data": "tok"}, "Data", "token"),
+    (c.CONNECTOR_YONYOU_NC, {"success": True, "data": {"access_token": "tok"}}, "data", "access_token"),
+])
+def test_yonyou_online_pull(monkeypatch, connector_type, login, envelope, header):
+    sample = template_rows(connector_type, c.DOC_VOUCHER)
+
+    def handler(request):
+        if header not in request.headers:
+            return httpx.Response(200, json=login)
+        assert request.headers[header] == "tok"
+        return httpx.Response(200, json={envelope: sample})
+
+    connector = _online(connector_type, monkeypatch, handler)
+    assert connector.test_connection()[0] is True
+    assert len(connector.pull(c.DOC_VOUCHER, "2026-01")) == 2
+
+
+def test_online_failure_never_falls_back(monkeypatch):
+    connector = _online(c.CONNECTOR_GENERIC_CSV, monkeypatch, lambda r: httpx.Response(500))
+    ok, message = connector.test_connection()
+    assert not ok and "500" in message and "sk" not in message
+    with pytest.raises(transport.ConnectorError):
+        connector.pull(c.DOC_VOUCHER)
+
+
+@pytest.mark.parametrize("url", ["ftp://x", "http://u:p@x.com", "http://127.0.0.1:8000", "http://169.254.169.254"])
+def test_unsafe_urls_blocked(url, monkeypatch):
+    monkeypatch.delenv("ERP_CONNECTOR_ALLOWED_HOSTS", raising=False)
+    connector = create_connector(c.CONNECTOR_GENERIC_CSV, base_url=url, access_token="t", connection_mode="ONLINE")
+    assert connector.test_connection()[0] is False

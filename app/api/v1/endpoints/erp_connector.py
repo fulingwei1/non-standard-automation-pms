@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """ERP 数据接口及清洗流水线 API。"""
 
-from typing import Any, Optional
+from contextlib import contextmanager
+from typing import Any, Iterator, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.common.pagination import get_pagination_query
+from app.common.pagination import PaginationParams, get_pagination_query
 from app.core import security
 from app.models.user import User
 from app.schemas.common import ResponseModel
@@ -15,22 +16,25 @@ from app.schemas.erp_connector import (
     ErpConnectorConfigCreate,
     ErpConnectorConfigUpdate,
     ErpImportRequest,
+    ErpMasterMappingUpdate,
     ErpMasterMappingUpsert,
+    ErpRerunRequest,
 )
-from app.services.erp_connector.config_service import ErpConnectorConfigService
-from app.services.erp_connector.constants import (
-    CONNECTOR_LABELS,
-    DOCUMENT_LABELS,
-    ERROR_LABELS,
-    MAPPING_LABELS,
+from app.services.erp_connector import (
+    ErpConnectorConfigService,
+    ErpConnectorDashboardService,
+    ErpLedgerService,
+    ErpMasterMappingService,
+    ErpSyncService,
 )
-from app.services.erp_connector.dashboard_service import ErpConnectorDashboardService
-from app.services.erp_connector.mapping_service import ErpMasterMappingService
-from app.services.erp_connector.sync_service import ErpSyncService
+from app.services.erp_connector import constants as c
+from app.services.erp_connector import master_data
+from app.services.erp_connector.errors import NotFoundError
+from app.services.erp_connector.evidence_bridge import publish_evidence
+from app.services.erp_connector.payload import decode_upload
+from app.services.erp_connector.templates import template_csv, template_rows
 
-router = APIRouter(
-    prefix="/finance/erp-connector", tags=["finance-erp-connector"]
-)
+router = APIRouter(prefix="/finance/erp-connector", tags=["finance-erp-connector"])
 
 
 def _tenant_id(user: User) -> int:
@@ -39,20 +43,47 @@ def _tenant_id(user: User) -> int:
     return int(user.tenant_id)
 
 
+def _ok(data: Any, message: str = "ok") -> ResponseModel:
+    return ResponseModel(code=200, message=message, data=data)
+
+
+@contextmanager
+def _errors() -> Iterator[None]:
+    try:
+        yield
+    except NotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _payload(body: ErpRerunRequest) -> Any:
+    if body.file_base64:
+        return decode_upload(body.file_base64)
+    return body.payload_items or body.payload_text
+
+
 @router.get("/meta", response_model=ResponseModel, summary="连接器元数据枚举")
-def get_meta(
+def get_meta(user: User = Depends(security.require_permission("finance:erp_connector:read"))) -> Any:
+    return _ok({
+        "connector_types": c.CONNECTOR_LABELS,
+        "document_types": c.DOCUMENT_LABELS,
+        "mapping_types": c.MAPPING_LABELS,
+        "error_codes": c.ERROR_LABELS,
+    })
+
+
+@router.get("/templates", response_model=ResponseModel, summary="内置标准模板")
+def get_template(
+    connector_type: str = Query(...),
+    document_type: str = Query(...),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    return ResponseModel(
-        code=200,
-        message="ok",
-        data={
-            "connector_types": CONNECTOR_LABELS,
-            "document_types": DOCUMENT_LABELS,
-            "mapping_types": MAPPING_LABELS,
-            "error_codes": ERROR_LABELS,
-        },
-    )
+    with _errors():
+        return _ok({
+            "rows": template_rows(connector_type, document_type),
+            "csv": template_csv(connector_type, document_type),
+        })
 
 
 @router.get("/dashboard", response_model=ResponseModel, summary="工作台顶部指标")
@@ -60,8 +91,7 @@ def dashboard(
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    data = ErpConnectorDashboardService(db).summary(_tenant_id(user))
-    return ResponseModel(code=200, message="ok", data=data)
+    return _ok(ErpConnectorDashboardService(db).summary(_tenant_id(user)))
 
 
 @router.get("/connectors", response_model=ResponseModel, summary="连接器配置列表")
@@ -70,12 +100,7 @@ def list_connectors(
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
     svc = ErpConnectorConfigService(db)
-    rows = svc.list_configs(_tenant_id(user))
-    return ResponseModel(
-        code=200,
-        message="ok",
-        data={"items": [svc.serialize(r) for r in rows]},
-    )
+    return _ok({"items": [svc.serialize(r) for r in svc.list_configs(_tenant_id(user))]})
 
 
 @router.post("/connectors", response_model=ResponseModel, summary="新建连接器配置")
@@ -85,18 +110,12 @@ def create_connector(
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
     svc = ErpConnectorConfigService(db)
-    try:
+    with _errors():
         row = svc.create(_tenant_id(user), body.model_dump(), operator_id=user.id)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return ResponseModel(code=200, message="已创建", data=svc.serialize(row))
+    return _ok(svc.serialize(row), "已创建")
 
 
-@router.put(
-    "/connectors/{config_id}",
-    response_model=ResponseModel,
-    summary="更新连接器配置",
-)
+@router.put("/connectors/{config_id}", response_model=ResponseModel, summary="更新连接器配置")
 def update_connector(
     config_id: int,
     body: ErpConnectorConfigUpdate,
@@ -104,52 +123,32 @@ def update_connector(
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
     svc = ErpConnectorConfigService(db)
-    try:
+    with _errors():
         row = svc.update(
-            _tenant_id(user),
-            config_id,
-            body.model_dump(exclude_unset=True),
-            operator_id=user.id,
+            _tenant_id(user), config_id, body.model_dump(exclude_unset=True), operator_id=user.id
         )
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return ResponseModel(code=200, message="已保存", data=svc.serialize(row))
+    return _ok(svc.serialize(row), "已保存")
 
 
-@router.delete(
-    "/connectors/{config_id}",
-    response_model=ResponseModel,
-    summary="删除连接器配置",
-)
+@router.delete("/connectors/{config_id}", response_model=ResponseModel, summary="删除连接器配置")
 def delete_connector(
     config_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
-    svc = ErpConnectorConfigService(db)
-    try:
-        svc.delete(_tenant_id(user), config_id)
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    return ResponseModel(code=200, message="已删除", data={"id": config_id})
+    with _errors():
+        ErpConnectorConfigService(db).delete(_tenant_id(user), config_id)
+    return _ok({"id": config_id}, "已删除")
 
 
-@router.post(
-    "/connectors/{config_id}/test",
-    response_model=ResponseModel,
-    summary="测试连接器连通性",
-)
+@router.post("/connectors/{config_id}/test", response_model=ResponseModel, summary="测试连接器连通性")
 def test_connector(
     config_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
-    svc = ErpConnectorConfigService(db)
-    try:
-        result = svc.test_connection(_tenant_id(user), config_id)
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    return ResponseModel(code=200, message="ok", data=result)
+    with _errors():
+        return _ok(ErpConnectorConfigService(db).test_connection(_tenant_id(user), config_id))
 
 
 @router.get("/mappings", response_model=ResponseModel, summary="主数据映射列表")
@@ -158,33 +157,40 @@ def list_mappings(
     keyword: Optional[str] = Query(None),
     unmapped_only: bool = Query(False),
     is_active: Optional[bool] = Query(None),
-    pagination=Depends(get_pagination_query),
+    pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    data = ErpMasterMappingService(db).list_mappings(
-        _tenant_id(user),
-        mapping_type=mapping_type,
-        keyword=keyword,
-        unmapped_only=unmapped_only,
-        is_active=is_active,
-        offset=pagination.offset,
-        limit=pagination.limit,
+    tenant_id = _tenant_id(user)
+    svc = ErpMasterMappingService(db)
+    if unmapped_only:
+        found = svc.unmapped_items(tenant_id, mapping_type=mapping_type, keyword=keyword)
+        items = found[pagination.offset: pagination.offset + pagination.limit]
+        master_data.suggest(db, tenant_id, items)
+        return _ok(pagination.to_response(items, len(found)))
+    items, total = svc.list_mappings(
+        tenant_id, mapping_type=mapping_type, keyword=keyword, is_active=is_active,
+        offset=pagination.offset, limit=pagination.limit,
     )
-    return ResponseModel(code=200, message="ok", data=data)
+    return _ok(pagination.to_response(items, total))
 
 
-@router.get(
-    "/mappings/unmapped-summary",
-    response_model=ResponseModel,
-    summary="未映射项一键汇总",
-)
+@router.get("/mappings/unmapped-summary", response_model=ResponseModel, summary="未映射项一键汇总")
 def unmapped_summary(
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    data = ErpMasterMappingService(db).unmapped_summary(_tenant_id(user))
-    return ResponseModel(code=200, message="ok", data=data)
+    return _ok(ErpMasterMappingService(db).unmapped_summary(_tenant_id(user)))
+
+
+@router.post("/mappings/import-existing", response_model=ResponseModel, summary="导入系统已有映射")
+def import_existing_mappings(
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:write")),
+) -> Any:
+    with _errors():
+        data = ErpMasterMappingService(db).import_existing(_tenant_id(user), operator_id=user.id)
+    return _ok(data, "导入完成")
 
 
 @router.post("/mappings", response_model=ResponseModel, summary="新增/更新映射")
@@ -194,29 +200,37 @@ def upsert_mapping(
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
     svc = ErpMasterMappingService(db)
-    try:
-        row = svc.upsert(_tenant_id(user), body.model_dump(), operator_id=user.id)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return ResponseModel(code=200, message="已保存", data=svc.serialize(row))
+    with _errors():
+        row = svc.upsert(
+            _tenant_id(user), body.model_dump(exclude_unset=True), operator_id=user.id
+        )
+    return _ok(svc.serialize(row), "已保存")
 
 
-@router.delete(
-    "/mappings/{mapping_id}",
-    response_model=ResponseModel,
-    summary="删除映射",
-)
+@router.put("/mappings/{mapping_id}", response_model=ResponseModel, summary="修改映射")
+def update_mapping(
+    mapping_id: int,
+    body: ErpMasterMappingUpdate,
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:write")),
+) -> Any:
+    svc = ErpMasterMappingService(db)
+    with _errors():
+        row = svc.update(
+            _tenant_id(user), mapping_id, body.model_dump(exclude_unset=True), operator_id=user.id
+        )
+    return _ok(svc.serialize(row), "已保存")
+
+
+@router.delete("/mappings/{mapping_id}", response_model=ResponseModel, summary="删除映射")
 def delete_mapping(
     mapping_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:write")),
 ) -> Any:
-    svc = ErpMasterMappingService(db)
-    try:
-        svc.delete(_tenant_id(user), mapping_id)
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    return ResponseModel(code=200, message="已删除", data={"id": mapping_id})
+    with _errors():
+        ErpMasterMappingService(db).delete(_tenant_id(user), mapping_id)
+    return _ok({"id": mapping_id}, "已删除")
 
 
 @router.post("/sync/import", response_model=ResponseModel, summary="导入/拉取并清洗")
@@ -225,124 +239,118 @@ def sync_import(
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:sync")),
 ) -> Any:
-    payload: Any = None
-    if body.payload_items:
-        payload = body.payload_items
-    elif body.payload_text:
-        payload = body.payload_text
-    svc = ErpSyncService(db)
-    try:
-        data = svc.run_import(
+    with _errors():
+        data = ErpSyncService(db).run_import(
             _tenant_id(user),
             connector_type=body.connector_type,
             document_type=body.document_type,
-            payload=payload,
+            payload=_payload(body),
             connector_id=body.connector_id,
             accounting_period=body.accounting_period,
+            default_entity_code=body.default_entity_code,
             use_builtin_template=body.use_builtin_template,
             source_mode=body.source_mode,
             operator_id=user.id,
         )
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return ResponseModel(code=200, message="清洗完成", data=data)
+    return _ok(data, "清洗完成")
 
 
 @router.get("/batches", response_model=ResponseModel, summary="同步清洗批次台账")
 def list_batches(
     status: Optional[str] = Query(None),
-    pagination=Depends(get_pagination_query),
+    document_type: Optional[str] = Query(None),
+    keyword: Optional[str] = Query(None),
+    pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    data = ErpSyncService(db).list_batches(
-        _tenant_id(user),
-        offset=pagination.offset,
-        limit=pagination.limit,
-        status=status,
+    items, total = ErpLedgerService(db).list_batches(
+        _tenant_id(user), offset=pagination.offset, limit=pagination.limit,
+        status=status, document_type=document_type, keyword=keyword,
     )
-    return ResponseModel(code=200, message="ok", data=data)
+    return _ok(pagination.to_response(items, total))
 
 
-@router.get(
-    "/batches/{batch_id}",
-    response_model=ResponseModel,
-    summary="批次详情",
-)
+@router.get("/batches/{batch_id}", response_model=ResponseModel, summary="批次详情")
 def get_batch(
     batch_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    svc = ErpSyncService(db)
-    row = svc.get_batch(_tenant_id(user), batch_id)
-    if not row:
-        raise HTTPException(404, "批次不存在")
-    return ResponseModel(code=200, message="ok", data=svc.serialize_batch(row))
+    with _errors():
+        return _ok(ErpLedgerService(db).batch_detail(_tenant_id(user), batch_id))
 
 
-@router.get(
-    "/batches/{batch_id}/errors",
-    response_model=ResponseModel,
-    summary="批次脏数据明细",
-)
-def list_batch_errors(
+@router.get("/batches/{batch_id}/records", response_model=ResponseModel, summary="批次清洗结果")
+def list_batch_records(
     batch_id: int,
-    pagination=Depends(get_pagination_query),
+    pagination: PaginationParams = Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Any:
-    svc = ErpSyncService(db)
-    try:
-        data = svc.list_errors(
-            _tenant_id(user),
-            batch_id,
-            offset=pagination.offset,
-            limit=pagination.limit,
+    with _errors():
+        items, total = ErpLedgerService(db).list_records(
+            _tenant_id(user), batch_id, offset=pagination.offset, limit=pagination.limit
         )
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    return ResponseModel(code=200, message="ok", data=data)
+    return _ok(pagination.to_response(items, total))
 
 
-@router.get(
-    "/batches/{batch_id}/errors/export",
-    summary="导出脏数据 CSV",
-)
+@router.get("/batches/{batch_id}/errors", response_model=ResponseModel, summary="批次脏数据明细")
+def list_batch_errors(
+    batch_id: int,
+    pagination: PaginationParams = Depends(get_pagination_query),
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:read")),
+) -> Any:
+    with _errors():
+        items, total = ErpLedgerService(db).list_errors(
+            _tenant_id(user), batch_id, offset=pagination.offset, limit=pagination.limit
+        )
+    return _ok(pagination.to_response(items, total))
+
+
+@router.get("/batches/{batch_id}/errors/export", summary="导出脏数据 CSV")
 def export_batch_errors(
     batch_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:read")),
 ) -> Response:
-    svc = ErpSyncService(db)
-    try:
-        content = svc.export_errors_csv(_tenant_id(user), batch_id)
-    except ValueError as exc:
-        raise HTTPException(404, str(exc)) from exc
+    with _errors():
+        content = ErpLedgerService(db).export_errors_csv(_tenant_id(user), batch_id)
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": (
-                f'attachment; filename="erp_cleaning_errors_{batch_id}.csv"'
-            )
-        },
+        headers={"Content-Disposition": f'attachment; filename="erp_cleaning_errors_{batch_id}.csv"'},
     )
 
 
-@router.post(
-    "/batches/{batch_id}/rerun",
-    response_model=ResponseModel,
-    summary="修正后重跑批次脏数据",
-)
+@router.post("/batches/{batch_id}/rerun", response_model=ResponseModel, summary="修正后重跑批次脏数据")
 def rerun_batch(
+    batch_id: int,
+    body: Optional[ErpRerunRequest] = Body(None),
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:sync")),
+) -> Any:
+    body = body or ErpRerunRequest()
+    with _errors():
+        data = ErpSyncService(db).rerun_batch(
+            _tenant_id(user), batch_id, payload=_payload(body),
+            accounting_period=body.accounting_period, operator_id=user.id,
+        )
+    return _ok(data, "重跑完成")
+
+
+@router.post(
+    "/batches/{batch_id}/publish-evidence",
+    response_model=ResponseModel,
+    summary="登记为凭证外部证据",
+    dependencies=[Depends(security.require_permission("finance:voucher_evidence:write"))],
+)
+def publish_batch_evidence(
     batch_id: int,
     db: Session = Depends(deps.get_db),
     user: User = Depends(security.require_permission("finance:erp_connector:sync")),
 ) -> Any:
-    svc = ErpSyncService(db)
-    try:
-        data = svc.rerun_batch(_tenant_id(user), batch_id, operator_id=user.id)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return ResponseModel(code=200, message="重跑完成", data=data)
+    _tenant_id(user)
+    with _errors():
+        return _ok(publish_evidence(db, user, batch_id), "登记完成")

@@ -1,20 +1,14 @@
 # -*- coding: utf-8 -*-
 """ERP 连接器工作台顶部指标。"""
 
-from __future__ import annotations
-
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import Any, Dict
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.erp_connector import (
-    ErpCleaningError,
-    ErpConnectorConfig,
-    ErpSyncBatch,
-)
+from app.models.erp_connector import ErpCleaningError, ErpConnectorConfig, ErpSyncBatch
+from app.services.erp_connector.sync_service import compute_pass_rate
 
 
 class ErpConnectorDashboardService:
@@ -22,47 +16,34 @@ class ErpConnectorDashboardService:
         self.db = db
 
     def summary(self, tenant_id: int) -> Dict[str, Any]:
-        since = datetime.utcnow() - timedelta(days=30)
-        connector_count = (
+        since = datetime.now() - timedelta(days=30)
+        connectors = (
             self.db.query(func.count(ErpConnectorConfig.id))
-            .filter(
-                ErpConnectorConfig.tenant_id == tenant_id,
-                ErpConnectorConfig.enabled.is_(True),
-            )
+            .filter(ErpConnectorConfig.tenant_id == tenant_id)
             .scalar()
-            or 0
         )
-        batches = (
-            self.db.query(ErpSyncBatch)
-            .filter(
-                ErpSyncBatch.tenant_id == tenant_id,
-                ErpSyncBatch.created_at >= since,
+        batches, total, cleaned, duplicates = (
+            self.db.query(
+                func.count(ErpSyncBatch.id),
+                func.coalesce(func.sum(ErpSyncBatch.total_count), 0),
+                func.coalesce(func.sum(ErpSyncBatch.cleaned_count), 0),
+                func.coalesce(func.sum(ErpSyncBatch.duplicate_count), 0),
             )
-            .all()
+            .filter(ErpSyncBatch.tenant_id == tenant_id, ErpSyncBatch.created_at >= since)
+            .one()
         )
-        batch_count = len(batches)
-        total_in = sum(int(b.total_count or 0) for b in batches)
-        total_ok = sum(int(b.cleaned_count or 0) for b in batches)
-        pass_rate = Decimal("0")
-        if total_in > 0:
-            pass_rate = (Decimal(total_ok) / Decimal(total_in)).quantize(
-                Decimal("0.0001")
-            )
-        pending_errors = (
+        pending = (
             self.db.query(func.count(ErpCleaningError.id))
-            .filter(
-                ErpCleaningError.tenant_id == tenant_id,
-                ErpCleaningError.resolved.is_(False),
-            )
+            .filter(ErpCleaningError.tenant_id == tenant_id, ErpCleaningError.resolved.is_(False))
             .scalar()
-            or 0
         )
+        rate = float(compute_pass_rate(int(cleaned), int(total), int(duplicates)))
         return {
-            "connector_count": int(connector_count),
-            "batch_count_30d": batch_count,
-            "pass_rate": float(pass_rate),
-            "pass_rate_pct": round(float(pass_rate) * 100, 2),
-            "pending_error_count": int(pending_errors),
-            "total_input_30d": total_in,
-            "total_cleaned_30d": total_ok,
+            "connector_count": int(connectors or 0),
+            "batch_count_30d": int(batches),
+            "pass_rate": rate,
+            "pass_rate_pct": round(rate * 100, 2),
+            "pending_error_count": int(pending or 0),
+            "total_input_30d": int(total),
+            "total_cleaned_30d": int(cleaned),
         }
