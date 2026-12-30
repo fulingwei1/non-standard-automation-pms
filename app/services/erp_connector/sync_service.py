@@ -28,6 +28,7 @@ from app.services.erp_connector.ledger_service import ErpLedgerService, restore_
 from app.services.erp_connector.mapping_service import ErpMasterMappingService
 from app.services.erp_connector.parsing import dumps_payload, loads_payload, parse_period
 from app.services.erp_connector.payload import parse_payload
+from app.services.erp_connector.rd_compliance import RdComplianceService
 from app.services.erp_connector.templates import template_rows
 
 _RECORD_COLUMNS = (
@@ -36,6 +37,12 @@ _RECORD_COLUMNS = (
     "pms_counterparty_code", "account_code", "account_name", "pms_account_code",
     "project_code", "pms_project_code", "material_code", "pms_material_code",
     "currency", "direction", "amount", "debit_amount", "credit_amount", "quantity", "summary",
+)
+_RD_EXTRA_COLUMNS = (
+    "employee_code", "employee_name", "approver_code", "approver_name", "approval_status",
+    "project_name", "tech_goal", "capitalize_stage", "pick_order_no", "disposition_type",
+    "disposition_label", "offset_amount", "attendance_hours", "attendance_diff_flag",
+    "mixed_use_alert", "start_date", "end_date",
 )
 _CONFLICT = "同一批单据正在被其他任务导入，请稍后重试"
 
@@ -213,17 +220,28 @@ class ErpSyncService:
         )
         ctx.seen_hashes = self._existing_hashes(ctx, rows)
         issues: List[Issue] = []
+        cleaned_models: List[ErpCleanedRecord] = []
         for idx, row in enumerate(rows, start=1):
             cleaned, issue = validate_row(ctx, row)
             if issue:
                 issues.append(issue)
                 self.db.add(self._error(batch, idx, row, issue))
             else:
-                self.db.add(self._record(batch, cleaned))
-        self._finish(batch, len(rows), issues)
+                model = self._record(batch, cleaned)
+                self.db.add(model)
+                cleaned_models.append(model)
+        self.db.flush()
+        alerts = RdComplianceService(self.db).run_for_batch(batch, cleaned_models)
+        self._finish(batch, len(rows), issues, alert_count=len(alerts))
 
     @staticmethod
-    def _finish(batch: ErpSyncBatch, total: int, issues: List[Issue]) -> None:
+    def _finish(
+        batch: ErpSyncBatch,
+        total: int,
+        issues: List[Issue],
+        *,
+        alert_count: int = 0,
+    ) -> None:
         duplicates = sum(1 for i in issues if i["error_code"] == c.ERR_DUPLICATE_RECORD)
         errors = len(issues) - duplicates
         cleaned = total - len(issues)
@@ -234,17 +252,30 @@ class ErpSyncService:
             batch.status = c.BATCH_SUCCESS
         else:
             batch.status = c.BATCH_PARTIAL if cleaned or duplicates else c.BATCH_FAILED
-        batch.error_summary = summarize_errors(issues)
+        summary = summarize_errors(issues)
+        if alert_count:
+            alert_part = f"RD_COMPLIANCE_ALERT={alert_count}"
+            summary = f"{summary}; {alert_part}" if summary else alert_part
+        batch.error_summary = summary
         batch.finished_at = datetime.now()
 
     @staticmethod
     def _record(batch: ErpSyncBatch, row: Row) -> ErpCleanedRecord:
         values = {name: row.get(name) for name in _RECORD_COLUMNS}
+        extras = {name: row.get(name) for name in _RD_EXTRA_COLUMNS if row.get(name) is not None}
+        # date 对象需可 JSON 序列化
+        for key in ("start_date", "end_date"):
+            if extras.get(key) is not None and hasattr(extras[key], "isoformat"):
+                extras[key] = extras[key].isoformat()
         return ErpCleanedRecord(
             tenant_id=batch.tenant_id, batch_id=batch.id, connector_type=batch.connector_type,
             source_key=batch.source_key, document_type=batch.document_type, source_hash=row["source_hash"],
             raw_payload_json=dumps_payload(row.get("raw") or {}),
-            normalized_json=dumps_payload({**values, "is_reversal": bool(row.get("is_reversal"))}),
+            normalized_json=dumps_payload({
+                **values,
+                **extras,
+                "is_reversal": bool(row.get("is_reversal")),
+            }),
             **values,
         )
 

@@ -32,6 +32,7 @@ from app.services.erp_connector import master_data
 from app.services.erp_connector.errors import NotFoundError
 from app.services.erp_connector.evidence_bridge import publish_evidence
 from app.services.erp_connector.payload import decode_upload
+from app.services.erp_connector.rd_compliance import RdComplianceService
 from app.services.erp_connector.templates import template_csv, template_rows
 
 router = APIRouter(prefix="/finance/erp-connector", tags=["finance-erp-connector"])
@@ -68,8 +69,11 @@ def get_meta(user: User = Depends(security.require_permission("finance:erp_conne
     return _ok({
         "connector_types": c.CONNECTOR_LABELS,
         "document_types": c.DOCUMENT_LABELS,
+        "rd_document_types": {k: c.DOCUMENT_LABELS[k] for k in c.RD_DOCUMENT_TYPES},
         "mapping_types": c.MAPPING_LABELS,
         "error_codes": c.ERROR_LABELS,
+        "rd_disposition_types": c.RD_DISPOSITION_LABELS,
+        "rd_compliance_alerts": {k: c.ERROR_LABELS[k] for k in c.RD_COMPLIANCE_ALERTS},
     })
 
 
@@ -269,6 +273,17 @@ def list_batches(
         status=status, document_type=document_type, keyword=keyword,
     )
     return _ok(pagination.to_response(items, total))
+
+
+@router.get("/rd-compliance-alerts", response_model=ResponseModel, summary="飞书 RDM 研发合规红灯")
+def list_rd_compliance_alerts(
+    batch_id: Optional[int] = Query(None),
+    db: Session = Depends(deps.get_db),
+    user: User = Depends(security.require_permission("finance:erp_connector:read")),
+) -> Any:
+    svc = RdComplianceService(db)
+    rows = svc.list_alerts(_tenant_id(user), batch_id=batch_id)
+    return _ok({"items": [svc.serialize(r) for r in rows], "total": len(rows)})
 
 
 @router.get("/batches/{batch_id}", response_model=ResponseModel, summary="批次详情")

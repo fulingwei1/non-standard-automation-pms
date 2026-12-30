@@ -4,6 +4,7 @@
 from typing import Dict, Optional, Type
 
 from app.services.erp_connector.connectors.base import BaseErpConnector
+from app.services.erp_connector.connectors.feishu_rdm import FeishuRdmConnector
 from app.services.erp_connector.connectors.generic_csv import GenericCsvConnector
 from app.services.erp_connector.connectors.kingdee import KingdeeCloudConnector
 from app.services.erp_connector.connectors.yonyou_nc import YonyouNcConnector
@@ -11,7 +12,13 @@ from app.services.erp_connector.connectors.yonyou_u9 import YonyouU9Connector
 
 _REGISTRY: Dict[str, Type[BaseErpConnector]] = {
     cls.connector_type: cls
-    for cls in (KingdeeCloudConnector, YonyouU9Connector, YonyouNcConnector, GenericCsvConnector)
+    for cls in (
+        KingdeeCloudConnector,
+        YonyouU9Connector,
+        YonyouNcConnector,
+        GenericCsvConnector,
+        FeishuRdmConnector,
+    )
 }
 
 
@@ -29,4 +36,5 @@ __all__ = [
     "YonyouU9Connector",
     "YonyouNcConnector",
     "GenericCsvConnector",
+    "FeishuRdmConnector",
 ]

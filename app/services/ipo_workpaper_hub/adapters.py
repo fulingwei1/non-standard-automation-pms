@@ -482,6 +482,122 @@ class SourceAdapters:
             for r in rows
         ]
 
+    def list_feishu_rdm_records(
+        self,
+        document_type: str,
+        *,
+        period_start: Optional[date] = None,
+        period_end: Optional[date] = None,
+    ) -> List[Dict[str, Any]]:
+        """读取飞书 RDM 清洗后的标准化记录（erp_cleaned_records）。"""
+        try:
+            from app.models.erp_connector import ErpCleanedRecord
+            from app.services.erp_connector.constants import CONNECTOR_FEISHU_RDM
+            from app.services.erp_connector.parsing import loads_payload
+        except Exception:
+            self.gaps.append("飞书 RDM 清洗台账不可用")
+            return []
+        q = self._safe_query(ErpCleanedRecord, "erp_cleaned_records")
+        if q is None:
+            return []
+        try:
+            q = q.filter(
+                ErpCleanedRecord.connector_type == CONNECTOR_FEISHU_RDM,
+                ErpCleanedRecord.document_type == document_type,
+            )
+            if period_start is not None:
+                q = q.filter(ErpCleanedRecord.document_date >= period_start)
+            if period_end is not None:
+                q = q.filter(ErpCleanedRecord.document_date <= period_end)
+            rows = q.order_by(ErpCleanedRecord.id.asc()).all()
+        except Exception:
+            self.gaps.append(f"飞书 RDM {document_type} 查询失败")
+            return []
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            payload = loads_payload(getattr(r, "normalized_json", None), {}) or {}
+            out.append(
+                {
+                    "id": r.id,
+                    "document_no": r.document_no,
+                    "document_date": (
+                        r.document_date.isoformat() if r.document_date else ""
+                    ),
+                    "accounting_period": r.accounting_period,
+                    "project_code": r.project_code or payload.get("project_code"),
+                    "project_name": payload.get("project_name"),
+                    "account_code": r.account_code,
+                    "account_name": r.account_name,
+                    "material_code": r.material_code,
+                    "amount": float(_d(r.amount)),
+                    "quantity": float(_d(r.quantity)) if r.quantity is not None else None,
+                    "summary": r.summary,
+                    "employee_code": payload.get("employee_code"),
+                    "employee_name": payload.get("employee_name"),
+                    "approver_code": payload.get("approver_code"),
+                    "approval_status": payload.get("approval_status"),
+                    "attendance_hours": payload.get("attendance_hours"),
+                    "attendance_diff_flag": payload.get("attendance_diff_flag"),
+                    "disposition_type": payload.get("disposition_type"),
+                    "offset_amount": payload.get("offset_amount"),
+                    "pick_order_no": payload.get("pick_order_no"),
+                    "tech_goal": payload.get("tech_goal"),
+                    "capitalize_stage": payload.get("capitalize_stage"),
+                    "start_date": payload.get("start_date"),
+                    "end_date": payload.get("end_date"),
+                    "mixed_use_alert": payload.get("mixed_use_alert"),
+                    "source_hash": r.source_hash,
+                }
+            )
+        return out
+
+    def list_feishu_rdm_alerts(
+        self,
+        *,
+        period_start: Optional[date] = None,
+        period_end: Optional[date] = None,
+    ) -> List[Dict[str, Any]]:
+        try:
+            from app.models.erp_connector import ErpRdComplianceAlert, ErpSyncBatch
+            from app.services.erp_connector import constants as erp_c
+        except Exception:
+            self.gaps.append("飞书 RDM 合规告警模型不可用")
+            return []
+        q = self._safe_query(ErpRdComplianceAlert, "erp_rd_compliance_alerts")
+        if q is None:
+            return []
+        try:
+            if period_start is not None or period_end is not None:
+                q = q.join(ErpSyncBatch, ErpSyncBatch.id == ErpRdComplianceAlert.batch_id)
+                if period_start is not None:
+                    q = q.filter(
+                        (ErpSyncBatch.accounting_period.is_(None))
+                        | (ErpSyncBatch.accounting_period >= period_start.strftime("%Y-%m"))
+                    )
+                if period_end is not None:
+                    q = q.filter(
+                        (ErpSyncBatch.accounting_period.is_(None))
+                        | (ErpSyncBatch.accounting_period <= period_end.strftime("%Y-%m"))
+                    )
+            rows = q.order_by(ErpRdComplianceAlert.id.asc()).limit(2000).all()
+        except Exception:
+            self.gaps.append("飞书 RDM 合规告警查询失败")
+            return []
+        return [
+            {
+                "id": r.id,
+                "alert_code": r.alert_code,
+                "alert_label": erp_c.ERROR_LABELS.get(r.alert_code, r.alert_code),
+                "severity": r.severity,
+                "document_type": r.document_type,
+                "document_no": r.document_no,
+                "project_code": r.project_code,
+                "message": r.message,
+                "created_at": r.created_at.isoformat() if r.created_at else "",
+            }
+            for r in rows
+        ]
+
     def list_ecn_cost_records(self) -> List[Dict[str, Any]]:
         try:
             from app.modules.ecn.models.cost_record import EcnCostRecord

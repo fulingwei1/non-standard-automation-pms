@@ -38,7 +38,9 @@ class ErpConnectorConfig(Base, TimestampMixin):
     connector_code = Column(String(64), nullable=False, comment="连接器编码")
     connector_name = Column(String(120), nullable=False, comment="连接器名称")
     connector_type = Column(
-        String(32), nullable=False, comment="KINGDEE_CLOUD/YONYOU_U9/YONYOU_NC/GENERIC_CSV"
+        String(32),
+        nullable=False,
+        comment="KINGDEE_CLOUD/YONYOU_U9/YONYOU_NC/GENERIC_CSV/FEISHU_RDM",
     )
     base_url = Column(String(500), comment="API 基址（离线模式可空）")
     app_key = Column(String(200), comment="AppKey / 应用ID")
@@ -104,7 +106,9 @@ class ErpSyncBatch(Base, TimestampMixin):
     source_key = Column(String(200), nullable=False, comment="来源标识（连接器类型+账套/配置）")
     default_entity_code = Column(String(100), comment="缺省主体编码")
     document_type = Column(
-        String(32), nullable=False, comment="VOUCHER/INVENTORY_MOVEMENT/SALES_INVOICE/BANK_RECEIPT"
+        String(32),
+        nullable=False,
+        comment="VOUCHER/INVENTORY_MOVEMENT/SALES_INVOICE/BANK_RECEIPT/RD_*",
     )
     source_mode = Column(
         String(20),
@@ -204,3 +208,37 @@ class ErpCleaningError(Base, TimestampMixin):
     resolved = Column(Boolean, nullable=False, default=False, comment="是否已整改")
     resolved_at = Column(DateTime, comment="整改时间")
     resolved_by = Column(Integer, ForeignKey("users.id"), comment="整改人")
+
+
+class ErpRdComplianceAlert(Base, TimestampMixin):
+    """飞书 RDM 研发合规红灯告警（清洗通过后确定性规则）。"""
+
+    __tablename__ = "erp_rd_compliance_alerts"
+    __table_args__ = (
+        Index("ix_erp_rd_alerts_tenant", "tenant_id"),
+        Index("ix_erp_rd_alerts_batch", "tenant_id", "batch_id"),
+        Index("ix_erp_rd_alerts_code", "tenant_id", "alert_code"),
+        Index("ix_erp_rd_alerts_project", "tenant_id", "project_code"),
+        {"comment": "飞书 RDM 研发合规红灯告警"},
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = _tenant_column()
+    batch_id = Column(
+        Integer, ForeignKey("erp_sync_batches.id"), nullable=False, comment="触发批次ID"
+    )
+    alert_code = Column(
+        String(40),
+        nullable=False,
+        comment=(
+            "RD_TIMESHEET_OVER_ATTENDANCE/RD_TIMESHEET_SELF_APPROVE/"
+            "RD_MATERIAL_OPEN_LOOP/RD_PROTOTYPE_UNOFFSET/RD_EXPENSE_WITHOUT_PROJECT"
+        ),
+    )
+    severity = Column(String(16), nullable=False, default="RED", comment="严重度")
+    document_type = Column(String(32), comment="单据类型")
+    document_no = Column(String(100), comment="单据号")
+    project_code = Column(String(100), comment="项目编码")
+    source_hash = Column(String(64), comment="关联清洗记录幂等键")
+    message = Column(String(500), nullable=False, comment="告警说明")
+    detail_json = Column(Text, comment="明细 JSON")

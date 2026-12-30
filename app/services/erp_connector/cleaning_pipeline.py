@@ -24,6 +24,7 @@ _TEXT_LIMITS = {"entity_name": 200, "counterparty_name": 200, "account_name": 20
 _FINGERPRINT_FIELDS = (
     "account_code", "material_code", "project_code",
     "counterparty_code", "counterparty_name", "direction", "summary",
+    "employee_code", "disposition_type",
 )
 _BLOCKING = (("account_code", c.MAP_ACCOUNT_SUBJECT, "科目"), ("project_code", c.MAP_PROJECT, "项目"))
 
@@ -79,12 +80,41 @@ def _check_required(ctx: CleaningContext, row: Row) -> Optional[Issue]:
     if not row.get("document_date"):
         raw = row.get("raw_document_date")
         return missing("document_date", f"单据日期无效: {raw}" if raw else "缺少单据日期")
-    if not any(row.get(f) for f in ("entity_code", "counterparty_code")):
-        return missing("entity_code", "缺少主体或往来方编码（可在导入时填写缺省主体）")
-    if not row.get("amount_present"):
-        return missing("amount", "缺少金额")
-    if ctx.document_type == c.DOC_VOUCHER and not row.get("account_code"):
-        return missing("account_code", "凭证缺少科目编码")
+    if ctx.document_type in c.RD_DOCUMENT_TYPES:
+        if not row.get("entity_code") and not row.get("project_code") and not row.get("employee_code"):
+            return missing("entity_code", "缺少主体、项目或员工编码")
+        if ctx.document_type == c.DOC_RD_PROJECT and not row.get("project_code"):
+            return missing("project_code", "研发立项缺少项目编码")
+        if ctx.document_type == c.DOC_RD_TIMESHEET:
+            if not row.get("project_code"):
+                return missing("project_code", "研发工时缺少项目编码")
+            if not row.get("employee_code"):
+                return missing("employee_code", "研发工时缺少员工编码")
+            if row.get("quantity") is None and not row.get("amount_present"):
+                return missing("quantity", "研发工时缺少工时小时数")
+        if ctx.document_type == c.DOC_RD_MATERIAL_DISPOSITION:
+            if not row.get("project_code"):
+                return missing("project_code", "研发领料缺少项目编码")
+            if not row.get("disposition_type"):
+                raw = row.get("raw_disposition_type")
+                return missing(
+                    "disposition_type",
+                    f"处置方式无效: {raw}" if raw else "缺少处置方式（耗用/样机/退库/报废/转售冲减）",
+                )
+            if not row.get("amount_present"):
+                return missing("amount", "缺少金额")
+        if ctx.document_type == c.DOC_RD_EXPENSE_VOUCHER:
+            if not row.get("account_code"):
+                return missing("account_code", "研发费用凭证缺少科目编码")
+            if not row.get("amount_present"):
+                return missing("amount", "缺少金额")
+    else:
+        if not any(row.get(f) for f in ("entity_code", "counterparty_code")):
+            return missing("entity_code", "缺少主体或往来方编码（可在导入时填写缺省主体）")
+        if not row.get("amount_present"):
+            return missing("amount", "缺少金额")
+        if ctx.document_type == c.DOC_VOUCHER and not row.get("account_code"):
+            return missing("account_code", "凭证缺少科目编码")
     for name, limit in _CODE_LIMITS.items():
         if len(row.get(name) or "") > limit:
             return missing(name, f"{name} 超过 {limit} 个字符，不是有效编码")
@@ -99,10 +129,16 @@ def _check_amount(ctx: CleaningContext, row: Row) -> Optional[Issue]:
         return invalid(row["invalid_amount_field"], "金额无法解析或超出有效范围")
     if row.get("invalid_quantity"):
         return invalid("quantity", "数量无法解析或超出有效范围")
+    if row.get("invalid_attendance_hours"):
+        return invalid("attendance_hours", "考勤工时无法解析或超出有效范围")
+    if row.get("invalid_offset_amount"):
+        return invalid("offset_amount", "冲减金额无法解析或超出有效范围")
     if row.get("debit_amount") and row.get("credit_amount"):
         return invalid("credit_amount", "同一分录借方和贷方不能同时有金额")
     amount = row.get("amount")
-    if not amount:
+    if amount is None:
+        return invalid("amount", "金额为 0")
+    if amount == 0 and ctx.document_type not in c.RD_ZERO_AMOUNT_ALLOWED:
         return invalid("amount", "金额为 0")
     if amount < 0 and not row.get("is_reversal"):
         return invalid("amount", "金额为异常负数（红字冲销请标记 is_reversal）")
@@ -117,6 +153,21 @@ def _check_duplicate(ctx: CleaningContext, row: Row) -> Optional[Issue]:
 
 
 def _check_mapping(ctx: CleaningContext, row: Row) -> Optional[Issue]:
+    # 研发单据：立项本身建立项目台账，不做 PROJECT 阻断；费用凭证在已配置科目映射时拦截
+    if ctx.document_type in c.RD_DOCUMENT_TYPES:
+        if ctx.document_type not in c.RD_ACCOUNT_BLOCKING_DOCS:
+            return None
+        code = row.get("account_code")
+        maps = ctx.mappings.get(c.MAP_ACCOUNT_SUBJECT) or {}
+        if not code or not maps or code in maps:
+            return None
+        return _issue(
+            c.ERR_UNMAPPED_SUBJECT,
+            "account_code",
+            f"科目未映射: {code}",
+            unmapped=[{"mapping_type": c.MAP_ACCOUNT_SUBJECT, "erp_code": code, "erp_name": row.get("account_name")}],
+        )
+
     unmapped, messages, first_field = [], [], ""
     for name, kind, label in _BLOCKING:
         code = row.get(name)

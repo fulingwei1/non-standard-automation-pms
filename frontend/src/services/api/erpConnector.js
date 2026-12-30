@@ -33,6 +33,8 @@ export const erpConnectorApi = {
   rerunBatch: (id, body = {}) => api.post(`${prefix}/batches/${id}/rerun`, body, slow),
   publishEvidence: (id) =>
     api.post(`${prefix}/batches/${id}/publish-evidence`, null, slow),
+  listRdComplianceAlerts: (params) =>
+    api.get(`${prefix}/rd-compliance-alerts`, { params }),
 };
 
 export default erpConnectorApi;

@@ -12,6 +12,7 @@ vi.mock("../../services/api/erpConnector", () => ({
       "unmappedSummary", "importExistingMappings", "upsertMapping", "updateMapping",
       "deleteMapping", "syncImport", "listBatches", "listBatchRecords",
       "listBatchErrors", "exportBatchErrors", "rerunBatch", "publishEvidence",
+      "listRdComplianceAlerts",
     ].map((name) => [name, vi.fn()])
   ),
 }));
@@ -54,6 +55,7 @@ beforeEach(() => {
   api.listConnectors.mockImplementation(() => ok({ items: [CONNECTOR] }));
   api.getTemplate.mockImplementation(() => ok({ csv: "document_no\nV1" }));
   api.syncImport.mockImplementation(() => ok(BATCH));
+  api.listRdComplianceAlerts.mockImplementation(() => ok({ items: [], total: 0 }));
   api.listBatches.mockImplementation(() => page([BATCH], { total: 45, pages: 3 }));
   api.listBatchErrors.mockImplementation(() =>
     page([{ id: 1, row_no: 2, document_no: "V2", error_code: "INVALID_AMOUNT", error_message: "金额为 0" }])
@@ -84,10 +86,34 @@ describe("ErpConnectorWorkbench", () => {
     const { unmount } = render(<ErpConnectorWorkbench />);
     expect(await screen.findByText("80%")).toBeInTheDocument();
     expect(await screen.findByText("********")).toBeInTheDocument();
+    expect(screen.getByText("FEISHU_RDM")).toBeInTheDocument();
     unmount();
     grant();
     render(<ErpConnectorWorkbench />);
     expect(screen.getByText(/没有访问/)).toBeInTheDocument();
+  });
+
+  it("飞书 RDM 卡片支持模板下载与示例同步", async () => {
+    render(<ErpConnectorWorkbench />);
+    expect(await screen.findByText("FEISHU_RDM")).toBeInTheDocument();
+    click("示例数据一键模拟同步");
+    await waitFor(() => expect(api.syncImport.mock.calls.length).toBeGreaterThanOrEqual(4));
+    expect(api.syncImport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connector_type: "FEISHU_RDM",
+        use_builtin_template: true,
+        document_type: "RD_PROJECT",
+      })
+    );
+    await waitFor(() => expect(api.listRdComplianceAlerts).toHaveBeenCalled());
+    const templateBtns = screen.getAllByRole("button", { name: "模板" });
+    expect(templateBtns.length).toBeGreaterThanOrEqual(4);
+    fireEvent.click(templateBtns[0]);
+    await waitFor(() =>
+      expect(api.getTemplate).toHaveBeenCalledWith(
+        expect.objectContaining({ connector_type: "FEISHU_RDM" })
+      )
+    );
   });
 
   it("只读用户看不到写操作", async () => {

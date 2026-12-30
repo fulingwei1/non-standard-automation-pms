@@ -7,12 +7,23 @@ export const DEFAULT_META = {
     YONYOU_U9: "用友 U9 Cloud",
     YONYOU_NC: "用友 NC",
     GENERIC_CSV: "通用 CSV/Excel/JSON",
+    FEISHU_RDM: "飞书研发工作台（RDM）",
   },
   document_types: {
     VOUCHER: "财务凭证",
     INVENTORY_MOVEMENT: "领料/出库/存货流水",
     SALES_INVOICE: "销售发票/开票",
     BANK_RECEIPT: "银行收付款回单",
+    RD_PROJECT: "研发项目立项与边界清单",
+    RD_TIMESHEET: "研发分项目日工时与考勤核对",
+    RD_MATERIAL_DISPOSITION: "研发领料与五路处置闭环",
+    RD_EXPENSE_VOUCHER: "研发费用归集与凭证清单",
+  },
+  rd_document_types: {
+    RD_PROJECT: "研发项目立项与边界清单",
+    RD_TIMESHEET: "研发分项目日工时与考勤核对",
+    RD_MATERIAL_DISPOSITION: "研发领料与五路处置闭环",
+    RD_EXPENSE_VOUCHER: "研发费用归集与凭证清单",
   },
   mapping_types: {
     ACCOUNT_SUBJECT: "会计科目映射",
@@ -27,8 +38,20 @@ export const DEFAULT_META = {
     DUPLICATE_RECORD: "重复记录（幂等跳过）",
     UNMAPPED_SUBJECT: "科目/项目未映射",
     CROSS_PERIOD_ANOMALY: "跨期异常",
+    RD_TIMESHEET_OVER_ATTENDANCE: "工时超考勤告警",
+    RD_TIMESHEET_SELF_APPROVE: "工时自审告警",
+    RD_MATERIAL_OPEN_LOOP: "研发领料未完成处置闭环",
+    RD_PROTOTYPE_UNOFFSET: "样机转售未冲减研发费用",
+    RD_EXPENSE_WITHOUT_PROJECT: "无立项直接归集研发费用",
   },
 };
+
+export const RD_ENTITY_TYPES = [
+  "RD_PROJECT",
+  "RD_TIMESHEET",
+  "RD_MATERIAL_DISPOSITION",
+  "RD_EXPENSE_VOUCHER",
+];
 
 export const BATCH_STATUS = {
   RUNNING: { label: "处理中", variant: "info" },

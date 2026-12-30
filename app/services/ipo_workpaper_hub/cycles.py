@@ -392,10 +392,32 @@ def build_voucher_cycle(
     period_end: date,
     anomaly_findings: Sequence[Dict[str, Any]],
 ) -> Dict[str, Any]:
+    from app.services.erp_connector.constants import (
+        DOC_RD_EXPENSE_VOUCHER,
+        DOC_RD_MATERIAL_DISPOSITION,
+        DOC_RD_PROJECT,
+        DOC_RD_TIMESHEET,
+    )
+
     vouchers = adapters.list_voucher_batches(period_start, period_end)
     timesheets = adapters.list_timesheets(period_start, period_end)
     rd_projects = adapters.list_rd_projects()
     rd_ids = {r["id"] for r in rd_projects}
+    rdm_projects = adapters.list_feishu_rdm_records(
+        DOC_RD_PROJECT, period_start=period_start, period_end=period_end
+    )
+    rdm_timesheets = adapters.list_feishu_rdm_records(
+        DOC_RD_TIMESHEET, period_start=period_start, period_end=period_end
+    )
+    rdm_materials = adapters.list_feishu_rdm_records(
+        DOC_RD_MATERIAL_DISPOSITION, period_start=period_start, period_end=period_end
+    )
+    rdm_expenses = adapters.list_feishu_rdm_records(
+        DOC_RD_EXPENSE_VOUCHER, period_start=period_start, period_end=period_end
+    )
+    rdm_alerts = adapters.list_feishu_rdm_alerts(
+        period_start=period_start, period_end=period_end
+    )
 
     voucher_table = _table(
         "finance_voucher_summary",
@@ -431,12 +453,15 @@ def build_voucher_cycle(
     for flags in by_user_day.values():
         if "RD" in flags and "DELIVERY" in flags:
             dual += 1
+    rdm_hours = sum(float(_d(r.get("quantity") or r.get("amount"))) for r in rdm_timesheets)
 
     consistency_rows = [
         ["研发工时合计", rd_hours, ""],
+        ["飞书RDM工时合计", rdm_hours, "FEISHU_RDM 清洗台账"],
         ["交付项目工时合计", delivery_hours, ""],
         ["同日研发+交付双重填报人次日", dual, "应复核考勤一致性"],
         ["研发项目数", len(rd_projects), ""],
+        ["飞书RDM立项数", len(rdm_projects), ""],
         [
             "边界混同红灯数",
             sum(
@@ -446,20 +471,115 @@ def build_voucher_cycle(
             ),
             "",
         ],
+        ["飞书RDM合规红灯数", len(rdm_alerts), ""],
     ]
     consistency_table = _table(
         "rd_expense_timesheet_consistency",
         ["指标", "数值", "备注"],
         consistency_rows,
     )
-    tables = [voucher_table, consistency_table]
+    project_table = _table(
+        "rd_project_ledger",
+        ["单据号", "项目编码", "项目名称", "开始日", "结束日", "审批状态", "资本化费用化", "技术目标"],
+        [
+            [
+                r.get("document_no"),
+                r.get("project_code"),
+                r.get("project_name"),
+                r.get("start_date"),
+                r.get("end_date"),
+                r.get("approval_status"),
+                r.get("capitalize_stage"),
+                r.get("tech_goal") or r.get("summary"),
+            ]
+            for r in rdm_projects
+        ],
+    )
+    timesheet_table = _table(
+        "rd_timesheet_detail",
+        ["单据号", "日期", "员工", "项目编码", "工时", "考勤工时", "审批人", "审批状态", "考勤差异"],
+        [
+            [
+                r.get("document_no"),
+                r.get("document_date"),
+                r.get("employee_code"),
+                r.get("project_code"),
+                r.get("quantity") if r.get("quantity") is not None else r.get("amount"),
+                r.get("attendance_hours"),
+                r.get("approver_code"),
+                r.get("approval_status"),
+                "Y" if r.get("attendance_diff_flag") else "N",
+            ]
+            for r in rdm_timesheets
+        ],
+    )
+    material_table = _table(
+        "rd_material_disposition_ledger",
+        ["单据号", "领料单号", "项目编码", "物料", "金额", "处置方式", "冲减金额", "日期"],
+        [
+            [
+                r.get("document_no"),
+                r.get("pick_order_no"),
+                r.get("project_code"),
+                r.get("material_code"),
+                r.get("amount"),
+                r.get("disposition_type"),
+                r.get("offset_amount"),
+                r.get("document_date"),
+            ]
+            for r in rdm_materials
+        ],
+    )
+    expense_table = _table(
+        "rd_expense_voucher_ledger",
+        ["凭证号", "期间", "项目编码", "科目", "科目名称", "金额", "混用告警", "日期"],
+        [
+            [
+                r.get("document_no"),
+                r.get("accounting_period"),
+                r.get("project_code"),
+                r.get("account_code"),
+                r.get("account_name"),
+                r.get("amount"),
+                "Y" if r.get("mixed_use_alert") else "N",
+                r.get("document_date"),
+            ]
+            for r in rdm_expenses
+        ],
+    )
+    alert_table = _table(
+        "rd_compliance_redlights",
+        ["告警编码", "告警名称", "严重度", "单据类型", "单据号", "项目编码", "说明"],
+        [
+            [
+                a.get("alert_code"),
+                a.get("alert_label"),
+                a.get("severity"),
+                a.get("document_type"),
+                a.get("document_no"),
+                a.get("project_code"),
+                a.get("message"),
+            ]
+            for a in rdm_alerts
+        ],
+    )
+    tables = [
+        voucher_table,
+        consistency_table,
+        project_table,
+        timesheet_table,
+        material_table,
+        expense_table,
+        alert_table,
+    ]
+    issue_count = dual + len(rdm_alerts)
     return {
         "key": "VOUCHER",
         "name": "凭证与研发循环",
         "dir": "04_voucher_rd",
         "tables": tables,
-        "health_score": max(0, 100 - dual * 5),
-        "issue_count": dual,
+        "health_score": max(0, 100 - dual * 5 - len(rdm_alerts) * 3),
+        "issue_count": issue_count,
     }
 
 

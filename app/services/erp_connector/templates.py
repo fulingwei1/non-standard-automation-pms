@@ -7,12 +7,17 @@ from typing import Dict, List
 
 from app.services.erp_connector.connectors import create_connector
 from app.services.erp_connector.constants import (
+    CONNECTOR_FEISHU_RDM,
     CONNECTOR_GENERIC_CSV,
     CONNECTOR_KINGDEE_CLOUD,
     CONNECTOR_YONYOU_NC,
     CONNECTOR_YONYOU_U9,
     DOC_BANK_RECEIPT,
     DOC_INVENTORY_MOVEMENT,
+    DOC_RD_EXPENSE_VOUCHER,
+    DOC_RD_MATERIAL_DISPOSITION,
+    DOC_RD_PROJECT,
+    DOC_RD_TIMESHEET,
     DOC_SALES_INVOICE,
     DOC_VOUCHER,
 )
@@ -22,6 +27,7 @@ _PREFIX = {
     CONNECTOR_YONYOU_U9: "U9",
     CONNECTOR_YONYOU_NC: "NC",
     CONNECTOR_GENERIC_CSV: "GEN",
+    CONNECTOR_FEISHU_RDM: "RDM",
 }
 _COMMON = {"entity_code": "ORG01", "accounting_period": "2026-01", "currency": "CNY"}
 
@@ -60,6 +66,34 @@ _SAMPLES: Dict[str, List[Dict[str, str]]] = {
         "document_no": "BR-001", "document_date": "2026-01-20", **_COMMON,
         "counterparty_code": "C-001", "counterparty_name": "示例客户",
         "account_code": "1002", "direction": "RECEIPT", "amount": "8800.00",
+    }],
+    DOC_RD_PROJECT: [{
+        "document_no": "RD-P-001", "document_date": "2026-01-05", **_COMMON,
+        "project_code": "RD260101001", "project_name": "视觉检测算法预研",
+        "start_date": "2026-01-05", "end_date": "2026-06-30",
+        "tech_goal": "完成缺陷检出率≥99.5% 的视觉方案",
+        "approval_status": "APPROVED", "capitalize_stage": "EXPENSE",
+        "amount": "0",
+    }],
+    DOC_RD_TIMESHEET: [{
+        "document_no": "RD-TS-001", "line_no": "1", "document_date": "2026-01-12", **_COMMON,
+        "employee_code": "E1001", "employee_name": "张三",
+        "project_code": "RD260101001", "hours": "7.5",
+        "approver_code": "E2001", "approver_name": "李四",
+        "approval_status": "APPROVED", "attendance_hours": "8",
+        "attendance_diff_flag": "N",
+    }],
+    DOC_RD_MATERIAL_DISPOSITION: [{
+        "document_no": "RD-MD-001", "line_no": "1", "document_date": "2026-01-14", **_COMMON,
+        "pick_order_no": "PICK-202601-001", "project_code": "RD260101001",
+        "material_code": "M-RD-01", "amount": "1200.00",
+        "disposition_type": "CONSUME", "offset_amount": "0",
+    }],
+    DOC_RD_EXPENSE_VOUCHER: [{
+        "document_no": "RD-V-001", "line_no": "1", "document_date": "2026-01-31", **_COMMON,
+        "project_code": "RD260101001", "account_code": "6602.01",
+        "account_name": "研发费用-材料", "amount": "1200.00",
+        "voucher_no": "JZ-202601-RD01", "mixed_use_alert": "N",
     }],
 }
 

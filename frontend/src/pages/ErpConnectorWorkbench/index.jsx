@@ -5,6 +5,7 @@ import { usePermission } from "../../hooks/usePermission";
 import { erpConnectorApi } from "../../services/api/erpConnector";
 import BatchesTab from "./BatchesTab";
 import ConnectorTab from "./ConnectorTab";
+import FeishuRdmCard from "./FeishuRdmCard";
 import { DEFAULT_META } from "./helpers";
 import MappingsTab from "./MappingsTab";
 import { Notice, SummaryCards } from "./shared";
@@ -31,10 +32,17 @@ function Workbench({ canWrite, canSync, canPublish }) {
     <div className="space-y-6">
       <PageHeader
         title="ERP 数据接口与清洗"
-        description="金蝶云星空 / 用友 U9·NC 只读适配器与脏数据拦截流水线"
+        description="金蝶云星空 / 用友 U9·NC / 飞书研发工作台（RDM）只读适配器与脏数据拦截流水线"
       />
       <Notice>{summary.error}</Notice>
       <SummaryCards summary={summary.data} />
+      <FeishuRdmCard
+        meta={meta}
+        canWrite={canWrite}
+        canSync={canSync}
+        onChanged={summary.reload}
+        onViewBatch={viewBatch}
+      />
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="connectors">连接器与导入</TabsTrigger>
