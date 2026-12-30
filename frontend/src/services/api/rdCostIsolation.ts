@@ -26,13 +26,20 @@ export interface ComplianceDashboard {
   pending_spinoff_count: number;
 }
 
-export interface AttendanceMonthlyKpi {
-  year: number;
-  month: number;
+export interface AttendanceVerificationSummary {
+  total_count: number;
   checked_count: number;
   pass_count: number;
-  pass_rate: number;
+  pass_rate: number | null;
   anomaly_count: number;
+  pending_count: number;
+  approved_exception_count: number;
+  coverage_rate: number | null;
+}
+
+export interface AttendanceMonthlyKpi extends AttendanceVerificationSummary {
+  year: number;
+  month: number;
   pending_exception_count: number;
   exception_approval_rate: number;
 }
@@ -41,22 +48,25 @@ export interface AttendanceConsistencyRow {
   user_id: number;
   employee_name?: string | null;
   department_id?: number | null;
+  department_source: "ATTENDANCE" | "TIMESHEET" | "UNRESOLVED";
   attendance_date: string;
   attendance_status?: string | null;
-  attendance_hours: number;
+  attendance_hours: number | null;
   rd_hours: number;
-  diff_hours: number;
+  diff_hours: number | null;
+  verification_status: "PASS" | "ANOMALY" | "PENDING" | "APPROVED_EXCEPTION" | "NOT_APPLICABLE";
+  verification_note?: string | null;
   anomaly_reasons: string[];
   has_approved_exception: boolean;
 }
 
-export interface AttendanceConsistencyReport {
+export interface AttendanceConsistencyReport extends AttendanceVerificationSummary {
   year: number;
   month: number;
-  attendance_hours_total: number;
+  attendance_hours_total: number | null;
+  attendance_hours_total_is_partial: boolean;
   rd_hours_total: number;
-  diff_hours_total: number;
-  anomaly_count: number;
+  diff_hours_total: number | null;
   exception_count: number;
   exception_approval_rate: number;
   rows: AttendanceConsistencyRow[];

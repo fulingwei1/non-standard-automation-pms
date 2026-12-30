@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """IPO 考勤与研发工时交叉硬校验单测"""
 
+import csv
+import io
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -304,6 +306,171 @@ class TestConsistencyReport:
         kpi = svc.get_attendance_monthly_kpi(2026, 12)
         assert kpi.anomaly_count >= 1
         assert kpi.checked_count >= 1
+
+
+    def test_missing_attendance_is_pending_not_a_pass(self, ctx):
+        svc = ctx["svc"]
+        day = date(2026, 12, 10)
+        _timesheet(ctx["db"], ctx["t1"], ctx["u1"], ctx["rd"], day, "6")
+        ctx["db"].commit()
+        report = svc.build_consistency_report(year=2026, month=12)
+        assert report.total_count == report.pending_count == 1
+        assert report.checked_count == report.pass_count == report.anomaly_count == 0
+        assert report.coverage_rate == 0 and report.pass_rate is None
+        assert report.rd_hours_total == Decimal("6")
+        row = report.rows[0]
+        assert row.verification_status == "PENDING"
+        assert row.rd_hours == Decimal("6")
+        assert row.attendance_hours is None and row.diff_hours is None
+        assert report.attendance_hours_total is None
+        assert report.attendance_hours_total_is_partial
+        assert report.diff_hours_total is None
+        kpi = svc.get_attendance_monthly_kpi(2026, 12)
+        assert kpi.coverage_rate == 0 and kpi.pass_rate is None
+        csv_text = svc.export_consistency_csv(year=2026, month=12)
+        detail = next(csv.DictReader(io.StringIO(csv_text)))
+        assert detail["verification_status"] == "PENDING"
+        assert detail["attendance_hours"] == detail["diff_hours"] == ""
+        assert Decimal(detail["rd_hours"]) == Decimal("6")
+        assert "pending=1" in csv_text
+
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        resolved = svc.get_attendance_monthly_kpi(2026, 12)
+        assert resolved.total_count == resolved.checked_count == resolved.pass_count == 1
+        assert resolved.pending_count == 0
+        assert resolved.coverage_rate == resolved.pass_rate == 100
+
+    def test_department_scope_does_not_create_false_missing_rows(self, ctx):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        matched, missing = date(2026, 12, 15), date(2026, 12, 16)
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=matched,
+                                 department_id=2, effective_work_hours=Decimal("8"),
+                                 status="NORMAL")
+        ])
+        _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], matched, "6").department_id = 2
+        _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], missing, "6").department_id = 1
+        db.commit()
+        report = svc.build_consistency_report(year=2026, month=12, department_id=1)
+        assert report.total_count == report.pending_count == 1
+        assert report.rows[0].attendance_date == missing
+        assert report.rows[0].department_id == 1
+        other = svc.build_consistency_report(year=2026, month=12, department_id=2)
+        assert other.total_count == other.pass_count == 1
+        assert other.pending_count == 0
+
+    def test_department_fallback_is_stable_after_attendance_import(self, ctx):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        day = date(2026, 12, 17)
+        # One employee-day can have multiple R&D records; preserve the full six hours.
+        for hours in ("2", "4"):
+            ts = _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], day, hours)
+            ts.department_id = 1
+        db.commit()
+
+        before = svc.build_consistency_report(year=2026, month=12, department_id=1)
+        assert before.total_count == before.pending_count == 1
+        assert before.rd_hours_total == Decimal("6")
+        assert before.rows[0].department_source == "TIMESHEET"
+
+        # This is the ordinary CSV template: no department column.
+        svc.import_attendance_csv(
+            "user_id,attendance_date,effective_work_hours,status\n"
+            f"{ctx['u1'].id},2026-12-17,8,NORMAL\n"
+        )
+        after = svc.build_consistency_report(year=2026, month=12, department_id=1)
+        assert after.total_count == after.checked_count == after.pass_count == 1
+        assert after.pending_count == 0
+        assert after.rd_hours_total == Decimal("6")
+        assert after.attendance_hours_total == Decimal("8")
+        assert after.diff_hours_total == Decimal("-2")
+        assert after.coverage_rate == after.pass_rate == 100
+        assert after.rows[0].department_id == 1
+        assert after.rows[0].department_source == "TIMESHEET"
+        unfiltered = svc.build_consistency_report(year=2026, month=12)
+        assert unfiltered.rows == after.rows
+        unrelated = svc.build_consistency_report(year=2026, month=12, department_id=2)
+        assert unrelated.total_count == 0
+        detail = next(csv.DictReader(io.StringIO(svc.export_consistency_csv(
+            year=2026, month=12, department_id=1
+        ))))
+        assert detail["department_id"] == "1"
+        assert detail["department_source"] == "TIMESHEET"
+        assert Decimal(detail["rd_hours"]) == Decimal("6")
+        assert Decimal(detail["attendance_hours"]) == Decimal("8")
+
+    @pytest.mark.parametrize("department_ids", [(1, 2), (1, None), (None, None)])
+    def test_unresolved_department_stays_in_unfiltered_report(self, ctx, department_ids):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        day = date(2026, 12, 18)
+        for dept in department_ids:
+            ts = _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], day, "3")
+            ts.department_id = dept
+        db.commit()
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        report = svc.build_consistency_report(year=2026, month=12)
+        assert report.total_count == 1 and report.rd_hours_total == Decimal("6")
+        assert report.rows[0].department_id is None
+        assert report.rows[0].department_source == "UNRESOLVED"
+        for dept in (1, 2):
+            filtered = svc.build_consistency_report(year=2026, month=12, department_id=dept)
+            assert filtered.total_count == 0 and filtered.attendance_hours_total is None
+        # An explicit attendance report department resolves the whole employee-day.
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 department_id=2, effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        resolved = svc.build_consistency_report(year=2026, month=12, department_id=2)
+        assert resolved.rows[0].department_source == "ATTENDANCE"
+        assert resolved.rd_hours_total == Decimal("6")
+        assert resolved.attendance_hours_total == Decimal("8")
+
+    def test_empty_month_and_attendance_only_do_not_count(self, ctx):
+        svc = ctx["svc"]
+        empty = svc.get_attendance_monthly_kpi(2026, 12)
+        assert empty.total_count == empty.checked_count == empty.pass_count == 0
+        assert empty.coverage_rate is None and empty.pass_rate is None
+        assert "pass_rate=无数据" in svc.export_consistency_csv(year=2026, month=12)
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=date(2026, 12, 1),
+                                 effective_work_hours=Decimal("8"), status="NORMAL")
+        ])
+        report = svc.build_consistency_report(year=2026, month=12)
+        assert report.rows[0].verification_status == "NOT_APPLICABLE"
+        assert report.total_count == 0 and report.pass_rate is None
+
+    def test_mixed_day_coverage_and_approved_exception(self, ctx):
+        svc = ctx["svc"]
+        db = ctx["db"]
+        days = [date(2026, 12, n) for n in (11, 12, 13, 14)]
+        svc.upsert_attendance_records([
+            AttendanceImportItem(user_id=ctx["u1"].id, attendance_date=day,
+                                 effective_work_hours=Decimal("8"), status="NORMAL")
+            for day in (days[0], days[1], days[3])
+        ])
+        for day, hours in zip(days[:3], ("6", "10", "6")):
+            _timesheet(db, ctx["t1"], ctx["u1"], ctx["rd"], day, hours)
+        db.commit()
+        kpi = svc.get_attendance_monthly_kpi(2026, 12)
+        assert (kpi.total_count, kpi.checked_count, kpi.pass_count, kpi.anomaly_count, kpi.pending_count) == (3, 2, 1, 1, 1)
+        assert kpi.coverage_rate == 66.67 and kpi.pass_rate == 50
+        exc = svc.create_attendance_exception(AttendanceExceptionCreate(
+            user_id=ctx["u1"].id, attendance_date=days[1], reason="经核实的例外",
+            exception_type="ON_SITE", requested_hours=Decimal("10")))
+        approver = RdCostIsolationService(db=db, tenant_id=ctx["t1"].id, user_id=ctx["u2"].id)
+        approver.approve_attendance_exception(exc.id, AttendanceExceptionAction(approval_notes="核实"))
+        updated = svc.get_attendance_monthly_kpi(2026, 12)
+        assert (updated.pass_count, updated.anomaly_count, updated.approved_exception_count, updated.pending_count) == (1, 0, 1, 1)
+        assert updated.pass_rate == 50
 
 
 class TestTenantIsolation:

@@ -227,9 +227,7 @@ class AttendanceCrossCheckMixin:
         rd_project_id: Optional[int] = None,
     ) -> AttendanceConsistencyReport:
         start, end = get_month_range_by_ym(year, month)
-        attendance_rows = self.list_attendance(
-            start_date=start, end_date=end, department_id=department_id
-        )
+        attendance_rows = self.list_attendance(start_date=start, end_date=end)
         ts_query = tenant_filter(
             self.db.query(Timesheet),
             Timesheet,
@@ -244,13 +242,44 @@ class AttendanceCrossCheckMixin:
             ts_query = ts_query.filter(Timesheet.rd_project_id == rd_project_id)
         timesheets = ts_query.all()
 
+        att_by_key = {(r.user_id, r.attendance_date): r for r in attendance_rows}
         rd_by_key: Dict[tuple, Decimal] = {}
+        rd_names = {}
+        rd_departments = {}
         for ts in timesheets:
             key = (ts.user_id, ts.work_date)
             rd_by_key[key] = rd_by_key.get(key, Decimal("0")) + to_decimal(ts.hours)
+            rd_names[key] = ts.user_name
+            rd_departments.setdefault(key, set()).add(ts.department_id)
 
-        att_by_key = {(r.user_id, r.attendance_date): r for r in attendance_rows}
-        keys = sorted(set(att_by_key.keys()) | set(rd_by_key.keys()))
+        # Resolve one historical department per employee-day before filtering either source.
+        # Importing attendance with an omitted department must not remove an R&D claim.
+        # Without recorded attendance ownership, only an unambiguous historical timesheet
+        # department can assign the entire employee-day and its attendance hours.
+        department_by_key = {}
+        department_source_by_key = {}
+        for key in set(att_by_key) | set(rd_by_key):
+            att = att_by_key.get(key)
+            if att is not None and att.department_id is not None:
+                department_by_key[key] = att.department_id
+                department_source_by_key[key] = "ATTENDANCE"
+            else:
+                candidates = rd_departments.get(key, set())
+                if len(candidates) == 1 and None not in candidates:
+                    department_by_key[key] = next(iter(candidates))
+                    department_source_by_key[key] = "TIMESHEET"
+                else:
+                    # Unknown or conflicting historical departments stay visible in the
+                    # unfiltered report; don't duplicate full-day attendance across departments.
+                    department_by_key[key] = None
+                    department_source_by_key[key] = "UNRESOLVED"
+
+        keys = sorted(
+            key
+            for key, resolved_department in department_by_key.items()
+            if department_id is None or resolved_department == department_id
+        )
+        att_keys = set(keys) & set(att_by_key)
         exceptions = (
             tenant_filter(
                 self.db.query(RdTimesheetAttendanceException),
@@ -268,7 +297,6 @@ class AttendanceCrossCheckMixin:
         }
 
         rows: List[AttendanceConsistencyRow] = []
-        anomaly_count = 0
         attendance_hours_total = Decimal("0")
         rd_hours_total = Decimal("0")
         for user_id, day in keys:
@@ -290,25 +318,47 @@ class AttendanceCrossCheckMixin:
             cap = att_hours + ot_hours + DEFAULT_OVER_HOURS_TOLERANCE
             if att and rd_hours > cap and not has_exc:
                 reasons.append("超在岗时长")
-            if reasons:
-                anomaly_count += 1
+            if (user_id, day) not in rd_by_key:
+                verification_status = "NOT_APPLICABLE"
+                verification_note = "无研发工时申报"
+            elif att is None:
+                verification_status = "PENDING"
+                verification_note = "缺少考勤记录，待核验"
+            elif has_exc:
+                verification_status = "APPROVED_EXCEPTION"
+                verification_note = "已审批例外，单列不计普通通过"
+            elif reasons:
+                verification_status = "ANOMALY"
+                verification_note = None
+            else:
+                verification_status = "PASS"
+                verification_note = None
             attendance_hours_total += att_hours + ot_hours
             rd_hours_total += rd_hours
             rows.append(
                 AttendanceConsistencyRow(
                     user_id=user_id,
-                    employee_name=att.employee_name if att else None,
-                    department_id=att.department_id if att else None,
+                    employee_name=(att.employee_name if att else None) or rd_names.get((user_id, day)),
+                    department_id=department_by_key[(user_id, day)],
+                    department_source=department_source_by_key[(user_id, day)],
                     attendance_date=day,
                     attendance_status=status,
-                    attendance_hours=att_hours + ot_hours,
+                    attendance_hours=att_hours + ot_hours if att is not None else None,
                     rd_hours=rd_hours,
-                    diff_hours=rd_hours - (att_hours + ot_hours),
+                    diff_hours=rd_hours - (att_hours + ot_hours) if att is not None else None,
+                    verification_status=verification_status,
+                    verification_note=verification_note,
                     anomaly_reasons=reasons,
                     has_approved_exception=has_exc,
                 )
             )
 
+        counts = {
+            status: sum(row.verification_status == status for row in rows)
+            for status in ("PASS", "ANOMALY", "PENDING", "APPROVED_EXCEPTION")
+        }
+        total = sum(counts.values())
+        checked = total - counts["PENDING"]
         exception_total = len(exceptions)
         approved_total = sum(1 for e in exceptions if e.status == "APPROVED")
         approval_rate = (
@@ -319,10 +369,20 @@ class AttendanceCrossCheckMixin:
             month=month,
             department_id=department_id,
             rd_project_id=rd_project_id,
-            attendance_hours_total=attendance_hours_total,
+            attendance_hours_total=attendance_hours_total if att_keys else None,
+            attendance_hours_total_is_partial=bool(counts["PENDING"]),
             rd_hours_total=rd_hours_total,
-            diff_hours_total=rd_hours_total - attendance_hours_total,
-            anomaly_count=anomaly_count,
+            diff_hours_total=(
+                rd_hours_total - attendance_hours_total if total and not counts["PENDING"] else None
+            ),
+            total_count=total,
+            checked_count=checked,
+            pass_count=counts["PASS"],
+            anomaly_count=counts["ANOMALY"],
+            pending_count=counts["PENDING"],
+            approved_exception_count=counts["APPROVED_EXCEPTION"],
+            coverage_rate=round(checked / total * 100, 2) if total else None,
+            pass_rate=round(counts["PASS"] / checked * 100, 2) if checked else None,
             exception_count=exception_total,
             exception_approval_rate=approval_rate,
             rows=rows,
@@ -356,6 +416,9 @@ class AttendanceCrossCheckMixin:
                 "diff_hours",
                 "anomaly_reasons",
                 "has_approved_exception",
+                "verification_status",
+                "verification_note",
+                "department_source",
             ]
         )
         for row in report.rows:
@@ -366,11 +429,14 @@ class AttendanceCrossCheckMixin:
                     row.department_id or "",
                     row.attendance_date.isoformat(),
                     row.attendance_status or "",
-                    str(row.attendance_hours),
+                    str(row.attendance_hours) if row.attendance_hours is not None else "",
                     str(row.rd_hours),
-                    str(row.diff_hours),
+                    str(row.diff_hours) if row.diff_hours is not None else "",
                     ";".join(row.anomaly_reasons),
                     "Y" if row.has_approved_exception else "N",
+                    row.verification_status,
+                    row.verification_note or "",
+                    row.department_source,
                 ]
             )
         writer.writerow([])
@@ -378,9 +444,17 @@ class AttendanceCrossCheckMixin:
             [
                 "SUMMARY",
                 f"{year}-{month:02d}",
-                f"attendance_total={report.attendance_hours_total}",
+                f"attendance_total={report.attendance_hours_total if report.attendance_hours_total is not None else '无数据'}",
+                f"attendance_total_is_partial={report.attendance_hours_total_is_partial}",
                 f"rd_total={report.rd_hours_total}",
-                f"diff={report.diff_hours_total}",
+                f"diff={report.diff_hours_total if report.diff_hours_total is not None else ('待核验' if report.total_count else '无数据')}",
+                f"rd_employee_days={report.total_count}",
+                f"checked={report.checked_count}",
+                f"passed={report.pass_count}",
+                f"pending={report.pending_count}",
+                f"approved_exception={report.approved_exception_count}",
+                f"coverage_rate={str(report.coverage_rate) + '%' if report.coverage_rate is not None else '无数据'}",
+                f"pass_rate={str(report.pass_rate) + '%' if report.pass_rate is not None else ('无可核验证据' if report.total_count else '无数据')}",
                 f"anomaly={report.anomaly_count}",
                 f"exception_rate={report.exception_approval_rate}%",
             ]
@@ -389,9 +463,6 @@ class AttendanceCrossCheckMixin:
 
     def get_attendance_monthly_kpi(self, year: int, month: int) -> AttendanceMonthlyKpi:
         report = self.build_consistency_report(year=year, month=month)
-        checked = len(report.rows)
-        passed = checked - report.anomaly_count
-        pass_rate = round(passed / checked * 100, 2) if checked else 100.0
         pending = (
             tenant_filter(
                 self.db.query(func.count(RdTimesheetAttendanceException.id)),
@@ -405,9 +476,13 @@ class AttendanceCrossCheckMixin:
         return AttendanceMonthlyKpi(
             year=year,
             month=month,
-            checked_count=checked,
-            pass_count=passed,
-            pass_rate=pass_rate,
+            total_count=report.total_count,
+            checked_count=report.checked_count,
+            pass_count=report.pass_count,
+            pending_count=report.pending_count,
+            approved_exception_count=report.approved_exception_count,
+            coverage_rate=report.coverage_rate,
+            pass_rate=report.pass_rate,
             anomaly_count=report.anomaly_count,
             blocked_rule_hint="LEAVE_ABSENT/OVER_HOURS/HALF_LEAVE default BLOCK",
             pending_exception_count=int(pending),

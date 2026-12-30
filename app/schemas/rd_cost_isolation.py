@@ -3,7 +3,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -390,36 +390,49 @@ class AttendanceConsistencyRow(BaseModel):
     user_id: int
     employee_name: Optional[str] = None
     department_id: Optional[int] = None
+    department_source: Literal["ATTENDANCE", "TIMESHEET", "UNRESOLVED"]
     attendance_date: date
     attendance_status: Optional[str] = None
-    attendance_hours: Decimal
+    attendance_hours: Optional[Decimal]
     rd_hours: Decimal
-    diff_hours: Decimal
+    diff_hours: Optional[Decimal]
+    verification_status: Literal[
+        "PASS", "ANOMALY", "PENDING", "APPROVED_EXCEPTION", "NOT_APPLICABLE"
+    ]
+    verification_note: Optional[str] = None
     anomaly_reasons: List[str] = Field(default_factory=list)
     has_approved_exception: bool = False
 
 
-class AttendanceConsistencyReport(BaseModel):
+class AttendanceVerificationSummary(BaseModel):
+    # Denominator: employee-days with in-scope R&D timesheets, not attendance-only days.
+    total_count: int
+    checked_count: int
+    pass_count: int
+    anomaly_count: int
+    pending_count: int
+    approved_exception_count: int
+    coverage_rate: Optional[float]  # checked / total; null for no R&D data
+    pass_rate: Optional[float]  # strict passes / checked; null without evidence
+
+
+class AttendanceConsistencyReport(AttendanceVerificationSummary):
     year: int
     month: int
     department_id: Optional[int] = None
     rd_project_id: Optional[int] = None
-    attendance_hours_total: Decimal
+    attendance_hours_total: Optional[Decimal]  # sum of available attendance records only
+    attendance_hours_total_is_partial: bool
     rd_hours_total: Decimal
-    diff_hours_total: Decimal
-    anomaly_count: int
+    diff_hours_total: Optional[Decimal]
     exception_count: int
     exception_approval_rate: float
     rows: List[AttendanceConsistencyRow]
 
 
-class AttendanceMonthlyKpi(BaseModel):
+class AttendanceMonthlyKpi(AttendanceVerificationSummary):
     year: int
     month: int
-    checked_count: int
-    pass_count: int
-    pass_rate: float
-    anomaly_count: int
     blocked_rule_hint: str
     pending_exception_count: int
     exception_approval_rate: float
