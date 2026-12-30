@@ -2,8 +2,18 @@ import { expect } from "playwright/test";
 
 /**
  * 登录辅助函数
+ * @param {import('playwright').Page} page
+ * @param {string} [username]
+ * @param {string} [password]
+ * @param {{ postLoginUrl?: RegExp|string }} [options]
+ *   postLoginUrl: full 默认工作台；ipo_standalone 可传 /ipo-workpaper-hub/
  */
-export async function login(page, username = 'admin', password = 'admin123') {
+export async function login(
+  page,
+  username = "admin",
+  password = "admin123",
+  options = {}
+) {
   await page.goto('/login');
   await page.getByPlaceholder('请输入用户名').fill(username);
   await page.getByPlaceholder('请输入密码').fill(password);
@@ -13,8 +23,11 @@ export async function login(page, username = 'admin', password = 'admin123') {
   await page.waitForURL((url) => !String(url.pathname || url).includes("/login"), {
     timeout: 60_000,
   });
-  // Admin → /workstation/*; role workbenches → /workbench/*; generic → /dashboard
-  await page.waitForURL(/dashboard|workstation|workbench/, { timeout: 60_000 });
+  // full: workstation/workbench/dashboard；ipo_standalone: /finance/ipo-workpaper-hub
+  const postLoginUrl =
+    options.postLoginUrl ||
+    /dashboard|workstation|workbench|ipo-workpaper-hub/;
+  await page.waitForURL(postLoginUrl, { timeout: 60_000 });
 }
 
 /**

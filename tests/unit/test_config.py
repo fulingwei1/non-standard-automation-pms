@@ -35,6 +35,8 @@ class TestSettings:
         # 应用信息
         assert settings.APP_NAME == "非标自动化项目管理系统"
         assert settings.APP_VERSION == "1.0.0"
+        assert settings.APP_DEPLOY_MODE == "full"
+        assert settings.APP_BRAND_NAME is None
         assert isinstance(settings.DEBUG, bool)  # DEBUG 由 .env 决定，只验证类型
 
         # API配置

@@ -5,11 +5,20 @@ import { Header } from "./Header";
 import { ToastContainer, useToast } from "../ui";
 import { AnimatedPage } from "../common/AnimatedPage";
 import CommandBar from "../ai/CommandBar";
+import IpoStandaloneRouteGuard from "./IpoStandaloneRouteGuard";
+import { useDeployMode } from "../../hooks/useDeployMode";
 
 /**
  * 主布局组件
  */
 export function MainLayout({ children, onLogout }) {
+  const { brandName, isIpoStandalone } = useDeployMode();
+
+  useEffect(() => {
+    if (isIpoStandalone && brandName) {
+      document.title = brandName;
+    }
+  }, [brandName, isIpoStandalone]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => window.matchMedia?.("(max-width: 767px)")?.matches ?? false,
   );
@@ -87,7 +96,9 @@ export function MainLayout({ children, onLogout }) {
         )}
       >
         <div className="p-2 md:p-6">
-          <AnimatedPage>{children}</AnimatedPage>
+          <IpoStandaloneRouteGuard>
+            <AnimatedPage>{children}</AnimatedPage>
+          </IpoStandaloneRouteGuard>
         </div>
       </main>
     </div>

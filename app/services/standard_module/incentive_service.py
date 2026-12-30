@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.query_filters import apply_pagination
@@ -38,12 +39,16 @@ class ModuleIncentiveService:
         self.db = db
         self.tenant_id = tenant_id
 
-    def get_or_create_rules(self) -> ModuleIncentiveRule:
-        row = (
+    def _find_rules(self) -> Optional[ModuleIncentiveRule]:
+        return (
             self.db.query(ModuleIncentiveRule)
             .filter(ModuleIncentiveRule.tenant_id == self.tenant_id)
             .first()
         )
+
+    def get_or_create_rules(self) -> ModuleIncentiveRule:
+        """按租户懒创建默认积分规则；并发竞态下吞掉 UNIQUE 冲突并重读。"""
+        row = self._find_rules()
         if row:
             return row
         row = ModuleIncentiveRule(
@@ -56,7 +61,15 @@ class ModuleIncentiveService:
             is_active=True,
         )
         self.db.add(row)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:
+            # 并发请求同时 insert 时命中 tenant_id UNIQUE；回滚后取胜者行
+            self.db.rollback()
+            existing = self._find_rules()
+            if existing:
+                return existing
+            raise
         self.db.refresh(row)
         return row
 

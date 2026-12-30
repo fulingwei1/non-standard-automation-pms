@@ -536,6 +536,13 @@ export const defaultNavGroups = [
         permissionLabel: "凭证外部证据勾稽"
       },
       {
+        name: "ERP数据接口与清洗",
+        path: "/finance/erp-connector",
+        icon: "Database",
+        permission: "finance:erp_connector:read",
+        permissionLabel: "ERP数据接口与清洗"
+      },
+      {
         name: "IPO收入确认合规",
         path: "/finance/revenue-compliance",
         icon: "FileCheck",
@@ -650,6 +657,13 @@ export const defaultNavGroups = [
         icon: "Shield",
         permission: "sod:read",
         permissionLabel: "SOD权限复核"
+      },
+      {
+        name: "外部审计访问授权",
+        path: "/system/external-audit-access",
+        icon: "ShieldCheck",
+        permission: "system:external_audit:read",
+        permissionLabel: "外部审计访问授权"
       },
       { name: "数据导入导出", path: "/data-import-export", icon: "Archive", permission: "system:data:manage", permissionLabel: "数据导入导出" }
     ],

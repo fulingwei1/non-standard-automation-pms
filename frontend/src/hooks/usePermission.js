@@ -273,6 +273,12 @@ export const PERMISSIONS = {
     APPROVE: 'enterprise_budget:approve',
   },
 
+  ERP_CONNECTOR: {
+    READ: 'finance:erp_connector:read',
+    WRITE: 'finance:erp_connector:write',
+    SYNC: 'finance:erp_connector:sync',
+  },
+
   // 客户管理
   CUSTOMER: {
     READ: 'customer:read',
