@@ -40,7 +40,7 @@ function errorColumns(labels) {
         </Badge>
       ),
     },
-    { key: "error_message", label: "错误原因" },
+    { key: "error_message", label: "错误原因", render: (r) => <span className="whitespace-normal">{r.error_message}</span> },
     { key: "resolved", label: "处理状态", render: (r) => (r.resolved ? "已处理" : "待处理") },
   ];
 }

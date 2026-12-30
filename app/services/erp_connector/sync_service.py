@@ -185,7 +185,7 @@ class ErpSyncService:
     def _new_batch(tenant_id: int, operator_id: Optional[int], **fields: Any) -> ErpSyncBatch:
         now = datetime.now()
         return ErpSyncBatch(
-            tenant_id=tenant_id, batch_no=f"ERPB{now:%Y%m%d%H%M%S}{uuid4().hex[:6].upper()}",
+            tenant_id=tenant_id, batch_no=f"ERP{now:%y%m%d%H%M%S}{uuid4().hex[:4].upper()}",
             status=c.BATCH_RUNNING, started_at=now, created_by=operator_id, total_count=0,
             cleaned_count=0, error_count=0, duplicate_count=0, pass_rate=Decimal("0"), **fields,
         )

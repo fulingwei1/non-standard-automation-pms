@@ -66,7 +66,7 @@ export function Notice({ variant = "destructive", children }) {
 
 export function StatusBadge({ status }) {
   const meta = BATCH_STATUS[status] || { label: status, variant: "secondary" };
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  return <Badge variant={meta.variant} className="whitespace-nowrap">{meta.label}</Badge>;
 }
 
 export function DataTable({ columns, rows, empty, loading, rowKey, renderExpanded }) {
@@ -82,7 +82,7 @@ export function DataTable({ columns, rows, empty, loading, rowKey, renderExpande
       <TableHeader>
         <TableRow>
           {columns.map((c) => (
-            <TableHead key={c.key} className="whitespace-nowrap">{c.label}</TableHead>
+            <TableHead key={c.key} className="whitespace-nowrap px-3">{c.label}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
@@ -93,7 +93,7 @@ export function DataTable({ columns, rows, empty, loading, rowKey, renderExpande
             <Fragment key={rowKey ? rowKey(row) : row.id}>
               <TableRow>
                 {columns.map((c) => (
-                  <TableCell key={c.key} className="text-slate-200">
+                  <TableCell key={c.key} className="whitespace-nowrap px-3 text-slate-200">
                     {c.render ? c.render(row) : row[c.key] ?? "-"}
                   </TableCell>
                 ))}
@@ -176,10 +176,11 @@ export function SourceInput({ id, label, placeholder, value, onChange }) {
           onChange={(e) => onChange({ text: e.target.value, file: null })}
         />
       )}
-      <label className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5 focus-within:ring-2 focus-within:ring-primary">
         上传文件（CSV / Excel / JSON）
         <input
           type="file"
+          className="sr-only"
           aria-label={`${label}文件`}
           accept=".csv,.txt,.json,.xlsx,.xls"
           onChange={handleFile}

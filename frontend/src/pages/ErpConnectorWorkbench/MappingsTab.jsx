@@ -77,7 +77,7 @@ function mappingColumns(types, canWrite, actions) {
       label: "状态",
       render: (r) => <Badge variant={r.is_active ? "success" : "secondary"}>{r.is_active ? "启用" : "停用"}</Badge>,
     },
-    { key: "remark", label: "备注" },
+    { key: "remark", label: "备注", render: (r) => <span className="whitespace-normal">{r.remark || "-"}</span> },
   ];
   if (canWrite) {
     columns.push({

@@ -45,9 +45,18 @@ export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, 
 
   const columns = [
     { key: "batch_no", label: "批次号" },
-    { key: "connector_type", label: "来源", render: (r) => meta.connector_types[r.connector_type] },
-    { key: "document_type", label: "单据类型", render: (r) => meta.document_types[r.document_type] },
-    { key: "source_mode", label: "方式", render: (r) => SOURCE_MODES[r.source_mode] },
+    {
+      key: "connector_type",
+      label: "来源 / 单据",
+      render: (r) => (
+        <div>
+          <div>{meta.document_types[r.document_type]}</div>
+          <div className="text-xs text-slate-400">
+            {meta.connector_types[r.connector_type]} · {SOURCE_MODES[r.source_mode]}
+          </div>
+        </div>
+      ),
+    },
     { key: "accounting_period", label: "期间" },
     { key: "status", label: "状态", render: (r) => <StatusBadge status={r.status} /> },
     { key: "cleaned_count", label: "通过" },

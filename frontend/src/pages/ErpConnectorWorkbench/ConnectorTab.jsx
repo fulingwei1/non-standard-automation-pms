@@ -65,11 +65,14 @@ function ConnectorForm({ editing, types, busy, onSubmit, onCancel }) {
 function TestResult({ row }) {
   if (row.last_test_ok == null) return <span className="text-slate-400">未测试</span>;
   return (
-    <span title={row.last_test_message}>
+    <div title={row.last_test_message}>
       <Badge variant={row.last_test_ok ? "success" : "danger"}>
         {row.last_test_ok ? "可用" : "失败"}
       </Badge>
-    </span>
+      {!row.last_test_ok && (
+        <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-400">{row.last_test_message}</p>
+      )}
+    </div>
   );
 }
 
