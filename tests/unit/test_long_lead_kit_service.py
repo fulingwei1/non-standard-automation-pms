@@ -100,8 +100,10 @@ class TestConfigDefaults:
         query.first.return_value = None
 
         config = svc.get_or_create_config(3)
-        assert config.lead_time_threshold_days == 21
+        assert config.lead_time_threshold_days == 30
         assert config.buffer_days == 5
+        assert config.t14_warning_days == 14
+        assert config.t7_critical_days == 7
         assert config.assembly_stage_code == "S5"
         assert config.tenant_id == 3
         mock_db.add.assert_called()

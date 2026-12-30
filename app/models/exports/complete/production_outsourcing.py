@@ -22,6 +22,13 @@ from ...outsourcing_closed_loop import (
     OutsourcingReconciliation,
     OutsourcingReconciliationItem,
 )
+from ...outsourcing_iqc import (
+    OutsourcingIqcDisposition,
+    OutsourcingIqcInspection,
+    OutsourcingMachiningStageLog,
+    OutsourcingMachiningTrack,
+    OutsourcingVendorPerfScore,
+)
 
 # 生产管理
 from ...production import (
@@ -72,4 +79,9 @@ __all__ = [
     "OutsourcingQcInboundItem",
     "OutsourcingReconciliation",
     "OutsourcingReconciliationItem",
+    "OutsourcingMachiningTrack",
+    "OutsourcingMachiningStageLog",
+    "OutsourcingIqcInspection",
+    "OutsourcingIqcDisposition",
+    "OutsourcingVendorPerfScore",
 ]

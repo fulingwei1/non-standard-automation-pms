@@ -366,6 +366,8 @@ class PresaleSolutionCost(Base, TimestampMixin):
 
     # 备注
     remark = Column(String(500), comment="备注")
+    # 工站 / 功能单元（方案版本对比维度）
+    station_group = Column(String(100), comment="工站/功能单元")
 
     # 排序
     sort_order = Column(Integer, default=0, comment="排序")
@@ -373,7 +375,11 @@ class PresaleSolutionCost(Base, TimestampMixin):
     # 关系
     solution = relationship("PresaleSolution", back_populates="cost_items")
 
-    __table_args__ = (Index("idx_cost_solution", "solution_id"), {"comment": "方案成本明细表"})
+    __table_args__ = (
+        Index("idx_cost_solution", "solution_id"),
+        Index("idx_presale_cost_station", "solution_id", "station_group"),
+        {"comment": "方案成本明细表"},
+    )
 
 
 # ==================== 方案模板库 ====================

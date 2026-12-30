@@ -56,6 +56,7 @@ class PpfQuoteCreate(BaseModel):
     brand_model: Optional[str] = None
     is_valid: bool = True
     quoted_at: Optional[date] = None
+    valid_until: Optional[date] = None
     remark: Optional[str] = None
 
 
@@ -87,6 +88,7 @@ class PpfQuoteResponse(BaseModel):
     brand_model: Optional[str] = None
     is_valid: bool = True
     quoted_at: Optional[date] = None
+    valid_until: Optional[date] = None
 
     model_config = ConfigDict(from_attributes=True)
 

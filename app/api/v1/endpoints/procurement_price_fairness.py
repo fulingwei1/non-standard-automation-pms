@@ -159,6 +159,7 @@ def add_quote(
         brand_model=body.brand_model,
         is_valid=body.is_valid,
         quoted_at=body.quoted_at,
+        valid_until=body.valid_until,
         remark=body.remark,
         user=current_user,
         tenant_id=tid,

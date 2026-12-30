@@ -35,6 +35,9 @@ from app.services.dashboard.adapters.production import (  # noqa: F401
 from app.services.dashboard.adapters.shortage import (  # noqa: F401
     ShortageDashboardAdapter,
 )
+from app.services.dashboard.adapters.standard_module import (  # noqa: F401
+    StandardModuleDashboardAdapter,
+)
 from app.services.dashboard.adapters.strategy import (  # noqa: F401
     StrategyDashboardAdapter,
 )
@@ -65,6 +68,7 @@ __all__ = [
     "ShortageDashboardAdapter",
     "StaffMatchingDashboardAdapter",
     "StrategyDashboardAdapter",
+    "StandardModuleDashboardAdapter",
     # 角色个性化视图
     "PmViewDashboardAdapter",
     "DeptHeadViewDashboardAdapter",

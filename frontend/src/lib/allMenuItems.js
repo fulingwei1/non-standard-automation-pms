@@ -75,6 +75,12 @@ export const allMenuGroups = [
         path: "/project/management-center?tab=planning",
         icon: "GitBranch",
       },
+      {
+        id: "capacity-load-workbench",
+        name: "工程师产能负荷工作台",
+        path: "/resources/capacity-load",
+        icon: "Activity",
+      },
       { id: "project-tasks", name: "任务中心", path: "/project/management-center?tab=tasks", icon: "ListTodo" },
       { id: "project-cost", name: "成本毛利", path: "/project/management-center?tab=cost", icon: "CreditCard" },
       {
@@ -312,11 +318,17 @@ export const allMenuGroups = [
         path: "/supplier-performance",
         icon: "BarChart3",
       },
+      {
+        id: "outsourcing-iqc",
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+      },
       { id: "shortage", name: "缺料看板", path: "/shortage/dashboard", icon: "Package" },
       {
         id: "long-lead-kit",
-        name: "长交期齐套红绿灯",
-        path: "/long-lead-kit",
+        name: "长交期锁货与齐套防停线",
+        path: "/supply-chain/kit-readiness",
         icon: "Gauge",
       },
       { id: "arrivals", name: "到货跟踪", path: "/arrival-tracking", icon: "Truck" },
@@ -349,6 +361,12 @@ export const allMenuGroups = [
         name: "齐套检查",
         path: "/kit-check",
         icon: "CheckCircle2",
+      },
+      {
+        id: "assembly-shipping",
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
       },
       {
         id: "material-analysis",
@@ -537,6 +555,30 @@ export const allMenuGroups = [
         path: "/finance/analytics-dashboard",
         icon: "BarChart3",
       },
+      {
+        id: "cashflow-risk",
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+      },
+      {
+        id: "voucher-evidence",
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+      },
+      {
+        id: "ipo-workpaper-hub",
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+      },
+      {
+        id: "inventory-compliance",
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+      },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {
         id: "payment-approval",
@@ -573,6 +615,12 @@ export const allMenuGroups = [
         name: "服务工单",
         path: "/service-tickets",
         icon: "FileText",
+      },
+      {
+        id: "warranty-spare-parts",
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
       },
       {
         id: "service-records",

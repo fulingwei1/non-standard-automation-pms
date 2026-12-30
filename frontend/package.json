@@ -27,7 +27,8 @@
     "e2e:project": "playwright test project-management.spec.js",
     "e2e:sales": "playwright test sales-flow.spec.js",
     "e2e:procurement": "playwright test procurement-flow.spec.js",
-    "e2e:approval": "playwright test approval-flow.spec.js"
+    "e2e:approval": "playwright test approval-flow.spec.js",
+    "verify:pms": "playwright test --config=playwright.verify.config.js"
   },
   "dependencies": {
     "@ant-design/icons": "^6.1.0",

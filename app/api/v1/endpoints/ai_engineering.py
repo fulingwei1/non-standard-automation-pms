@@ -93,7 +93,15 @@ def config_design(req: DesignReq, db: Session = Depends(deps.get_db),
     import json as _json
 
     ctx = _opp_requirement(db, req.opportunity_id)
-    mods = db.execute(text("SELECT module_name, category, description FROM ai_standard_modules ORDER BY source_count DESC LIMIT 30")).all()
+    if current_user.tenant_id is None:
+        raise HTTPException(status_code=400, detail="缺少租户信息，拒绝跨租户检索标准模块")
+    mods = db.execute(
+        text(
+            "SELECT module_name, category, description FROM ai_standard_modules "
+            "WHERE tenant_id = :tenant_id ORDER BY source_count DESC LIMIT 30"
+        ),
+        {"tenant_id": int(current_user.tenant_id)},
+    ).all()
     mod_txt = "\n".join(f"- {m[0]}（{m[1]}）：{m[2] or ''}" for m in mods) or "（模块库为空，请先AI挖模块）"
     opp = db.execute(text("SELECT opp_name, equipment_type, customer_id FROM opportunities WHERE id=:i"),
                      {"i": req.opportunity_id}).first()

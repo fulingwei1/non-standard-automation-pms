@@ -30,7 +30,7 @@ REQUIRED_CATEGORIES = {
 
 
 @pytest.fixture()
-def clean_sqlite_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def clean_sqlite_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_path = tmp_path / "zero_ready.db"
     url = f"sqlite:///{db_path}"
     monkeypatch.setenv("DATABASE_URL", url)
@@ -38,7 +38,13 @@ def clean_sqlite_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("DEBUG", "true")
     monkeypatch.setenv("ENABLE_SCHEDULER", "false")
     monkeypatch.setenv("STRICT_API_ROUTER", "false")
-    return url
+    try:
+        yield url
+    finally:
+        monkeypatch.undo()
+        from tests.helpers.db_isolation import restore_shared_pytest_database
+
+        restore_shared_pytest_database()
 
 
 def test_db_zero_to_ready_flow(clean_sqlite_url: str) -> None:

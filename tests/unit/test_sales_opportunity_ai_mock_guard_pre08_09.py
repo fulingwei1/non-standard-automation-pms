@@ -14,6 +14,7 @@ from app.api.v1.endpoints.sales.opportunity_workflow import (
     ai_quote_estimate,
 )
 from app.models.sales import Customer, Opportunity, OpportunityRequirement
+from app.models.tenant import Tenant
 from app.models.user import User
 
 
@@ -22,10 +23,18 @@ def _unique(prefix: str) -> str:
 
 
 def _seed_opportunity(db_session) -> tuple[Opportunity, User]:
+    tenant = Tenant(
+        tenant_code=_unique("TEN"),
+        tenant_name="PRE08测试租户",
+    )
+    db_session.add(tenant)
+    db_session.flush()
+
     user = User(
         username=_unique("pre08").lower(),
         password_hash="test",
         real_name="PRE08测试用户",
+        tenant_id=tenant.id,
         is_active=True,
     )
     db_session.add(user)
@@ -78,35 +87,28 @@ def _seed_opportunity(db_session) -> tuple[Opportunity, User]:
     return opportunity, user
 
 
-def _ensure_standard_module_table(db_session):
+def _ensure_standard_module_table(db_session, tenant_id: int):
     db_session.execute(
         text(
             """
-            CREATE TABLE IF NOT EXISTS ai_standard_modules(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                module_name TEXT,
-                category TEXT,
-                ref_cost NUMERIC,
-                description TEXT,
-                source_count INTEGER DEFAULT 1
+            INSERT INTO ai_standard_modules(
+                tenant_id, module_name, category, ref_cost, description,
+                source_count, usage_count, created_at, updated_at
+            )
+            VALUES(
+                :tenant_id, 'FCT测试主机', '检测设备', 120000, 'FCT测试核心模块',
+                5, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             )
             """
-        )
-    )
-    db_session.execute(
-        text(
-            """
-            INSERT INTO ai_standard_modules(module_name, category, ref_cost, description, source_count)
-            VALUES('FCT测试主机', '检测设备', 120000, 'FCT测试核心模块', 5)
-            """
-        )
+        ),
+        {"tenant_id": tenant_id},
     )
     db_session.commit()
 
 
 def test_ai_quote_estimate_rejects_mock_response(db_session):
     opportunity, user = _seed_opportunity(db_session)
-    _ensure_standard_module_table(db_session)
+    _ensure_standard_module_table(db_session, user.tenant_id)
 
     with patch(
         "app.services.ai_client_service.AIClientService.generate_solution",

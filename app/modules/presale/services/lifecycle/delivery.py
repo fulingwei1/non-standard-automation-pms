@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import datetime
 from decimal import Decimal
 
@@ -32,6 +33,8 @@ from .access import demand, operator
 from .commerce import approval, contract_for
 from .engineering import expect, move, solution_for
 from .requirements import FIELDS
+
+logger = logging.getLogger(__name__)
 
 
 def _draft_bom(db, project, flow, user):
@@ -91,6 +94,13 @@ def _draft_bom(db, project, flow, user):
 def handover(db, user, ticket, flow, cmd, check_gate):
     expect(flow, "SIGNED")
     demand(db, user, "contract:create", "project:create", "cost:read")
+    from . import config_tiers
+
+    config_tiers.require_selected_for_handover(flow, db)
+    if config_tiers.table_ready(db) and flow.selected_tier:
+        row = config_tiers.get_row(db, flow, flow.selected_tier)
+        if row:
+            config_tiers.sync_active_estimate(flow, row)
     approval(db, flow, "QUOTE", passed=True)
     approval(db, flow, "CONTRACT", passed=True)
     solution = solution_for(db, flow, approved=True)
@@ -189,6 +199,16 @@ def handover(db, user, ticket, flow, cmd, check_gate):
         initiation_budget_id=seeded_budget.id if seeded_budget else None,
         budget_baseline_created=bool(baseline.get("created")),
     )
+    try:
+        from app.services.standard_module.configurator_service import PresaleConfiguratorService
+
+        tid = user.tenant_id
+        if tid and flow.id:
+            cfg = PresaleConfiguratorService(db, int(tid))
+            if cfg.has_active_baseline(flow.id):
+                cfg.apply_baseline_to_project(flow.id, project.id, user.id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("售前选型基线带入项目失败（交接已继续）: %s", exc, exc_info=True)
     flow.data["handover"] = pack
     db.add(
         ProjectDocument(

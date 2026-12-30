@@ -1,144 +1,363 @@
 # -*- coding: utf-8 -*-
-"""M1 · 标准模块库：AI 从历史 BOM 挖出可复用模块（支撑配置式设计/模块级报价）。"""
-from datetime import datetime
-from typing import Any
+"""标准模块库 2.0 API（兼容旧 list/extract/advice，扩展候选/版本/成本/风险）。"""
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from typing import Any, Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.common.pagination import get_pagination_query
 from app.core import security
 from app.models.user import User
 from app.schemas.common import ResponseModel
-from app.services import ai_job_service
+from app.schemas.standard_module import (
+    AdoptCandidateRequest,
+    CostAllocationRequest,
+    CreateVersionRequest,
+    ExtractRequest,
+    ModuleLinkRequest,
+    TransitionVersionRequest,
+    VerifyLessonRequest,
+)
+from app.services.permission_service import PermissionService
+from app.services.standard_module import (
+    CandidateService,
+    ModuleCostService,
+    ModuleExtractService,
+    ModuleIssueLinkService,
+    ModuleRiskService,
+    ModuleVersionService,
+    StandardModuleService,
+    require_tenant_id,
+)
 
 router = APIRouter(prefix="/ai-modules", tags=["AI标准模块库"])
 
 
-@router.post("/extract", response_model=ResponseModel, summary="AI从历史BOM挖出标准模块")
+def _modules(db: Session, user: User) -> StandardModuleService:
+    return StandardModuleService(db, require_tenant_id(user))
+
+
+@router.post("/extract", response_model=ResponseModel, summary="AI从历史BOM挖出标准模块（Top20候选池）")
 def extract_modules(
+    body: Optional[ExtractRequest] = Body(default=None),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("standard_module:write")),
 ) -> Any:
-    """扫描历史 BOM 明细 → AI 归纳成非标测试设备的可复用标准模块 → 存入模块库。"""
-    import json as _json
-
-    from app.services.ai_client_service import AIClientService
-
-    rows = db.execute(
-        text(
-            "SELECT material_name, specification, source_type, unit_price, level "
-            "FROM bom_items WHERE material_name IS NOT NULL AND material_name != '' LIMIT 300"
-        )
-    ).all()
-    if not rows:
-        return ResponseModel(code=200, message="暂无BOM数据可挖掘", data={"modules": 0})
-
-    items = "\n".join(
-        f"- {r[0]}｜{r[1] or ''}｜{r[2] or ''}｜¥{r[3] or 0}" for r in rows
+    """默认筛选近 3–5 年终验/出货靠前 Top20 项目已发布 BOM，结果进候选池，不覆盖已发布版本。"""
+    req = body or ExtractRequest()
+    result = ModuleExtractService(db, require_tenant_id(current_user)).extract(
+        actor_id=current_user.id,
+        project_ids=req.project_ids,
+        top_n=req.top_n,
+        years=req.years,
     )
-    prompt = (
-        "你是非标自动化设计专家。下面是历史项目的 BOM 明细（名称｜规格｜来源｜单价）。"
-        "请把它们归纳成**可复用的标准模块**（如 视觉检测模组/上下料模组/电控柜/传送模组/测试工位/定位夹具/机架总成 等），"
-        "严格只输出 JSON 数组：\n"
-        '[{"module_name":"模块名","category":"机械|电气|视觉|测试|结构|软件",'
-        '"description":"一句话用途","typical_components":[{"name":"组件","qty":1,"unit_price":0}],'
-        '"ref_cost":该模块参考总成本}]\n\n'
-        f"BOM 明细：\n{items}\n\n输出 6-12 个模块，只返回合法 JSON 数组。"
-    )
-    resp = AIClientService().generate_solution(
-        prompt=prompt, model="qwen3-coder-plus", temperature=0.3, max_tokens=2500
-    )
-    content = resp.get("content") or ""
-    parsed = ai_job_service._extract_json(content)
-    modules = parsed if isinstance(parsed, list) else (parsed.get("modules") if isinstance(parsed, dict) else None)
-    if not isinstance(modules, list):
-        # 兜底：尝试数组截取
-        import re
-        m = re.search(r"\[.*\]", content, re.DOTALL)
-        modules = _json.loads(m.group(0)) if m else []
-
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    saved = 0
-    for mod in modules:
-        if not isinstance(mod, dict) or not mod.get("module_name"):
-            continue
-        comps = mod.get("typical_components") or []
-        try:
-            ref_cost = float(mod.get("ref_cost") or 0)
-        except (TypeError, ValueError):
-            ref_cost = 0
-        exists = db.execute(
-            text("SELECT id FROM ai_standard_modules WHERE module_name=:n"), {"n": mod["module_name"]}
-        ).first()
-        payload = {
-            "n": mod["module_name"][:100], "c": (mod.get("category") or "")[:50],
-            "d": mod.get("description") or "", "tc": _json.dumps(comps, ensure_ascii=False),
-            "rc": ref_cost, "u": current_user.id, "now": now,
-        }
-        if exists:
-            db.execute(text(
-                "UPDATE ai_standard_modules SET category=:c, description=:d, typical_components=:tc, "
-                "ref_cost=:rc, source_count=source_count+1, updated_at=:now WHERE module_name=:n"), payload)
-        else:
-            db.execute(text(
-                "INSERT INTO ai_standard_modules(module_name, category, description, typical_components, "
-                "ref_cost, source_count, created_by, created_at, updated_at) "
-                "VALUES(:n,:c,:d,:tc,:rc,1,:u,:now,:now)"), payload)
-        saved += 1
-    db.commit()
-    return ResponseModel(code=200, message=f"AI 挖出 {saved} 个标准模块", data={"modules": saved})
+    return ResponseModel(code=200, message=result.get("message") or "ok", data=result)
 
 
 @router.get("/standardization-advice", response_model=ResponseModel, summary="M7 复用率量化+标准化沉淀建议")
 def standardization_advice(
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
 ) -> Any:
-    """按模块出现频次量化复用，AI 建议优先标准化/产品化哪些模块，把非标推向可配置化交付。"""
+    from app.services import ai_job_service
     from app.services.ai_client_service import AIClientService
 
-    rows = db.execute(text(
-        "SELECT module_name, category, ref_cost, source_count FROM ai_standard_modules ORDER BY source_count DESC LIMIT 30")).all()
+    data = _modules(db, current_user).list_modules(limit=30)
+    rows = data["modules"]
     if not rows:
         return ResponseModel(code=200, message="模块库为空，请先AI挖模块", data={"advice": []})
-    total = sum(r[3] or 1 for r in rows)
-    stats = [{"module": r[0], "category": r[1], "ref_cost": float(r[2] or 0),
-              "occurrences": r[3], "reuse_share": round((r[3] or 1) / total * 100, 1)} for r in rows]
-    brief = "；".join(f"{s['module']}(出现{s['occurrences']}次,占{s['reuse_share']}%)" for s in stats[:12])
-    prompt = ("你是非标自动化标准化专家。根据各模块的复用频次，建议优先标准化/产品化哪些模块，严格只输出 JSON：\n"
-              '{"priority":[{"module":"模块","action":"标准化|参数化|产品化","benefit":"预期收益"}],'
-              '"reuse_summary":"整体复用/标准化程度评估","next_step":"下一步标准化建议"}\n\n'
-              f"模块复用数据：{brief}\n\n只返回合法 JSON。")
-    s = {}
+    total = sum(r.get("source_count") or 1 for r in rows) or 1
+    stats = [
+        {
+            "module": r["module_name"],
+            "category": r.get("category"),
+            "ref_cost": float(r.get("ref_cost") or 0),
+            "occurrences": r.get("source_count") or 1,
+            "reuse_share": round(((r.get("source_count") or 1) / total) * 100, 1),
+        }
+        for r in rows
+    ]
+    brief = "；".join(
+        f"{s['module']}(出现{s['occurrences']}次,占{s['reuse_share']}%)" for s in stats[:12]
+    )
+    prompt = (
+        "你是非标自动化标准化专家。根据各模块的复用频次，建议优先标准化/产品化哪些模块，严格只输出 JSON：\n"
+        '{"priority":[{"module":"模块","action":"标准化|参数化|产品化","benefit":"预期收益"}],'
+        '"reuse_summary":"整体复用/标准化程度评估","next_step":"下一步标准化建议"}\n\n'
+        f"模块复用数据：{brief}\n\n只返回合法 JSON。"
+    )
+    advice: dict = {}
     try:
-        s = ai_job_service._extract_json(AIClientService().generate_solution(
-            prompt=prompt, model="qwen3-coder-plus", temperature=0.3, max_tokens=1500).get("content") or "") or {}
+        advice = (
+            ai_job_service._extract_json(
+                AIClientService()
+                .generate_solution(
+                    prompt=prompt, model="qwen3-coder-plus", temperature=0.3, max_tokens=1500
+                )
+                .get("content")
+                or ""
+            )
+            or {}
+        )
     except Exception:  # noqa: BLE001
-        s = {}
-    return ResponseModel(code=200, message="标准化建议生成完成", data={"stats": stats, **s})
+        advice = {}
+    return ResponseModel(code=200, message="标准化建议生成完成", data={"stats": stats, **advice})
+
+
+@router.get("/candidates", response_model=ResponseModel, summary="候选池列表")
+def list_candidates(
+    status: Optional[str] = Query(None),
+    pagination=Depends(get_pagination_query),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
+) -> Any:
+    data = CandidateService(db, require_tenant_id(current_user)).list_candidates(
+        status=status, pagination=pagination
+    )
+    return ResponseModel(code=200, message="ok", data=data)
+
+
+@router.post(
+    "/candidates/{candidate_id}/adopt",
+    response_model=ResponseModel,
+    summary="采纳候选（合并或转模块草稿）",
+)
+def adopt_candidate(
+    candidate_id: int = Path(...),
+    body: AdoptCandidateRequest = Body(default=AdoptCandidateRequest()),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:write")),
+) -> Any:
+    result = CandidateService(db, require_tenant_id(current_user)).adopt(
+        candidate_id,
+        actor_id=current_user.id,
+        merge_module_id=body.merge_module_id,
+        module_code=body.module_code,
+        version=body.version,
+    )
+    return ResponseModel(code=200, message="候选已采纳为草稿", data=result)
+
+
+@router.post("/versions/{vid}/submit", response_model=ResponseModel, summary="提交版本审核")
+def submit_version(
+    vid: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:write")),
+) -> Any:
+    row = ModuleVersionService(db, require_tenant_id(current_user)).submit(vid, current_user.id)
+    return ResponseModel(
+        code=200, message="已提交审核", data={"id": row.id, "status": row.status}
+    )
+
+
+@router.post("/versions/{vid}/transition", response_model=ResponseModel, summary="版本状态流转")
+def transition_version(
+    vid: int,
+    body: TransitionVersionRequest,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:review")),
+) -> Any:
+    target = (body.target_status or "").upper().strip()
+    if target == "RECOMMENDED":
+        if not PermissionService.check_permission(
+            db, current_user.id, "standard_module:publish", current_user
+        ):
+            raise HTTPException(
+                status_code=403, detail="发布版本需要 standard_module:publish 权限"
+            )
+    row = ModuleVersionService(db, require_tenant_id(current_user)).transition(
+        vid,
+        target_status=target,
+        actor_id=current_user.id,
+        replacement_module_id=body.replacement_module_id,
+    )
+    return ResponseModel(
+        code=200, message="状态已更新", data={"id": row.id, "status": row.status}
+    )
+
+
+@router.get("/versions/{vid}/cost", response_model=ResponseModel, summary="版本参考价联动")
+def version_cost(
+    vid: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
+) -> Any:
+    can_cost = PermissionService.check_permission(
+        db, current_user.id, "cost:read", current_user
+    ) or PermissionService.check_permission(
+        db, current_user.id, "purchase:read", current_user
+    )
+    snapshot = ModuleCostService(db, require_tenant_id(current_user)).get_version_cost(vid)
+    if not can_cost:
+        snapshot = {
+            "version_id": snapshot["version_id"],
+            "price_status": snapshot["price_status"],
+            "pending_quote_lines": snapshot["pending_quote_lines"],
+            "priced_lines": snapshot["priced_lines"],
+            "note": "无 cost:read/purchase:read 权限，已隐藏价格明细",
+        }
+    return ResponseModel(code=200, message="ok", data=snapshot)
+
+
+@router.get("/versions/{vid}/risks", response_model=ResponseModel, summary="版本风险提示")
+def version_risks(
+    vid: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
+) -> Any:
+    data = ModuleRiskService(db, require_tenant_id(current_user)).get_version_risks(vid)
+    return ResponseModel(code=200, message="ok", data=data)
+
+
+@router.post("/links", response_model=ResponseModel, summary="创建模块问题关联")
+def create_issue_link(
+    source_type: str = Query(..., description="ECN 或 FIELD_ISSUE"),
+    source_id: int = Query(...),
+    body: ModuleLinkRequest = Body(...),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:write")),
+) -> Any:
+    link = ModuleIssueLinkService(db, require_tenant_id(current_user)).link_source(
+        source_type=source_type,
+        source_id=source_id,
+        module_id=body.module_id,
+        module_version_id=body.module_version_id,
+        module_usage_id=body.module_usage_id,
+        cause_code=body.cause_code,
+        severity=body.severity,
+        symptom=body.symptom,
+        prevention=body.prevention,
+        conditions_json=body.conditions_json,
+        mark_non_module=body.mark_non_module,
+        actor_id=current_user.id,
+    )
+    return ResponseModel(
+        code=200,
+        message="ok",
+        data={
+            "id": link.id,
+            "status": link.status,
+            "module_version_id": link.module_version_id,
+        },
+    )
+
+
+@router.post(
+    "/links/{link_id}/allocations",
+    response_model=ResponseModel,
+    summary="问题关联费用分摊",
+)
+def allocate_cost(
+    link_id: int,
+    body: CostAllocationRequest,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("cost:read")),
+) -> Any:
+    row = ModuleIssueLinkService(db, require_tenant_id(current_user)).allocate_cost(
+        issue_link_id=link_id,
+        cost_source_type=body.cost_source_type,
+        cost_source_id=body.cost_source_id,
+        canonical_cost_key=body.canonical_cost_key,
+        ratio=body.ratio,
+        amount=body.amount,
+        post_acceptance=body.post_acceptance,
+    )
+    return ResponseModel(
+        code=200,
+        message="ok",
+        data={"id": row.id, "ratio": float(row.ratio), "amount": float(row.amount)},
+    )
 
 
 @router.get("", response_model=ResponseModel, summary="标准模块库列表")
 def list_modules(
+    keyword: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    pagination=Depends(get_pagination_query),
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(security.get_current_active_user),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
 ) -> Any:
-    import json as _json
+    data = _modules(db, current_user).list_modules(
+        keyword=keyword,
+        category=category,
+        offset=pagination.offset,
+        limit=pagination.limit,
+    )
+    return ResponseModel(code=200, message="ok", data=data)
 
-    rows = db.execute(
-        text("SELECT id, module_name, category, description, typical_components, ref_cost, source_count "
-             "FROM ai_standard_modules ORDER BY source_count DESC, id DESC")
-    ).all()
-    mods = []
-    for r in rows:
-        try:
-            comps = _json.loads(r[4]) if r[4] else []
-        except Exception:  # noqa: BLE001
-            comps = []
-        mods.append({
-            "id": r[0], "module_name": r[1], "category": r[2], "description": r[3],
-            "components": comps, "ref_cost": float(r[5] or 0), "source_count": r[6],
-        })
-    return ResponseModel(code=200, message="ok", data={"total": len(mods), "modules": mods})
+
+@router.get("/{module_id}", response_model=ResponseModel, summary="标准模块详情")
+def get_module(
+    module_id: int = Path(..., description="模块ID"),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
+) -> Any:
+    try:
+        data = _modules(db, current_user).get_module(module_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return ResponseModel(code=200, message="ok", data=data)
+
+
+@router.post("/{module_id}/versions", response_model=ResponseModel, summary="创建模块版本草稿")
+def create_version(
+    module_id: int,
+    body: CreateVersionRequest,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:write")),
+) -> Any:
+    row = ModuleVersionService(db, require_tenant_id(current_user)).create_version(
+        module_id,
+        version=body.version,
+        actor_id=current_user.id,
+        payload=body.model_dump(exclude={"version"}),
+    )
+    return ResponseModel(
+        code=200,
+        message="版本草稿已创建",
+        data={"id": row.id, "version": row.version, "status": row.status},
+    )
+
+
+@router.get("/{module_id}/versions", response_model=ResponseModel, summary="模块版本列表")
+def list_versions(
+    module_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:read")),
+) -> Any:
+    rows = ModuleVersionService(db, require_tenant_id(current_user)).list_versions(module_id)
+    items = [
+        {
+            "id": r.id,
+            "version": r.version,
+            "status": r.status,
+            "submitted_by": r.submitted_by,
+            "approved_by": r.approved_by,
+            "change_note": r.change_note,
+        }
+        for r in rows
+    ]
+    return ResponseModel(code=200, message="ok", data={"items": items})
+
+
+@router.post(
+    "/{module_id}/lessons/{link_id}/verify",
+    response_model=ResponseModel,
+    summary="审核模块失败经验并同步踩坑库",
+)
+def verify_lesson(
+    module_id: int,
+    link_id: int,
+    body: VerifyLessonRequest = Body(default=VerifyLessonRequest()),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(security.require_permission("standard_module:review")),
+) -> Any:
+    data = ModuleIssueLinkService(db, require_tenant_id(current_user)).verify_lesson(
+        module_id=module_id,
+        link_id=link_id,
+        actor_id=current_user.id,
+        sync_pitfall=body.sync_pitfall,
+    )
+    return ResponseModel(code=200, message="经验已审核", data=data)

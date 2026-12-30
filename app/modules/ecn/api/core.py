@@ -167,6 +167,21 @@ def create_ecn(
     db.commit()
     db.refresh(ecn)
 
+    if getattr(ecn_in, "module_id", None) or getattr(ecn_in, "mark_non_module", False):
+        from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+        from app.services.standard_module.tenant import require_tenant_id
+
+        tenant_id = require_tenant_id(current_user)
+        ModuleIssueLinkService(db, tenant_id).link_source(
+            source_type="ECN",
+            source_id=ecn.id,
+            module_id=ecn_in.module_id,
+            module_version_id=ecn_in.module_version_id,
+            mark_non_module=bool(ecn_in.mark_non_module),
+            symptom=ecn_in.change_description,
+            actor_id=current_user.id,
+        )
+
     return build_ecn_response(db, ecn)
 
 

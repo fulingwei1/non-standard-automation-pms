@@ -26,6 +26,61 @@ export interface ComplianceDashboard {
   pending_spinoff_count: number;
 }
 
+export interface AttendanceVerificationSummary {
+  total_count: number;
+  checked_count: number;
+  pass_count: number;
+  pass_rate: number | null;
+  anomaly_count: number;
+  pending_count: number;
+  approved_exception_count: number;
+  coverage_rate: number | null;
+}
+
+export interface AttendanceMonthlyKpi extends AttendanceVerificationSummary {
+  year: number;
+  month: number;
+  pending_exception_count: number;
+  exception_approval_rate: number;
+}
+
+export interface AttendanceConsistencyRow {
+  user_id: number;
+  employee_name?: string | null;
+  department_id?: number | null;
+  department_source: "ATTENDANCE" | "TIMESHEET" | "UNRESOLVED";
+  attendance_date: string;
+  attendance_status?: string | null;
+  attendance_hours: number | null;
+  rd_hours: number;
+  diff_hours: number | null;
+  verification_status: "PASS" | "ANOMALY" | "PENDING" | "APPROVED_EXCEPTION" | "NOT_APPLICABLE";
+  verification_note?: string | null;
+  anomaly_reasons: string[];
+  has_approved_exception: boolean;
+}
+
+export interface AttendanceConsistencyReport extends AttendanceVerificationSummary {
+  year: number;
+  month: number;
+  attendance_hours_total: number | null;
+  attendance_hours_total_is_partial: boolean;
+  rd_hours_total: number;
+  diff_hours_total: number | null;
+  exception_count: number;
+  exception_approval_rate: number;
+  rows: AttendanceConsistencyRow[];
+}
+
+export interface AttendanceException {
+  id: number;
+  user_id: number;
+  attendance_date: string;
+  reason: string;
+  status: string;
+  exception_type: string;
+}
+
 export const rdCostIsolationApi = {
   getDashboard: () => api.get(`${BASE}/dashboard`),
   listClassifications: (params?: { keyword?: string; page?: number }) =>
@@ -64,6 +119,36 @@ export const rdCostIsolationApi = {
   exportJson: () => api.get(`${BASE}/export/json`),
   exportCsv: () =>
     api.get(`${BASE}/export/csv`, { responseType: "blob" as const }),
+  importAttendance: (data: { items: Record<string, unknown>[]; source?: string }) =>
+    api.post(`${BASE}/attendance/import`, data),
+  importAttendanceCsv: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post(`${BASE}/attendance/import-csv`, form);
+  },
+  listAttendance: (params?: Record<string, unknown>) =>
+    api.get(`${BASE}/attendance`, { params }),
+  crossCheckAttendance: (data: Record<string, unknown>) =>
+    api.post(`${BASE}/attendance/cross-check`, data),
+  createAttendanceException: (data: Record<string, unknown>) =>
+    api.post(`${BASE}/attendance/exceptions`, data),
+  listAttendanceExceptions: (status?: string) =>
+    api.get(`${BASE}/attendance/exceptions`, {
+      params: status ? { status } : {},
+    }),
+  approveAttendanceException: (id: number, approval_notes?: string) =>
+    api.post(`${BASE}/attendance/exceptions/${id}/approve`, { approval_notes }),
+  rejectAttendanceException: (id: number, approval_notes?: string) =>
+    api.post(`${BASE}/attendance/exceptions/${id}/reject`, { approval_notes }),
+  getAttendanceConsistencyReport: (year: number, month: number) =>
+    api.get(`${BASE}/attendance/consistency-report`, { params: { year, month } }),
+  exportAttendanceConsistencyCsv: (year: number, month: number) =>
+    api.get(`${BASE}/attendance/consistency-report/export`, {
+      params: { year, month },
+      responseType: "blob" as const,
+    }),
+  getAttendanceMonthlyKpi: (year: number, month: number) =>
+    api.get(`${BASE}/attendance/monthly-kpi`, { params: { year, month } }),
 };
 
 export default rdCostIsolationApi;

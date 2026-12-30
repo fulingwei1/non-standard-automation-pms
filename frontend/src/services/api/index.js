@@ -5,6 +5,7 @@ export { presaleWorkbenchApi } from "./presaleWorkbench.js";
 export { technicalAssessmentApi } from "./engineering.js";
 export { sodAccessReviewApi } from "./sodAccessReview.js";
 export { ipoAuditPackApi } from "./ipoAuditPack.js";
+export { ipoWorkpaperHubApi } from "./ipoWorkpaperHub.js";
 
 // AI销售助手API
 export const aiSalesApi = {
@@ -59,6 +60,8 @@ export const salesAutomationApi = {
 
 export { salesExpenseComplianceApi } from "./salesExpenseCompliance.js";
 export { fieldCommissioningApi } from "./fieldCommissioning.js";
+export { capacityLoadApi } from "./capacityLoad.js";
+export { ipoInventoryComplianceApi } from "./ipoInventoryCompliance.js";
 
 // 需求提取与工程师推荐 API
 export const requirementExtractionApi = {

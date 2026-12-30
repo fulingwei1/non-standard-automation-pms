@@ -26,12 +26,16 @@ from . import (
     cost_impact,
     evaluations,
     execution,
+    execution_checklist,
+    horizontal_expand,
     impacts,
     integration,
     linked_impact,
     material_impact,
+    responsibility_dashboard,
     state_machine,
     statistics,
+    supplier_notice,
     tasks,
     types,
     variation_order,
@@ -42,6 +46,12 @@ from . import (
 
 # 统计路由（/ecns/statistics 需要放在 /ecns/{ecn_id} 前面）
 router.include_router(statistics.router, tags=["ecn-statistics"])
+
+# 责任复盘看板（静态路径优先）
+router.include_router(responsibility_dashboard.router, tags=["ecn-responsibility-dashboard"])
+
+# 供应商签收待办（静态路径优先）
+router.include_router(supplier_notice.router, tags=["ecn-supplier-notice"])
 
 # 超时提醒路由（/ecns/overdue-alerts 需要放在 /ecns/{ecn_id} 前面）
 router.include_router(alerts.router, tags=["ecn-alerts"])
@@ -89,3 +99,9 @@ router.include_router(linked_impact.router, tags=["ecn-linked-impact"])
 
 # 客户追加费用单（Variation Order / VO）
 router.include_router(variation_order.router, tags=["ecn-variation-order"])
+
+# 共性缺陷跨项目横展
+router.include_router(horizontal_expand.router, tags=["ecn-horizontal-expand"])
+
+# 落地执行核销清单
+router.include_router(execution_checklist.router, tags=["ecn-execution-checklist"])

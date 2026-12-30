@@ -29,7 +29,8 @@ logger = logging.getLogger("presale.tools")
 class ToolRegistry:
     """工具注册表"""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, tenant_id: Optional[int] = None):
+        self.tenant_id = tenant_id
         self.db = db
         self._tools: Dict[str, Dict[str, Any]] = {}
         self._register_defaults()
@@ -85,7 +86,7 @@ class ToolRegistry:
 
     def _register_defaults(self) -> None:
         """注册售前智能体可用的工具集。"""
-        ammo = AmmoLibraryService(self.db)
+        ammo = AmmoLibraryService(self.db, tenant_id=self.tenant_id)
 
         # 1. 综合检索弹药库
         self.register(

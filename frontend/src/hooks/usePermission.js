@@ -354,6 +354,14 @@ export const PERMISSIONS = {
     CREATE: 'ecn:create',
     TYPE_READ: 'ecn:type:read',
     STATISTICS_READ: 'ecn:statistics:read',
+    DASHBOARD_READ: 'ecn:dashboard:read',
+    SUPPLIER_NOTICE_READ: 'ecn:supplier_notice:read',
+    SUPPLIER_NOTICE_WRITE: 'ecn:supplier_notice:write',
+    DISPOSITION_WRITE: 'ecn:disposition:write',
+    EXPAND_READ: 'ecn:expand:read',
+    EXPAND_WRITE: 'ecn:expand:write',
+    CHECKLIST_READ: 'ecn:checklist:read',
+    CHECKLIST_WRITE: 'ecn:checklist:write',
   },
 
   // 研发管理
@@ -369,6 +377,15 @@ export const PERMISSIONS = {
     INVOICE_READ: 'finance:invoice:read',
     INVOICE_CREATE: 'finance:invoice:create',
     REPORT_READ: 'finance:report:read',
+    MARGIN_WATERFALL_READ: 'finance:margin_waterfall:read',
+    IPO_WORKPAPER_READ: 'finance:ipo_workpaper:read',
+    IPO_WORKPAPER_WRITE: 'finance:ipo_workpaper:write',
+    IPO_WORKPAPER_EXPORT: 'finance:ipo_workpaper:export',
+  },
+  POST_MORTEM: {
+    READ: 'project:post_mortem:read',
+    WRITE: 'project:post_mortem:write',
+    APPROVE: 'project:post_mortem:approve',
   },
 
   // 付款管理

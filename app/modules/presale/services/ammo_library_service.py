@@ -66,8 +66,9 @@ def _expand_synonyms(query: str) -> str:
 class AmmoLibraryService:
     """售前弹药库统一视图"""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, tenant_id: Optional[int] = None):
         self.db = db
+        self.tenant_id = tenant_id
 
     # ============= 主入口：综合检索 =============
 
@@ -566,23 +567,24 @@ class AmmoLibraryService:
         equipment_type: Optional[str],
         top_k: int = 5,
     ) -> List[Dict[str, Any]]:
-        """标准模块库（机架/电控柜/视觉模组等），给 BOM 模板推荐用。"""
+        """标准模块库（机架/电控柜/视觉模组等），给 BOM 模板推荐用。必须按 tenant_id 隔离。"""
+        if self.tenant_id is None:
+            # 无租户上下文时拒绝跨租户检索，返回空而非全局泄露
+            logger.warning("AmmoLibraryService 缺少 tenant_id，拒绝检索标准模块")
+            return []
         sql = """
             SELECT module_name, category, description, typical_components,
                    ref_cost, source_count
             FROM ai_standard_modules
+            WHERE tenant_id = :tenant_id
         """
-        params: Dict[str, Any] = {}
-        conditions = []
+        params: Dict[str, Any] = {"tenant_id": self.tenant_id, "top_k": top_k}
         # 按设备类型做弱关联（description LIKE）
         if equipment_type:
             kw = equipment_type.replace("测试", "").replace("设备", "")
-            conditions.append("(description LIKE :kw OR category LIKE :kw)")
+            sql += " AND (description LIKE :kw OR category LIKE :kw)"
             params["kw"] = f"%{kw}%"
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
         sql += " ORDER BY source_count DESC LIMIT :top_k"
-        params["top_k"] = top_k
 
         rows = self.db.execute(text(sql), params).mappings().all()
         return [

@@ -6,7 +6,7 @@ ECN 状态机管理 API 端点
 
 import logging
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
@@ -151,6 +151,10 @@ class TransitionRequest(BaseModel):
 
     target_state: str  # 目标状态
     comment: str = ""  # 备注
+    # Phase1：关闭前可关联标准模块或标记非模块问题
+    module_id: Optional[int] = None
+    module_version_id: Optional[int] = None
+    mark_non_module: bool = False
 
 
 # ========== 依赖注入 ==========
@@ -203,6 +207,30 @@ def _reject_approval_result_target(target_state: str) -> None:
         )
 
 
+CHECKLIST_GATED_TARGETS = {
+    "COMPLETED",
+    "EXECUTION_COMPLETED",
+    "READY_TO_CLOSE",
+    "CLOSED",
+}
+
+
+def _assert_checklist_for_target(db: Session, ecn_id: int, target_state: str) -> None:
+    """已初始化且未完成的核销清单，拦截完成/关闭类状态转换。"""
+    if target_state not in CHECKLIST_GATED_TARGETS:
+        return
+    from app.modules.ecn.services.execution_checklist_service import (
+        ExecutionChecklistService,
+    )
+
+    gate = ExecutionChecklistService(db).assert_cleared_or_legacy(ecn_id)
+    if gate.get("blocking"):
+        raise HTTPException(
+            status_code=400,
+            detail=gate.get("message") or "核销清单未完成，无法完成或关闭",
+        )
+
+
 def _validate_current_transition(current_state: str, target_state: str) -> None:
     known_states = _known_current_states()
     if target_state not in known_states:
@@ -228,6 +256,7 @@ def _apply_current_transition(
     ecn = state_machine.model
     previous_state = _state_value(state_machine)
     _validate_current_transition(previous_state, target_state)
+    _assert_checklist_for_target(db, ecn.id, target_state)
 
     now = datetime.now()
     ecn.status = target_state
@@ -256,6 +285,23 @@ def _apply_current_transition(
         ecn.closed_at = ecn.closed_at or now
         ecn.closed_by = getattr(current_user, "id", None)
         ecn.current_step = "CLOSED"
+        module_link = getattr(state_machine, "_pending_module_link", None)
+        if module_link and (
+            module_link.get("module_id") or module_link.get("mark_non_module")
+        ):
+            from app.services.standard_module.issue_link_service import ModuleIssueLinkService
+
+            tenant_id = getattr(current_user, "tenant_id", None)
+            if tenant_id is not None:
+                ModuleIssueLinkService(db, int(tenant_id)).link_source(
+                    source_type="ECN",
+                    source_id=ecn.id,
+                    module_id=module_link.get("module_id"),
+                    module_version_id=module_link.get("module_version_id"),
+                    mark_non_module=bool(module_link.get("mark_non_module")),
+                    symptom=ecn.change_description,
+                    actor_id=getattr(current_user, "id", None),
+                )
     elif target_state == "CANCELLED":
         ecn.current_step = "CANCELLED"
 
@@ -402,6 +448,11 @@ def transition_ecn_state(
         state_machine = get_ecn_state_machine(ecn_id, db)
         current_state = _state_value(state_machine)
         _reject_approval_result_target(request.target_state)
+        state_machine._pending_module_link = {
+            "module_id": request.module_id,
+            "module_version_id": request.module_version_id,
+            "mark_non_module": request.mark_non_module,
+        }
 
         if current_state in CURRENT_ECN_TRANSITIONS:
             payload = _apply_current_transition(
@@ -429,6 +480,7 @@ def transition_ecn_state(
         if not can_transition:
             raise HTTPException(status_code=400, detail=f"不允许的状态转换: {reason}")
 
+        _assert_checklist_for_target(db, ecn_id, target_value)
         state_machine.transition_to(target_value, comment=request.comment)
 
         previous_state = (
@@ -613,6 +665,7 @@ def batch_transition_ecns(
                 )
                 continue
 
+            _assert_checklist_for_target(db, item_id, target_value)
             # 执行转换
             state_machine.transition_to(target_value, comment=comment)
 

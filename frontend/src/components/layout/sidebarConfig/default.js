@@ -92,7 +92,8 @@ export const defaultNavGroups = [
       // 客户关系层
       { name: "客户管理", path: "/sales/customers", icon: "Building2", permission: "customer:read", permissionLabel: "客户查看" },
       { name: "会议纪要AI", path: "/sales/meeting-minutes-ai", icon: "Sparkles", permission: "customer:read", permissionLabel: "会议纪要AI解读" },
-      { name: "标准模块库", path: "/engineering/module-library", icon: "Boxes", permission: "customer:read", permissionLabel: "标准模块库" },
+      { name: "标准模块库", path: "/engineering/module-library", icon: "Boxes", permission: "standard_module:read", permissionLabel: "标准模块库" },
+      { name: "模块复用看板", path: "/engineering/module-analytics", icon: "BarChart3", permission: "standard_module:analytics:read", permissionLabel: "模块复用看板" },
       { name: "AI故障诊断", path: "/service/fault-diagnosis", icon: "Wrench", permission: "customer:read", permissionLabel: "AI故障诊断" },
       { name: "AI助手(图纸/问答)", path: "/ai/assistant", icon: "Sparkles", permission: "customer:read", permissionLabel: "AI助手" },
       { name: "AI接入配置", path: "/admin/ai-config", icon: "Settings", permission: "customer:read", permissionLabel: "AI接入配置(管理员)" },
@@ -137,6 +138,9 @@ export const defaultNavGroups = [
           ["quote:approve", "quote:read"], ["contract:approve", "contract:read"],
           ["approval:approve","approval:read","quote:read"], ["approval:approve","approval:read","contract:read"]
         ], permissionLabel: "工单、核价或审批权限" },
+      { name: "售前五件套", path: "/presales/document-suite", icon: "FileText", permissionAny: [
+          "presale:agreement:read", "presale:contract_draft:read", "presale:manage", "presales:task:read"
+        ], permissionLabel: "技术协议/商务合同草稿" },
       { name: "历史项目与核价", path: "/presales/project-library", icon: "BookOpen", permissionAny: [["knowledge:read","project:read"], "cost:read"], permissionLabel: "项目及知识读取，或成本查看" },
       { name: "AI需求工作台", path: "/presales/ai-workbench", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "AI需求工作台(分析/方案/报价)" },
       { name: "售前智能体", path: "/presales/agent", icon: "Sparkles", permission: "presales:task:read", permissionLabel: "售前智能体(需求→方案→报价→风险)" },
@@ -334,6 +338,13 @@ export const defaultNavGroups = [
       { name: "生产看板", path: "/production-board", icon: "Kanban", permission: "production:board:read", permissionLabel: "生产看板" },
       { name: "产能分析", path: "/production/capacity-analysis", icon: "BarChart3", permission: "production:board:read", permissionLabel: "产能分析" },
       {
+        name: "工程师产能负荷工作台",
+        path: "/resources/capacity-load",
+        icon: "Activity",
+        permission: "capacity_load:read",
+        permissionLabel: "工程师产能负荷与防冲突"
+      },
+      {
         name: "生产执行中心",
         path: "/production/execution-center",
         icon: "ClipboardList",
@@ -347,6 +358,13 @@ export const defaultNavGroups = [
         permissionAny: ["assembly:task:read", "production:board:read"],
         permissionLabel: "装配中心"
       },
+      {
+        name: "装配发运闭环",
+        path: "/production/assembly-shipping",
+        icon: "Truck",
+        permissionAny: ["production:assembly:read", "production:shipment:read"],
+        permissionLabel: "装配发运闭环"
+      },
       { name: "领料管理", path: "/material-requisitions", icon: "Package", permission: "material:requisition:read", permissionLabel: "领料管理" },
       {
         name: "现场资源",
@@ -357,6 +375,13 @@ export const defaultNavGroups = [
       },
       { name: "外协订单", path: "/outsourcing-orders", icon: "Truck", permission: "outsourcing:read", permissionLabel: "外协订单" },
       { name: "外协闭环", path: "/outsourcing-closed-loop", icon: "Workflow", permission: "outsourcing:read", permissionLabel: "外协闭环" },
+      {
+        name: "外协机加与IQC绩效",
+        path: "/supply-chain/outsourcing-iqc",
+        icon: "Gauge",
+        permission: "outsourcing:read",
+        permissionLabel: "外协机加与IQC绩效",
+      },
       { name: "发货管理", path: "/pmc/delivery-orders", icon: "Truck", permission: "delivery:order:read", permissionLabel: "发货管理" },
       {
         name: "发出商品审计",
@@ -393,6 +418,13 @@ export const defaultNavGroups = [
         permissionLabel: "服务中心"
       },
       {
+        name: "质保备件盈利工作台",
+        path: "/service/warranty-spare-parts",
+        icon: "ShieldCheck",
+        permission: "warranty_spare:read",
+        permissionLabel: "质保边界与售后备件盈利"
+      },
+      {
         name: "交付验收中心",
         path: "/delivery/acceptance-center",
         icon: "ClipboardList",
@@ -412,6 +444,13 @@ export const defaultNavGroups = [
         icon: "ClipboardCheck",
         permission: "fat_sat_checklist:read",
         permissionLabel: "FAT/SAT调试点检"
+      },
+      {
+        name: "验收止损闭环",
+        path: "/quality/acceptance-loss",
+        icon: "AlertTriangle",
+        permission: "acceptance_loss:read",
+        permissionLabel: "验收止损闭环"
       }
     ]
   },
@@ -442,13 +481,41 @@ export const defaultNavGroups = [
         permission: "ipo_audit:read",
         permissionLabel: "IPO审计证据中心"
       },
+      {
+        name: "AI文档识别及证据关联",
+        path: "/finance/ai-evidence",
+        icon: "FileSearch",
+        permission: "finance:ai_evidence:read",
+        permissionLabel: "AI文档识别及证据关联"
+      },
       { name: "存货库龄与跌价准备", path: "/finance/inventory-aging-impairment", icon: "Package", permission: "inventory:view", permissionLabel: "存货库龄与跌价准备" },
+      {
+        name: "IPO存货账实核查",
+        path: "/finance/inventory-compliance",
+        icon: "PackageSearch",
+        permission: "finance:inventory_compliance:read",
+        permissionLabel: "IPO存货账实核查"
+      },
       {
         name: "客户信用与应收账龄",
         path: "/finance/credit-aging-provision",
         icon: "CreditCard",
         permission: "finance:read",
         permissionLabel: "客户信用与应收账龄"
+      },
+      {
+        name: "现金流风险看板",
+        path: "/finance/cashflow-risk",
+        icon: "Coins",
+        permission: "cashflow_risk:read",
+        permissionLabel: "现金流风险看板"
+      },
+      {
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+        permission: "finance:ipo_workpaper:read",
+        permissionLabel: "发行人IPO合规总控台"
       },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
@@ -461,8 +528,23 @@ export const defaultNavGroups = [
       },
       { name: "月度关账", path: "/period-closing", icon: "Lock", permission: "period_closing:read", permissionLabel: "月度财务关账" },
       { name: "财务凭证导出", path: "/finance/voucher-export", icon: "FileText", permission: "finance_voucher:read", permissionLabel: "财务凭证导出" },
+      {
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+        permission: "finance:voucher_evidence:read",
+        permissionLabel: "凭证外部证据勾稽"
+      },
+      {
+        name: "IPO收入确认合规",
+        path: "/finance/revenue-compliance",
+        icon: "FileCheck",
+        permission: "finance:revenue_compliance:read",
+        permissionLabel: "IPO收入确认合规"
+      },
       { name: "飞书消息通知", path: "/integrations/feishu", icon: "MessageSquare", permission: "feishu:config", permissionLabel: "飞书消息通知" },
       { name: "项目利润统一口径", path: "/finance/project-profit-accounting", icon: "BarChart3", permission: "finance:report:read", permissionLabel: "项目利润统一口径" },
+      { name: "毛利瀑布穿透", path: "/finance/margin-waterfall", icon: "TrendingDown", permission: "finance:margin_waterfall:read", permissionLabel: "毛利瀑布穿透与终验复盘" },
       {
         name: "经销商/贸易IPO内控",
         path: "/finance/distributor-trade-control",

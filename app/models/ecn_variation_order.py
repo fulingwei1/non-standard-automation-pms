@@ -51,7 +51,8 @@ class EcnVariationOrder(Base, TimestampMixin):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, comment="租户ID")
-    ecn_id = Column(Integer, ForeignKey("ecn.id"), nullable=False, comment="ECN ID")
+    # 窝工超期追费 VO 可无 ECN，source_type=FIELD_STANDBY_OVERAGE
+    ecn_id = Column(Integer, ForeignKey("ecn.id"), nullable=True, comment="ECN ID（窝工追费可空）")
     assessment_id = Column(
         Integer,
         ForeignKey("ecn_linked_impact_assessments.id"),
@@ -59,6 +60,15 @@ class EcnVariationOrder(Base, TimestampMixin):
     )
     project_id = Column(Integer, ForeignKey("projects.id"), comment="项目ID")
     contract_id = Column(Integer, ForeignKey("contracts.id"), comment="合同ID")
+    source_type = Column(
+        String(40),
+        default="ECN",
+        comment="来源: ECN / FIELD_STANDBY_OVERAGE",
+    )
+    source_ref_id = Column(Integer, comment="来源业务ID（如窝工汇总批次）")
+    overage_man_days = Column(
+        Numeric(10, 2), comment="本张 VO 已主张的超期驻场人天（窝工追费用）"
+    )
 
     vo_no = Column(String(50), nullable=False, comment="VO编号")
     status = Column(String(40), default=VO_DRAFT, comment="VO状态")
