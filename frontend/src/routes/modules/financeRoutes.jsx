@@ -62,6 +62,9 @@ const FeishuIntegration = lazyLoad(
 const FinanceVoucherExport = lazyLoad(
   () => import("../../pages/FinanceVoucherExport")
 );
+const RevenueCompliancePage = lazyLoad(
+  () => import("../../pages/RevenueCompliance")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -211,6 +214,14 @@ export function FinanceRoutes() {
           <FinanceVoucherExport />,
           "finance_voucher:read",
           "财务凭证导出"
+        )}
+      />
+      <Route
+        path="/finance/revenue-compliance"
+        element={protect(
+          <RevenueCompliancePage />,
+          "finance:revenue_compliance:read",
+          "IPO收入确认合规"
         )}
       />
       <Route path="/costs" element={protect(<CostAccounting />, "cost:accounting:read", "成本核算")} />
