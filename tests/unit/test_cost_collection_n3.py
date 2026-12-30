@@ -29,6 +29,8 @@ def _make_order(
     order_title="采购订单",
     order_date=None,
     created_at=None,
+    status="RECEIVED",
+    received_amount=None,
 ):
     order = MagicMock()
     order.id = 1
@@ -39,7 +41,44 @@ def _make_order(
     order.order_title = order_title
     order.order_date = order_date or date.today()
     order.created_at = created_at
+    order.status = status
+    order.received_amount = received_amount
     return order
+
+
+def _bind_purchase_db(mock_db, order, existing_cost=None, project=None):
+    """按现行采购归集查询链装配 mock：订单、来源成本、收货日、终验切分、项目重算。"""
+    project = project or _make_project(project_id=order.project_id or 1)
+    project.tenant_id = None
+    project.warranty_start_date = None
+
+    def query_side_effect(*entities):
+        q = MagicMock()
+        q.filter.return_value = q
+        q.order_by.return_value = q
+        entity = entities[0] if entities else None
+        text = f"{getattr(entity, '__name__', '')} {entity}"
+        if "PurchaseOrder" in text:
+            q.first.return_value = order
+        elif "GoodsReceipt" in text:
+            q.scalar.return_value = None
+        elif "AcceptanceOrder" in text:
+            q.all.return_value = []
+            q.first.return_value = None
+        elif "ProjectCost" in text:
+            q.first.return_value = existing_cost
+            q.all.return_value = [existing_cost] if existing_cost else []
+            q.scalar.return_value = Decimal("0")
+        elif "Project" in text:
+            q.first.return_value = project
+        else:
+            q.first.return_value = None
+            q.all.return_value = []
+            q.scalar.return_value = None
+        return q
+
+    mock_db.query.side_effect = query_side_effect
+    return project
 
 
 def _make_project(project_id=1, actual_cost=0):
@@ -77,8 +116,7 @@ class TestCollectFromPurchaseOrder:
 
         mock_db = MagicMock()
         order = _make_order(project_id=None)
-        # First query: order, Second: existing cost (None)
-        mock_db.query.return_value.filter.return_value.first.side_effect = [order, None]
+        _bind_purchase_db(mock_db, order, existing_cost=None)
         result = CostCollectionService.collect_from_purchase_order(mock_db, 1)
         assert result is None
 
@@ -91,19 +129,10 @@ class TestCollectFromPurchaseOrder:
         )
         existing_cost = _make_cost_record()
         project = _make_project(actual_cost=5000)
-        all_costs = [
-            MagicMock(amount=Decimal("1000")),
-            MagicMock(amount=Decimal("2000")),
-        ]
-        all_costs[0].amount = Decimal("1000")
-        all_costs[1].amount = Decimal("2000")
 
-        mock_db.query.return_value.filter.return_value.first.side_effect = [
-            order,  # order query
-            existing_cost,  # existing cost query
-            project,  # project query
-        ]
-        mock_db.query.return_value.filter.return_value.all.return_value = all_costs
+        _bind_purchase_db(
+            mock_db, order, existing_cost=existing_cost, project=project
+        )
 
         result = CostCollectionService.collect_from_purchase_order(mock_db, 1)
         assert result is existing_cost
@@ -117,11 +146,7 @@ class TestCollectFromPurchaseOrder:
         order = _make_order(project_id=5, total_amount=Decimal("1500"))
         project = _make_project(project_id=5, actual_cost=1000)
 
-        mock_db.query.return_value.filter.return_value.first.side_effect = [
-            order,  # order
-            None,  # no existing cost
-            project,  # project
-        ]
+        _bind_purchase_db(mock_db, order, existing_cost=None, project=project)
 
         with patch("app.services.cost.cost_collection_service.CostAlertService"):
             result = CostCollectionService.collect_from_purchase_order(
@@ -139,11 +164,7 @@ class TestCollectFromPurchaseOrder:
         mock_db = MagicMock()
         order = _make_order(project_id=3, total_amount=Decimal("500"))
         project = _make_project(project_id=3, actual_cost=200)
-        mock_db.query.return_value.filter.return_value.first.side_effect = [
-            order,
-            None,
-            project,
-        ]
+        _bind_purchase_db(mock_db, order, existing_cost=None, project=project)
 
         with patch(
             "app.services.cost.cost_collection_service.CostAlertService.check_budget_execution",
@@ -159,11 +180,7 @@ class TestCollectFromPurchaseOrder:
         mock_db = MagicMock()
         order = _make_order(project_id=2, total_amount=Decimal("3000"))
         project = _make_project(project_id=2, actual_cost=1000)
-        mock_db.query.return_value.filter.return_value.first.side_effect = [
-            order,
-            None,
-            project,
-        ]
+        _bind_purchase_db(mock_db, order, existing_cost=None, project=project)
 
         with (
             patch("app.services.cost.cost_collection_service.CostAlertService"),
@@ -183,11 +200,7 @@ class TestCollectFromPurchaseOrder:
         order = _make_order(project_id=1, total_amount=Decimal("100"))
         project = _make_project()
         custom_date = date(2025, 3, 15)
-        mock_db.query.return_value.filter.return_value.first.side_effect = [
-            order,
-            None,
-            project,
-        ]
+        _bind_purchase_db(mock_db, order, existing_cost=None, project=project)
         with patch("app.services.cost.cost_collection_service.CostAlertService"):
             result = CostCollectionService.collect_from_purchase_order(
                 mock_db, 1, cost_date=custom_date

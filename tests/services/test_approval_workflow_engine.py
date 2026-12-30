@@ -89,7 +89,10 @@ class TestWorkflowEngine:
 
     def test_submit_approval_no_node_raises(self):
         engine, db = self._make_engine()
-        instance = MagicMock(current_status="approved", current_node_id=None)
+        instance = MagicMock(spec=["current_status", "current_node_id", "id"])
+        instance.current_status = "approved"
+        instance.current_node_id = None
+        instance.id = 1
 
         with pytest.raises(ValueError, match="没有可审批的节点"):
             engine.submit_approval(instance, 1, "APPROVED")
@@ -99,8 +102,13 @@ class TestWorkflowEngine:
         node = MagicMock(id=1, flow_id=1, role_type="USER", sequence=1)
         node.role = MagicMock()
         instance = MagicMock(
-            id=1, current_status="PENDING", current_node_id=1, flow_id=1, completed_nodes=0
+            spec=["id", "current_status", "current_node_id", "flow_id", "completed_nodes", "status"]
         )
+        instance.id = 1
+        instance.current_status = "PENDING"
+        instance.current_node_id = 1
+        instance.flow_id = 1
+        instance.completed_nodes = 0
 
         with (
             patch.object(engine, "get_current_node", return_value=node),

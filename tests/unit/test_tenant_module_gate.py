@@ -114,8 +114,11 @@ class TestImportBoundaries:
     def test_import_linter_contracts_kept(self):
         """边界合同必须保持 KEPT；新增跨层 import 会让本测试失败。"""
         exe = shutil.which("lint-imports") or ".venv/bin/lint-imports"
+        # 新增 __init__.py 后旧缓存会漏掉依赖，因此禁用缓存
         try:
-            result = subprocess.run([exe], capture_output=True, text=True, timeout=300)
+            result = subprocess.run(
+                [exe, "--no-cache"], capture_output=True, text=True, timeout=300
+            )
         except FileNotFoundError:
             pytest.skip("import-linter 未安装（requirements-dev.txt）")
         assert "0 broken" in result.stdout, result.stdout[-2000:]

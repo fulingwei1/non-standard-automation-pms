@@ -5,9 +5,8 @@
 验证测试环境是否正确配置
 """
 
-from pathlib import Path
-
 import pytest
+from sqlalchemy import inspect, text
 
 
 @pytest.mark.unit
@@ -15,16 +14,18 @@ import pytest
 class TestDatabaseConnection:
     """数据库连接测试"""
 
-    def test_database_file_exists(self):
-        """测试数据库文件存在"""
-        db_path = Path("data/app.db")
-        assert db_path.exists(), "Database file not found at data/app.db"
+    def test_database_file_exists(self, db_session):
+        """测试测试库可连接（CI 使用内存库，不依赖 data/app.db）"""
+        result = db_session.execute(text("SELECT 1")).scalar()
+        assert result == 1, "Test database connection failed"
 
     def test_database_not_empty(self):
-        """测试数据库不为空"""
-        db_path = Path("data/app.db")
-        size = db_path.stat().st_size
-        assert size > 0, "Database file is empty"
+        """测试测试库 schema 已建表"""
+        from app.models.base import get_engine
+
+        tables = inspect(get_engine()).get_table_names()
+        assert tables, "Test database schema has no tables"
+        assert "users" in tables, "Expected users table in test schema"
 
     def test_app_models_importable(self):
         """测试应用模型可导入"""

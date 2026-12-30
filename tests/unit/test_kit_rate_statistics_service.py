@@ -3,87 +3,58 @@
 Tests for kit_rate_statistics_service
 """
 
-from decimal import Decimal
-from unittest.mock import MagicMock, Mock
+from datetime import date
+from unittest.mock import MagicMock, patch
 
-import pytest
-from sqlalchemy.orm import Session
-
-from app.models.assembly_kit import BomItemAssemblyAttrs
-from app.models.material import Material
-from app.models.project import Project
+from app.services.kit_rate_statistics_service import (
+    calculate_date_range,
+    calculate_project_kit_statistics,
+    calculate_summary_statistics,
+)
 
 
 class TestKitRateStatistics:
-    """Test suite for kit_rate_statistics_service functions."""
+    """现行齐套率统计服务。"""
 
-    def test_calculate_basic_kit_rate(self):
-        """Test calculating basic kit rate."""
-        from app.services.kit_rate_statistics_service import calculate_kit_rate
+    def test_calculate_date_range_uses_month_bounds(self):
+        start, end = calculate_date_range(date(2026, 12, 29))
+        assert start == date(2026, 12, 1)
+        assert end == date(2026, 12, 31)
 
-        mock_attrs = Mock(spec=BomItemAssemblyAttrs)
-        mock_attrs.unit_price = Decimal("10.00")
-        mock_attrs.unit_qty = Decimal("100")
-        mock_attrs.cost_price = Decimal("1000.00")
-        mock_attrs.material_cost = Decimal("5000.00")
-        mock_attrs.other_cost = Decimal("1000.00")
+    def test_calculate_project_kit_statistics(self):
+        db = MagicMock()
+        project = MagicMock()
+        project.id = 7
+        project.project_name = "齐套项目"
+        project.project_code = "PJ261229001"
 
-        mock_bom_item = Mock()
-        mock_bom_item.assembly_attrs = mock_attrs
+        with patch(
+            "app.services.kit_rate_statistics_service.get_project_bom_items",
+            return_value=[],
+        ), patch(
+            "app.services.kit_rate_statistics_service.KitRateService"
+        ) as mock_svc_cls:
+            mock_svc_cls.return_value.calculate_kit_rate.return_value = {
+                "kit_rate": 80.0,
+                "total_items": 10,
+                "fulfilled_items": 8,
+                "shortage_items": 2,
+                "in_transit_items": 1,
+                "kit_status": "partial",
+            }
+            result = calculate_project_kit_statistics(db, project)
 
-        result = calculate_kit_rate(mock_bom_item)
+        assert result["project_id"] == 7
+        assert result["kit_rate"] == 80.0
+        assert result["shortage_items"] == 2
+        assert result["kit_status"] == "partial"
 
-        assert result is not None
-        assert result["unit_price"] == Decimal("10.00")
-        assert result["unit_cost"] == Decimal("1000.00")
-        assert result["material_cost"] == Decimal("5000.00")
-        assert result["other_cost"] == Decimal("1000.00")
-        assert result["total_cost"] == Decimal("7000.00")
-
-    def test_calculate_kit_rate_with_bom_cost(self):
-        """Test calculating kit rate with BOM cost."""
-        from app.services.kit_rate_statistics_service import calculate_kit_rate
-
-        mock_attrs = Mock(spec=BomItemAssemblyAttrs)
-        mock_attrs.unit_price = Decimal("10.00")
-        mock_attrs.unit_qty = Decimal("100")
-        mock_attrs.cost_price = Decimal("1000.00")
-        mock_attrs.material_cost = Decimal("5000.00")
-        mock_attrs.other_cost = Decimal("1000.00")
-
-        mock_bom_item = Mock()
-        mock_bom_item.assembly_attrs = mock_attrs
-        mock_bom_item.bom_cost = Decimal("50000.00")
-
-        result = calculate_kit_rate(mock_bom_item)
-
-        assert result is not None
-        assert result["unit_price"] == Decimal("10.00")
-        assert result["bom_cost"] == Decimal("50000.00")
-        assert result["total_cost"] == Decimal("6000.00")
-        assert result["material_cost"] == Decimal("5000.00")
-        assert result["other_cost"] == Decimal("1000.00")
-        assert result["total_cost"] == Decimal("6000.00")
-
-    def test_calculate_kit_rate_without_material_cost(self):
-        """Test when material cost is None."""
-        from app.services.kit_rate_statistics_service import calculate_kit_rate
-
-        mock_attrs = Mock(spec=BomItemAssemblyAttrs)
-        mock_attrs.unit_price = Decimal("10.00")
-        mock_attrs.unit_qty = Decimal("100")
-        mock_attrs.cost_price = Decimal("1000.00")
-        mock_attrs.material_cost = None
-        mock_attrs.other_cost = Decimal("1000.00")
-
-        mock_bom_item = Mock()
-        mock_bom_item.assembly_attrs = mock_attrs
-
-        result = calculate_kit_rate(mock_bom_item)
-
-        assert result is not None
-        assert result["unit_price"] == Decimal("10.00")
-        assert result["bom_cost"] is None
-        assert result["material_cost"] is None
-        assert result["other_cost"] == Decimal("1000.00")
-        assert result["total_cost"] == Decimal("2000.00")
+    def test_calculate_summary_statistics(self):
+        summary = calculate_summary_statistics(
+            [{"kit_rate": 50.0}, {"kit_rate": 100.0}],
+            "project",
+        )
+        assert summary["avg_kit_rate"] == 75.0
+        assert summary["max_kit_rate"] == 100.0
+        assert summary["min_kit_rate"] == 50.0
+        assert summary["total_count"] == 2

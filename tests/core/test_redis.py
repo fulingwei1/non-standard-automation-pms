@@ -10,9 +10,12 @@ Redis连接和缓存测试
 """
 
 import json
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+
+from app.core.config import Settings
+from app.services.cache.redis_cache import RedisCache
 
 
 class TestRedisConnection:
@@ -27,9 +30,9 @@ class TestRedisConnection:
                 "SECRET_KEY": "test-secret-key-with-32-chars-min!!",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.REDIS_URL == "redis://localhost:6379/0"
+            assert current.REDIS_URL == "redis://localhost:6379/0"
 
     def test_redis_disabled_when_no_url(self):
         """测试无Redis URL时禁用"""
@@ -38,10 +41,10 @@ class TestRedisConnection:
             {"REDIS_URL": "", "SECRET_KEY": "test-secret-key-with-32-chars-min!!"},
             clear=True,
         ):
-            from app.core.config import settings
+            current = Settings()
 
             # Redis URL可以为空
-            assert settings.REDIS_URL == "" or settings.REDIS_URL is None
+            assert current.REDIS_URL == "" or current.REDIS_URL is None
 
     def test_redis_connection_pool(self):
         """测试Redis连接池"""
@@ -58,9 +61,9 @@ class TestRedisCache:
             "os.environ",
             {"REDIS_CACHE_ENABLED": "true", "SECRET_KEY": "test-secret-key-with-32-chars-min!!"},
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.REDIS_CACHE_ENABLED is True
+            assert current.REDIS_CACHE_ENABLED is True
 
     def test_cache_ttl_configuration(self):
         """测试缓存TTL配置"""
@@ -68,9 +71,9 @@ class TestRedisCache:
             "os.environ",
             {"REDIS_CACHE_DEFAULT_TTL": "600", "SECRET_KEY": "test-secret-key-with-32-chars-min!!"},
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.REDIS_CACHE_DEFAULT_TTL == 600
+            assert current.REDIS_CACHE_DEFAULT_TTL == 600
 
     def test_cache_set_get(self):
         """测试缓存设置和获取"""
@@ -159,12 +162,17 @@ class TestCacheBoundaryConditions:
         assert mock_redis.set.called
 
     def test_cache_negative_ttl(self):
-        """测试负数TTL"""
-        mock_redis = MagicMock()
+        """测试负数TTL：现行 RedisCache 仅在 expire>0 时 setex，否则按不过期写入"""
+        cache = RedisCache()
+        mock_client = MagicMock()
+        cache.client = mock_client
 
-        # 负数TTL应该被拒绝或转换
-        with pytest.raises(Exception):
-            mock_redis.set("key", "value", ex=-1)
+        with patch.object(cache, "is_available", return_value=True):
+            ok = cache.set("key", {"v": 1}, expire=-1)
+
+        assert ok is True
+        mock_client.set.assert_called_once()
+        mock_client.setex.assert_not_called()
 
     def test_cache_very_large_value(self):
         """测试超大值"""
@@ -385,9 +393,9 @@ class TestCacheConfiguration:
                 "SECRET_KEY": "test-secret-key-with-32-chars-min!!",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.REDIS_CACHE_PROJECT_DETAIL_TTL == 600
+            assert current.REDIS_CACHE_PROJECT_DETAIL_TTL == 600
 
     def test_project_list_cache_ttl(self):
         """测试项目列表缓存TTL"""
@@ -398,9 +406,9 @@ class TestCacheConfiguration:
                 "SECRET_KEY": "test-secret-key-with-32-chars-min!!",
             },
         ):
-            from app.core.config import settings
+            current = Settings()
 
-            assert settings.REDIS_CACHE_PROJECT_LIST_TTL == 300
+            assert current.REDIS_CACHE_PROJECT_LIST_TTL == 300
 
 
 class TestCacheEdgeCases:

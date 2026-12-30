@@ -98,12 +98,14 @@ class TestPayrollReverseRestoresReplaced:
                     ("P", 1, "TS#1", "100", "PLAN"),
                     ("R", 2, 9, "50", "DRAFT"),
                     ("W", 3, 8, "20", "ACTUAL"),
+                    ("T", 4, "TCRB#4", "80", "ACTUAL"),
                 ]
             }
         )
         assert groups["P"][1] == "PLAN"
         assert groups["R"][2] == "DRAFT"
         assert groups["W"][3] == "ACTUAL"
+        assert groups["T"][4] == "ACTUAL"
 
     def test_restore_replaced_sets_prior_basis(self):
         db = MagicMock()
@@ -117,20 +119,30 @@ class TestPayrollReverseRestoresReplaced:
         rd_cost = SimpleNamespace(
             id=2, rd_project_id=20, status="REPLACED", source_type="TIMESHEET"
         )
-        # First filter query returns project costs; second work-order empty; third rd
+        tcrb_cost = SimpleNamespace(
+            id=4,
+            project_id=11,
+            cost_basis="REPLACED",
+            source_type="TCRB_LABOR",
+            source_no="TCRB#4",
+        )
+        # 查询顺序：试算人工、工单、审批桥接入账、研发工时
         project_q = MagicMock()
         project_q.filter.return_value = [project_cost]
         work_q = MagicMock()
         work_q.filter.return_value = []
+        tcrb_q = MagicMock()
+        tcrb_q.filter.return_value = [tcrb_cost]
         rd_q = MagicMock()
         rd_q.filter.return_value = [rd_cost]
-        db.query.side_effect = [project_q, work_q, rd_q]
+        db.query.side_effect = [project_q, work_q, tcrb_q, rd_q]
 
         touched, research = set(), set()
         snapshot = {
             "replaced": [
                 ("P", 1, "TS#1", "100", "PLAN"),
                 ("R", 2, 9, "50", "APPROVED"),
+                ("T", 4, "TCRB#4", "80", "ACTUAL"),
             ]
         }
         from datetime import date
@@ -139,8 +151,9 @@ class TestPayrollReverseRestoresReplaced:
             db, 1, date(2026, 3, 1), date(2026, 3, 31), snapshot, touched, research
         )
         assert project_cost.cost_basis == "PLAN"
+        assert tcrb_cost.cost_basis == "ACTUAL"
         assert rd_cost.status == "APPROVED"
-        assert touched == {10}
+        assert touched == {10, 11}
         assert research == {20}
 
     def test_duplicate_reverse_is_rejected(self):
@@ -220,7 +233,21 @@ class TestCommerceQuoteVersionNull:
             patch.object(commerce, "opportunity_for"),
             patch.object(commerce, "solution_for", return_value=SimpleNamespace(id=2, solution_no="S1", version="1")),
             patch.object(commerce, "recheck_price", return_value=MagicMock(model_dump=lambda: {})),
-            patch.object(commerce, "margin_policy", return_value={"level": "ok"}),
+            patch.object(
+                commerce,
+                "_require_or_request_margin_gate",
+                return_value=(
+                    {
+                        "level": "normal",
+                        "gross_margin": "50.00",
+                        "alert_level": "INFO",
+                        "minimum": "10",
+                        "warning": "20",
+                    },
+                    None,
+                    False,
+                ),
+            ),
             patch.object(commerce.costed_quote, "SaveRequest", return_value=MagicMock()),
             patch.object(commerce.costed_quote, "save_draft", return_value={"id": 9, "number": "Q1"}),
             patch.object(

@@ -109,7 +109,8 @@ def test_create_submitted_invoice_keeps_buyer_name_and_starts_unified_approval(
         contract_type="sales",
         customer_id=project.customer_id,
         project_id=project.id,
-        total_amount=1000,
+        total_amount=1130,
+        amount_with_tax=1130,
         status="SIGNED",
     )
     db_session.add(contract)

@@ -25,6 +25,7 @@ import secrets
 from typing import Optional, Set
 
 from fastapi import HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from .config import settings
@@ -88,8 +89,13 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             return response
 
-        except HTTPException:
-            raise
+        except HTTPException as exc:
+            # BaseHTTPMiddleware 中直接 raise 可能变成 500，改为明确返回错误响应
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+                headers=exc.headers or {},
+            )
         except Exception as e:
             # Only catch CSRF-related exceptions, not downstream errors
             if "CSRF" in str(e) or "csrf" in str(e):

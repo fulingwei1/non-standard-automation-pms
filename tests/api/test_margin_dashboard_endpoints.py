@@ -43,8 +43,11 @@ def admin_user(db_session):
     db_session.flush()
     role = db_session.query(Role).filter(Role.role_code == "ADMIN").first()
     if role is None:
-        role = Role(role_code="ADMIN", role_name="管理员")
+        role = Role(role_code="ADMIN", role_name="管理员", is_system=True)
         db_session.add(role)
+        db_session.flush()
+    elif not role.is_system:
+        role.is_system = True
         db_session.flush()
     db_session.add(UserRole(user_id=user.id, role_id=role.id))
     db_session.commit()

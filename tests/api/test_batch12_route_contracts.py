@@ -115,12 +115,12 @@ def test_timesheet_anomalies_route_uses_quality_service(
 
 
 def test_timesheet_sync_route_is_registered_for_dashboard(
-    client: TestClient, admin_token: str
+    client: TestClient, company_admin_token: str
 ):
     response = client.post(
         f"{settings.API_V1_PREFIX}/timesheet/sync",
         params={"year": 2099, "month": 1, "sync_target": "all"},
-        headers=_auth_headers(admin_token),
+        headers=_auth_headers(company_admin_token),
         follow_redirects=False,
     )
 

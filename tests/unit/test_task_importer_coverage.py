@@ -6,5 +6,5 @@ from app.services.unified_import.task_importer import TaskImporter
 
 class TestTaskImporterInit:
     def test_init(self):
-        service = TaskImporter(Mock())
+        service = TaskImporter()
         assert service is not None

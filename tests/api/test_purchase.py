@@ -660,19 +660,18 @@ class TestPurchaseOrderApproval:
         created_by: int,
         tenant_id: Optional[int] = None,
     ) -> PurchaseOrder:
-        supplier = db_session.query(Vendor).filter(Vendor.vendor_type == "MATERIAL").first()
-        if not supplier:
-            supplier = Vendor(
-                supplier_code=f"SUP-APPROVAL-{uuid.uuid4().hex[:8]}",
-                supplier_name="测试供应商 - 审批权限",
-                vendor_type="MATERIAL",
-                contact_person="供应商联系人",
-                contact_phone="13900000000",
-                status="ACTIVE",
-                created_by=created_by,
-            )
-            db_session.add(supplier)
-            db_session.flush()
+        supplier = Vendor(
+            supplier_code=f"SUP-APPROVAL-{uuid.uuid4().hex[:8]}",
+            supplier_name="测试供应商 - 审批权限",
+            vendor_type="MATERIAL",
+            contact_person="供应商联系人",
+            contact_phone="13900000000",
+            status="ACTIVE",
+            created_by=created_by,
+            tenant_id=tenant_id,
+        )
+        db_session.add(supplier)
+        db_session.flush()
 
         order = PurchaseOrder(
             order_no=f"PO-APPROVAL-{uuid.uuid4().hex[:8].upper()}",

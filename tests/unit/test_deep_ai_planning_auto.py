@@ -104,21 +104,22 @@ class TestScheduleOptimizerDeep:
 
     def test_optimizer_init(self):
         """测试优化器初始化"""
-        from app.services.ai_planning.schedule_optimizer import ScheduleOptimizer
+        from app.services.ai_planning.schedule_optimizer import AIScheduleOptimizer
 
         mock_db = MagicMock()
-        optimizer = ScheduleOptimizer(mock_db)
+        optimizer = AIScheduleOptimizer(mock_db)
         assert optimizer.db == mock_db
 
     def test_optimize_schedule_params(self):
         """测试优化参数"""
-        from app.services.ai_planning.schedule_optimizer import ScheduleOptimizer
+        from app.services.ai_planning.schedule_optimizer import AIScheduleOptimizer
 
         mock_db = MagicMock()
-        optimizer = ScheduleOptimizer(mock_db)
+        optimizer = AIScheduleOptimizer(mock_db)
 
         # 验证参数处理
         assert hasattr(optimizer, 'db')
+        assert hasattr(optimizer, "optimize_schedule")
 
 
 class TestWBSDecomposerDeep:
@@ -126,10 +127,10 @@ class TestWBSDecomposerDeep:
 
     def test_decomposer_init(self):
         """测试分解器初始化"""
-        from app.services.ai_planning.wbs_decomposer import WBSDecomposer
+        from app.services.ai_planning.wbs_decomposer import AIWbsDecomposer
 
         mock_db = MagicMock()
-        decomposer = WBSDecomposer(mock_db)
+        decomposer = AIWbsDecomposer(mock_db)
         assert decomposer.db == mock_db
 
 
@@ -187,20 +188,24 @@ class TestApprovalEngineDeep:
     @pytest.mark.asyncio
     async def test_approval_workflow(self):
         """测试审批流程"""
-        from app.services.approval_engine.engine.actions import ApprovalActions
+        from app.services.approval_engine.engine import ApprovalEngineService
 
-        mock_db = AsyncMock()
+        mock_db = MagicMock()
+        engine = ApprovalEngineService(mock_db)
 
         # 基础验证
-        assert ApprovalActions is not None
+        assert engine.db == mock_db
+        assert hasattr(engine, "add_cc")
 
     def test_approval_adapters(self):
         """测试审批适配器"""
         try:
-            from app.services.approval_engine.adapters.acceptance import AcceptanceAdapter
+            from app.services.approval_engine.adapters.acceptance import (
+                AcceptanceOrderApprovalAdapter,
+            )
 
             mock_db = MagicMock()
-            adapter = AcceptanceAdapter(mock_db)
+            adapter = AcceptanceOrderApprovalAdapter(mock_db)
             assert adapter.db == mock_db
         except ImportError:
             pytest.skip("Module not found")

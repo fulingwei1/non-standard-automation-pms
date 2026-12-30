@@ -33,12 +33,10 @@ class TestCreateStrategyComparison:
 
         db = MagicMock()
         data = MagicMock(
-            base_strategy_id=1,
-            compare_strategy_id=2,
-            comparison_type="YOY",
-            base_year=2025,
-            compare_year=2024,
-            summary="test",
+            current_strategy_id=1,
+            previous_strategy_id=2,
+            current_year=2025,
+            previous_year=2024,
         )
         MockSC.return_value = MagicMock()
         result = create_strategy_comparison(db, data, created_by=1)
@@ -87,9 +85,7 @@ class TestListStrategyComparisons:
             assert len(items) == 2
 
     def test_filter_by_base_strategy(self):
-        """list_strategy_comparisons accepts base_strategy_id but model may differ.
-        We just verify the function runs without error when mocked."""
-        from app.models.strategy.comparison import StrategyComparison
+        """按 current_strategy_id 过滤对比记录"""
         from app.services.strategy.comparison_service import list_strategy_comparisons
 
         db = MagicMock()
@@ -101,10 +97,9 @@ class TestListStrategyComparisons:
 
         with patch("app.services.strategy.comparison_service.apply_pagination") as ap:
             ap.return_value.all.return_value = [_mock_comparison()]
-            # Patch missing attribute on model so the filter doesn't crash
-            with patch.object(StrategyComparison, "base_strategy_id", create=True):
-                items, total = list_strategy_comparisons(db, base_strategy_id=1)
-                assert total == 1
+            items, total = list_strategy_comparisons(db, current_strategy_id=1)
+            assert total == 1
+            assert len(items) == 1
 
 
 class TestDeleteStrategyComparison:

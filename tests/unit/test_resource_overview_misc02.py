@@ -12,13 +12,11 @@ def read_text(relative_path: str) -> str:
 
 def test_legacy_resource_overview_route_is_not_mounted_as_placeholder():
     api_source = read_text("app/api/v1/api.py")
-    shim_source = read_text("app/api/v1/endpoints/resource_overview.py")
+    shim_path = ROOT / "app/api/v1/endpoints/resource_overview.py"
 
     assert "include_router(resource_overview_router" not in api_source
     assert 'prefix="/resource-overview"' not in api_source
-    assert "resource_overview module placeholder" not in shim_source
-    assert "legacy_resource_overview_disabled" in shim_source
-    assert "status_code=501" in shim_source
+    assert not shim_path.exists()
 
 
 def test_pmo_resource_overview_response_contains_timeline_payload():

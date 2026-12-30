@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.utils.db_helpers import (
     delete_obj,
@@ -334,7 +335,7 @@ class TestSafeCommit:
     def test_returns_false_on_exception(self):
         """Returns False when commit raises an exception."""
         db = _make_db()
-        db.commit.side_effect = Exception("DB error")
+        db.commit.side_effect = SQLAlchemyError("DB error")
 
         result = safe_commit(db)
 
@@ -343,7 +344,7 @@ class TestSafeCommit:
     def test_calls_rollback_on_failure(self):
         """Calls db.rollback() when commit raises."""
         db = _make_db()
-        db.commit.side_effect = RuntimeError("connection lost")
+        db.commit.side_effect = SQLAlchemyError("connection lost")
 
         safe_commit(db)
 
@@ -357,9 +358,9 @@ class TestSafeCommit:
 
     def test_handles_various_exceptions(self):
         """Works correctly for different exception types."""
-        for exc_type in [ValueError, KeyError, RuntimeError, Exception]:
+        for message in ["db error", "constraint", "connection lost"]:
             db = _make_db()
-            db.commit.side_effect = exc_type("error")
+            db.commit.side_effect = SQLAlchemyError(message)
             result = safe_commit(db)
             assert result is False
             db.rollback.assert_called_once()

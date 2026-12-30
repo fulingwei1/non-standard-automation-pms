@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import List, Optional, Tuple
 
-from sqlalchemy import case, func
+from sqlalchemy import case, extract, func
 from sqlalchemy.orm import Session
 
 from app.models.timesheet import Timesheet
@@ -82,19 +82,26 @@ class TimesheetAnalyticsService:
         if period_type == "DAILY":
             query = query.group_by(Timesheet.work_date)
         elif period_type == "WEEKLY":
-            # 按周分组
-            query = query.group_by(func.yearweek(Timesheet.work_date))
+            # 按周分组（extract 兼容 SQLite / MySQL）
+            query = query.group_by(
+                extract("year", Timesheet.work_date),
+                extract("week", Timesheet.work_date),
+            )
         elif period_type == "MONTHLY":
             # 按月分组
-            query = query.group_by(func.year(Timesheet.work_date), func.month(Timesheet.work_date))
+            query = query.group_by(
+                extract("year", Timesheet.work_date),
+                extract("month", Timesheet.work_date),
+            )
         elif period_type == "QUARTERLY":
             # 按季度分组
             query = query.group_by(
-                func.year(Timesheet.work_date), func.quarter(Timesheet.work_date)
+                extract("year", Timesheet.work_date),
+                extract("quarter", Timesheet.work_date),
             )
         elif period_type == "YEARLY":
             # 按年分组
-            query = query.group_by(func.year(Timesheet.work_date))
+            query = query.group_by(extract("year", Timesheet.work_date))
 
         query = query.order_by(Timesheet.work_date)
         results = query.all()
@@ -506,7 +513,7 @@ class TimesheetAnalyticsService:
 
         # 查询加班趋势
         trend_query = self.db.query(
-            func.date(Timesheet.work_date).label("date"),
+            Timesheet.work_date.label("date"),
             func.sum(case((Timesheet.overtime_type != "NORMAL", Timesheet.hours), else_=0)).label(
                 "overtime_hours"
             ),
@@ -518,13 +525,16 @@ class TimesheetAnalyticsService:
             trend_query = trend_query.filter(Timesheet.department_id.in_(department_ids))
 
         trend_results = (
-            trend_query.group_by(func.date(Timesheet.work_date))
-            .order_by(func.date(Timesheet.work_date))
+            trend_query.group_by(Timesheet.work_date)
+            .order_by(Timesheet.work_date)
             .all()
         )
 
         overtime_trend = TrendChartData(
-            labels=[r.date.strftime("%Y-%m-%d") for r in trend_results],
+            labels=[
+                r.date.strftime("%Y-%m-%d") if hasattr(r.date, "strftime") else str(r.date)[:10]
+                for r in trend_results
+            ],
             datasets=[
                 {
                     "label": "加班工时",

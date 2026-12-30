@@ -18,6 +18,17 @@ def _headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _company_headers(db, tenant_id: int) -> dict:
+    from app.core.security import create_access_token
+    from tests.helpers.company_tenant import ensure_company_admin
+
+    user = ensure_company_admin(db, username="collect_company_admin")
+    assert user.tenant_id == tenant_id
+    return {
+        "Authorization": "Bearer " + create_access_token(data={"sub": str(user.id)})
+    }
+
+
 def test_cost_collection_collect_endpoint_uses_project_costs(
     client: TestClient, admin_token: str, db_session
 ):
@@ -26,6 +37,9 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
 
     suffix = uuid.uuid4().hex[:8]
     admin = db_session.query(User).filter(User.username == "admin").first()
+    from tests.helpers.company_tenant import resolve_company_tenant_id
+
+    tid = resolve_company_tenant_id(db_session, admin)
 
     customer = Customer(
         customer_code=f"CUST-COLLECT-{suffix}",
@@ -44,7 +58,7 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
     db_session.flush()
 
     project = Project(
-        tenant_id=admin.tenant_id,
+        tenant_id=tid,
         project_code=f"PJ-COLLECT-{suffix}",
         project_name="归集接口测试项目",
         customer_id=customer.id,
@@ -59,7 +73,7 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
     db_session.flush()
 
     purchase_order = PurchaseOrder(
-        tenant_id=admin.tenant_id,
+        tenant_id=tid,
         order_no=f"PO-COLLECT-{suffix}",
         supplier_id=vendor.id,
         project_id=project.id,
@@ -82,7 +96,7 @@ def test_cost_collection_collect_endpoint_uses_project_costs(
         response = client.post(
             f"{settings.API_V1_PREFIX}/cost-collection/collect",
             params={"project_id": project_id},
-            headers=_headers(admin_token),
+            headers=_company_headers(db_session, tid),
         )
 
     assert response.status_code == 200, response.text

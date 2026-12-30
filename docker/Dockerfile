@@ -45,7 +45,7 @@ COPY scripts/ ./scripts/
 # 可选种子/样例数据；编排会挂载 volume 覆盖 /app/data
 COPY data/ ./data/
 
-# 运行时目录（compose 挂载 volume 时仍需保证路径存在）
+# uploads、logs 不入库；compose 挂载 volume 时仍需保证路径存在
 RUN mkdir -p data uploads logs && \
     chmod 755 data uploads logs
 

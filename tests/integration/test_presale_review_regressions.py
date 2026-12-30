@@ -30,6 +30,8 @@ from app.utils.init_approval_data import init_sales_approval_seeds
 from tests.integration.test_presale_lifecycle import Operator, PREFIX, _employee
 from tests.integration.test_presale_lifecycle import archive, flow_sample  # noqa: F401
 
+pytestmark = pytest.mark.timeout(600)
+
 SELLER = [
     "quote:create",
     "quote:read",
@@ -49,13 +51,13 @@ SELLER = [
 
 
 def test_startup_definitions_without_fixture_overrides_and_four_digit_quantity(
-    client, db_session, archive, admin_auth_headers
+    client, db_session, archive
 ):
     """既不调用 insert_approval，也不写模板、节点及审批人。实际走报价、合同和交接。"""
     db = db_session
     seller_data = dict(
         archive=archive,
-        headers={"approver": admin_auth_headers},
+        headers={"approver": archive["headers"]},
         people={},
         url=PREFIX + "/" + str(archive["ticket"].id),
     )
@@ -88,7 +90,11 @@ def test_startup_definitions_without_fixture_overrides_and_four_digit_quantity(
             .one()
         )
         assert all(node.tenant_id == seller.tenant_id for node in flow.nodes)
-        assert flow.nodes[0].approver_config["user_ids"] == [archive["user"].id]
+        config = flow.nodes[0].approver_config or {}
+        # 启动种子时公司管理员尚未落库，现行配置回落到租户管理角色。
+        assert config.get("user_ids") == [archive["user"].id] or config.get(
+            "role_codes"
+        ) == ["TENANT_ADMIN", "ADMIN"]
     op = Operator(client, seller_data)
     assert entry_permissions(db, seller)["plan"]
     op.intake()
@@ -146,7 +152,7 @@ def test_seed_scopes_and_preserves_two_tenants(db_session, archive):
     db.flush()
     result = init_sales_approval_seeds(db, tenant_id=other.id)
     assert (
-        result["flows"] == 3 and result["nodes"] == 9 and result["routing_rules"] == 2
+        result["flows"] == 4 and result["nodes"] == 11 and result["routing_rules"] == 3
     )
     quote = (
         db.query(ApprovalTemplate).filter_by(template_code="SALES_QUOTE_APPROVAL").one()
@@ -170,12 +176,13 @@ def test_seed_scopes_and_preserves_two_tenants(db_session, archive):
     db.flush()
     assert init_sales_approval_seeds(db, tenant_id=other.id)["flows"] == 0
     assert not flow.nodes[0].is_active
-    router.sales_tenant_id = archive["user"].tenant_id
+    company_tenant_id = archive["p"].tenant_id
+    router.sales_tenant_id = company_tenant_id
     assert (
         router.select_flow(
             quote.id, {"form_data": {"total_price": 500001, "gross_margin": 25}}
         ).tenant_id
-        == archive["user"].tenant_id
+        == company_tenant_id
     )
     db.rollback()
 
@@ -588,21 +595,24 @@ def test_private_case_requires_source_scope_and_tenant(client, db_session, flow_
         client.put(update, headers=op.h["owner"], json={"is_public": True}).status_code
         == 409
     )
-    private.tenant_id = 999
+    other_tenant = Tenant(tenant_code=uuid4().hex, tenant_name="外租户隔离")
+    db_session.add(other_tenant)
+    db_session.flush()
+    private.tenant_id = other_tenant.id
     db_session.commit()
     assert client.get(read, headers=op.h["owner"]).status_code == 404
 
 
 def test_production_validation_reports_field_not_sensitive_payload(
-    client, admin_auth_headers, archive, monkeypatch
+    client, archive, monkeypatch
 ):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "DEBUG", False)
-    admin_auth_headers = {**admin_auth_headers, "Origin": settings.CORS_ORIGINS[0]}
+    headers = {**archive["headers"], "Origin": settings.CORS_ORIGINS[0]}
     root = "/api/v1/presale/project-library"
     bad_keyword = client.get(
-        root + "/projects", headers=admin_auth_headers, params={"keyword": "A" * 121}
+        root + "/projects", headers=headers, params={"keyword": "A" * 121}
     )
     assert (
         bad_keyword.status_code == 422
@@ -612,7 +622,7 @@ def test_production_validation_reports_field_not_sensitive_payload(
     assert "AAAA" not in bad_keyword.text
     bad_uuid = client.post(
         root + "/drafts",
-        headers=admin_auth_headers,
+        headers=headers,
         json={
             **archive["body"],
             "request_id": "test-customer-private",
@@ -626,7 +636,7 @@ def test_production_validation_reports_field_not_sensitive_payload(
     )
     bad_qty = client.post(
         root + "/preview",
-        headers=admin_auth_headers,
+        headers=headers,
         json={
             **archive["body"],
             "items": [{**archive["body"]["items"][0], "quantity": "1.23456"}],

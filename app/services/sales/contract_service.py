@@ -15,8 +15,6 @@ from typing import Any, Dict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
-
 from app.models.project import Customer, Project, ProjectMilestone, ProjectPaymentPlan
 from app.models.sales.contracts import Contract
 from app.services.sales.contract.status_service import normalize_contract_status
@@ -50,8 +48,8 @@ class ContractService:
         # 1. 查询合同（包含客户信息）
         result = await db.execute(
             select(Contract, Customer)
+            .join(Customer, Customer.id == Contract.customer_id)
             .where(Contract.id == contract_id)
-            .options(selectinload(Customer))
         )
         contract_data = result.first()
 

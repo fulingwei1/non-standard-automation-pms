@@ -38,7 +38,15 @@ class TestSyncMechanicalDebugIssue:
         from app.models.issue import Issue
         from app.services.debug_issue_sync_service import DebugIssueSyncService
 
-        issue = Issue(issue_no="ISS001", category="OTHER", issue_type="DEFECT", reporter_id=1)
+        issue = Issue(
+            issue_no="ISS001",
+            category="OTHER",
+            issue_type="DEFECT",
+            reporter_id=1,
+            title="非项目问题",
+            description="用于验证非项目类别不会同步",
+            report_date=datetime.now(),
+        )
         db_session.add(issue)
         db_session.flush()
 
@@ -66,7 +74,13 @@ class TestSyncTestBugRecord:
         from app.services.debug_issue_sync_service import DebugIssueSyncService
 
         issue = Issue(
-            issue_no="ISS002", category="PROJECT", issue_type="DEFECT", reporter_id=1  # 不是BUG
+            issue_no="ISS002",
+            category="PROJECT",
+            issue_type="DEFECT",
+            reporter_id=1,  # 不是BUG
+            title="项目缺陷",
+            description="用于验证非 Bug 类型不会同步为测试缺陷",
+            report_date=datetime.now(),
         )
         db_session.add(issue)
         db_session.flush()

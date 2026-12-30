@@ -35,18 +35,27 @@ class TestInvoiceApprovalAdapterBusinessLogic:
             mock_db = MagicMock()
 
             mock_invoice = MagicMock()
-            mock_invoice.invoice_no = "INV-001"
+            mock_invoice.invoice_code = "INV-001"
             mock_invoice.amount = 10000
             mock_invoice.tax_amount = 1300
+            mock_invoice.tax_rate = 0.13
+            mock_invoice.total_amount = 11300
             mock_invoice.status = "PENDING"
             mock_invoice.invoice_type = "VAT"
+            mock_invoice.contract_id = 1
+            mock_invoice.contract = None
+            mock_invoice.project_id = 1
+            mock_invoice.buyer_name = "测试客户"
+            mock_invoice.buyer_tax_no = "TAX001"
+            mock_invoice.issue_date = None
+            mock_invoice.due_date = None
 
             mock_db.query.return_value.filter.return_value.first.return_value = mock_invoice
 
             adapter = InvoiceApprovalAdapter(mock_db)
             result = adapter.get_entity_data(1)
 
-            assert result["invoice_no"] == "INV-001"
+            assert result["invoice_code"] == "INV-001"
             assert result["amount"] == 10000
         except ImportError:
             pytest.skip("Module not found")

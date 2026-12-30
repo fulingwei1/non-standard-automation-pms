@@ -106,7 +106,14 @@ class FileUploadService:
         if not filename:
             return False, "文件名不能为空"
 
-        file_ext = Path(filename).suffix.lower()
+        if "\x00" in filename:
+            return False, "文件名包含非法空字节"
+
+        normalized = filename.replace("\\", "/")
+        if ".." in Path(normalized).parts or normalized.startswith("/"):
+            return False, "文件名包含非法路径"
+
+        file_ext = Path(normalized).suffix.lower()
 
         if not file_ext:
             return False, "文件缺少扩展名"

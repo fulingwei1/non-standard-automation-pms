@@ -17,12 +17,16 @@ class TestContractStatusValidation:
     """合同状态验证测试"""
 
     def test_allowed_statuses_include_signed(self):
-        """测试允许的状态包含 signed（小写）"""
-        assert "signed" in ALLOWED_CONTRACT_STATUSES
+        """小写 signed 经规范化后属于允许状态"""
+        from app.services.sales.contract.status_service import normalize_contract_status
+
+        assert normalize_contract_status("signed") in ALLOWED_CONTRACT_STATUSES
 
     def test_allowed_statuses_include_executing(self):
-        """测试允许的状态包含 executing（小写）"""
-        assert "executing" in ALLOWED_CONTRACT_STATUSES
+        """小写 executing 经规范化后属于允许状态"""
+        from app.services.sales.contract.status_service import normalize_contract_status
+
+        assert normalize_contract_status("executing") in ALLOWED_CONTRACT_STATUSES
 
     def test_allowed_statuses_include_uppercase_signed(self):
         """测试允许的状态包含 SIGNED（大写）"""
@@ -176,13 +180,13 @@ class TestContractServiceStatusValidation:
             ALLOWED_CONTRACT_STATUSES,
         )
 
-        # 验证同时包含大小写形式
-        assert "signed" in ALLOWED_CONTRACT_STATUSES
+        from app.services.sales.contract.status_service import normalize_contract_status
+
         assert "SIGNED" in ALLOWED_CONTRACT_STATUSES
-        assert "executing" in ALLOWED_CONTRACT_STATUSES
         assert "EXECUTING" in ALLOWED_CONTRACT_STATUSES
-        # 验证集合大小正确（4 个元素：signed, SIGNED, executing, EXECUTING）
-        assert len(ALLOWED_CONTRACT_STATUSES) == 4
+        assert normalize_contract_status("signed") in ALLOWED_CONTRACT_STATUSES
+        assert normalize_contract_status("executing") in ALLOWED_CONTRACT_STATUSES
+        assert ALLOWED_CONTRACT_STATUSES == {"SIGNED", "EXECUTING"}
 
 
 class TestSafeJsonLoadsIntegration:

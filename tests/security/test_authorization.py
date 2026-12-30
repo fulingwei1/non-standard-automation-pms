@@ -14,7 +14,7 @@ class TestAuthorization:
         # 尝试访问其他用户的数据
         other_user_id = 999
 
-        response = client.get(f"/api/users/{other_user_id}/profile", headers=user_headers)
+        response = client.get(f"/api/v1/users/{other_user_id}", headers=user_headers)
 
         # 应该返回403或404
         assert response.status_code in [403, 404]
@@ -24,7 +24,7 @@ class TestAuthorization:
         """测试垂直越权 - 普通用户执行管理操作"""
         # 普通用户尝试创建用户
         response = client.post(
-            "/api/users",
+            "/api/v1/users/",
             json={"username": "hacker", "email": "hacker@test.com", "password": "Test@123"},
             headers=user_headers,
         )
@@ -36,9 +36,9 @@ class TestAuthorization:
     def test_missing_authentication(self, client):
         """测试缺少认证"""
         endpoints = [
-            "/api/projects",
-            "/api/users",
-            "/api/reports",
+            "/api/v1/projects/",
+            "/api/v1/users/",
+            "/api/v1/reports/",
         ]
 
         for endpoint in endpoints:
@@ -58,7 +58,7 @@ class TestAuthorization:
             manipulated_token = token[:-5] + "XXXXX"
             manipulated_headers["Authorization"] = f"Bearer {manipulated_token}"
 
-            response = client.get("/api/projects", headers=manipulated_headers)
+            response = client.get("/api/v1/projects/", headers=manipulated_headers)
 
             # 应该返回401
             assert response.status_code == 401
@@ -69,7 +69,7 @@ class TestAuthorization:
         expired_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE2MDAwMDAwMDB9.XXXXX"
 
         headers = {"Authorization": f"Bearer {expired_token}"}
-        response = client.get("/api/projects", headers=headers)
+        response = client.get("/api/v1/projects/", headers=headers)
 
         assert response.status_code == 401
 
@@ -77,6 +77,6 @@ class TestAuthorization:
     def test_resource_ownership(self, client, user_headers):
         """测试资源所有权验证"""
         # 尝试删除不属于自己的项目
-        response = client.delete("/api/projects/999", headers=user_headers)
+        response = client.delete("/api/v1/projects/999", headers=user_headers)
 
         assert response.status_code in [403, 404]

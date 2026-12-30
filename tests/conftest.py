@@ -3,10 +3,31 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-# Mock redis module before importing app
+# 业务测试默认 mock redis，避免连接真实 Redis。
+# 缓存性能用例需要真实客户端时，用这里保存的模块。
+try:
+    import redis as _REAL_REDIS  # noqa: F401
+    import redis.asyncio as _REAL_REDIS_ASYNC
+except Exception:
+    _REAL_REDIS_ASYNC = None
+
+class _RedisError(Exception):
+    """测试用 Redis 异常基类，保证 except 子句能捕获真实异常。"""
+
+
+class _RedisConnectionError(_RedisError):
+    """测试用 Redis 连接异常。"""
+
+
+redis_exceptions = MagicMock()
+redis_exceptions.RedisError = _RedisError
+redis_exceptions.ConnectionError = _RedisConnectionError
+redis_exceptions.TimeoutError = type("TimeoutError", (_RedisError,), {})
+
 redis_mock = MagicMock()
+redis_mock.exceptions = redis_exceptions
 sys.modules["redis"] = redis_mock
-sys.modules["redis.exceptions"] = MagicMock()
+sys.modules["redis.exceptions"] = redis_exceptions
 
 import os
 
@@ -233,11 +254,18 @@ def _ensure_login_user(
         department=department,
         employee_role=employee_role,
     )
-    if user.is_superuser != is_superuser:
-        from app.models.user import User as _U
+    from app.models.user import User as _U
 
-        db.query(_U).filter(_U.id == user.id).update({"is_superuser": is_superuser})
+    updates = {}
+    if user.is_superuser != is_superuser:
+        updates["is_superuser"] = is_superuser
+    # 生产约束：超级管理员必须 tenant_id IS NULL
+    if is_superuser and user.tenant_id is not None:
+        updates["tenant_id"] = None
+    if updates:
+        db.query(_U).filter(_U.id == user.id).update(updates)
         db.commit()
+        db.refresh(user)
     return user
 
 
@@ -1283,6 +1311,26 @@ def admin_auth_headers(client: TestClient, admin_token: str) -> Dict[str, str]:
 
 
 @pytest.fixture(scope="function")
+def company_admin(db_session: Session):
+    """本公司租户管理员。系统超管没有公司租户，不能操作本公司业务接口。"""
+    from tests.helpers.company_tenant import ensure_company_admin
+
+    return ensure_company_admin(db_session)
+
+
+@pytest.fixture(scope="function")
+def company_admin_token(company_admin) -> str:
+    from app.core.security import create_access_token
+
+    return create_access_token(data={"sub": str(company_admin.id)})
+
+
+@pytest.fixture(scope="function")
+def company_auth_headers(company_admin_token: str) -> Dict[str, str]:
+    return {"Authorization": f"Bearer {company_admin_token}"}
+
+
+@pytest.fixture(scope="function")
 def regular_user_token(client: TestClient, regular_user: User) -> str:
     """Get regular user Bearer Token"""
     response = client.post(
@@ -1366,7 +1414,7 @@ def test_machine(test_project: Project) -> Machine:
     """创建测试机台，关联到 test_project"""
     from tests.factories import MachineFactory
 
-    return MachineFactory(project_id=test_project.id)
+    return MachineFactory(project=test_project)
 
 
 @pytest.fixture(scope="function")
@@ -1890,3 +1938,105 @@ def mock_external_dependencies():
         "file_system": Mock(),
         "async_task": Mock(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Shared fixtures referenced by legacy tests (inventory / performance / RPC)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="function")
+def test_tenant(db_session: Session):
+    """创建独立测试租户，供库存/盘点等需要 tenant_id 外键的用例使用。"""
+    from app.models.tenant import Tenant, TenantPlan, TenantStatus
+
+    suffix = uuid.uuid4().hex[:8]
+    tenant = Tenant(
+        tenant_code=f"TEST-TN-{suffix}",
+        tenant_name=f"测试租户-{suffix}",
+        status=TenantStatus.ACTIVE.value,
+        plan_type=TenantPlan.STANDARD.value,
+        max_users=50,
+        max_roles=20,
+        max_storage_gb=10,
+    )
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant
+
+
+@pytest.fixture(scope="function")
+def db_engine():
+    """返回当前测试会话使用的 SQLAlchemy Engine。"""
+    _load_lazy_globals()
+    from app.models.base import get_engine as _get_engine
+
+    return _get_engine()
+
+
+@pytest.fixture(scope="function")
+async def redis_client():
+    """
+    提供真实 Redis 异步客户端，供缓存性能/策略用例使用。
+
+    tests/conftest.py 会把 ``redis`` 模块 mock 掉以避免业务测试连 Redis。
+    本 fixture 使用未被替换的 ``redis.asyncio``；若无法连通则 skip，
+    不用内存 dict 冒充延迟/吞吐指标。
+    """
+    redis_url = os.environ.get("TEST_REDIS_URL") or "redis://127.0.0.1:6379/15"
+    if _REAL_REDIS_ASYNC is None:
+        pytest.skip("未安装 redis 客户端，跳过需要真实 Redis 的用例")
+    try:
+        client = _REAL_REDIS_ASYNC.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_connect_timeout=1,
+            socket_timeout=2,
+        )
+        await client.ping()
+    except Exception as exc:
+        pytest.skip(f"Redis 不可用，跳过需要真实 Redis 的用例: {exc}")
+
+    try:
+        yield client
+    finally:
+        try:
+            await client.aclose()
+        except Exception:
+            pass
+
+
+@pytest.fixture(scope="function")
+async def async_client():
+    """基于 ASGI 的 AsyncClient，供并发性能用例使用。"""
+    from httpx import ASGITransport, AsyncClient
+
+    _load_lazy_globals()
+    transport = ASGITransport(app=_get_app())
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+
+@pytest.fixture(scope="function")
+def test_db(db_session: Session):
+    """兼容旧 performance 用例的 test_db 别名。"""
+    return db_session
+
+
+@pytest.fixture(scope="function")
+def admin_headers(admin_auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧安全/性能用例的 admin_headers 别名。"""
+    return admin_auth_headers
+
+
+@pytest.fixture(scope="function")
+def superuser_token_headers(admin_auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧用户导入用例的超级管理员请求头别名。"""
+    return admin_auth_headers
+
+
+@pytest.fixture(scope="function")
+def user_headers(auth_headers: Dict[str, str]) -> Dict[str, str]:
+    """兼容旧授权用例的普通用户请求头别名。"""
+    return auth_headers

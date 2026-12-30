@@ -537,23 +537,27 @@ class TestPermissionManagementService(unittest.TestCase):
         self.mock_db.add.assert_not_called()
         self.mock_db.commit.assert_called_once()
 
-    @patch("app.services.permission_cache_service.get_permission_cache_service")
+    @patch("app.services.permission_management.permission_management_service.get_permission_cache_service")
     def test_invalidate_permission_cache_success(self, mock_get_cache):
         """测试清除权限缓存成功"""
         mock_cache_service = MagicMock()
         mock_get_cache.return_value = mock_cache_service
+        self.mock_db.query.return_value.filter.return_value.all.return_value = [(11,)]
 
-        self.service.invalidate_permission_cache(
-            role_id=1,
-            tenant_id=self.tenant_id,
-        )
+        with patch(
+            "app.core.permission_engine.bump_permission_cache_revision"
+        ) as mock_bump:
+            self.service.invalidate_permission_cache(
+                role_id=1,
+                tenant_id=self.tenant_id,
+            )
 
-        # 验证缓存服务被调用
+        mock_bump.assert_called_once_with(self.mock_db, self.tenant_id)
         mock_cache_service.invalidate_role_and_users.assert_called_once_with(
-            1, tenant_id=self.tenant_id
+            1, user_ids=[11], tenant_id=self.tenant_id
         )
 
-    @patch("app.services.permission_cache_service.get_permission_cache_service")
+    @patch("app.services.permission_management.permission_management_service.get_permission_cache_service")
     def test_invalidate_permission_cache_failure(self, mock_get_cache):
         """测试清除权限缓存失败"""
         mock_get_cache.side_effect = Exception("缓存服务不可用")
@@ -595,7 +599,7 @@ class TestPermissionManagementService(unittest.TestCase):
 
         self.assertIsNone(result)
 
-    @patch("app.services.permission_service.PermissionService")
+    @patch("app.services.permission_management.permission_management_service.PermissionService")
     def test_get_user_permissions(self, mock_permission_service):
         """测试获取用户权限"""
         # Mock PermissionService返回权限编码列表
@@ -633,7 +637,7 @@ class TestPermissionManagementService(unittest.TestCase):
             self.mock_db, 1, self.tenant_id
         )
 
-    @patch("app.services.permission_service.PermissionService")
+    @patch("app.services.permission_management.permission_management_service.PermissionService")
     def test_get_user_permissions_empty(self, mock_permission_service):
         """测试用户无权限"""
         mock_permission_service.get_user_permissions.return_value = []
@@ -652,10 +656,11 @@ class TestPermissionManagementService(unittest.TestCase):
 
         self.assertEqual(len(result), 0)
 
-    @patch("app.services.permission_service.PermissionService")
+    @patch("app.services.permission_management.permission_service.PermissionService")
     def test_check_user_permission_true(self, mock_permission_service):
         """测试用户有权限"""
         mock_user = MagicMock()
+        mock_user.is_superuser = False
         mock_permission_service.check_permission.return_value = True
 
         result = self.service.check_user_permission(
@@ -670,10 +675,11 @@ class TestPermissionManagementService(unittest.TestCase):
             self.mock_db, 1, "project.create", mock_user, self.tenant_id
         )
 
-    @patch("app.services.permission_service.PermissionService")
+    @patch("app.services.permission_management.permission_service.PermissionService")
     def test_check_user_permission_false(self, mock_permission_service):
         """测试用户无权限"""
         mock_user = MagicMock()
+        mock_user.is_superuser = False
         mock_permission_service.check_permission.return_value = False
 
         result = self.service.check_user_permission(

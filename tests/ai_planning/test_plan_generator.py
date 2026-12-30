@@ -58,7 +58,7 @@ class TestAIProjectPlanGenerator:
     async def test_generate_plan_with_reference(self, db: Session, sample_project):
         """测试：基于参考项目生成计划"""
         # 设置参考项目为已完成状态
-        sample_project.status = "ST06"
+        sample_project.status = "ST30"
         sample_project.actual_start_date = datetime(2025, 1, 1).date()
         sample_project.actual_end_date = datetime(2025, 3, 31).date()
         db.commit()
@@ -93,7 +93,7 @@ class TestAIProjectPlanGenerator:
 
     def test_find_reference_projects(self, db: Session, sample_project):
         """测试：查找参考项目"""
-        sample_project.status = "ST06"
+        sample_project.status = "ST30"
         db.commit()
 
         generator = AIProjectPlanGenerator(db)

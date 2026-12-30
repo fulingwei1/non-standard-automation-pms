@@ -7,6 +7,9 @@ from unittest.mock import MagicMock, patch
 
 from app.services.engineer_performance.performance_calculator import PerformanceCalculator
 
+# 采集器会额外消耗 mock 查询链；失败时服务回落到旧算分路径，测试覆盖该路径。
+_COLLECTOR_PATCH = "app.services.engineer_performance.performance_calculator.PerformanceDataAggregator"
+
 
 class TestPerformanceCalculator(unittest.TestCase):
 
@@ -18,6 +21,8 @@ class TestPerformanceCalculator(unittest.TestCase):
         mock_query = MagicMock()
         self.db.query.return_value = mock_query
         mock_query.filter.return_value = mock_query
+        mock_query.all.return_value = []
+        mock_query.count.return_value = 0
         return mock_query
 
     # --- calculate_grade ---
@@ -59,7 +64,9 @@ class TestPerformanceCalculator(unittest.TestCase):
             self.calc.calculate_dimension_score(1, 1, "unknown_type")
 
     # --- _calculate_mechanical_score ---
-    def test_mechanical_score_no_reviews(self):
+    @patch(_COLLECTOR_PATCH)
+    def test_mechanical_score_no_reviews(self, mock_aggregator):
+        mock_aggregator.return_value.collect_all_data.side_effect = RuntimeError("collector unavailable")
         mock_query = self._mock_query()
         period = MagicMock(id=1, start_date="2025-01-01", end_date="2025-06-30")
         mock_query.first.return_value = period
@@ -70,7 +77,9 @@ class TestPerformanceCalculator(unittest.TestCase):
         self.assertIsNotNone(result.technical_score)
         self.assertIsNotNone(result.collaboration_score)
 
-    def test_mechanical_score_with_reviews(self):
+    @patch(_COLLECTOR_PATCH)
+    def test_mechanical_score_with_reviews(self, mock_aggregator):
+        mock_aggregator.return_value.collect_all_data.side_effect = RuntimeError("collector unavailable")
         mock_query = self._mock_query()
         period = MagicMock(id=1, start_date="2025-01-01", end_date="2025-06-30")
 
@@ -89,7 +98,9 @@ class TestPerformanceCalculator(unittest.TestCase):
         self.assertIsNotNone(result.technical_score)
 
     # --- _calculate_test_score ---
-    def test_test_score_no_bugs(self):
+    @patch(_COLLECTOR_PATCH)
+    def test_test_score_no_bugs(self, mock_aggregator):
+        mock_aggregator.return_value.collect_all_data.side_effect = RuntimeError("collector unavailable")
         mock_query = self._mock_query()
         period = MagicMock(id=1, start_date="2025-01-01", end_date="2025-06-30")
         mock_query.first.return_value = period
@@ -102,7 +113,9 @@ class TestPerformanceCalculator(unittest.TestCase):
         result = self.calc.calculate_dimension_score(1, 1, "test")
         self.assertIsNotNone(result.technical_score)
 
-    def test_test_score_with_bugs(self):
+    @patch(_COLLECTOR_PATCH)
+    def test_test_score_with_bugs(self, mock_aggregator):
+        mock_aggregator.return_value.collect_all_data.side_effect = RuntimeError("collector unavailable")
         mock_query = self._mock_query()
         period = MagicMock(id=1, start_date="2025-01-01", end_date="2025-06-30")
 
@@ -120,7 +133,9 @@ class TestPerformanceCalculator(unittest.TestCase):
         self.assertIsNotNone(result.technical_score)
 
     # --- _calculate_electrical_score ---
-    def test_electrical_score(self):
+    @patch(_COLLECTOR_PATCH)
+    def test_electrical_score(self, mock_aggregator):
+        mock_aggregator.return_value.collect_all_data.side_effect = RuntimeError("collector unavailable")
         mock_query = self._mock_query()
         period = MagicMock(id=1, start_date="2025-01-01", end_date="2025-06-30")
         mock_query.first.return_value = period

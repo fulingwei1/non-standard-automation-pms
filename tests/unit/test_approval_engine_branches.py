@@ -581,9 +581,11 @@ class TestWorkflowEngineSubmitApproval:
         mock_db = MagicMock()
         engine = WorkflowEngine(mock_db)
 
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(spec=["id", "current_status", "current_node_id", "completed_nodes"])
         mock_instance.id = 1
         mock_instance.current_status = "PENDING"
+        mock_instance.current_node_id = 1
+        mock_instance.completed_nodes = 0
 
         mock_node = MagicMock()
         mock_node.id = 1
@@ -605,7 +607,9 @@ class TestWorkflowEngineSubmitApproval:
         mock_db = MagicMock()
         engine = WorkflowEngine(mock_db)
 
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(spec=["id", "current_node_id"])
+        mock_instance.id = 1
+        mock_instance.current_node_id = None
 
         with patch.object(engine, "get_current_node", return_value=None):
             with pytest.raises(ValueError, match="没有可审批的节点"):
@@ -616,7 +620,9 @@ class TestWorkflowEngineSubmitApproval:
         mock_db = MagicMock()
         engine = WorkflowEngine(mock_db)
 
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(spec=["id", "current_node_id"])
+        mock_instance.id = 1
+        mock_instance.current_node_id = 1
         mock_node = MagicMock()
 
         with patch.object(engine, "get_current_node", return_value=mock_node):

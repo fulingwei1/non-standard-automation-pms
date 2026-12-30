@@ -63,10 +63,12 @@ def test_admin_password_reset_revokes_target_user_sessions(db_session, monkeypat
     monkeypatch.setattr(SessionService, "_add_to_blacklist", lambda *args, **kwargs: None)
     monkeypatch.setattr(SessionService, "_remove_session_cache", lambda *args, **kwargs: None)
 
+    http_response = MagicMock()
     response = reset_user_password(
         db=db_session,
         user_id=target_user.id,
         request=request,
+        response=http_response,
         current_user=admin,
     )
 

@@ -61,11 +61,13 @@ class TestSyncContractToProject:
 
     def test_no_changes(self, service, db):
         contract = MagicMock(
+            id=8,
             project_id=1,
             customer_id=None,
             opportunity_id=None,
             sales_owner_id=None,
             contract_amount=Decimal("100000"),
+            contract_code="HT-001",
             signing_date=None,
             delivery_deadline=None,
             quote_version=None,
@@ -73,7 +75,11 @@ class TestSyncContractToProject:
             customer=None,
         )
         project = MagicMock(
-            contract_amount=Decimal("100000"), contract_date=None, planned_end_date=None
+            contract_id=8,
+            contract_no="HT-001",
+            contract_amount=Decimal("100000"),
+            contract_date=None,
+            planned_end_date=None,
         )
         db.query.return_value.filter.return_value.first.side_effect = [contract, project]
         result = service.sync_contract_to_project(1)
@@ -81,6 +87,8 @@ class TestSyncContractToProject:
 
     def test_sales_context_synced_to_project(self, service, db):
         contract = SimpleNamespace(
+            id=8,
+            contract_code="HT-258",
             project_id=1,
             customer_id=9,
             opportunity_id=8,
@@ -106,6 +114,8 @@ class TestSyncContractToProject:
             ),
         )
         project = SimpleNamespace(
+            contract_id=None,
+            contract_no=None,
             contract_amount=Decimal("0"),
             contract_date=None,
             planned_end_date=None,

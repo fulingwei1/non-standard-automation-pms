@@ -1,23 +1,26 @@
 # -*- coding: utf-8 -*-
 """深入业务逻辑测试 - 缓存服务"""
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 
 class TestCacheServiceBusinessLogic:
     """缓存服务业务逻辑测试"""
 
     def test_get(self):
-        """测试获取缓存"""
+        """测试获取缓存：先写入再读取"""
         try:
             from app.services.cache_service import CacheService
 
-            mock_db = MagicMock()
-            service = CacheService(mock_db)
+            service = CacheService(redis_client=None)
+            key = "deep-cache-get-key"
+            service.memory_cache.pop(key, None)
+            assert service.set(key, {"ok": True}, expire_seconds=60) is True
 
-            result = service.get("key")
+            result = service.get(key)
 
-            assert result is not None
+            assert result == {"ok": True}
+            service.delete(key)
         except ImportError:
             pytest.skip("Module not found")
 

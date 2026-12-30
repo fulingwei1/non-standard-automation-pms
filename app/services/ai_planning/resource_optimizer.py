@@ -122,6 +122,7 @@ class AIResourceOptimizer:
         experience_match = self._calculate_experience_match(user, wbs)
 
         # 3. 可用性评分
+        current_workload = self._get_current_workload(user)
         availability = self._calculate_availability(user, wbs)
 
         # 4. 历史绩效
@@ -136,9 +137,10 @@ class AIResourceOptimizer:
         if overall_match < 40:
             return None
 
-        # 6. 成本分析
+        # 6. 成本分析（Numeric 工时为 Decimal，费率是 float，统一转 float 再相乘）
         hourly_rate = self._get_hourly_rate(user)
-        estimated_cost = (wbs.estimated_effort_hours or 0) * hourly_rate
+        effort_hours = float(wbs.estimated_effort_hours or 0)
+        estimated_cost = effort_hours * float(hourly_rate)
 
         # 7. 生成推荐理由
         recommendation_reason = self._generate_recommendation_reason(
@@ -154,7 +156,7 @@ class AIResourceOptimizer:
             project_id=wbs.project_id,
             wbs_suggestion_id=wbs.id,
             user_id=user.id,
-            role_name=user.role or "未指定",
+            role_name=user.position or "未指定",
             allocation_type=allocation_type,
             # AI生成信息
             ai_model_version=(
@@ -165,7 +167,8 @@ class AIResourceOptimizer:
             optimization_method="GREEDY",  # 使用贪心算法
             # 时间分配
             allocated_hours=wbs.estimated_effort_hours,
-            workload_percentage=None,  # 稍后计算
+            workload_percentage=current_workload,
+            current_workload=current_workload,
             # 匹配度分析
             skill_match_score=skill_match,
             experience_match_score=experience_match,
@@ -283,8 +286,8 @@ class AIResourceOptimizer:
         # 计算按时完成率
         on_time_count = 0
         for task in completed_tasks:
-            if task.planned_end_date and task.actual_end_date:
-                if task.actual_end_date <= task.planned_end_date:
+            if task.plan_end_date and task.actual_end_date:
+                if task.actual_end_date <= task.plan_end_date:
                     on_time_count += 1
 
         on_time_rate = (on_time_count / len(completed_tasks)) * 100 if completed_tasks else 70.0

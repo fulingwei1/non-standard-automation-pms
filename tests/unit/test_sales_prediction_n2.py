@@ -25,7 +25,9 @@ def make_opp(stage="PROPOSAL", est_amount=None, customer_id=None, created_at=Non
 def make_contract(amount=None, signed_date=None):
     c = MagicMock()
     c.contract_amount = amount
+    c.total_amount = amount
     c.signed_date = signed_date or date.today()
+    c.signing_date = c.signed_date
     c.status = "SIGNED"
     return c
 

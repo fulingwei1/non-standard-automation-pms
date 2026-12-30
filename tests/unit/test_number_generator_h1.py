@@ -64,7 +64,7 @@ class TestGenerateMonthlyNo:
             mock_dt.now.return_value = datetime(2026, 7, 15)
             result = generate_monthly_no(db, MagicMock(), "lead_code", "L")
 
-        assert result == "L2607--006"  # sep + 006
+        assert result == "L2607-006"
 
     @patch("app.utils.number_generator.apply_like_filter")
     def test_monthly_no_handles_invalid_format(self, mock_filter):

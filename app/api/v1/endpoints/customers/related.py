@@ -17,12 +17,13 @@ from app.core.sales_permissions import check_sales_data_permission
 from app.models.project import Customer, Project
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
+from app.schemas.project import ProjectListResponse
 from app.utils.db_helpers import get_or_404
 
 router = APIRouter()
 
 
-@router.get("/{customer_id}/projects", response_model=PaginatedResponse)
+@router.get("/{customer_id}/projects", response_model=PaginatedResponse[ProjectListResponse])
 def get_customer_projects(
     *,
     db: Session = Depends(deps.get_db),
@@ -45,8 +46,28 @@ def get_customer_projects(
         query.order_by(desc(Project.created_at)), pagination.offset, pagination.limit
     ).all()
 
+    items = [
+        ProjectListResponse(
+            id=project.id,
+            project_code=project.project_code,
+            project_name=project.project_name,
+            customer_name=project.customer_name,
+            stage=project.stage,
+            health=project.health,
+            progress_pct=project.progress_pct,
+            budget_amount=project.budget_amount,
+            pm_name=project.pm_name,
+            pm_id=project.pm_id,
+            sales_id=project.salesperson_id,
+            te_id=getattr(project, "te_id", None),
+            contract_id=project.contract_id,
+            opportunity_id=project.opportunity_id,
+        )
+        for project in projects
+    ]
+
     return PaginatedResponse(
-        items=projects,
+        items=items,
         total=total,
         page=pagination.page,
         page_size=pagination.page_size,

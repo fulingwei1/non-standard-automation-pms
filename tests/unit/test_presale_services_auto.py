@@ -1,96 +1,61 @@
 # -*- coding: utf-8 -*-
-"""Auto-generated tests for presale modules"""
-import pytest
-from unittest.mock import MagicMock, patch, AsyncMock
+"""售前现行服务冒烟测试。"""
+
+from unittest.mock import MagicMock
+
+from app.modules.presale.services.presale_ai_service import PresaleAIService
+from app.modules.presale.services.quotation_pdf_service import QuotationPDFService
+from app.modules.presale.services.technical_assessment_service import TechnicalAssessmentService
+from app.modules.presale.services.technical_parameter_service import TechnicalParameterService
 
 
 class TestPresaleService:
-    """Tests for presale service"""
-
     def test_service_init(self):
-        """Test PresaleService initialization"""
-        from app.services.presale import PresaleService
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
+        service = TechnicalParameterService(mock_db)
         assert service.db == mock_db
 
-    @pytest.mark.asyncio
-    async def test_create_presale_record(self):
-        """Test create_presale_record method"""
-        from app.services.presale import PresaleService
+    def test_create_presale_record(self):
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        # Smoke test
-        assert hasattr(service, 'db')
+        service = TechnicalParameterService(mock_db)
+        assert hasattr(service, "create_template")
 
 
 class TestPresaleLeadService:
-    """Tests for presale lead"""
-
     def test_lead_service_init(self):
-        """Test PresaleLeadService initialization"""
-        from app.services.presale import PresaleService
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        assert service is not None
-
-
-class TestPresaleQuotationService:
-    """Tests for presale quotation"""
-
-    @pytest.mark.asyncio
-    async def test_create_quotation(self):
-        """Test create_quotation method"""
-        from app.services.presale import PresaleService
-        mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        # Basic test
+        service = TechnicalAssessmentService(mock_db)
         assert service.db == mock_db
 
 
-class TestPresaleAnalysisService:
-    """Tests for presale analysis"""
+class TestPresaleQuotationService:
+    def test_create_quotation(self):
+        service = QuotationPDFService()
+        assert service.output_dir
 
+
+class TestPresaleAnalysisService:
     def test_analyze_requirements(self):
-        """Test analyze_requirements method"""
-        from app.services.presale import PresaleService
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        assert hasattr(service, 'db')
+        service = PresaleAIService(mock_db)
+        assert service.db == mock_db
 
 
 class TestPresaleOpportunityService:
-    """Tests for presale opportunity"""
-
-    @pytest.mark.asyncio
-    async def test_track_opportunity(self):
-        """Test track_opportunity method"""
-        from app.services.presale import PresaleService
+    def test_track_opportunity(self):
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        # Smoke test
+        service = TechnicalAssessmentService(mock_db)
         assert service is not None
 
 
 class TestPresaleConversionService:
-    """Tests for presale conversion"""
-
     def test_conversion_service_init(self):
-        """Test PresaleConversionService initialization"""
-        from app.services.presale import PresaleService
-        mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        assert service.db == mock_db
+        service = QuotationPDFService()
+        assert service is not None
 
 
 class TestPresaleFollowupService:
-    """Tests for presale followup"""
-
-    @pytest.mark.asyncio
-    async def test_schedule_followup(self):
-        """Test schedule_followup method"""
-        from app.services.presale import PresaleService
+    def test_schedule_followup(self):
         mock_db = MagicMock()
-        service = PresaleService(mock_db)
-        # Basic assertion
+        service = TechnicalParameterService(mock_db)
         assert service is not None

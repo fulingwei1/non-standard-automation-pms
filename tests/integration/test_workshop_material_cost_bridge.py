@@ -25,10 +25,13 @@ PERMS = [
 def wmc_case(client, db_session, admin_auth_headers):
     db = db_session
     admin = db.query(User).filter_by(username="admin").one()
-    tid = admin.tenant_id
-    assert tid is not None
+    from tests.helpers.company_tenant import resolve_company_tenant_id
+
+    tid = resolve_company_tenant_id(db, admin)
     k = uuid4().hex[:8]
-    sample = dict(archive=dict(user=admin, suffix=k), headers={}, people={})
+    sample = dict(
+        archive=dict(user=admin, suffix=k, tenant_id=tid), headers={}, people={}
+    )
     maker = _employee(db, client, sample, "wmc_maker", PERMS)
     reviewer = _employee(
         db,

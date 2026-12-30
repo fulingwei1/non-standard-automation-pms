@@ -24,7 +24,7 @@ def _make(c, model, **values):
 
 
 def test_real_consumption_and_partial_completion_do_not_post_again(
-    client, period_case, admin_auth_headers
+    client, period_case, company_auth_headers
 ):
     c = period_case
     db = c["db"]
@@ -65,7 +65,7 @@ def test_real_consumption_and_partial_completion_do_not_post_again(
     )
 
     def submit(**kw):
-        return client.post(url, json=dict(form, **kw), headers=admin_auth_headers)
+        return client.post(url, json=dict(form, **kw), headers=company_auth_headers)
 
     assert submit().status_code == 422
     usage = _make(
@@ -107,7 +107,7 @@ def test_real_consumption_and_partial_completion_do_not_post_again(
 
 
 def test_shared_pool_cent_conservation_and_replay(
-    client, period_case, admin_auth_headers
+    client, period_case, company_auth_headers
 ):
     c = period_case
     db = c["db"]
@@ -124,7 +124,7 @@ def test_shared_pool_cent_conservation_and_replay(
     )
 
     def post(url, body):
-        return client.post(url, headers=admin_auth_headers, json=body)
+        return client.post(url, headers=company_auth_headers, json=body)
 
     assert post(url, dict(form, cost_type="LABOR")).status_code == 422
     result = post(url, form)
@@ -155,7 +155,7 @@ def test_shared_pool_cent_conservation_and_replay(
 
 
 def test_rd_cost_allocation_cannot_reallocate_labor(
-    client, period_case, admin_auth_headers
+    client, period_case, company_auth_headers
 ):
     c = period_case
     db = c["db"]
@@ -219,7 +219,7 @@ def test_rd_cost_allocation_cannot_reallocate_labor(
         return client.post(
             "/api/v1/rd-projects/rd-costs/apply-allocation",
             params=[("rule_id", rule.id)] + [("cost_ids", r.id) for r in ids],
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
         )
 
     assert post(records).status_code == 422
@@ -286,7 +286,7 @@ def test_legacy_financial_hours_only_exclude_when_backed(period_case):
 
 
 def test_labor_trial_uses_only_named_research_project_and_window(
-    client, period_case, admin_auth_headers
+    client, period_case, company_auth_headers
 ):
     c = period_case
     rd = c["rd"]
@@ -297,7 +297,7 @@ def test_labor_trial_uses_only_named_research_project_and_window(
     for code, hours in (("E1", 34), ("E2", 42)):
         response = client.post(
             endpoint,
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
             json=dict(payload, user_id=c["people"][code].id),
         )
         assert response.status_code == 200, response.text[:190]
@@ -316,7 +316,7 @@ def test_labor_trial_uses_only_named_research_project_and_window(
     db.commit()
     response = client.post(
         endpoint,
-        headers=admin_auth_headers,
+        headers=company_auth_headers,
         json=dict(payload, rd_project_id=unused.id),
     )
     assert (
@@ -327,7 +327,7 @@ def test_labor_trial_uses_only_named_research_project_and_window(
 
 
 def test_labor_report_includes_approved_only_and_pdf(
-    client, period_case, admin_auth_headers
+    client, period_case, company_auth_headers
 ):
     from app.services.cost.cost_collection_service import CostCollectionService
     from app.services.cost.cost_dashboard_service import CostDashboardService
@@ -362,7 +362,7 @@ def test_labor_report_includes_approved_only_and_pdf(
         "830.01"
     )
     output = client.get(
-        f"/api/v1/cost-ledger/projects/{p.id}/report", headers=admin_auth_headers
+        f"/api/v1/cost-ledger/projects/{p.id}/report", headers=company_auth_headers
     )
     assert (
         output.status_code == 200

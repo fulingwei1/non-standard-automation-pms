@@ -3,10 +3,51 @@
 知识贡献自动识别服务单元测试
 """
 
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import MagicMock
 
 import pytest
+
+
+def _seed_project(db_session):
+    """创建工单所需的客户与项目。"""
+    from app.models.project.core import Project
+    from app.models.project.customer import Customer
+
+    customer = Customer(customer_code="CUST-KAI-001", customer_name="测试客户")
+    db_session.add(customer)
+    db_session.flush()
+
+    project = Project(
+        project_code="PJ-KAI-001",
+        project_name="测试项目",
+        customer_id=customer.id,
+    )
+    db_session.add(project)
+    db_session.flush()
+    return project, customer
+
+
+def _make_ticket(db_session, **kwargs):
+    """创建满足现行非空约束的服务工单。"""
+    from app.models.service import ServiceTicket
+
+    project, customer = _seed_project(db_session)
+    payload = {
+        "ticket_no": "ST001",
+        "project_id": project.id,
+        "customer_id": customer.id,
+        "problem_type": "SOFTWARE",
+        "problem_desc": "测试问题",
+        "urgency": "MEDIUM",
+        "reported_by": "tester",
+        "reported_time": datetime(2026, 1, 1, 9, 0),
+    }
+    payload.update(kwargs)
+    ticket = ServiceTicket(**payload)
+    db_session.add(ticket)
+    db_session.flush()
+    return ticket
 
 
 class TestKnowledgeAutoIdentificationServiceInit:
@@ -38,14 +79,11 @@ class TestIdentifyFromServiceTicket:
 
     def test_ticket_not_closed(self, db_session):
         """测试工单未关闭"""
-        from app.models.service import ServiceTicket
         from app.services.knowledge_auto_identification_service import (
             KnowledgeAutoIdentificationService,
         )
 
-        ticket = ServiceTicket(ticket_no="ST001", status="OPEN", solution=None)
-        db_session.add(ticket)
-        db_session.flush()
+        ticket = _make_ticket(db_session, status="OPEN", solution=None)
 
         service = KnowledgeAutoIdentificationService(db_session)
         result = service.identify_from_service_ticket(ticket.id)
@@ -54,14 +92,11 @@ class TestIdentifyFromServiceTicket:
 
     def test_ticket_no_solution(self, db_session):
         """测试工单无解决方案"""
-        from app.models.service import ServiceTicket
         from app.services.knowledge_auto_identification_service import (
             KnowledgeAutoIdentificationService,
         )
 
-        ticket = ServiceTicket(ticket_no="ST001", status="CLOSED", solution=None)
-        db_session.add(ticket)
-        db_session.flush()
+        ticket = _make_ticket(db_session, status="CLOSED", solution=None)
 
         service = KnowledgeAutoIdentificationService(db_session)
         result = service.identify_from_service_ticket(ticket.id)
@@ -90,14 +125,25 @@ class TestIdentifyFromKnowledgeBase:
             KnowledgeAutoIdentificationService,
         )
 
-        article = KnowledgeBase(
-            title="测试文章", content="测试内容", category="软件问题", created_by=None
-        )
-        db_session.add(article)
-        db_session.flush()
+        # 现行 KnowledgeBase.author_id 必填；无贡献者场景用内存对象覆盖
+        article = MagicMock()
+        article.title = "测试文章"
+        article.content = "测试内容"
+        article.category = "软件问题"
+        article.author_id = None
 
         service = KnowledgeAutoIdentificationService(db_session)
-        result = service.identify_from_knowledge_base(article.id)
+
+        def query_side_effect(model):
+            query = MagicMock()
+            if model is KnowledgeBase:
+                query.filter.return_value.first.return_value = article
+            else:
+                query.filter.return_value.first.return_value = None
+            return query
+
+        service.db.query = query_side_effect
+        result = service.identify_from_knowledge_base(1)
 
         assert result is None
 
@@ -121,7 +167,7 @@ class TestIdentifyCodeModule:
 
         assert result is not None
         assert result.module_name == "test_module"
-        assert result.author_id == 1
+        assert result.contributor_id == 1
 
     def test_existing_module(self, db_session):
         """测试已存在的模块"""
@@ -131,7 +177,7 @@ class TestIdentifyCodeModule:
         )
 
         existing_module = CodeModule(
-            module_name="existing_module", author_id=1, file_path="/path/to/existing.py"
+            module_name="existing_module", contributor_id=1
         )
         db_session.add(existing_module)
         db_session.flush()
@@ -162,8 +208,10 @@ class TestIdentifyCodeModule:
             project_id=100,
         )
 
+        # 现行 CodeModule 不落库 project_id，传入该参数仍应创建模块
         assert result is not None
-        assert result.project_id == 100
+        assert result.module_name == "project_module"
+        assert result.contributor_id == 1
 
 
 class TestBatchIdentifyFromServiceTickets:
@@ -263,10 +311,11 @@ class TestContributionTypeMapping:
         db_session.flush()
 
         article = KnowledgeBase(
+            article_no="KB-KAI-001",
             title="软件问题解决方案",
             content="测试内容",
             category="软件问题",
-            created_by=user.id,
+            author_id=user.id,
             status="PUBLISHED",
         )
         db_session.add(article)

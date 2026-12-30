@@ -99,10 +99,22 @@ class TestAIScheduleOptimizerBusinessLogic:
 
             optimizer = AIScheduleOptimizer(mock_db)
 
-            # Mock任务
+            # Mock任务：排序字段和工期必须是真实可比较类型
             tasks = [
-                MagicMock(id=1, wbs_code="1.0", duration_days=5, dependencies=[]),
-                MagicMock(id=2, wbs_code="1.1", duration_days=3, dependencies=["1.0"]),
+                MagicMock(
+                    id=1,
+                    wbs_level=1,
+                    wbs_code="1.0",
+                    estimated_duration_days=5,
+                    dependencies=None,
+                ),
+                MagicMock(
+                    id=2,
+                    wbs_level=2,
+                    wbs_code="1.1",
+                    estimated_duration_days=3,
+                    dependencies='[{"task_id": 1}]',
+                ),
             ]
 
             start_date = date(2026, 4, 10)
@@ -193,24 +205,26 @@ class TestAIScheduleOptimizerBusinessLogic:
 
             optimizer = AIScheduleOptimizer(mock_db)
 
-            gantt_data = [
-                {
-                    "wbs_code": "1.0",
-                    "start": date(2026, 4, 10),
-                    "end": date(2026, 4, 15),
-                    "resources": [{"id": 1}]
-                },
-                {
-                    "wbs_code": "1.1",
-                    "start": date(2026, 4, 12),
-                    "end": date(2026, 4, 17),
-                    "resources": [{"id": 1}]  # 资源冲突
-                },
+            tasks = [
+                MagicMock(
+                    id=1,
+                    wbs_code="1.0",
+                    task_name="开始",
+                    estimated_duration_days=5,
+                    dependencies=None,
+                ),
+                MagicMock(
+                    id=2,
+                    wbs_code="1.1",
+                    task_name="设计",
+                    estimated_duration_days=5,
+                    dependencies='[{"task_id": 1}]',
+                ),
             ]
+            cpm_result = {"slack": {1: 0, 2: 0}}
+            resource_load = {1: {"total_hours": 500, "max": 100, "current": 150}}
 
-            resource_load = {1: {"max": 100, "current": 150}}
-
-            result = optimizer._detect_conflicts(gantt_data, resource_load)
+            result = optimizer._detect_conflicts(tasks, cpm_result, resource_load)
 
             assert isinstance(result, list)
         except ImportError:

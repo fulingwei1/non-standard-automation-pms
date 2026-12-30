@@ -13,9 +13,15 @@ class TestSalesPredictionServiceBusinessLogic:
             from app.services.sales_prediction_service import SalesPredictionService
 
             mock_db = MagicMock()
+            query = mock_db.query.return_value
+            query.filter.return_value = query
+            query.order_by.return_value = query
+            query.limit.return_value = query
+            query.join.return_value = query
+            query.all.return_value = []
             service = SalesPredictionService(mock_db)
 
-            result = service.predict_revenue(30)
+            result = service.predict_revenue(days=30)
 
             assert result is not None
         except ImportError:
@@ -27,9 +33,13 @@ class TestSalesPredictionServiceBusinessLogic:
             from app.services.sales_prediction_service import SalesPredictionService
 
             mock_db = MagicMock()
+            query = mock_db.query.return_value
+            query.filter.return_value = query
+            query.first.return_value = None
+            query.all.return_value = []
             service = SalesPredictionService(mock_db)
 
-            result = service.predict_win_probability(1)
+            result = service.predict_win_probability(opportunity_id=1)
 
             assert result is not None
         except ImportError:
@@ -43,7 +53,10 @@ class TestSalesPredictionServiceBusinessLogic:
             mock_db = MagicMock()
             service = SalesPredictionService(mock_db)
 
-            result = service.evaluate_prediction_accuracy(30)
+            query = mock_db.query.return_value
+            query.filter.return_value = query
+            query.all.return_value = []
+            result = service.evaluate_prediction_accuracy(days_back=30)
 
             assert result is not None
         except ImportError:

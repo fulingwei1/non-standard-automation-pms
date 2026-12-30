@@ -15,7 +15,21 @@ class TestCalendarEvents:
 
     def test_create_calendar_event(self):
         data = MagicMock()
-        result = create_calendar_event(self.db, data, created_by=1)
+        data.strategy_id = 1
+        data.event_type = "REVIEW"
+        data.name = "季度评审"
+        data.description = None
+        data.year = 2026
+        data.month = 3
+        data.quarter = 1
+        data.scheduled_date = None
+        data.deadline = None
+        data.is_recurring = False
+        data.recurrence_rule = None
+        data.owner_user_id = None
+        data.participants = []
+        data.reminder_days = None
+        result = create_calendar_event(self.db, data)
         self.db.add.assert_called_once()
         self.db.commit.assert_called_once()
 

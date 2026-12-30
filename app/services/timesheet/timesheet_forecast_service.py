@@ -230,9 +230,8 @@ class TimesheetForecastService:
                 Timesheet.project_name,
                 func.sum(Timesheet.hours).label("total_hours"),
                 func.count(func.distinct(Timesheet.user_id)).label("team_size"),
-                func.datediff(func.max(Timesheet.work_date), func.min(Timesheet.work_date)).label(
-                    "duration"
-                ),
+                func.min(Timesheet.work_date).label("start_date"),
+                func.max(Timesheet.work_date).label("end_date"),
             )
             .filter(Timesheet.status == "APPROVED", Timesheet.project_id.isnot(None))
             .group_by(Timesheet.project_id, Timesheet.project_name)
@@ -253,11 +252,14 @@ class TimesheetForecastService:
         complexity_encoding = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
 
         for data in historical_data:
-            if data.team_size and data.duration:
+            duration = None
+            if data.start_date and data.end_date:
+                duration = (data.end_date - data.start_date).days
+            if data.team_size and duration:
                 X.append(
                     [
                         float(data.team_size),
-                        float(data.duration or 30),
+                        float(duration or 30),
                         2.0,  # 假设历史项目复杂度为MEDIUM
                     ]
                 )
@@ -834,4 +836,4 @@ def case(condition_tuple, else_=None):
     """SQLAlchemy case helper"""
     from sqlalchemy import case as sa_case
 
-    return sa_case((condition_tuple,), else_=else_)
+    return sa_case(condition_tuple, else_=else_)

@@ -50,11 +50,11 @@ class TestGetKpiDetail:
         mock_trend.return_value = "UP"
 
         with patch(
-            "app.services.strategy.kpi_service.detail_history.calculate_kpi_health",
+            "app.services.strategy.health_calculator.calculate_kpi_health",
             return_value={"level": "GREEN"},
         ):
             with patch(
-                "app.services.strategy.kpi_service.detail_history.calculate_kpi_completion_rate",
+                "app.services.strategy.health_calculator.calculate_kpi_completion_rate",
                 return_value=75.0,
             ):
                 # CSF query
@@ -74,7 +74,9 @@ class TestGetKpiHistory:
         h = MagicMock()
         h.id = 1
         h.kpi_id = 1
-        h.snapshot_date = None
+        from datetime import date
+
+        h.snapshot_date = date(2025, 1, 31)
         h.snapshot_period = "2025-01"
         h.value = 75
         h.target_value = 100

@@ -16,12 +16,18 @@ class TestShortageReportsService:
 
     def test_get_shortage_report_found(self):
         mock_report = MagicMock()
-        self.db.query.return_value.filter.return_value.first.return_value = mock_report
+        query = self.db.query.return_value
+        query.options.return_value = query
+        query.filter.return_value = query
+        query.first.return_value = mock_report
         result = self.service.get_shortage_report(1)
         assert result == mock_report
 
     def test_get_shortage_report_not_found(self):
-        self.db.query.return_value.filter.return_value.first.return_value = None
+        query = self.db.query.return_value
+        query.options.return_value = query
+        query.filter.return_value = query
+        query.first.return_value = None
         result = self.service.get_shortage_report(999)
         assert result is None
 

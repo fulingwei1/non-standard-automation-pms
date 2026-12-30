@@ -10,13 +10,11 @@ def read_text(relative_path: str) -> str:
 
 def test_legacy_ai_strategy_backend_route_is_not_mounted():
     api_source = read_text("app/api/v1/api.py")
-    shim_source = read_text("app/api/v1/endpoints/ai_strategy.py")
+    shim_path = ROOT / "app/api/v1/endpoints/ai_strategy.py"
 
     assert "include_router(ai_strategy_router" not in api_source
     assert 'prefix="/ai-strategy"' not in api_source
-    assert "ai_strategy module placeholder" not in shim_source
-    assert "legacy_ai_strategy_disabled" in shim_source
-    assert "status_code=501" in shim_source
+    assert not shim_path.exists()
 
 
 def test_ai_strategy_frontend_entry_and_dead_api_are_removed():

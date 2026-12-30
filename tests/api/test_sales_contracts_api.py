@@ -38,6 +38,40 @@ def _auth_headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.fixture(autouse=True)
+def stamp_sales_company_tenant(db_session: Session):
+    """公司账号看不到 tenant_id 为空的销售单据，测试造数时补上本公司租户。"""
+    from sqlalchemy import event
+
+    from tests.helpers.company_tenant import ensure_company_admin
+
+    tenant_id = ensure_company_admin(db_session).tenant_id
+    sales_models = (
+        "Customer",
+        "Opportunity",
+        "Quote",
+        "QuoteVersion",
+        "Contract",
+        "Lead",
+        "PresaleSolution",
+        "PresaleSupportTicket",
+        "TechnicalAssessment",
+        "Project",
+        "ContractDeliverable",
+    )
+
+    def _stamp(session, _flush_context, _instances):
+        for obj in list(session.new):
+            if obj.__class__.__name__ in sales_models and getattr(obj, "tenant_id", None) is None:
+                obj.tenant_id = tenant_id
+
+    event.listen(db_session, "before_flush", _stamp)
+    try:
+        yield
+    finally:
+        event.remove(db_session, "before_flush", _stamp)
+
+
 def _unique_code(prefix: str) -> str:
     return f"{prefix}-{uuid4().hex[:6].upper()}"
 
@@ -154,18 +188,25 @@ def _ensure_contract_approval_template(db_session: Session, approver_id: int) ->
         .one()
     )
     assert node.tenant_id == actor.tenant_id
-    assert node.approver_config.get("user_ids") == [actor.id]
+    config = node.approver_config or {}
+    user_ids = config.get("user_ids")
+    role_codes = config.get("role_codes") or []
+    # 初始化时若公司管理员尚未落库，种子会回落到本公司管理角色。
+    assert user_ids == [actor.id] or (
+        config.get("tenant_admin_if_empty") is True
+        and {"TENANT_ADMIN", "ADMIN"} <= set(role_codes)
+    )
 
 
 class TestSalesContractsAPI:
     """销售合同管理 API 测试类"""
 
-    def test_list_contracts(self, client: TestClient, admin_token: str):
+    def test_list_contracts(self, client: TestClient, company_admin_token: str):
         """测试获取合同列表"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(f"{settings.API_V1_PREFIX}/sales/contracts/", headers=headers)
 
@@ -174,12 +215,12 @@ class TestSalesContractsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_create_contract(self, client: TestClient, admin_token: str):
+    def test_create_contract(self, client: TestClient, company_admin_token: str):
         """测试创建合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
+        contract = _create_contract(client, company_admin_token)
 
         assert contract["id"] > 0
         assert contract["contract_code"].startswith("CTAPI-")
@@ -189,16 +230,18 @@ class TestSalesContractsAPI:
         assert contract["status"] == "DRAFT"
 
     def test_create_contract_accepts_legacy_quote_payload_and_infers_context(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """旧前端合同 payload 也应能从报价反推出商机、客户和报价版本。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -264,36 +307,22 @@ class TestSalesContractsAPI:
             assert payload["signed_date"] == "2026-06-08"
             assert payload["payment_terms_summary"] == "30-60-10"
         finally:
-            db_session.query(Contract).filter(Contract.contract_code == contract_code).delete(
-                synchronize_session=False
-            )
-            quote.current_version_id = None
-            db_session.flush()
-            db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Quote).filter(Quote.id == quote.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_sign_contract_auto_creates_project_with_quote_cost_and_opportunity_context(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """合同签署自动建项时，应把报价成本基线和商机上下文带入项目。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -394,41 +423,23 @@ class TestSalesContractsAPI:
             assert project.product_category == "EOL"
             assert project.industry == "电子制造"
         finally:
-            db_session.query(Project).filter(Project.contract_id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Contract).filter(Contract.id == contract.id).delete(
-                synchronize_session=False
-            )
-            quote.current_version_id = None
-            db_session.flush()
-            db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Quote).filter(Quote.id == quote.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Lead).filter(Lead.id == lead.id).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_sign_contract_auto_links_presale_context_to_created_project(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """合同签署自动建项后，售前工单和方案应正式绑定到项目。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         prefix = settings.API_V1_PREFIX
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -590,58 +601,23 @@ class TestSalesContractsAPI:
             assert solutions_response.status_code == 200, solutions_response.text
             assert [item["id"] for item in solutions_response.json()["items"]] == [solution.id]
         finally:
-            ticket_to_cleanup = db_session.get(PresaleSupportTicket, ticket.id)
-            opportunity_to_cleanup = db_session.get(Opportunity, opportunity.id)
-            quote_to_cleanup = db_session.get(Quote, quote.id)
-            if ticket_to_cleanup:
-                ticket_to_cleanup.current_assessment_id = None
-            if opportunity_to_cleanup:
-                opportunity_to_cleanup.assessment_id = None
-            if quote_to_cleanup:
-                quote_to_cleanup.current_version_id = None
-            db_session.flush()
-            db_session.query(Project).filter(Project.contract_id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSolution).filter(PresaleSolution.id == solution.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(TechnicalAssessment).filter(
-                TechnicalAssessment.id == assessment.id
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id == ticket.id
-            ).delete(synchronize_session=False)
-            db_session.query(Contract).filter(Contract.id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Quote).filter(Quote.id == quote.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Lead).filter(Lead.id == lead.id).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_contract_project_binds_only_quote_selected_presale_solution(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """同一商机多版方案时，签约建项只能绑定报价实际选用的售前方案。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         prefix = settings.API_V1_PREFIX
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -795,48 +771,23 @@ class TestSalesContractsAPI:
                 selected_solution.id
             ]
         finally:
-            quote = db_session.get(Quote, quote_payload["id"])
-            if quote:
-                quote.current_version_id = None
-            db_session.flush()
-            db_session.query(Project).filter(Project.contract_id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Contract).filter(Contract.id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(QuoteVersion).filter(
-                QuoteVersion.id == quote_payload["current_version_id"]
-            ).delete(synchronize_session=False)
-            db_session.query(Quote).filter(Quote.id == quote_payload["id"]).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id.in_([unselected_solution.id, selected_solution.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([first_ticket.id, selected_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_quote_creation_resolves_solution_from_explicit_presale_ticket(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """只传售前工单时，报价应绑定该工单的方案，不能回退到同商机其他方案。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         prefix = settings.API_V1_PREFIX
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -971,43 +922,23 @@ class TestSalesContractsAPI:
             assert new_version.total_price == Decimal("520000")
             assert new_version.cost_total == Decimal("310000")
         finally:
-            if quote_payload:
-                quote = db_session.get(Quote, quote_payload["id"])
-                if quote:
-                    quote.current_version_id = None
-                db_session.flush()
-                db_session.query(QuoteVersion).filter(
-                    QuoteVersion.quote_id == quote_payload["id"]
-                ).delete(synchronize_session=False)
-                db_session.query(Quote).filter(Quote.id == quote_payload["id"]).delete(
-                    synchronize_session=False
-                )
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id.in_([selected_solution.id, fallback_solution.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([selected_ticket.id, fallback_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_contract_project_keeps_selected_presale_solution_with_manual_quote_items(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """报价手填明细时，也必须保留 solution_id 选中的售前方案上下文。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         prefix = settings.API_V1_PREFIX
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -1167,47 +1098,22 @@ class TestSalesContractsAPI:
             assert refreshed_unselected.project_id is None
             assert refreshed_unselected_ticket.project_id is None
         finally:
-            quote = db_session.get(Quote, quote_payload["id"])
-            if quote:
-                quote.current_version_id = None
-            db_session.flush()
-            db_session.query(Project).filter(Project.contract_id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Contract).filter(Contract.id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(QuoteVersion).filter(
-                QuoteVersion.id == quote_payload["current_version_id"]
-            ).delete(synchronize_session=False)
-            db_session.query(Quote).filter(Quote.id == quote_payload["id"]).delete(
-                synchronize_session=False
-            )
-            db_session.query(PresaleSolution).filter(
-                PresaleSolution.id.in_([unselected_solution.id, selected_solution.id])
-            ).delete(synchronize_session=False)
-            db_session.query(PresaleSupportTicket).filter(
-                PresaleSupportTicket.id.in_([unselected_ticket.id, selected_ticket.id])
-            ).delete(synchronize_session=False)
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
     def test_legacy_create_project_endpoint_preserves_sales_presale_context(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """旧合同转项目入口也不能生成缺销售/售前上下文的项目。"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
         unique = uuid4().hex[:8].upper()
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
 
         customer = Customer(
@@ -1315,39 +1221,16 @@ class TestSalesContractsAPI:
             db_session.refresh(contract)
             assert contract.project_id == project.id
         finally:
-            db_session.query(Project).filter(Project.contract_id == contract.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(ContractDeliverable).filter(
-                ContractDeliverable.contract_id == contract.id
-            ).delete(synchronize_session=False)
-            db_session.query(Contract).filter(Contract.id == contract.id).delete(
-                synchronize_session=False
-            )
-            quote.current_version_id = None
-            db_session.flush()
-            db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Quote).filter(Quote.id == quote.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(Lead).filter(Lead.id == lead.id).delete(synchronize_session=False)
-            db_session.query(Customer).filter(Customer.id == customer.id).delete(
-                synchronize_session=False
-            )
-            db_session.commit()
+            # 隔离夹具会在用例结束后恢复基线，硬删会撞上 SQLite 外键。
+            db_session.rollback()
 
-    def test_get_contract_detail(self, client: TestClient, admin_token: str):
+    def test_get_contract_detail(self, client: TestClient, company_admin_token: str):
         """测试获取合同详情"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/{contract['id']}", headers=headers
@@ -1358,13 +1241,13 @@ class TestSalesContractsAPI:
         assert payload["id"] == contract["id"]
         assert payload["contract_code"] == contract["contract_code"]
 
-    def test_update_contract(self, client: TestClient, admin_token: str):
+    def test_update_contract(self, client: TestClient, company_admin_token: str):
         """测试更新合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         update_data = {
             "contract_name": f"更新后的合同-{uuid4().hex[:4]}",
@@ -1383,13 +1266,13 @@ class TestSalesContractsAPI:
         assert payload["contract_name"] == update_data["contract_name"]
         assert payload["payment_terms_summary"] == "50-40-10"
 
-    def test_delete_contract(self, client: TestClient, admin_token: str):
+    def test_delete_contract(self, client: TestClient, company_admin_token: str):
         """测试删除合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.delete(
             f"{settings.API_V1_PREFIX}/sales/contracts/{contract['id']}", headers=headers
@@ -1402,18 +1285,20 @@ class TestSalesContractsAPI:
         assert detail_response.status_code == 404, detail_response.text
 
     def test_contract_approval_submit(
-        self, client: TestClient, db_session: Session, admin_token: str
+        self, client: TestClient, db_session: Session, company_admin_token: str
     ):
         """测试提交合同审批"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        admin_user = db_session.query(User).filter(User.username == "admin").first()
+        from tests.helpers.company_tenant import ensure_company_admin
+
+        admin_user = ensure_company_admin(db_session)
         assert admin_user is not None
         _ensure_contract_approval_template(db_session, admin_user.id)
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/sales/contracts/approval/submit",
@@ -1427,13 +1312,13 @@ class TestSalesContractsAPI:
         assert data["success"][0]["contract_id"] == contract["id"]
         assert data["success"][0]["instance_id"] > 0
 
-    def test_contract_approval_approve(self, client: TestClient, admin_token: str):
+    def test_contract_approval_approve(self, client: TestClient, company_admin_token: str):
         """测试合同审批状态查询使用当前前端路径"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/approval/status/{contract['id']}",
@@ -1445,13 +1330,13 @@ class TestSalesContractsAPI:
         assert data["contract_id"] == contract["id"]
         assert data["approval_instance"] is None
 
-    def test_contract_signing(self, client: TestClient, db_session: Session, admin_token: str):
+    def test_contract_signing(self, client: TestClient, db_session: Session, company_admin_token: str):
         """测试合同签署"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
         from app.models.sales.contracts import Contract
 
         contract_row = db_session.query(Contract).filter(Contract.id == contract["id"]).first()
@@ -1480,13 +1365,13 @@ class TestSalesContractsAPI:
         assert detail_response.status_code == 200, detail_response.text
         assert detail_response.json()["status"] == "SIGNED"
 
-    def test_contract_archive(self, client: TestClient, admin_token: str):
+    def test_contract_archive(self, client: TestClient, company_admin_token: str):
         """测试合同归档"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.post(
             f"{settings.API_V1_PREFIX}/sales/contracts/{contract['id']}/archive",
@@ -1498,12 +1383,12 @@ class TestSalesContractsAPI:
         assert payload["id"] == contract["id"]
         assert payload["status"] == "COMPLETED"
 
-    def test_filter_contracts_by_status(self, client: TestClient, admin_token: str):
+    def test_filter_contracts_by_status(self, client: TestClient, company_admin_token: str):
         """测试按状态过滤合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/?status=signed", headers=headers
@@ -1514,12 +1399,12 @@ class TestSalesContractsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_filter_contracts_by_customer(self, client: TestClient, admin_token: str):
+    def test_filter_contracts_by_customer(self, client: TestClient, company_admin_token: str):
         """测试按客户过滤合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/?customer_id=1", headers=headers
@@ -1530,12 +1415,12 @@ class TestSalesContractsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_expiring_contracts(self, client: TestClient, admin_token: str):
+    def test_expiring_contracts(self, client: TestClient, company_admin_token: str):
         """测试即将到期的合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/expiring?days=30", headers=headers
@@ -1546,12 +1431,12 @@ class TestSalesContractsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_contract_statistics(self, client: TestClient, admin_token: str):
+    def test_contract_statistics(self, client: TestClient, company_admin_token: str):
         """测试合同统计"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        headers = _auth_headers(admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/statistics", headers=headers
@@ -1562,13 +1447,13 @@ class TestSalesContractsAPI:
 
         assert response.status_code == 200, response.text
 
-    def test_contract_export(self, client: TestClient, admin_token: str):
+    def test_contract_export(self, client: TestClient, company_admin_token: str):
         """测试导出合同"""
-        if not admin_token:
+        if not company_admin_token:
             pytest.skip("Admin token not available")
 
-        contract = _create_contract(client, admin_token)
-        headers = _auth_headers(admin_token)
+        contract = _create_contract(client, company_admin_token)
+        headers = _auth_headers(company_admin_token)
 
         response = client.get(
             f"{settings.API_V1_PREFIX}/sales/contracts/{contract['id']}/export",

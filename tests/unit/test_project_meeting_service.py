@@ -80,7 +80,7 @@ class TestLinkMeetingToProject:
         from app.services.project_meeting_service import ProjectMeetingService
 
         meeting = StrategicMeeting(
-            title="测试会议", meeting_date=date(2025, 1, 15), status="SCHEDULED"
+            meeting_name="测试会议", rhythm_level="OPERATIONAL", cycle_type="WEEKLY", meeting_date=date(2025, 1, 15), status="SCHEDULED"
         )
         db_session.add(meeting)
         db_session.flush()
@@ -97,7 +97,7 @@ class TestLinkMeetingToProject:
         from app.services.project_meeting_service import ProjectMeetingService
 
         meeting = StrategicMeeting(
-            title="测试会议",
+            meeting_name="测试会议", rhythm_level="OPERATIONAL", cycle_type="WEEKLY",
             meeting_date=date(2025, 1, 15),
             status="SCHEDULED",
             related_project_ids=[],
@@ -117,7 +117,7 @@ class TestLinkMeetingToProject:
         from app.services.project_meeting_service import ProjectMeetingService
 
         meeting = StrategicMeeting(
-            title="测试会议",
+            meeting_name="测试会议", rhythm_level="OPERATIONAL", cycle_type="WEEKLY",
             meeting_date=date(2025, 1, 15),
             status="SCHEDULED",
             related_project_ids=[200],
@@ -151,7 +151,7 @@ class TestUnlinkMeetingFromProject:
         from app.services.project_meeting_service import ProjectMeetingService
 
         meeting = StrategicMeeting(
-            title="测试会议", meeting_date=date(2025, 1, 15), status="SCHEDULED", project_id=100
+            meeting_name="测试会议", rhythm_level="OPERATIONAL", cycle_type="WEEKLY", meeting_date=date(2025, 1, 15), status="SCHEDULED", project_id=100
         )
         db_session.add(meeting)
         db_session.flush()
@@ -168,7 +168,7 @@ class TestUnlinkMeetingFromProject:
         from app.services.project_meeting_service import ProjectMeetingService
 
         meeting = StrategicMeeting(
-            title="测试会议",
+            meeting_name="测试会议", rhythm_level="OPERATIONAL", cycle_type="WEEKLY",
             meeting_date=date(2025, 1, 15),
             status="SCHEDULED",
             related_project_ids=[100, 200, 300],

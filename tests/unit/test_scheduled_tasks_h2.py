@@ -744,7 +744,7 @@ class TestKitRateTasksNew:
         mock_item.received_qty = 10
         mock_item.unit_price = 100
         mock_item.material = MagicMock()
-        mock_item.material.current_stock = 0
+        mock_item.material.current_stock = 10
         mock_item.material_id = None  # 无在途查询
 
         result = _calculate_kit_rate_for_bom_items(mock_db, [mock_item])
@@ -786,7 +786,7 @@ class TestKitRateTasksNew:
         mock_item.received_qty = 10
         mock_item.unit_price = 100
         mock_item.material = MagicMock()
-        mock_item.material.current_stock = 0
+        mock_item.material.current_stock = 10
         mock_item.material_id = None
 
         result = _calculate_kit_rate_for_bom_items(mock_db, [mock_item], calculate_by="amount")
@@ -887,7 +887,7 @@ class TestKitRateTasksNew:
             mock_item.received_qty = 10
             mock_item.unit_price = 100
             mock_item.material = MagicMock()
-            mock_item.material.current_stock = 0
+            mock_item.material.current_stock = 10
             mock_item.material_id = None
             items.append(mock_item)
 

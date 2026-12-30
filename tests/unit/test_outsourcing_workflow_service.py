@@ -13,7 +13,7 @@
 
 import unittest
 from datetime import datetime
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 from app.services.outsourcing_workflow.outsourcing_workflow_service import (
     OutsourcingWorkflowService,
@@ -278,16 +278,21 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
 
     # ========== perform_approval_action 测试 ==========
 
+    def _approval_task(self, status, entity_id=10):
+        """engine.approve/reject 返回任务，状态与实体 ID 在 task.instance 上。"""
+        mock_task = MagicMock()
+        mock_instance = MagicMock()
+        mock_instance.status = status
+        mock_instance.entity_id = entity_id
+        mock_task.instance = mock_instance
+        return mock_task
+
     def test_perform_approval_action_approve(self):
         """测试审批通过"""
-        mock_result = MagicMock()
-        mock_result.status = "APPROVED"
-        mock_result.entity_id = 10
+        self.service.engine.approve.return_value = self._approval_task("APPROVED", 10)
 
-        self.service.engine.approve.return_value = mock_result
-
-        # Mock _trigger_cost_collection
-        with patch.object(self.service, "_trigger_cost_collection") as mock_trigger:
+        # 成本归集已迁到审批通过回调 _on_approved
+        with patch.object(self.service, "_on_approved") as mock_on_approved:
             result = self.service.perform_approval_action(
                 task_id=1, approver_id=5, action="approve", comment="同意"
             )
@@ -295,31 +300,24 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
             self.assertEqual(result["task_id"], 1)
             self.assertEqual(result["action"], "approve")
             self.assertEqual(result["instance_status"], "APPROVED")
-            mock_trigger.assert_called_once_with(10, 5)
+            mock_on_approved.assert_called_once_with(10, 5)
 
     def test_perform_approval_action_approve_not_final(self):
         """测试审批通过但未到最终状态"""
-        mock_result = MagicMock()
-        mock_result.status = "PENDING"  # 还在审批中
-        mock_result.entity_id = 10
+        self.service.engine.approve.return_value = self._approval_task("PENDING", 10)
 
-        self.service.engine.approve.return_value = mock_result
-
-        with patch.object(self.service, "_trigger_cost_collection") as mock_trigger:
+        with patch.object(self.service, "_on_approved") as mock_on_approved:
             result = self.service.perform_approval_action(
                 task_id=1, approver_id=5, action="approve"
             )
 
             self.assertEqual(result["instance_status"], "PENDING")
             # 未到最终审批状态，不应触发成本归集
-            mock_trigger.assert_not_called()
+            mock_on_approved.assert_not_called()
 
     def test_perform_approval_action_reject(self):
         """测试审批拒绝"""
-        mock_result = MagicMock()
-        mock_result.status = "REJECTED"
-
-        self.service.engine.reject.return_value = mock_result
+        self.service.engine.reject.return_value = self._approval_task("REJECTED", 10)
 
         result = self.service.perform_approval_action(
             task_id=1, approver_id=5, action="reject", comment="不同意"
@@ -342,38 +340,29 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
 
     def test_perform_batch_approval_approve_success(self):
         """测试批量审批通过"""
-        mock_result1 = MagicMock()
-        mock_result1.status = "APPROVED"
-        mock_result1.entity_id = 10
+        self.service.engine.approve.side_effect = [
+            self._approval_task("APPROVED", 10),
+            self._approval_task("APPROVED", 11),
+        ]
 
-        mock_result2 = MagicMock()
-        mock_result2.status = "APPROVED"
-        mock_result2.entity_id = 11
-
-        self.service.engine.approve.side_effect = [mock_result1, mock_result2]
-
-        with patch.object(self.service, "_trigger_cost_collection") as mock_trigger:
+        with patch.object(self.service, "_on_approved") as mock_on_approved:
             result = self.service.perform_batch_approval(
                 task_ids=[1, 2], approver_id=5, action="approve"
             )
 
             self.assertEqual(len(result["success"]), 2)
             self.assertEqual(len(result["errors"]), 0)
-            self.assertEqual(mock_trigger.call_count, 2)
+            self.assertEqual(mock_on_approved.call_count, 2)
 
     def test_perform_batch_approval_mixed_results(self):
         """测试批量审批混合结果"""
-        mock_result1 = MagicMock()
-        mock_result1.status = "APPROVED"
-        mock_result1.entity_id = 10
-
         # 第二个任务抛出异常
         self.service.engine.approve.side_effect = [
-            mock_result1,
+            self._approval_task("APPROVED", 10),
             Exception("审批失败"),
         ]
 
-        with patch.object(self.service, "_trigger_cost_collection"):
+        with patch.object(self.service, "_on_approved"):
             result = self.service.perform_batch_approval(
                 task_ids=[1, 2], approver_id=5, action="approve"
             )
@@ -393,7 +382,7 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
 
     def test_perform_batch_approval_reject(self):
         """测试批量拒绝"""
-        self.service.engine.reject.return_value = MagicMock(status="REJECTED")
+        self.service.engine.reject.return_value = self._approval_task("REJECTED")
 
         result = self.service.perform_batch_approval(
             task_ids=[1, 2], approver_id=5, action="reject", comment="批量拒绝"
@@ -517,7 +506,9 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
 
         self.assertEqual(result["order_id"], 1)
         self.assertEqual(result["status"], "withdrawn")
-        self.service.engine.withdraw.assert_called_once_with(instance_id=100, user_id=5)
+        self.service.engine.withdraw.assert_called_once_with(
+            instance_id=100, initiator_id=5, comment="撤回"
+        )
 
     def test_withdraw_approval_order_not_found(self):
         """测试订单不存在"""
@@ -667,31 +658,28 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
         self.assertEqual(result["total"], 3)
         self.assertEqual(len(result["items"]), 2)
 
-    # ========== _trigger_cost_collection 测试 ==========
+    # ========== _on_approved 成本归集测试 ==========
 
-    def test_trigger_cost_collection_success(self):
-        """测试成功触发成本归集"""
-        # Mock动态导入的CostCollectionService
+    def test_on_approved_collects_cost(self):
+        """测试审批通过回调成功触发成本归集"""
         with patch("app.services.cost.cost_collection_service.CostCollectionService") as mock_service:
-            self.service._trigger_cost_collection(order_id=10, user_id=5)
+            self.service._on_approved(entity_id=10, approver_id=5)
             mock_service.collect_from_outsourcing_order.assert_called_once_with(
                 self.db, 10, created_by=5
             )
 
-    def test_trigger_cost_collection_exception(self):
+    def test_on_approved_cost_exception(self):
         """测试成本归集异常（应该被捕获并记录日志）"""
         with patch("app.services.cost.cost_collection_service.CostCollectionService") as mock_service:
             mock_service.collect_from_outsourcing_order.side_effect = Exception("成本归集失败")
 
-            # 不应该抛出异常
             try:
-                self.service._trigger_cost_collection(order_id=10, user_id=5)
+                self.service._on_approved(entity_id=10, approver_id=5)
             except Exception:
-                self.fail("_trigger_cost_collection不应该抛出异常")
+                self.fail("_on_approved不应该抛出异常")
 
-    def test_trigger_cost_collection_import_error(self):
+    def test_on_approved_cost_import_error(self):
         """测试成本归集服务导入失败"""
-        # Mock导入失败：将模块导入替换为抛出ImportError
         import builtins
 
         original_import = builtins.__import__
@@ -702,11 +690,10 @@ class TestOutsourcingWorkflowService(unittest.TestCase):
             return original_import(name, *args, **kwargs)
 
         with patch.object(builtins, "__import__", side_effect=mock_import):
-            # 不应该抛出异常
             try:
-                self.service._trigger_cost_collection(order_id=10, user_id=5)
+                self.service._on_approved(entity_id=10, approver_id=5)
             except Exception:
-                self.fail("_trigger_cost_collection不应该抛出异常")
+                self.fail("_on_approved不应该抛出异常")
 
 
 if __name__ == "__main__":

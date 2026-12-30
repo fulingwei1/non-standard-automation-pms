@@ -95,7 +95,7 @@ class TestCrossTenantTaskNo:
                 phase="SAT",
                 address="A现场",
             ),
-            created_by=1,
+            created_by=None,
         )
         task_b = svc_b.create_task(
             TaskCreate(
@@ -104,7 +104,7 @@ class TestCrossTenantTaskNo:
                 phase="SAT",
                 address="B现场",
             ),
-            created_by=1,
+            created_by=None,
         )
         assert task_a.task_no == task_b.task_no
         assert task_a.tenant_id != task_b.tenant_id
@@ -145,7 +145,7 @@ class TestConfirmationEvidenceLinkage:
                 phase="SAT",
                 address="客户现场",
             ),
-            created_by=1,
+            created_by=None,
         )
         confirm_svc = FieldConfirmationService(db_session, tenant_a.id)
         confirmation = confirm_svc.submit_confirmation(
@@ -156,7 +156,7 @@ class TestConfirmationEvidenceLinkage:
                 signed_at=datetime.now(),
                 link_acceptance_order_id=order.id,
             ),
-            created_by=1,
+            created_by=None,
         )
         assert confirmation.linked_to_final_check is True
 
@@ -188,7 +188,7 @@ class TestFieldTaskStateMachine:
                 phase="FIELD",
                 address="地址",
             ),
-            created_by=1,
+            created_by=None,
         )
         # pending → cancelled 合法
         updated = svc.update_task(task.id, TaskUpdate(status="cancelled"))
@@ -212,7 +212,7 @@ class TestFieldTaskStateMachine:
                 phase="FIELD",
                 address="地址",
             ),
-            created_by=1,
+            created_by=None,
         )
         # 未显式传 status 时，progress=100 经状态机推进到 completed
         svc.update_task(task.id, TaskUpdate(progress=100))
@@ -227,7 +227,7 @@ class TestFieldTaskStateMachine:
                 phase="FIELD",
                 address="地址2",
             ),
-            created_by=1,
+            created_by=None,
         )
         updated = svc.update_task(
             task2.id, TaskUpdate(status="cancelled", progress=100)
@@ -264,7 +264,7 @@ class TestExpenseValidationAndRateByDate:
                 phase="SAT",
                 address="地址",
             ),
-            created_by=1,
+            created_by=None,
         )
         expense_svc = FieldExpenseService(db_session, tenant_a.id)
         # 构造绕过 pydantic 的对象
@@ -278,7 +278,7 @@ class TestExpenseValidationAndRateByDate:
             remark=None,
         )
         with pytest.raises(ValueError, match="不能为负数"):
-            expense_svc.create_expense(task.id, bad, created_by=1)
+            expense_svc.create_expense(task.id, bad, created_by=None)
 
     def test_hourly_rate_uses_expense_date(self, db_session, tenants):
         tenant_a, _ = tenants

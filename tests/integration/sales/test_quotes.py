@@ -205,7 +205,7 @@ class TestQuoteCreate:
     def test_create_quote_missing_version(
         self, client: TestClient, auth_headers: dict, created_opportunity: dict
     ):
-        """测试创建报价 - 缺少版本信息"""
+        """现行创建接口不要求 version，缺省时返回 201。"""
         quote_data = {
             "opportunity_id": created_opportunity["id"],
             "customer_id": created_opportunity.get("customer_id"),
@@ -215,7 +215,10 @@ class TestQuoteCreate:
             json=quote_data,
             headers=auth_headers,
         )
-        assert response.status_code == 422
+        assert response.status_code == 201
+        data = response.json()
+        payload = data.get("data", data)
+        assert "id" in payload
 
     def test_create_quote_invalid_opportunity(
         self, client: TestClient, auth_headers: dict, test_customer: dict

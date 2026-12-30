@@ -127,7 +127,7 @@ def test_encrypt_long_text(encryption_service):
     """测试7：长文本加密"""
     long_text = "这是一段很长的文本" * 100  # 约1000字
     encrypted = encryption_service.encrypt(long_text)
-    decrypted = encryption_service.decrypt(long_text)
+    decrypted = encryption_service.decrypt(encrypted)
 
     assert decrypted == long_text
 

@@ -27,11 +27,18 @@ class TestNodeTaskServiceBusinessLogic:
             from app.services.node_task_service import NodeTaskService
 
             mock_db = MagicMock()
+            task = MagicMock()
+            task.status = "IN_PROGRESS"
+            task.node_instance_id = 10
+            node = MagicMock()
+            node.auto_complete_on_tasks = False
+            mock_db.query.return_value.filter.return_value.first.side_effect = [task, node]
             service = NodeTaskService(mock_db)
 
             result = service.complete_task(1)
 
-            assert result is not None
+            assert result is task
+            assert task.status == "COMPLETED"
         except ImportError:
             pytest.skip("Module not found")
 
@@ -43,8 +50,16 @@ class TestNodeTaskServiceBusinessLogic:
             mock_db = MagicMock()
             service = NodeTaskService(mock_db)
 
-            result = service.batch_create_tasks([{"name": "task1"}])
+            node = MagicMock()
+            node.node_code = "N01"
+            node.assignee_id = 2
+            mock_db.query.return_value.filter.return_value.first.return_value = node
+            mock_db.query.return_value.filter.return_value.count.return_value = 0
+
+            result = service.batch_create_tasks(1, [{"task_name": "task1"}])
 
             assert result is not None
+            assert len(result) == 1
+            mock_db.add.assert_called()
         except ImportError:
             pytest.skip("Module not found")

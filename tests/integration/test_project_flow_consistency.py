@@ -14,28 +14,70 @@ from app.models.purchase import PurchaseRequest, PurchaseRequestItem
 from tests.integration.test_cost_accounting_flow import _create_project, _add_cost_entry
 
 
+def _company_auth_headers(client, db_session):
+    """成本接口要求操作人属于公司租户，系统超管不能代替公司账号。"""
+    from app.core.security import create_access_token, get_password_hash
+    from app.models.tenant import Tenant
+    from app.models.user import User
+
+    tenant = db_session.query(Tenant).order_by(Tenant.id.asc()).first()
+    assert tenant is not None
+    user = db_session.query(User).filter_by(username="flow_company_admin").first()
+    if user is None:
+        user = User(
+            username="flow_company_admin",
+            password_hash=get_password_hash("admin123"),
+            real_name="流程公司管理员",
+            is_active=True,
+            is_superuser=False,
+            is_tenant_admin=True,
+            tenant_id=tenant.id,
+        )
+        db_session.add(user)
+        db_session.commit()
+        db_session.refresh(user)
+    from app.models.user import UserRole
+    from tests.conftest import _assign_role_to_user, _ensure_role
+
+    role = _ensure_role(db_session, "FLOW_COMPANY_ADMIN", "流程公司管理员")
+    role.data_scope = "ALL"
+    role.tenant_id = tenant.id
+    if not db_session.query(UserRole).filter_by(user_id=user.id, role_id=role.id).first():
+        _assign_role_to_user(db_session, user, role)
+    db_session.commit()
+    token = create_access_token(data={"sub": str(user.id)})
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture
-def project(client, admin_auth_headers, test_employee, db_session):
+def company_auth_headers(client, db_session):
+    return _company_auth_headers(client, db_session)
+
+
+@pytest.fixture
+def project(client, company_auth_headers, test_employee, db_session):
     pid = _create_project(
-        client, admin_auth_headers, test_employee, "全流程验证", 1000000
+        client, company_auth_headers, test_employee, "全流程验证", 1000000
     )
     return db_session.get(Project, pid)
 
 
 def acceptance(project, result="PASSED", kind="FINAL", **kwargs):
-    return AcceptanceOrder(
+    payload = dict(
+        tenant_id=project.tenant_id,
         order_no=uuid4().hex,
         project_id=project.id,
         acceptance_type=kind,
         status="COMPLETED",
         overall_result=result,
         actual_end_date=datetime(2026, 7, 1),
-        **kwargs,
     )
+    payload.update(kwargs)
+    return AcceptanceOrder(**payload)
 
 
-def test_stage_and_warranty(client, admin_auth_headers, db_session, project):
-    h = admin_auth_headers
+def test_stage_and_warranty(client, company_auth_headers, db_session, project):
+    h = company_auth_headers
     url = f"/api/v1/projects/{project.id}"
     transfer = url + "/data-flow/after-sales"
 
@@ -80,10 +122,20 @@ def test_stage_and_warranty(client, admin_auth_headers, db_session, project):
     db_session.commit()
     denied()
     blocked()
-    db_session.add(acceptance(project))
+    db_session.add(
+        acceptance(
+            project,
+            customer_signed_at=datetime(2026, 7, 1),
+            customer_signed_file_path="/tmp/final-acceptance-signed.pdf",
+            evidence_type="FINAL_REPORT",
+            seal_type="CUSTOMER_OFFICIAL",
+            is_officially_completed=True,
+        )
+    )
     db_session.commit()
     denied()
     plan = ProjectPaymentPlan(
+        tenant_id=project.tenant_id,
         project_id=project.id,
         payment_no=1,
         payment_name="交付",
@@ -97,6 +149,7 @@ def test_stage_and_warranty(client, admin_auth_headers, db_session, project):
     denied()
     plan.actual_amount = 800000
     machine = Machine(
+        tenant_id=project.tenant_id,
         project_id=project.id,
         machine_code=uuid4().hex,
         machine_name="测试机",
@@ -128,8 +181,8 @@ def test_stage_and_warranty(client, admin_auth_headers, db_session, project):
     )
 
 
-def test_cost_consistency(client, admin_auth_headers, project, db_session):
-    h = admin_auth_headers
+def test_cost_consistency(client, company_auth_headers, project, db_session):
+    h = company_auth_headers
     p = project.id
     base = f"/api/v1/projects/{p}/costs"
     assert (
@@ -193,13 +246,19 @@ def test_cost_consistency(client, admin_auth_headers, project, db_session):
     amounts(300000)
 
 
-def test_bom_revision(client, admin_auth_headers, project, db_session):
+def test_bom_revision(client, company_auth_headers, project, db_session):
     db = db_session
     p = project.id
-    cat = MaterialCategory(category_code=uuid4().hex, category_name="测试分类", level=1)
+    cat = MaterialCategory(
+        tenant_id=project.tenant_id,
+        category_code=uuid4().hex,
+        category_name="测试分类",
+        level=1,
+    )
     db.add(cat)
     db.flush()
     mat = Material(
+        tenant_id=project.tenant_id,
         material_code=uuid4().hex,
         material_name="测试气缸",
         category_id=cat.id,
@@ -212,6 +271,7 @@ def test_bom_revision(client, admin_auth_headers, project, db_session):
 
     def revision(v, quantity, latest, status="RELEASED", no=number, purchased=0):
         bom = BomHeader(
+            tenant_id=project.tenant_id,
             bom_no=no,
             bom_name="气缸物料清单",
             project_id=p,
@@ -223,6 +283,7 @@ def test_bom_revision(client, admin_auth_headers, project, db_session):
         db.flush()
         db.add(
             BomItem(
+                tenant_id=project.tenant_id,
                 bom_id=bom.id,
                 item_no=1,
                 material_id=mat.id,
@@ -246,7 +307,7 @@ def test_bom_revision(client, admin_auth_headers, project, db_session):
     def run(expected):
         r = client.post(
             f"/api/v1/projects/{p}/data-flow/bom-purchase-requests",
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
         )
         assert r.status_code == 200
         requests = db.query(PurchaseRequest).filter_by(project_id=p).all()
@@ -269,7 +330,7 @@ def test_bom_revision(client, admin_auth_headers, project, db_session):
     run(16)
 
 
-def test_acceptance_paging_and_results(client, admin_auth_headers, db_session, project):
+def test_acceptance_paging_and_results(client, company_auth_headers, db_session, project):
     rows = [acceptance(project) for _ in range(135)]
     rows += [
         acceptance(project, "FAILED"),
@@ -282,7 +343,7 @@ def test_acceptance_paging_and_results(client, admin_auth_headers, db_session, p
     def read(**params):
         resp = client.get(
             "/api/v1/acceptance-orders",
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
             params={"project_id": project.id, "page_size": 100, **params},
         )
         assert resp.status_code == 200
@@ -308,10 +369,10 @@ def test_acceptance_paging_and_results(client, admin_auth_headers, db_session, p
 
 
 def test_cost_entry_changes_refresh_project(
-    client, admin_auth_headers, db_session, project
+    client, company_auth_headers, db_session, project
 ):
     """覆盖通用 CRUD 接口和计划转实际、删除最后一条成本。"""
-    h = admin_auth_headers
+    h = company_auth_headers
     url = f"/api/v1/projects/{project.id}/costs/"
     res = client.post(
         url,
@@ -342,12 +403,13 @@ def test_cost_entry_changes_refresh_project(
 
 
 def test_final_acceptance_auto_handover(
-    client, admin_auth_headers, db_session, project
+    client, company_auth_headers, db_session, project
 ):
     """经完成验收端点操作，现场验收、附条件及失败均不提前启保。"""
     project.stage, project.status = "S8", "ST25"
     db_session.add(
         ProjectPaymentPlan(
+            tenant_id=project.tenant_id,
             project_id=project.id,
             payment_no=1,
             payment_name="交付",
@@ -367,6 +429,7 @@ def test_final_acceptance_auto_handover(
         ("FINAL", "PASSED"),
     ]:
         order = AcceptanceOrder(
+            tenant_id=project.tenant_id,
             order_no=uuid4().hex,
             project_id=project.id,
             acceptance_type=kind,
@@ -382,7 +445,7 @@ def test_final_acceptance_auto_handover(
         db_session.commit()
         response = client.put(
             f"/api/v1/acceptance-orders/{order.id}/complete",
-            headers=admin_auth_headers,
+            headers=company_auth_headers,
             params={"auto_trigger_invoice": False},
             json={"overall_result": result, "conclusion": "验证自动移交"},
         )
@@ -398,6 +461,6 @@ def test_final_acceptance_auto_handover(
         ).count() == (4 if passed else 0)
     repeat = client.post(
         f"/api/v1/projects/{project.id}/data-flow/after-sales",
-        headers=admin_auth_headers,
+        headers=company_auth_headers,
     )
     assert repeat.json()["data"]["maintenance_created"] == 0

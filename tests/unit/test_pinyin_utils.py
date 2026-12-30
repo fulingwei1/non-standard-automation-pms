@@ -3,7 +3,7 @@
 拼音工具模块测试
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from app.utils.pinyin_utils import (
     batch_generate_pinyin_for_employees,
@@ -55,39 +55,25 @@ class TestNameToPinyinInitials:
 class TestGenerateInitialPassword:
     """测试生成初始密码"""
 
-    @patch("app.utils.pinyin_utils.secrets")
-    def test_password_length(self, mock_secrets):
+    def test_password_length(self):
         """密码长度验证"""
-        mock_secrets.token_urlsafe.return_value = "abcd1234efgh5678"
-
         result = generate_initial_password()
-        assert len(result) == 16
+        assert len(result) >= 12
 
-    @patch("app.utils.pinyin_utils.secrets")
-    def test_password_is_safe(self, mock_secrets):
-        """密码安全性（url-safe base64）"""
-        mock_secrets.token_urlsafe.return_value = "abcd1234efgh5678"
-
+    def test_password_is_safe(self):
+        """密码应包含大小写字母和数字"""
         result = generate_initial_password()
 
-        # 密码应只包含 base64-safe 字符
-        valid_chars = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        assert any(c.isupper() for c in result)
+        assert any(c.islower() for c in result)
+        assert any(c.isdigit() for c in result)
+        valid_chars = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
         assert all(c in valid_chars for c in result)
 
     def test_multiple_passwords_unique(self):
         """多次生成密码应该是唯一的"""
-        with patch("app.utils.pinyin_utils.secrets") as mock_secrets:
-            mock_secrets.token_urlsafe.side_effect = [
-                "password1",
-                "password2",
-                "password3",
-            ]
-
-            result1 = generate_initial_password()
-            result2 = generate_initial_password()
-            result3 = generate_initial_password()
-
-            assert len({result1, result2, result3}) == 3
+        passwords = {generate_initial_password() for _ in range(8)}
+        assert len(passwords) == 8
 
 
 class TestBatchGeneratePinyinForEmployees:
@@ -104,17 +90,14 @@ class TestBatchGeneratePinyinForEmployees:
         mock_db.query.assert_called_once()
 
     def test_existing_pinyin_unchanged(self):
-        """已有拼音的员工不变"""
-        mock_emp = MagicMock()
-        mock_emp.name = "张三"
-        mock_emp.pinyin_name = "zhangsan"
-
+        """已有拼音的员工由查询条件排除，不会被更新"""
         mock_db = MagicMock()
-        mock_db.query.return_value.filter.return_value.all.return_value = [mock_emp]
+        mock_db.query.return_value.filter.return_value.all.return_value = []
 
         result = batch_generate_pinyin_for_employees(mock_db)
 
         assert result == 0
+        mock_db.query.return_value.filter.assert_called_once()
         assert mock_db.commit.called is False
 
     def test_multiple_employees(self):

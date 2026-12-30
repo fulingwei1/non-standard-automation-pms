@@ -5,50 +5,151 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Dict, Iterator, Optional, Tuple
 
 import pytest
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 pytestmark = pytest.mark.integration
 
+_ENV_KEYS = (
+    "DATABASE_URL",
+    "SQLITE_DB_PATH",
+    "DEBUG",
+    "ENABLE_SCHEDULER",
+    "STRICT_API_ROUTER",
+    "SECRET_KEY",
+)
 
-@pytest.fixture(scope="module")
-def ops_sqlite_url(tmp_path_factory: pytest.TempPathFactory):
-    db_path = tmp_path_factory.mktemp("ops_db") / "ops.db"
-    url = f"sqlite:///{db_path}"
-    os.environ["DATABASE_URL"] = url
-    os.environ["SQLITE_DB_PATH"] = str(db_path)
-    os.environ["DEBUG"] = "true"
-    os.environ["ENABLE_SCHEDULER"] = "false"
-    os.environ["STRICT_API_ROUTER"] = "false"
-    os.environ.setdefault(
-        "SECRET_KEY",
-        "integration-test-secret-key-32chars-min!!",
+
+def _snapshot_env() -> Dict[str, Optional[str]]:
+    return {key: os.environ.get(key) for key in _ENV_KEYS}
+
+
+def _restore_env(saved: Dict[str, Optional[str]]) -> None:
+    for key, value in saved.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+
+def _make_ops_engine(database_url: str) -> Engine:
+    """为运维演练创建独立 SQLite 引擎，不绑定全局 Session。"""
+    engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False},
     )
-    try:
-        yield url
-    finally:
-        from tests.helpers.db_isolation import restore_shared_pytest_database
 
-        restore_shared_pytest_database()
+    @event.listens_for(engine, "connect")
+    def _enable_fk(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    return engine
+
+
+@contextmanager
+def _ops_session(engine: Engine) -> Iterator[Session]:
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = factory()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def _restore_shared_pytest_engine(
+    saved_env: Dict[str, Optional[str]],
+    shared_engine: Engine,
+    shared_factory: sessionmaker,
+) -> None:
+    """恢复 conftest 共享引擎与环境变量，避免污染后续用例。"""
+    import app.models.base as base_module
+
+    _restore_env(saved_env)
+    current = getattr(base_module, "_engine", None)
+    if current is not None and current is not shared_engine:
+        current.dispose()
+    base_module._engine = shared_engine
+    base_module._SessionLocal = shared_factory
+    base_module.SessionLocal = shared_factory
+
+
+@pytest.fixture(scope="module", autouse=True)
+def preserve_shared_pytest_db() -> Iterator[Tuple[Dict[str, Optional[str]], Engine, sessionmaker]]:
+    """保存共享 pytest 引擎；拦截 reset_engine，避免 dispose 内存库。"""
+    import app.models.base as base_module
+
+    saved_env = _snapshot_env()
+    shared_engine = base_module.get_engine()
+    shared_factory = base_module.get_session_factory()
+    original_reset = base_module.reset_engine
+
+    def _safe_reset_engine() -> None:
+        current = base_module._engine
+        # 共享内存库一旦 dispose 即丢失，只释放运维临时引擎
+        if current is not None and current is not shared_engine:
+            current.dispose()
+        base_module._engine = None
+        base_module._SessionLocal = None
+        base_module.SessionLocal = None
+
+    base_module.reset_engine = _safe_reset_engine
+    try:
+        yield saved_env, shared_engine, shared_factory
+    finally:
+        base_module.reset_engine = original_reset
+        _restore_shared_pytest_engine(saved_env, shared_engine, shared_factory)
+
+
+@pytest.fixture(autouse=True)
+def restore_shared_engine_after_test(
+    isolate_test_database,
+    preserve_shared_pytest_db: Tuple[Dict[str, Optional[str]], Engine, sessionmaker],
+) -> Iterator[None]:
+    """每个用例结束后立刻还原共享引擎，保证隔离 fixture 回放到正确的库。"""
+    del isolate_test_database
+    yield
+    saved_env, shared_engine, shared_factory = preserve_shared_pytest_db
+    _restore_shared_pytest_engine(saved_env, shared_engine, shared_factory)
 
 
 @pytest.fixture(scope="module")
-def upgraded_ops_db(ops_sqlite_url: str) -> str:
-    from app.common.db_migration.engine_utils import get_upgrade_engine
-    from app.common.db_migration.upgrade import run_upgrade
-    from app.common.db_migration.baseline import run_production_baseline
-    from app.models.base import get_db_session, reset_engine
+def ops_sqlite_url(tmp_path_factory: pytest.TempPathFactory) -> str:
+    db_path = tmp_path_factory.mktemp("ops_db") / "ops.db"
+    return f"sqlite:///{db_path}"
 
-    engine, url = get_upgrade_engine(ops_sqlite_url)
-    report = run_upgrade(engine, database_url=url)
+
+@pytest.fixture(scope="module")
+def ops_engine(ops_sqlite_url: str) -> Iterator[Engine]:
+    engine = _make_ops_engine(ops_sqlite_url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="module")
+def upgraded_ops_db(ops_engine: Engine, ops_sqlite_url: str) -> str:
+    from app.common.db_migration.baseline import run_production_baseline
+    from app.common.db_migration.upgrade import run_upgrade
+
+    report = run_upgrade(ops_engine, database_url=ops_sqlite_url)
     assert report.to_dict()["ok"], report.to_dict().get("failed")
-    reset_engine()
-    get_upgrade_engine(url)
-    with get_db_session() as db:
+    with _ops_session(ops_engine) as db:
         run_production_baseline(db, force_password_change=True)
-    return url
+    return ops_sqlite_url
 
 
 def test_sqlite_backup_restore_and_tamper_detection(
@@ -117,9 +218,12 @@ def test_restore_refuses_overwrite_without_flag(
 
 
 def test_prod_preflight_strict_and_dev_branches(
-    upgraded_ops_db: str, monkeypatch: pytest.MonkeyPatch
+    upgraded_ops_db: str, ops_engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.common.ops.preflight import run_preflight
+
+    # 预检会重建全局引擎并切换 WAL；先释放本模块仍占用的连接，避免锁等待
+    ops_engine.dispose()
 
     monkeypatch.setenv("DEBUG", "true")
     monkeypatch.setenv("CORS_ORIGINS", "*")
@@ -150,19 +254,15 @@ def test_prod_preflight_strict_and_dev_branches(
 
 
 def test_archive_audit_logs_and_tamper_verify(
-    upgraded_ops_db: str, tmp_path: Path
+    upgraded_ops_db: str, ops_engine: Engine, tmp_path: Path
 ) -> None:
-    from app.common.db_migration.engine_utils import get_upgrade_engine
     from app.common.ops.audit_archive import archive_audit_logs, verify_audit_archive
-    from app.models.base import get_db_session, reset_engine
     from app.models.login_attempt import LoginAttempt
     from app.models.user import PermissionAudit, User
 
-    reset_engine()
-    get_upgrade_engine(upgraded_ops_db)
-
+    del upgraded_ops_db
     now = datetime.now()
-    with get_db_session() as db:
+    with _ops_session(ops_engine) as db:
         admin = db.query(User).filter(User.username == "admin").first()
         assert admin is not None
         db.add(
@@ -215,14 +315,13 @@ def test_archive_audit_logs_and_tamper_verify(
     assert tampered.status == "TAMPERED"
 
 
-def test_force_password_change_flag_on_baseline(upgraded_ops_db: str) -> None:
-    from app.common.db_migration.engine_utils import get_upgrade_engine
-    from app.models.base import get_db_session, reset_engine
+def test_force_password_change_flag_on_baseline(
+    upgraded_ops_db: str, ops_engine: Engine
+) -> None:
     from app.models.user import User
 
-    reset_engine()
-    get_upgrade_engine(upgraded_ops_db)
-    with get_db_session() as db:
+    del upgraded_ops_db
+    with _ops_session(ops_engine) as db:
         admin = db.query(User).filter(User.username == "admin").first()
         assert admin is not None
         assert bool(admin.must_change_password) is True

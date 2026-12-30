@@ -12,8 +12,8 @@ def test_summary_requires_auth(client):
     assert response.status_code in (401, 403)
 
 
-def test_ledger_confirmation_count_export_flow(client, admin_auth_headers):
-    headers = admin_auth_headers
+def test_ledger_confirmation_count_export_flow(client, company_auth_headers):
+    headers = company_auth_headers
     assert headers is not None
 
     create_resp = client.post(

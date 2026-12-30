@@ -23,11 +23,26 @@ from app.models.business_support import (
 )
 from app.models.production import QualityInspection, WorkOrder
 from app.models.project import Customer, Project
+from app.models.user import User
 from app.schemas.business_support import DeliveryOrderCreate
+from app.core.security import get_password_hash
 
 
-def _current_user():
-    return SimpleNamespace(id=1, username="admin", real_name="系统管理员")
+def _seed_user(db: Session) -> User:
+    suffix = uuid.uuid4().hex[:8]
+    user = User(
+        username=f"prod16_{suffix}",
+        password_hash=get_password_hash("test123456"),
+        real_name="系统管理员",
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _current_user(user: User):
+    return SimpleNamespace(id=user.id, username=user.username, real_name=user.real_name)
 
 
 def _business_seed(db: Session, *, ready: bool = False):
@@ -80,7 +95,7 @@ def _business_seed(db: Session, *, ready: bool = False):
     return customer, project, order, order_item
 
 
-def _add_final_quality_pass(db: Session, project: Project):
+def _add_final_quality_pass(db: Session, project: Project, user: User):
     suffix = uuid.uuid4().hex[:8].upper()
     work_order = WorkOrder(
         work_order_no=f"WO-PROD16-{suffix}",
@@ -92,7 +107,7 @@ def _add_final_quality_pass(db: Session, project: Project):
         qualified_qty=1,
         status="COMPLETED",
         progress=100,
-        created_by=1,
+        created_by=user.id,
     )
     db.add(work_order)
     db.flush()
@@ -102,18 +117,19 @@ def _add_final_quality_pass(db: Session, project: Project):
         work_order_id=work_order.id,
         inspection_type="FQC",
         inspection_date=datetime.now(),
-        inspector_id=1,
+        inspector_id=user.id,
         inspection_qty=1,
         qualified_qty=1,
         defect_qty=0,
         inspection_result="PASS",
-        created_by=1,
+        created_by=user.id,
     )
     db.add(inspection)
     db.commit()
 
 
 def test_create_delivery_order_copies_sales_order_items_to_real_lines(db_session: Session):
+    user = _seed_user(db_session)
     _, project, order, order_item = _business_seed(db_session, ready=True)
 
     result = create_delivery_order(
@@ -124,7 +140,7 @@ def test_create_delivery_order_copies_sales_order_items_to_real_lines(db_session
             delivery_amount=Decimal("120000.00"),
         ),
         db=db_session,
-        current_user=_current_user(),
+        current_user=_current_user(user),
     )
 
     assert result.data.project_id == project.id
@@ -141,6 +157,7 @@ def test_create_delivery_order_copies_sales_order_items_to_real_lines(db_session
 def test_ship_delivery_order_requires_lines_kitting_quality_and_updates_project(
     db_session: Session,
 ):
+    user = _seed_user(db_session)
     customer, project, order, order_item = _business_seed(db_session, ready=False)
     delivery = DeliveryOrder(
         delivery_no=f"DO-PROD16-{uuid.uuid4().hex[:8].upper()}",
@@ -172,7 +189,7 @@ def test_ship_delivery_order_requires_lines_kitting_quality_and_updates_project(
     db_session.commit()
 
     with pytest.raises(HTTPException) as not_ready:
-        ship_delivery_order(delivery.id, db=db_session, current_user=_current_user())
+        ship_delivery_order(delivery.id, db=db_session, current_user=_current_user(user))
     assert not_ready.value.status_code == 400
     assert "齐套" in not_ready.value.detail
 
@@ -182,12 +199,12 @@ def test_ship_delivery_order_requires_lines_kitting_quality_and_updates_project(
     db_session.commit()
 
     with pytest.raises(HTTPException) as no_quality:
-        ship_delivery_order(delivery.id, db=db_session, current_user=_current_user())
+        ship_delivery_order(delivery.id, db=db_session, current_user=_current_user(user))
     assert no_quality.value.status_code == 400
     assert "质检" in no_quality.value.detail
 
-    _add_final_quality_pass(db_session, project)
-    shipped = ship_delivery_order(delivery.id, db=db_session, current_user=_current_user())
+    _add_final_quality_pass(db_session, project, user)
+    shipped = ship_delivery_order(delivery.id, db=db_session, current_user=_current_user(user))
     assert shipped.data.delivery_status == "shipped"
     db_session.refresh(project)
     assert project.stage == "S8"
@@ -196,7 +213,7 @@ def test_ship_delivery_order_requires_lines_kitting_quality_and_updates_project(
     received = receive_delivery_order(
         delivery.id,
         db=db_session,
-        current_user=_current_user(),
+        current_user=_current_user(user),
     )
     assert received.data.delivery_status == "received"
     db_session.refresh(project)

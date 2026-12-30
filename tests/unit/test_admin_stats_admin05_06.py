@@ -101,7 +101,7 @@ def test_directory_size_treats_permission_denied_as_zero():
 
 
 def test_admin_compat_stats_delegates_to_same_runtime_collector(monkeypatch):
-    from app.api.v1.endpoints import admin_compat
+    from app.api.v1.endpoints import admin_stats
 
     called = {}
 
@@ -109,8 +109,8 @@ def test_admin_compat_stats_delegates_to_same_runtime_collector(monkeypatch):
         called["db"] = db
         return {"totalUsers": 3, "systemUptime": 77.7, "lastBackup": "x"}
 
-    monkeypatch.setattr(admin_compat, "collect_admin_stats", fake_collect)
-    response = admin_compat.get_admin_stats(db="db-session", _current_user=object())
+    monkeypatch.setattr(admin_stats, "collect_admin_stats", fake_collect)
+    response = admin_stats.get_admin_stats(db="db-session", _current_user=object())
 
     assert called["db"] == "db-session"
     assert response["data"]["systemUptime"] == 77.7

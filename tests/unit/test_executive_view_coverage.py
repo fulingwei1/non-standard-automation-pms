@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.executive_view import ExecutiveViewDashboar
 
 class TestExecutiveViewDashboardAdapterInit:
     def test_init(self):
-        service = ExecutiveViewDashboardAdapter(Mock())
+        service = ExecutiveViewDashboardAdapter(Mock(), Mock())
         assert service is not None

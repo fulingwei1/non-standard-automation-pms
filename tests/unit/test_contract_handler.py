@@ -42,8 +42,24 @@ class TestContractStatusHandler:
         project.stage = "S2"
         project.status = "ST05"
         project.salesperson_id = None
+        project.contract_id = None
+        project.opportunity_id = None
+        project.lead_id = None
+        project.contract_date = None
+        project.contract_amount = None
+        project.planned_end_date = None
+        project.industry = None
+        project.customer_contract_no = None
 
-        db.query.return_value.filter.return_value.first.side_effect = [contract, customer, project]
+        first_results = [contract, customer, project]
+
+        def _next_first():
+            if first_results:
+                return first_results.pop(0)
+            return None
+
+        db.query.return_value.filter.return_value.first.side_effect = _next_first
+        db.query.return_value.filter.return_value.all.return_value = []
         db.commit = MagicMock()
 
         result = handler.handle_contract_signed(contract_id=1)

@@ -48,9 +48,11 @@ class TestCreateInspection:
 
         db = _make_db()
         db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+        db.query.return_value.filter.return_value.all.return_value = []
 
         inspection_data = QualityInspectionCreate(
             inspection_date=datetime(2024, 1, 15),
+            inspector_id=1,
             inspection_qty=200,
             qualified_qty=190,
             defect_qty=10,
@@ -74,9 +76,11 @@ class TestCreateInspection:
 
         db = _make_db()
         db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+        db.query.return_value.filter.return_value.all.return_value = []
 
         inspection_data = QualityInspectionCreate(
             inspection_date=datetime(2024, 1, 15),
+            inspector_id=1,
             inspection_qty=0,
             qualified_qty=0,
             defect_qty=0,
@@ -225,11 +229,8 @@ class TestMovingAveragePrediction:
         data = [5.0, 6.0, 7.0, 8.0, 9.0]
         result = QualityService._calculate_moving_average(data, window=3)
 
-        # 移动平均: [5,6,7]->6, [6,7,8]->7, [7,8,9]->8
-        assert len(result) == 3
-        assert result[0] == pytest.approx(6.0)
-        assert result[1] == pytest.approx(7.0)
-        assert result[2] == pytest.approx(8.0)
+        # 现行实现返回最近 window 个点的均值（float），不再返回序列
+        assert result == pytest.approx(8.0)
 
     def test_moving_average_insufficient_data(self):
         """测试数据不足时的移动平均"""
@@ -238,7 +239,7 @@ class TestMovingAveragePrediction:
         data = [5.0]
         result = QualityService._calculate_moving_average(data, window=3)
 
-        assert len(result) == 0
+        assert result is None
 
 
 class TestAggregateByTimeExtended:
@@ -288,8 +289,10 @@ class TestDefectAnalysis:
 
         analysis_data = DefectAnalysisCreate(
             inspection_id=1,
+            analyst_id=1,
             defect_type="尺寸偏差",
-            root_cause="设备精度不足",
+            defect_qty=5,
+            root_cause_machine="设备精度不足",
             corrective_action="调整设备参数",
             preventive_action="定期维护",
         )
@@ -388,16 +391,16 @@ class TestSPCDataPoint:
         from app.schemas.production.quality import SPCDataPoint
 
         point = SPCDataPoint(
-            date=datetime(2024, 1, 15),
+            inspection_no="QI202401010001",
+            inspection_date=datetime(2024, 1, 15),
             measured_value=10.5,
-            ucl=11.0,
-            cl=10.5,
-            lcl=10.0,
-            is_out_of_control=False,
+            spec_upper_limit=11.0,
+            spec_lower_limit=10.0,
         )
 
         assert point.measured_value == 10.5
-        assert point.is_out_of_control is False
+        assert point.inspection_no == "QI202401010001"
+        assert point.spec_upper_limit == 11.0
 
 
 class TestSPCControlLimits:

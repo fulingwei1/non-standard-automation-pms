@@ -130,16 +130,15 @@ class TestProjectDeliveryServiceScheduleCRUD:
         schedule1 = _make_schedule(id=1)
         schedule2 = _make_schedule(id=2)
 
-        # 设置 count 返回值
-        db.query.return_value.filter.return_value.count.return_value = 2
-        # 设置列表查询返回值
+        # 现行 list_schedules 会连续 filter（lead_id + is_active）
         list_query = MagicMock()
+        list_query.filter.return_value = list_query
+        list_query.count.return_value = 2
         list_query.order_by.return_value = list_query
         list_query.offset.return_value = list_query
         list_query.limit.return_value = list_query
         list_query.all.return_value = [schedule1, schedule2]
-        
-        db.query.return_value.filter.return_value = list_query
+        db.query.return_value = list_query
 
         from app.services.project_delivery_service import ProjectDeliveryService
 
@@ -242,11 +241,13 @@ class TestProjectDeliveryServiceTasks:
         svc = ProjectDeliveryService(db)
 
         task_data = ProjectDeliveryTaskCreate(
+            schedule_id=1,
+            task_type="DESIGN",
             task_name="设计任务",
             assigned_engineer_id=1,
             department_name="研发部",
-            planned_start=datetime(2026, 4, 1),
-            planned_end=datetime(2026, 4, 10),
+            planned_start=datetime(2026, 4, 1).date(),
+            planned_end=datetime(2026, 4, 10).date(),
             estimated_hours=Decimal("40"),
         )
 

@@ -94,66 +94,86 @@ def test_retire_unused_tables_archives_rows_before_drop(tmp_path):
 
 
 def test_retired_models_are_not_registered_in_sqlalchemy_metadata():
-    import app.models  # noqa: F401
-    from app.models.base import Base
+    # 退役模型检查必须在干净解释器里做：同进程里其它用例可能已导入退役服务，
+    # 从而把旧表重新挂进 Base.metadata。
+    import os
+    import subprocess
+    import sys
 
-    retired_model_tables = {
-        "after_sales_support_tickets",
-        "change_approval_records",
-        "data_scope_rules",
-        "ecn_approval_matrix",
-        "ecn_approvals",
-        "lead_requirement_basic_v2",
-        "lead_requirement_technical_v2",
-        "lead_requirement_facility_v2",
-        "quote_cost_histories",
-        "quotation_templates",
-        "presale_solution_templates",
-        "role_data_scopes",
-        "resource_conflict",
-        "solution_versions",
-        "sales_targets_v2",
-        "target_breakdown_logs",
-        "timesheet_approval_log",
-    }
+    script = r'''
+import app.models  # noqa: F401
+from app.models.base import Base
 
-    assert retired_model_tables.isdisjoint(Base.metadata.tables)
-    assert "production_resource_conflicts" in Base.metadata.tables
-    assert all(
-        foreign_key.column.table.name != "solution_versions"
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
+retired_model_tables = {
+    "after_sales_support_tickets",
+    "change_approval_records",
+    "data_scope_rules",
+    "ecn_approval_matrix",
+    "ecn_approvals",
+    "lead_requirement_basic_v2",
+    "lead_requirement_technical_v2",
+    "lead_requirement_facility_v2",
+    "quote_cost_histories",
+    "quotation_templates",
+    "presale_solution_templates",
+    "role_data_scopes",
+    "resource_conflict",
+    "solution_versions",
+    "sales_targets_v2",
+    "target_breakdown_logs",
+    "timesheet_approval_log",
+}
+
+assert retired_model_tables.isdisjoint(Base.metadata.tables), sorted(
+    retired_model_tables & set(Base.metadata.tables)
+)
+assert "production_resource_conflicts" in Base.metadata.tables
+assert all(
+    foreign_key.column.table.name != "solution_versions"
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name not in {"data_scope_rules", "role_data_scopes"}
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name != "after_sales_support_tickets"
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name != "change_approval_records"
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name != "timesheet_approval_log"
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name not in {"ecn_approvals", "ecn_approval_matrix"}
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+assert all(
+    foreign_key.column.table.name != "quote_cost_histories"
+    for table in Base.metadata.tables.values()
+    for foreign_key in table.foreign_keys
+)
+'''
+    env = os.environ.copy()
+    env.setdefault("DEBUG", "true")
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=os.getcwd(),
+        env=env,
+        capture_output=True,
+        text=True,
     )
-    assert all(
-        foreign_key.column.table.name not in {"data_scope_rules", "role_data_scopes"}
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
-    assert all(
-        foreign_key.column.table.name != "after_sales_support_tickets"
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
-    assert all(
-        foreign_key.column.table.name != "change_approval_records"
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
-    assert all(
-        foreign_key.column.table.name != "timesheet_approval_log"
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
-    assert all(
-        foreign_key.column.table.name not in {"ecn_approvals", "ecn_approval_matrix"}
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
-    assert all(
-        foreign_key.column.table.name != "quote_cost_histories"
-        for table in Base.metadata.tables.values()
-        for foreign_key in table.foreign_keys
-    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
 def test_retire_unused_tables_archives_quote_cost_histories_before_drop(tmp_path):

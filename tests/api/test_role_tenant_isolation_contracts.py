@@ -174,7 +174,7 @@ def _cleanup(
             db.query(ApiPermission).filter(ApiPermission.id.in_(tenant_permission_ids)).delete(
                 synchronize_session=False
             )
-        db.query(Tenant).filter(Tenant.id.in_(tenant_ids)).delete(synchronize_session=False)
+        # 租户仍被写操作产生的记录引用，交由用例结束后的快照回放清理
     db.commit()
 
 

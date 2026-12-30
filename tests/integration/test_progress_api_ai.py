@@ -27,6 +27,9 @@ class TestProgressSummaryAPI:
         self.db = db_session
         self.test_project_id = test_project.id if test_project else None
         self.test_machine_id = test_machine.id if test_machine else None
+        self.test_machine_project_id = (
+            test_machine.project_id if test_machine else self.test_project_id
+        )
         self.helper.print_info("进度汇总 API 测试")
 
     def test_get_progress_summary(self):
@@ -88,7 +91,7 @@ class TestProgressSummaryAPI:
             pytest.skip("没有可用的项目ID或机台ID")
 
         response = self.helper.get(
-            f"/projects/{self.test_project_id}/progress/machines/{self.test_machine_id}/summary",
+            f"/projects/{self.test_machine_project_id}/progress/machines/{self.test_machine_id}/summary",
             resource_type="machine_progress_summary",
         )
 

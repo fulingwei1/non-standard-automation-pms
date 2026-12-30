@@ -17,22 +17,30 @@ from app.services.resource_plan_service import ResourcePlanningService, Resource
 
 
 class TestGetProjectResourcePlans:
+    def _make_plan(self, **kwargs):
+        plan = MagicMock()
+        plan.stage_code = kwargs.get("stage_code", "S2")
+        plan.headcount = kwargs.get("headcount", 1)
+        plan.allocation_pct = kwargs.get("allocation_pct", Decimal("100"))
+        plan.assignment_status = kwargs.get("assignment_status", "PENDING")
+        return plan
+
     def test_returns_all_plans_without_stage_filter(self):
         db = MagicMock()
-        plans = [MagicMock(), MagicMock()]
+        plans = [self._make_plan(), self._make_plan()]
         db.query.return_value.filter.return_value.order_by.return_value.all.return_value = plans
         result = ResourcePlanService.get_project_resource_plans(db, project_id=1)
         assert result == plans
 
     def test_returns_filtered_by_stage_code(self):
         db = MagicMock()
-        plans = [MagicMock()]
+        plans = [self._make_plan(stage_code="S2")]
         q = MagicMock()
         q.filter.return_value = q
         q.order_by.return_value.all.return_value = plans
         db.query.return_value = q
         result = ResourcePlanService.get_project_resource_plans(
-            db, project_id=1, stage_code="DESIGN"
+            db, project_id=1, stage_code="S2"
         )
         assert result == plans
 

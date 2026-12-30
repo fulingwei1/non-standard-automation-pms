@@ -139,9 +139,9 @@ class ProfitAnalysisService:
         target_margin: float = DEFAULT_TARGET_MARGIN,
         project_ids: Optional[List[int]] = None,
     ) -> List[Dict[str, Any]]:
-        """批量计算多个项目的毛利率（解决 N+1：3 次 DB 查询替代 N×3）。
+        """批量计算多个项目的毛利率。
 
-        与 get_margin_analysis 口径完全一致（同公式）。
+        与 get_margin_analysis 口径完全一致：不含税收入 − 终验前 COGS。
         """
         query = self.db.query(Project).filter(
             Project.is_active.is_(True),
@@ -154,75 +154,53 @@ class ProfitAnalysisService:
         if not projects:
             return []
 
-        pid_set = {p.id for p in projects}
+        return [self._batch_margin_row(project) for project in projects]
 
-        cost_rows = (
-            self.db.query(ProjectCost.project_id, func.sum(ProjectCost.amount))
-            .filter(ProjectCost.project_id.in_(pid_set), actual_project_cost_filter())
-            .group_by(ProjectCost.project_id)
-            .all()
-        )
-        cost_map = {pid: float(amt or 0) for pid, amt in cost_rows}
-
-        fin_rows = (
-            self.db.query(
-                FinancialProjectCost.project_id, func.sum(FinancialProjectCost.amount)
-            )
-            .filter(additional_financial_filter(),FinancialProjectCost.project_id.in_(pid_set))
-            .group_by(FinancialProjectCost.project_id)
-            .all()
-        )
-        fin_map = {pid: float(amt or 0) for pid, amt in fin_rows}
-
-        results: List[Dict[str, Any]] = []
-        # 按项目等级取目标毛利率（联动手册红线）
+    def _batch_margin_row(self, project: Project) -> Dict[str, Any]:
+        """按统一不含税收入与终验前 COGS 生成一条批量毛利结果。"""
         from app.services.dashboard.margin_level_service import get_target_margin
+        from app.services.project_profit_accounting import calculate_project_profit
 
-        for project in projects:
-            contract_amount = float(project.contract_amount or 0)
-            budget_amount = float(project.budget_amount or 0)
-            actual_cost = cost_map.get(project.id, 0) + fin_map.get(project.id, 0)
-            remaining_cost = (
-                max(budget_amount - actual_cost, 0) if budget_amount > 0 else 0
-            )
-            forecast_total_cost = actual_cost + remaining_cost
-            current_margin = contract_amount - actual_cost
-            current_margin_rate = (
-                (current_margin / contract_amount * 100) if contract_amount > 0 else 0
-            )
-            forecast_margin = contract_amount - forecast_total_cost
-            forecast_margin_rate = (
-                (forecast_margin / contract_amount * 100) if contract_amount > 0 else 0
-            )
-            # 按项目等级取目标毛利率（S/A/B/C 对应不同底线）
-            proj_target = get_target_margin(self.db, getattr(project, "project_level", None))
-            margin_gap = current_margin_rate - proj_target
-            if current_margin_rate >= proj_target:
-                health = "healthy"
-            elif current_margin_rate >= proj_target * 0.7:
-                health = "warning"
-            else:
-                health = "critical"
-            results.append(
-                {
-                    "project_id": project.id,
-                    "project_code": project.project_code,
-                    "project_name": project.project_name,
-                    "project_type": project.project_type,
-                    "product_category": project.product_category,
-                    "industry": project.industry,
-                    "project_level": getattr(project, "project_level", None),
-                    "contract_amount": round(contract_amount, 2),
-                    "budget_amount": round(budget_amount, 2),
-                    "actual_cost": round(actual_cost, 2),
-                    "current_margin_rate": round(current_margin_rate, 2),
-                    "forecast_margin_rate": round(forecast_margin_rate, 2),
-                    "target_margin_rate": round(proj_target, 2),
-                    "margin_gap": round(margin_gap, 2),
-                    "health": health,
-                }
-            )
-        return results
+        unified = calculate_project_profit(self.db, project.id, project.tenant_id)
+        contract_amount = float(unified.get("revenue_ex_tax") or 0)
+        budget_amount = float(project.budget_amount or 0)
+        actual_cost = float(unified.get("cogs_amount") or 0)
+        remaining_cost = max(budget_amount - actual_cost, 0) if budget_amount > 0 else 0
+        forecast_total_cost = actual_cost + remaining_cost
+        current_margin_rate = (
+            ((contract_amount - actual_cost) / contract_amount * 100)
+            if contract_amount > 0
+            else 0
+        )
+        forecast_margin_rate = (
+            ((contract_amount - forecast_total_cost) / contract_amount * 100)
+            if contract_amount > 0
+            else 0
+        )
+        proj_target = get_target_margin(self.db, getattr(project, "project_level", None))
+        if current_margin_rate >= proj_target:
+            health = "healthy"
+        elif current_margin_rate >= proj_target * 0.7:
+            health = "warning"
+        else:
+            health = "critical"
+        return {
+            "project_id": project.id,
+            "project_code": project.project_code,
+            "project_name": project.project_name,
+            "project_type": project.project_type,
+            "product_category": project.product_category,
+            "industry": project.industry,
+            "project_level": getattr(project, "project_level", None),
+            "contract_amount": round(contract_amount, 2),
+            "budget_amount": round(budget_amount, 2),
+            "actual_cost": round(actual_cost, 2),
+            "current_margin_rate": round(current_margin_rate, 2),
+            "forecast_margin_rate": round(forecast_margin_rate, 2),
+            "target_margin_rate": round(proj_target, 2),
+            "margin_gap": round(current_margin_rate - proj_target, 2),
+            "health": health,
+        }
 
     # ------------------------------------------------------------------
     # 2. 成本优化建议

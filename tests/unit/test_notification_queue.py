@@ -32,6 +32,16 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(autouse=True)
+def enable_notification_queue():
+    """现行默认关闭异步队列；Redis 路径测试需显式开启。"""
+    if not QUEUE_MODULE_OK:
+        yield
+        return
+    with patch.object(_notification_queue.settings, "NOTIFICATION_QUEUE_ENABLED", True):
+        yield
+
+
 class TestNotificationQueue:
     """通知队列测试类"""
 

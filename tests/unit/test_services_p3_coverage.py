@@ -877,7 +877,11 @@ class TestITRService:
         from app.services.itr_service import get_ticket_timeline
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.first.return_value = None
+        query = MagicMock()
+        query.execution_options.return_value = query
+        query.filter.return_value = query
+        query.first.return_value = None
+        db.query.return_value = query
         result = get_ticket_timeline(db, ticket_id=999)
         assert result is None
 
@@ -978,7 +982,7 @@ class TestPipelineAccountabilityService:
             }
         }
         with patch(
-            "app.services.pipeline_accountability_service.PipelineBreakAnalysisService",
+            "app.services.pipeline_break_analysis_service.PipelineBreakAnalysisService",
             return_value=mock_break_svc,
         ):
             result = svc.analyze_by_stage()
@@ -1174,14 +1178,9 @@ class TestStrategyDashboardAdapter:
         db = MagicMock()
         db.query.return_value.filter.return_value.count.return_value = 0
         adapter = self._make_adapter(db)
-        with patch("app.services.dashboard_adapters.strategy.strategy_service") as mock_svc_module:
-            mock_svc_module.get_active_strategy.return_value = None
-            try:
-                result = adapter.get_stats()
-                assert isinstance(result, list)
-            except Exception:
-                # Some adapters may need full DashboardAdapter infrastructure
-                pass
+        with patch("app.services.strategy.get_active_strategy", return_value=None):
+            result = adapter.get_stats()
+        assert isinstance(result, list)
 
 
 # ─────────────────────────────────────────────
@@ -1331,9 +1330,8 @@ class TestProjectKnowledgeSyncer:
             db = MagicMock()
             db.query.return_value.filter.return_value.first.return_value = None
             svc = self._make_svc(db)
-            result = svc.sync_to_knowledge_base(review_id=999)
-            # Should return error dict or None when review not found
-            assert result is None or (isinstance(result, dict) and "error" in result)
+            with pytest.raises(ValueError, match="复盘报告 999 不存在"):
+                svc.sync_to_knowledge_base(review_id=999)
         except (ImportError, SyntaxError):
             pytest.skip(
                 "ProjectKnowledgeSyncer cannot be imported due to syntax error in dependency"

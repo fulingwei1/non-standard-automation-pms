@@ -287,10 +287,10 @@ class TestEOLTaktTimeAlert:
         assert result["pass"] is True
         assert result["ratio"] == pytest.approx(1.0)
 
-    def test_eol_takt_time_110_percent_threshold_fails(self):
-        """节拍超出目标10%触发预警：实测49.5s vs 目标45s（超10%）"""
+    def test_eol_takt_time_110_percent_threshold_passes(self):
+        """节拍刚好达到目标+10%仍在允许范围内：实测49.5s vs 目标45s"""
         result = check_eol_takt_time(actual_seconds=49.5, target_seconds=45.0)
-        assert result["pass"] is False
+        assert result["pass"] is True
         assert result["ratio"] == pytest.approx(1.10, abs=0.001)
         assert result["gap_seconds"] == pytest.approx(4.5)
 

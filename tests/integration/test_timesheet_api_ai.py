@@ -31,16 +31,29 @@ from datetime import date, timedelta
 import pytest
 
 
-def _auth(admin_token):
-    return {"Authorization": f"Bearer {admin_token}"}
+def _auth(company_admin_token):
+    return {"Authorization": f"Bearer {company_admin_token}"}
 
 
 @pytest.fixture
-def current_user_id(client, admin_token):
+def current_user_id(client, company_admin_token):
     """当前登录用户（admin）的 id。"""
-    response = client.get("/api/v1/auth/me", headers=_auth(admin_token))
+    response = client.get("/api/v1/auth/me", headers=_auth(company_admin_token))
     assert response.status_code == 200
     return response.json()["id"]
+
+
+@pytest.fixture(autouse=True)
+def stamp_company_project(db_session, test_project, company_admin):
+    """工时只能记到本公司项目。工厂对象已脱离会话，必须按主键回写。"""
+    from app.models.project import Project
+
+    row = db_session.get(Project, test_project.id)
+    assert row is not None
+    if row.tenant_id != company_admin.tenant_id:
+        row.tenant_id = company_admin.tenant_id
+        db_session.commit()
+    test_project.tenant_id = company_admin.tenant_id
 
 
 @pytest.fixture(autouse=True)
@@ -66,9 +79,23 @@ def clean_timesheets(db_session):
             )
         ]
         if instance_ids:
-            db_session.query(ApprovalTask).filter(
-                ApprovalTask.instance_id.in_(instance_ids)
-            ).delete(synchronize_session=False)
+            from app.models.approval import (
+                ApprovalActionLog,
+                ApprovalCarbonCopy,
+                ApprovalComment,
+                ApprovalCountersignResult,
+            )
+
+            for model in (
+                ApprovalTask,
+                ApprovalActionLog,
+                ApprovalComment,
+                ApprovalCarbonCopy,
+                ApprovalCountersignResult,
+            ):
+                db_session.query(model).filter(
+                    model.instance_id.in_(instance_ids)
+                ).delete(synchronize_session=False)
             db_session.query(ApprovalInstance).filter(
                 ApprovalInstance.id.in_(instance_ids)
             ).delete(synchronize_session=False)
@@ -183,12 +210,12 @@ def _ensure_independent_approver(db_session, approver_id: int):
     db_session.commit()
 
 
-def _create_record(client, admin_token, project_id, **overrides):
+def _create_record(client, company_admin_token, project_id, **overrides):
     """创建一条工时记录并返回响应体（断言 201）。"""
     response = client.post(
         "/api/v1/timesheet/records",
         json=_payload(project_id, **overrides),
-        headers=_auth(admin_token),
+        headers=_auth(company_admin_token),
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -198,15 +225,15 @@ def _create_record(client, admin_token, project_id, **overrides):
 class TestTimesheetRecordsAPI:
     """工时记录 API 测试"""
 
-    def test_get_records_list(self, client, admin_token, test_project, current_user_id):
+    def test_get_records_list(self, client, company_admin_token, test_project, current_user_id):
         """测试获取工时记录列表：分页结构 + 字段回显"""
         created = [
-            _create_record(client, admin_token, test_project.id, description=f"记录{i}")
+            _create_record(client, company_admin_token, test_project.id, description=f"记录{i}")
             for i in (1, 2, 3)
         ]
 
         response = client.get(
-            "/api/v1/timesheet/records?page=1&page_size=20", headers=_auth(admin_token)
+            "/api/v1/timesheet/records?page=1&page_size=20", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         data = response.json()
@@ -227,15 +254,15 @@ class TestTimesheetRecordsAPI:
         assert item["status"] == "DRAFT"
         assert item["approved_by"] is None
 
-    def test_get_records_list_pagination(self, client, admin_token, test_project):
+    def test_get_records_list_pagination(self, client, company_admin_token, test_project):
         """测试分页：page_size 生效、pages 计算、翻页不重不漏"""
         created = [
-            _create_record(client, admin_token, test_project.id, description=f"分页{i}", work_hours=1)
+            _create_record(client, company_admin_token, test_project.id, description=f"分页{i}", work_hours=1)
             for i in range(12)
         ]
 
         page1 = client.get(
-            "/api/v1/timesheet/records?page=1&page_size=5", headers=_auth(admin_token)
+            "/api/v1/timesheet/records?page=1&page_size=5", headers=_auth(company_admin_token)
         )
         assert page1.status_code == 200
         data1 = page1.json()
@@ -246,7 +273,7 @@ class TestTimesheetRecordsAPI:
         assert len(data1["items"]) == 5
 
         page3 = client.get(
-            "/api/v1/timesheet/records?page=3&page_size=5", headers=_auth(admin_token)
+            "/api/v1/timesheet/records?page=3&page_size=5", headers=_auth(company_admin_token)
         )
         assert page3.status_code == 200
         data3 = page3.json()
@@ -258,9 +285,9 @@ class TestTimesheetRecordsAPI:
         assert ids1.isdisjoint(ids3)
         assert ids1 | ids3 <= {r["id"] for r in created}
 
-    def test_create_timesheet_record(self, client, admin_token, test_project, current_user_id):
+    def test_create_timesheet_record(self, client, company_admin_token, test_project, current_user_id):
         """测试创建工时记录：201 + 裸对象回显 + 详情可查"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         assert isinstance(record["id"], int)
         assert record["user_id"] == current_user_id
         assert record["project_id"] == test_project.id
@@ -274,17 +301,17 @@ class TestTimesheetRecordsAPI:
         assert record["approved_at"] is None
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["id"] == record["id"]
 
-    def test_create_timesheet_record_validation(self, client, admin_token, test_project):
+    def test_create_timesheet_record_validation(self, client, company_admin_token, test_project):
         """测试创建校验：缺必填字段 422、work_hours 必须大于 0"""
         response = client.post(
             "/api/v1/timesheet/records",
             json={"project_id": test_project.id},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 422
         assert response.json()["code"] == "VALIDATION_ERROR"
@@ -293,35 +320,35 @@ class TestTimesheetRecordsAPI:
             response = client.post(
                 "/api/v1/timesheet/records",
                 json=_payload(test_project.id, work_hours=hours),
-                headers=_auth(admin_token),
+                headers=_auth(company_admin_token),
             )
             assert response.status_code == 422
             assert response.json()["code"] == "VALIDATION_ERROR"
 
-    def test_get_record_detail(self, client, admin_token, test_project):
+    def test_get_record_detail(self, client, company_admin_token, test_project):
         """测试获取工时记录详情：存在 200、不存在 404"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["description"] == "完成了FCT设备的整体技术方案设计"
 
         response = client.get(
-            "/api/v1/timesheet/records/999999", headers=_auth(admin_token)
+            "/api/v1/timesheet/records/999999", headers=_auth(company_admin_token)
         )
         assert response.status_code == 404
         assert response.json()["message"] == "工时记录不存在"
 
-    def test_update_record(self, client, admin_token, test_project):
+    def test_update_record(self, client, company_admin_token, test_project):
         """测试更新工时记录：回显 + 详情同步 + 不存在 404"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
 
         response = client.put(
             f"/api/v1/timesheet/records/{record['id']}",
             json={"work_hours": 6.0, "description": "方案设计（修订）"},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         updated = response.json()
@@ -331,7 +358,7 @@ class TestTimesheetRecordsAPI:
         assert updated["status"] == "DRAFT"
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["work_hours"] == "6.00"
@@ -339,23 +366,23 @@ class TestTimesheetRecordsAPI:
         response = client.put(
             "/api/v1/timesheet/records/999999",
             json={"work_hours": 1.0},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 404
         assert response.json()["message"] == "工时记录不存在"
 
-    def test_delete_draft_record(self, client, admin_token, test_project):
+    def test_delete_draft_record(self, client, company_admin_token, test_project):
         """测试删除草稿工时：200 + 记录确实消失"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
 
         response = client.delete(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["message"] == "工时记录已删除"
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 404
 
@@ -364,11 +391,11 @@ class TestTimesheetRecordsAPI:
 class TestTimesheetStatisticsAPI:
     """工时统计 API 测试"""
 
-    def test_get_timesheet_statistics(self, client, admin_token, test_project):
+    def test_get_timesheet_statistics(self, client, company_admin_token, test_project):
         """测试获取工时统计：裸对象 + 未审批工时不计入"""
-        _create_record(client, admin_token, test_project.id)
+        _create_record(client, company_admin_token, test_project.id)
 
-        response = client.get("/api/v1/timesheet/statistics", headers=_auth(admin_token))
+        response = client.get("/api/v1/timesheet/statistics", headers=_auth(company_admin_token))
         assert response.status_code == 200
         data = response.json()
         assert set(data) == {
@@ -391,17 +418,17 @@ class TestTimesheetStatisticsAPI:
         start = (date.today() - timedelta(days=30)).isoformat()
         response = client.get(
             f"/api/v1/timesheet/statistics?start_date={start}&end_date={date.today().isoformat()}",
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         assert response.json()["total_hours"] == "0"
 
-    def test_get_my_summary(self, client, admin_token, test_project, current_user_id):
+    def test_get_my_summary(self, client, company_admin_token, test_project, current_user_id):
         """测试获取个人工时汇总：统一响应 + 未审批不计入"""
-        _create_record(client, admin_token, test_project.id)
+        _create_record(client, company_admin_token, test_project.id)
 
         response = client.get(
-            "/api/v1/timesheet/statistics/my-summary", headers=_auth(admin_token)
+            "/api/v1/timesheet/statistics/my-summary", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         body = response.json()
@@ -424,23 +451,23 @@ class TestTimesheetPendingAPI:
     """待审核工时 API 测试"""
 
     def test_get_pending_approval(
-        self, client, admin_token, test_project, independent_pm, pm_auth_headers
+        self, client, company_admin_token, test_project, independent_pm, pm_auth_headers
     ):
         """
         待审核列表只列独立审批人可办理的单据，本人提交不进入本人可审批清单。
         """
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
 
         # 发起人本人看不到待办
         response = client.get(
             "/api/v1/timesheet/pending/pending-approval?page=1&page_size=20",
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         data = response.json()
@@ -457,14 +484,14 @@ class TestTimesheetPendingAPI:
         assert response.json()["total"] >= 1
 
     def test_sole_admin_self_submit_rejected(
-        self, client, admin_token, test_project, sole_admin_approver
+        self, client, company_admin_token, test_project, sole_admin_approver
     ):
         """单管理员自审会被拒绝，避免无人可审死锁。"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 400
         assert "独立审批人" in response.json()["message"]
@@ -475,15 +502,15 @@ class TestTimesheetWorkflowAPI:
     """工时审批流程 API 测试"""
 
     def test_submit_timesheets(
-        self, client, admin_token, test_project, independent_pm
+        self, client, company_admin_token, test_project, independent_pm
     ):
         """测试提交工时审批：成功计数 + 状态变 SUBMITTED + 出现审批任务"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
 
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         body = response.json()
@@ -492,7 +519,7 @@ class TestTimesheetWorkflowAPI:
         assert body["data"] == {"success_count": 1, "failed_count": 0, "failed_items": []}
 
         response = client.get(
-            f"/api/v1/timesheet/workflow/{record['id']}/status", headers=_auth(admin_token)
+            f"/api/v1/timesheet/workflow/{record['id']}/status", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         status_data = response.json()["data"]
@@ -500,19 +527,19 @@ class TestTimesheetWorkflowAPI:
         assert status_data["timesheet_status"] == "SUBMITTED"
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["status"] == "SUBMITTED"
 
     def test_submit_validation(
-        self, client, admin_token, test_project, independent_pm
+        self, client, company_admin_token, test_project, independent_pm
     ):
         """测试提交校验：空列表 / 记录不存在 / 重复提交 / 缺字段"""
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": []},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 400
         assert response.json()["message"] == "请选择要提交的工时记录"
@@ -520,23 +547,23 @@ class TestTimesheetWorkflowAPI:
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [999999]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 400
         assert response.json()["message"] == "提交失败: 工时记录不存在"
 
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
 
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 400
         assert (
@@ -544,19 +571,19 @@ class TestTimesheetWorkflowAPI:
         )
 
         response = client.post(
-            "/api/v1/timesheet/workflow/submit", json={}, headers=_auth(admin_token)
+            "/api/v1/timesheet/workflow/submit", json={}, headers=_auth(company_admin_token)
         )
         assert response.status_code == 422
 
     def test_get_pending_tasks(
-        self, client, admin_token, test_project, independent_pm, pm_auth_headers
+        self, client, company_admin_token, test_project, independent_pm, pm_auth_headers
     ):
         """测试待审批任务列表：提交后独立审批人可见该工时任务"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
 
@@ -578,12 +605,12 @@ class TestTimesheetWorkflowAPI:
         assert task["timesheet"]["hours"] == 8.0
         assert task["instance_no"].startswith("AP")
 
-    def test_get_workflow_history(self, client, admin_token, test_project):
+    def test_get_workflow_history(self, client, company_admin_token, test_project):
         """测试审批历史：统一响应 + history 是列表"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
 
         response = client.get(
-            f"/api/v1/timesheet/workflow/{record['id']}/history", headers=_auth(admin_token)
+            f"/api/v1/timesheet/workflow/{record['id']}/history", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         body = response.json()
@@ -591,25 +618,25 @@ class TestTimesheetWorkflowAPI:
         assert isinstance(body["data"]["history"], list)
 
     def test_delete_submitted_record_rejected(
-        self, client, admin_token, test_project, independent_pm
+        self, client, company_admin_token, test_project, independent_pm
     ):
         """测试删除已提交工时：400 + 记录仍在"""
-        record = _create_record(client, admin_token, test_project.id)
+        record = _create_record(client, company_admin_token, test_project.id)
         response = client.post(
             "/api/v1/timesheet/workflow/submit",
             json={"timesheet_ids": [record["id"]]},
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
 
         response = client.delete(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 400
         assert response.json()["message"] == "已提交或已批准的工时记录不能删除"
 
         response = client.get(
-            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(admin_token)
+            f"/api/v1/timesheet/records/{record['id']}", headers=_auth(company_admin_token)
         )
         assert response.status_code == 200
         assert response.json()["status"] == "SUBMITTED"
@@ -619,14 +646,14 @@ class TestTimesheetWorkflowAPI:
 class TestTimesheetReportsAPI:
     """工时报表 API 测试"""
 
-    def test_get_reports_summary(self, client, admin_token, test_project):
+    def test_get_reports_summary(self, client, company_admin_token, test_project):
         """测试获取工时报表汇总：统一响应 + 未审批工时不计入"""
-        _create_record(client, admin_token, test_project.id)
+        _create_record(client, company_admin_token, test_project.id)
         today = date.today()
 
         response = client.get(
             f"/api/v1/timesheet/reports/summary?year={today.year}&month={today.month}",
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         body = response.json()
@@ -653,22 +680,22 @@ class TestTimesheetReportsAPI:
         assert data["department_id"] is None
         assert data["users"] == []
 
-    def test_get_reports_summary_missing_params(self, client, admin_token):
+    def test_get_reports_summary_missing_params(self, client, company_admin_token):
         """测试报表汇总缺必填参数：422"""
         response = client.get(
-            "/api/v1/timesheet/reports/summary", headers=_auth(admin_token)
+            "/api/v1/timesheet/reports/summary", headers=_auth(company_admin_token)
         )
         assert response.status_code == 422
         assert response.json()["code"] == "VALIDATION_ERROR"
 
-    def test_get_reports_detail(self, client, admin_token, test_project):
+    def test_get_reports_detail(self, client, company_admin_token, test_project):
         """测试获取工时报表明细：统一响应 + 未审批工时不计入"""
-        _create_record(client, admin_token, test_project.id)
+        _create_record(client, company_admin_token, test_project.id)
         today = date.today()
 
         response = client.get(
             f"/api/v1/timesheet/reports/detail?year={today.year}&month={today.month}",
-            headers=_auth(admin_token),
+            headers=_auth(company_admin_token),
         )
         assert response.status_code == 200
         body = response.json()
@@ -679,10 +706,10 @@ class TestTimesheetReportsAPI:
         assert data["month"] == today.month
         assert data["records"] == []
 
-    def test_get_reports_detail_missing_params(self, client, admin_token):
+    def test_get_reports_detail_missing_params(self, client, company_admin_token):
         """测试报表明细缺必填参数：422"""
         response = client.get(
-            "/api/v1/timesheet/reports/detail", headers=_auth(admin_token)
+            "/api/v1/timesheet/reports/detail", headers=_auth(company_admin_token)
         )
         assert response.status_code == 422
         assert response.json()["code"] == "VALIDATION_ERROR"

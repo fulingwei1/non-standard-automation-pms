@@ -2,7 +2,7 @@
 暴力破解防护测试
 """
 
-import time
+from uuid import uuid4
 
 import pytest
 
@@ -12,63 +12,64 @@ class TestBruteForceProtection:
 
     @pytest.mark.security
     def test_login_brute_force(self, client):
-        """测试登录暴力破解防护"""
-        username = "admin"
+        """连续错误登录应触发账户锁定或限流，不能无限 401。"""
+        username = f"brute_{uuid4().hex[:10]}"
         wrong_password = "wrongpassword"
+        saw_protection = False
+        unauthorized = 0
 
-        failed_attempts = 0
-        for i in range(20):
+        for _ in range(20):
             response = client.post(
-                "/api/auth/login", json={"username": username, "password": wrong_password}
+                "/api/v1/auth/login",
+                data={"username": username, "password": wrong_password},
             )
-
-            if response.status_code == 429:  # Too Many Requests
-                print(f"账号在第{i+1}次尝试后被锁定")
+            if response.status_code in (423, 429):
+                saw_protection = True
                 break
-            elif response.status_code == 401:
-                failed_attempts += 1
+            if response.status_code == 401:
+                unauthorized += 1
 
-        # 应该有限流或账号锁定
-        assert failed_attempts < 20, "应该有暴力破解防护"
+        assert saw_protection or unauthorized < 20, "应该有暴力破解防护（锁定或限流）"
 
     @pytest.mark.security
     def test_password_reset_brute_force(self, client):
-        """测试密码重置暴力破解"""
+        """公开自助重置接口已下线；未认证重置必须被拒绝，不能被刷成功。"""
+        statuses = []
         for i in range(15):
-            response = client.post(
-                "/api/auth/reset-password", json={"email": f"test{i}@example.com"}
-            )
+            response = client.put(f"/api/v1/users/{i + 1}/reset-password")
+            statuses.append(response.status_code)
 
-        # 后面的请求应该被限流
-        response = client.post("/api/auth/reset-password", json={"email": "test@example.com"})
-
-        assert response.status_code in [200, 429]
+        assert statuses, "应发出重置请求"
+        assert all(code in (401, 403, 405, 429) for code in statuses)
+        assert 200 not in statuses
 
     @pytest.mark.security
     def test_account_enumeration(self, client):
         """测试账号枚举防护"""
-        # 存在的用户和不存在的用户应该返回相似的响应
-        response1 = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
-
+        response1 = client.post(
+            "/api/v1/auth/login",
+            data={"username": "admin", "password": "wrong"},
+        )
         response2 = client.post(
-            "/api/auth/login", json={"username": "nonexistent_user_12345", "password": "wrong"}
+            "/api/v1/auth/login",
+            data={"username": "nonexistent_user_12345", "password": "wrong"},
         )
 
-        # 响应时间不应该有明显差异
-        # 响应消息应该相似
-        assert abs(len(response1.text) - len(response2.text)) < 100
+        assert response1.status_code in (401, 423, 429)
+        assert response2.status_code in (401, 423, 429)
+        if response1.status_code == 401 and response2.status_code == 401:
+            assert abs(len(response1.text) - len(response2.text)) < 100
 
     @pytest.mark.security
-    def test_rate_limiting_per_ip(self, client):
-        """测试IP级别限流"""
-        requests_count = 0
+    def test_rate_limiting_per_ip(self):
+        """现行全局限流为每分钟 300 次；登录专项为每分钟 10 次。"""
+        from app.core.middleware.rate_limiting import InMemoryRateLimiter
 
-        for i in range(100):
-            response = client.get("/api/projects")
+        limiter = InMemoryRateLimiter()
+        for _ in range(300):
+            assert limiter.is_allowed("global:203.0.113.10", 300, 60) is True
+        assert limiter.is_allowed("global:203.0.113.10", 300, 60) is False
 
-            if response.status_code == 429:
-                print(f"IP在第{i+1}次请求后被限流")
-                break
-            requests_count += 1
-
-        assert requests_count < 100, "应该有IP限流"
+        for _ in range(10):
+            assert limiter.is_allowed("login:203.0.113.10", 10, 60) is True
+        assert limiter.is_allowed("login:203.0.113.10", 10, 60) is False

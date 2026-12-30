@@ -7,16 +7,31 @@ Utils 模块缺失测试补充
 import logging
 import os
 import time
-from datetime import date, datetime, timedelta
-from unittest.mock import MagicMock, Mock, patch
+from datetime import datetime, timedelta
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models.alert import AlertRecord, AlertRule
+from app.models.alert import AlertRecord
 from app.models.enums import AlertLevelEnum, AlertStatusEnum
-from app.models.project import Project, ProjectStage, ProjectStatus
+from app.models.project import Customer, Project, ProjectStage, ProjectStatus
+
+
+def _make_customer(db_session: Session, suffix: str) -> Customer:
+    """在空库上创建项目所需的客户父记录。"""
+    customer = Customer(
+        customer_code=f"CUST-{suffix}"[:50],
+        customer_name=f"测试客户{suffix}",
+        contact_person="测试联系人",
+        contact_phone="13800000000",
+        status="ACTIVE",
+    )
+    db_session.add(customer)
+    db_session.flush()
+    return customer
+
 
 # ============================================================================
 # Tests for logger.py
@@ -116,10 +131,11 @@ class TestProjectUtils:
         from app.utils.project_utils import generate_project_code
 
         # Create a test project to ensure sequence exists
+        customer = _make_customer(db_session, "PJCODE")
         project = Project(
             project_code="PJ250101001",
             project_name="Test Project",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)
@@ -139,10 +155,11 @@ class TestProjectUtils:
         from app.utils.project_utils import init_project_stages
 
         # Create a test project
+        customer = _make_customer(db_session, "PJSTAGE")
         project = Project(
             project_code="PJ250101002",
             project_name="Test Project 2",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)
@@ -183,10 +200,11 @@ class TestProjectUtils:
         from app.utils.project_utils import init_project_stages
 
         suffix = uuid4().hex[:8]
+        customer = _make_customer(db_session, suffix)
         project = Project(
             project_code=f"PJIDEMP{suffix[:5]}",
             project_name="Idempotent Project",
-            customer_id=1,
+            customer_id=customer.id,
             contract_amount=100000.00,
         )
         db_session.add(project)
@@ -242,11 +260,11 @@ class TestCacheDecorator:
         def test_func(param1: str):
             return {"data": "fresh"}
 
-            result = test_func(param1="value")
+        result = test_func(param1="value")
 
-            assert result["data"] == "cached"
-            assert result["_from_cache"] is True
-            mock_service.get.assert_called_once()
+        assert result["data"] == "cached"
+        assert result["_from_cache"] is True
+        mock_service.get.assert_called_once()
 
     @patch("app.utils.cache_decorator.get_cache_service")
     def test_cache_response_miss(self, mock_get_cache):
@@ -261,11 +279,11 @@ class TestCacheDecorator:
         def test_func(param1: str):
             return {"data": "fresh"}
 
-            result = test_func(param1="value")
+        result = test_func(param1="value")
 
-            assert result["data"] == "fresh"
-            assert result["_from_cache"] is False
-            mock_service.set.assert_called_once()
+        assert result["data"] == "fresh"
+        assert result["_from_cache"] is False
+        mock_service.set.assert_called_once()
 
     @patch("app.utils.cache_decorator.get_cache_service")
     def test_cache_project_detail(self, mock_get_cache):
@@ -280,10 +298,10 @@ class TestCacheDecorator:
         def get_project(project_id: int):
             return {"id": project_id, "name": "fresh"}
 
-            result = get_project(project_id=1)
+        result = get_project(project_id=1)
 
-            assert result["name"] == "cached"
-            assert result["_from_cache"] is True
+        assert result["name"] == "cached"
+        assert result["_from_cache"] is True
 
     @patch("app.utils.cache_decorator.get_cache_service")
     def test_cache_project_list(self, mock_get_cache):
@@ -298,10 +316,10 @@ class TestCacheDecorator:
         def list_projects(filters: dict):
             return {"items": [{"id": 1, "name": "fresh"}]}
 
-            result = list_projects(filters={"status": "active"})
+        result = list_projects(filters={"status": "active"})
 
-            assert result["_from_cache"] is True
-            mock_service.get_project_list.assert_called_once()
+        assert result["_from_cache"] is True
+        mock_service.get_project_list.assert_called_once()
 
     def test_log_query_time_fast_query(self):
         """Test log_query_time decorator with fast query"""
@@ -311,10 +329,10 @@ class TestCacheDecorator:
         def fast_func():
             return "result"
 
-            with patch("app.utils.cache_decorator.logger") as mock_logger:
-                result = fast_func()
-                assert result == "result"
-                mock_logger.warning.assert_not_called()
+        with patch("app.utils.cache_decorator.logger") as mock_logger:
+            result = fast_func()
+            assert result == "result"
+            mock_logger.warning.assert_not_called()
 
     def test_log_query_time_slow_query(self):
         """Test log_query_time decorator with slow query"""
@@ -325,10 +343,10 @@ class TestCacheDecorator:
             time.sleep(0.2)
             return "result"
 
-            with patch("app.utils.cache_decorator.logger") as mock_logger:
-                result = slow_func()
-                assert result == "result"
-                mock_logger.warning.assert_called_once()
+        with patch("app.utils.cache_decorator.logger") as mock_logger:
+            result = slow_func()
+            assert result == "result"
+            mock_logger.warning.assert_called_once()
 
     def test_query_stats(self):
         """Test QueryStats class"""
@@ -361,15 +379,16 @@ class TestCacheDecorator:
         def test_func(param: str):
             return f"result_{param}"
 
-            result = test_func("test")
+        result = test_func("test")
 
-            assert result == "result_test"
-            assert len(query_stats.queries) == 1
-            assert query_stats.queries[0]["function"] == "test_func"
+        assert result == "result_test"
+        assert len(query_stats.queries) == 1
+        assert query_stats.queries[0]["function"] == "test_func"
 
-            # ============================================================================
-            # Tests for wechat_client.py
-            # ============================================================================
+
+# ============================================================================
+# Tests for wechat_client.py
+# ============================================================================
 
 
 class TestWeChatTokenCache:
