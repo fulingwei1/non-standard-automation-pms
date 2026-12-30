@@ -221,7 +221,7 @@ export default function Login({ onLoginSuccess }) {
         <FeatureShowcase />
 
         {/* Right - Form Section */}
-        <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-white">
+        <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-card border-l border-border">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -229,8 +229,8 @@ export default function Login({ onLoginSuccess }) {
             className="w-full max-w-md"
           >
             <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">欢迎回来</h2>
-              <p className="text-gray-500">
+              <h2 className="text-2xl font-bold text-foreground mb-2">欢迎回来</h2>
+              <p className="text-muted-foreground">
                 {isIpoStandalone
                   ? `登录 ${brandName}`
                   : "登录您的账户以继续"}
@@ -240,9 +240,9 @@ export default function Login({ onLoginSuccess }) {
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Username */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">用户名</label>
+                <label className="block text-sm font-medium text-foreground mb-2">用户名</label>
                 <div className="relative">
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                     <User className="h-5 w-5" />
                   </div>
                   <input
@@ -253,11 +253,11 @@ export default function Login({ onLoginSuccess }) {
                     required
                     className={cn(
                       "w-full h-[52px] pl-12 pr-4 rounded-xl",
-                      "bg-gray-50 border-2 border-transparent",
-                      "text-gray-900 placeholder:text-gray-400",
+                      "bg-surface-200 border-2 border-transparent",
+                      "text-foreground placeholder:text-muted-foreground",
                       "transition-all duration-200",
-                      "hover:bg-gray-100",
-                      "focus:bg-white focus:border-primary focus:outline-none",
+                      "hover:bg-surface-300/70",
+                      "focus:bg-card focus:border-primary focus:outline-none",
                       "focus:ring-4 focus:ring-primary/10"
                     )}
                   />
@@ -266,9 +266,9 @@ export default function Login({ onLoginSuccess }) {
 
               {/* Password */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">密码</label>
+                <label className="block text-sm font-medium text-foreground mb-2">密码</label>
                 <div className="relative">
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                     <Lock className="h-5 w-5" />
                   </div>
                   <input
@@ -279,18 +279,18 @@ export default function Login({ onLoginSuccess }) {
                     required
                     className={cn(
                       "w-full h-[52px] pl-12 pr-12 rounded-xl",
-                      "bg-gray-50 border-2 border-transparent",
-                      "text-gray-900 placeholder:text-gray-400",
+                      "bg-surface-200 border-2 border-transparent",
+                      "text-foreground placeholder:text-muted-foreground",
                       "transition-all duration-200",
-                      "hover:bg-gray-100",
-                      "focus:bg-white focus:border-primary focus:outline-none",
+                      "hover:bg-surface-300/70",
+                      "focus:bg-card focus:border-primary focus:outline-none",
                       "focus:ring-4 focus:ring-primary/10"
                     )}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-gray-600 rounded-lg transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors"
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -308,17 +308,17 @@ export default function Login({ onLoginSuccess }) {
                   />
                   <div className={cn(
                     "w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all",
-                    rememberMe ? "bg-primary border-primary" : "border-gray-300"
+                    rememberMe ? "bg-primary border-primary" : "border-border"
                   )}>
                     {rememberMe && (
-                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24">
+                      <svg className="w-3 h-3 text-primary-foreground" fill="none" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
                       </svg>
                     )}
                   </div>
-                  <span className="text-sm text-gray-600">记住登录状态</span>
+                  <span className="text-sm text-muted-foreground">记住登录状态</span>
                 </label>
-                <a href="#" className="text-sm font-medium text-primary hover:text-primary-dark underline">
+                <a href="#" className="text-sm font-medium text-primary hover:opacity-80 underline">
                   忘记密码？
                 </a>
               </div>
@@ -351,11 +351,11 @@ export default function Login({ onLoginSuccess }) {
                 whileTap={{ scale: 0.98 }}
                 className={cn(
                   "relative w-full h-[52px] rounded-xl",
-                  "bg-gradient-to-r from-violet-600 to-indigo-600",
-                  "text-white font-semibold",
+                  "bg-primary",
+                  "text-primary-foreground font-semibold",
                   "flex items-center justify-center gap-2",
-                  "shadow-lg shadow-violet-500/30",
-                  "hover:shadow-violet-500/50 hover:scale-[1.02]",
+                  "shadow-md shadow-primary/25",
+                  "hover:bg-primary/90 hover:scale-[1.01]",
                   "active:scale-[0.98]",
                   "transition-all duration-200",
                   "disabled:opacity-70 disabled:cursor-not-allowed"
@@ -377,7 +377,7 @@ export default function Login({ onLoginSuccess }) {
 
             <QuickLoginGrid onSelect={(u, p) => { setUsername(u); setPassword(p); }} />
 
-            <p className="mt-6 text-xs text-gray-400 text-center">
+            <p className="mt-6 text-xs text-muted-foreground text-center">
               &copy; 2026 {isIpoStandalone ? brandName : "项目进度管理系统"} &middot; 安全登录
             </p>
           </motion.div>

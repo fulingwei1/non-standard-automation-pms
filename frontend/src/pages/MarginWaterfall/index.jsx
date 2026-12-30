@@ -32,9 +32,9 @@ function pct(value) {
 
 function amountTone(value) {
   const n = Number(value || 0);
-  if (n < 0) return "text-rose-600";
-  if (n > 0) return "text-emerald-600";
-  return "text-slate-600";
+  if (n < 0) return "text-rose-600 dark:text-rose-300";
+  if (n > 0) return "text-emerald-600 dark:text-emerald-300";
+  return "text-muted-foreground";
 }
 
 export default function MarginWaterfallPage() {
@@ -185,7 +185,7 @@ export default function MarginWaterfallPage() {
       />
 
       {error ? (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="rounded-md status-danger px-4 py-3 text-sm">
           {error}
         </div>
       ) : null}
@@ -202,8 +202,8 @@ export default function MarginWaterfallPage() {
             onClick={() => setScheme(key)}
             className={`rounded-md px-3 py-1.5 text-sm ${
               scheme === key
-                ? "bg-slate-900 text-white"
-                : "border bg-white text-slate-700"
+                ? "bg-primary text-primary-foreground"
+                : "border bg-card text-foreground"
             }`}
           >
             {label}
@@ -212,7 +212,7 @@ export default function MarginWaterfallPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading...</div>
+        <div className="text-sm text-muted-foreground">Loading...</div>
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-4">
@@ -238,13 +238,13 @@ export default function MarginWaterfallPage() {
 
           <div className="grid gap-6 lg:grid-cols-5">
             <section className="space-y-3 lg:col-span-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <TrendingDown className="h-4 w-4" />
                 毛利滑坡红灯榜
               </h3>
-              <div className="overflow-hidden rounded-lg border bg-white">
+              <div className="overflow-hidden rounded-lg border bg-card">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="bg-surface-200 text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2">项目</th>
                       <th className="px-3 py-2">签约→实际</th>
@@ -255,14 +255,14 @@ export default function MarginWaterfallPage() {
                     {(board?.items || []).map((row) => (
                       <tr
                         key={row.project_id}
-                        className={`cursor-pointer border-t hover:bg-slate-50 ${
-                          selectedId === row.project_id ? "bg-slate-100" : ""
+                        className={`cursor-pointer border-t hover:bg-card-muted ${
+                          selectedId === row.project_id ? "bg-primary/10" : ""
                         }`}
                         onClick={() => setSelectedId(row.project_id)}
                       >
                         <td className="px-3 py-2">
                           <div className="font-medium">{row.project_code}</div>
-                          <div className="text-xs text-slate-500">
+                          <div className="text-xs text-muted-foreground">
                             {row.project_name}
                           </div>
                         </td>
@@ -279,7 +279,7 @@ export default function MarginWaterfallPage() {
                       <tr>
                         <td
                           colSpan={3}
-                          className="px-3 py-8 text-center text-slate-400"
+                          className="px-3 py-8 text-center text-muted-foreground"
                         >
                           No redlight projects
                         </td>
@@ -289,7 +289,7 @@ export default function MarginWaterfallPage() {
                 </table>
               </div>
 
-              <div className="rounded-lg border bg-white p-4">
+              <div className="rounded-lg border bg-card p-4">
                 <h4 className="mb-3 text-sm font-semibold">五大漏损归因排行</h4>
                 <ul className="space-y-2">
                   {(board?.leak_ranking || []).map((leak) => (
@@ -298,7 +298,7 @@ export default function MarginWaterfallPage() {
                       className="flex items-center justify-between text-sm"
                     >
                       <span>{leak.label}</span>
-                      <span className="text-rose-600">
+                      <span className="text-rose-600 dark:text-rose-300">
                         ¥{money(leak.erosion_amount)} ({pct(leak.share_pct)})
                       </span>
                     </li>
@@ -309,17 +309,17 @@ export default function MarginWaterfallPage() {
 
             <section className="space-y-4 lg:col-span-3">
               {!detail ? (
-                <div className="rounded-lg border bg-white p-8 text-center text-slate-400">
+                <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground">
                   Select a project to drill into the waterfall
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-card p-4">
                     <div>
                       <div className="text-lg font-semibold">
                         {detail.project_code} · {detail.project_name}
                       </div>
-                      <div className="mt-1 text-sm text-slate-500">
+                      <div className="mt-1 text-sm text-muted-foreground">
                         签约毛利 {pct(detail.signed_baseline_margin_rate)} → 实际终验毛利{" "}
                         {pct(detail.actual_final_margin_rate)} · 滑坡 ¥
                         {money(detail.margin_erosion_amount)}
@@ -329,14 +329,14 @@ export default function MarginWaterfallPage() {
                       type="button"
                       disabled={saving}
                       onClick={openPostMortem}
-                      className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm text-white"
+                      className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"
                     >
                       <FileText className="h-4 w-4" />
                       一键生成复盘报告
                     </button>
                   </div>
 
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <div className="rounded-lg status-warning px-4 py-3 text-sm">
                     <div className="flex items-start gap-2">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       <div>
@@ -347,16 +347,16 @@ export default function MarginWaterfallPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border bg-white p-4">
+                  <div className="rounded-lg border bg-card p-4">
                     <h4 className="mb-3 text-sm font-semibold">毛利瀑布桥接</h4>
                     <ol className="space-y-2">
                       {(detail.bridges || []).map((step) => (
                         <li
                           key={step.code}
-                          className="flex items-center justify-between border-b border-dashed border-slate-100 py-2 text-sm last:border-0"
+                          className="flex items-center justify-between border-b border-dashed border-border py-2 text-sm last:border-0"
                         >
-                          <span className="text-slate-700">
-                            <span className="mr-2 text-xs text-slate-400">
+                          <span className="text-foreground">
+                            <span className="mr-2 text-xs text-muted-foreground">
                               {step.sign}
                             </span>
                             {step.label}
@@ -369,7 +369,7 @@ export default function MarginWaterfallPage() {
                     </ol>
                   </div>
 
-                  <div className="rounded-lg border bg-white p-4">
+                  <div className="rounded-lg border bg-card p-4">
                     <h4 className="mb-3 text-sm font-semibold">
                       三费分摊后税前项目净贡献（双口径）
                     </h4>
@@ -383,15 +383,15 @@ export default function MarginWaterfallPage() {
                           title="按营收简易分摊"
                           data={dual?.simple_revenue}
                         />
-                        <div className="rounded-md border border-slate-200 p-3 text-sm">
-                          <div className="text-slate-500">口径差额</div>
+                        <div className="rounded-md border border-border p-3 text-sm">
+                          <div className="text-muted-foreground">口径差额</div>
                           <div className={`mt-2 text-xl font-semibold ${amountTone(dual?.delta?.net_profit)}`}>
                             ¥{money(dual?.delta?.net_profit)}
                           </div>
-                          <div className="mt-1 text-xs text-slate-400">
+                          <div className="mt-1 text-xs text-muted-foreground">
                             净利率差 {pct(dual?.delta?.net_margin_rate)}
                           </div>
-                          <p className="mt-3 text-xs text-slate-500">{dual?.note}</p>
+                          <p className="mt-3 text-xs text-muted-foreground">{dual?.note}</p>
                         </div>
                       </div>
                     ) : null}
@@ -405,17 +405,17 @@ export default function MarginWaterfallPage() {
 
       {drawerOpen ? (
         <div className="fixed inset-0 z-40 flex justify-end bg-black/30">
-          <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-xl">
+          <div className="flex h-full w-full max-w-lg flex-col border-l border-border bg-card text-foreground shadow-xl">
             <div className="flex items-center justify-between border-b px-4 py-3">
               <div>
                 <div className="font-semibold">项目复盘报告</div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-muted-foreground">
                   {postMortem?.report_no} · {postMortem?.status}
                 </div>
               </div>
               <button
                 type="button"
-                className="text-sm text-slate-500"
+                className="text-sm text-muted-foreground"
                 onClick={() => setDrawerOpen(false)}
               >
                 Close
@@ -442,7 +442,7 @@ export default function MarginWaterfallPage() {
               </div>
               <div>
                 <div className="mb-1 font-medium">Top5 成本超支</div>
-                <ul className="space-y-1 text-slate-600">
+                <ul className="space-y-1 text-muted-foreground">
                   {(postMortem?.top_overrun_items || []).map((item, idx) => (
                     <li key={`${item.code}-${idx}`}>
                       {item.label}: ¥{money(item.overrun_amount)}
@@ -452,7 +452,7 @@ export default function MarginWaterfallPage() {
               </div>
               <div>
                 <div className="mb-1 font-medium">Top3 延期原因</div>
-                <ul className="space-y-1 text-slate-600">
+                <ul className="space-y-1 text-muted-foreground">
                   {(postMortem?.top_delay_reasons || []).map((item, idx) => (
                     <li key={`${item.reason}-${idx}`}>{item.reason}</li>
                   ))}
@@ -461,7 +461,7 @@ export default function MarginWaterfallPage() {
               <label className="block">
                 <span className="mb-1 block font-medium">经验教训</span>
                 <textarea
-                  className="min-h-[88px] w-full rounded-md border px-3 py-2"
+                  className="form-control-theme min-h-[88px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   value={lessons}
                   onChange={(e) => setLessons(e.target.value)}
                   disabled={postMortem?.status === "APPROVED"}
@@ -470,7 +470,7 @@ export default function MarginWaterfallPage() {
               <label className="block">
                 <span className="mb-1 block font-medium">改进动作</span>
                 <textarea
-                  className="min-h-[88px] w-full rounded-md border px-3 py-2"
+                  className="form-control-theme min-h-[88px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   value={actions}
                   onChange={(e) => setActions(e.target.value)}
                   disabled={postMortem?.status === "APPROVED"}
@@ -508,7 +508,7 @@ export default function MarginWaterfallPage() {
                   </button>
                 </>
               ) : (
-                <span className="text-sm text-emerald-700">已定稿</span>
+                <span className="text-sm text-emerald-700 dark:text-emerald-300">已定稿</span>
               )}
             </div>
           </div>
@@ -521,13 +521,13 @@ export default function MarginWaterfallPage() {
 function Kpi({ label, value, tone }) {
   const toneClass =
     tone === "danger"
-      ? "border-rose-200 bg-rose-50"
+      ? "border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/50"
       : tone === "warn"
-        ? "border-amber-200 bg-amber-50"
-        : "border-slate-200 bg-white";
+        ? "border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/50"
+        : "border-border bg-card";
   return (
     <div className={`rounded-lg border p-4 ${toneClass}`}>
-      <div className="text-xs text-slate-500">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-2 text-2xl font-semibold tracking-tight">{value}</div>
     </div>
   );
@@ -535,12 +535,12 @@ function Kpi({ label, value, tone }) {
 
 function DualCard({ title, data }) {
   return (
-    <div className="rounded-md border border-slate-200 p-3 text-sm">
-      <div className="text-slate-500">{title}</div>
+    <div className="rounded-md border border-border p-3 text-sm">
+      <div className="text-muted-foreground">{title}</div>
       <div className="mt-2 text-xl font-semibold">
         ¥{money(data?.net_profit)}
       </div>
-      <div className="mt-1 text-xs text-slate-400">
+      <div className="mt-1 text-xs text-muted-foreground">
         净利率 {pct(data?.net_margin_rate)} · 三费 ¥{money(data?.total_sga)}
       </div>
     </div>
@@ -549,8 +549,8 @@ function DualCard({ title, data }) {
 
 function MiniStat({ label, value }) {
   return (
-    <div className="rounded-md border bg-slate-50 p-3">
-      <div className="text-xs text-slate-500">{label}</div>
+    <div className="rounded-md border bg-card-muted p-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-semibold">{value}</div>
     </div>
   );

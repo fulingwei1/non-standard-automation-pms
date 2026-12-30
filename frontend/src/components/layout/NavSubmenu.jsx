@@ -91,21 +91,23 @@ const NavSubmenu = memo(function NavSubmenu({
         className={cn(
           "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all",
           childActive
-            ? "bg-white/5 text-slate-100"
-            : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
+            ? "bg-primary/10 text-primary"
+            : "text-muted-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.04] hover:text-foreground",
         )}
       >
-        <Icon className="h-5 w-5 flex-shrink-0 text-slate-500" />
-        <span className="flex-1 truncate text-left">{item.name}</span>
+        <Icon className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+        <span className="flex-1 truncate text-left" title={item.name}>
+          {item.name}
+        </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 text-slate-500 transition-transform",
+            "h-4 w-4 text-muted-foreground transition-transform",
             open && "rotate-180",
           )}
         />
       </button>
       {open ? (
-        <div className="ml-3 space-y-1 border-l border-white/10 pl-2">
+        <div className="ml-3 space-y-1 border-l border-border pl-2">
           {children.map((child) => {
             const hasPermission = itemHasPermission(child, checkPermission);
             const isFavorite = (favorites || []).some(

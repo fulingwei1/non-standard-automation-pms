@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Sun, Moon, Monitor, Check } from "lucide-react";
+import { Sun, Moon, Check } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -8,97 +7,62 @@ import {
   CardDescription,
 } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
+import {
+  useTheme,
+  THEME_LIGHT,
+  THEME_DARK,
+} from "../../context/ThemeContext";
 
 const themes = [
-  { id: "light", label: "浅色", icon: Sun },
-  { id: "dark", label: "深色", icon: Moon },
-  { id: "system", label: "跟随系统", icon: Monitor },
-];
-
-const accentColors = [
-  "#6366f1", // Indigo
-  "#8b5cf6", // Purple
-  "#ec4899", // Pink
-  "#f43f5e", // Rose
-  "#f97316", // Orange
-  "#eab308", // Yellow
-  "#22c55e", // Green
-  "#06b6d4", // Cyan
-  "#3b82f6", // Blue
+  { id: THEME_LIGHT, label: "浅色", icon: Sun, hint: "企业级浅色专业风（默认）" },
+  { id: THEME_DARK, label: "深色", icon: Moon, hint: "深色科技风" },
 ];
 
 export default function AppearanceSection() {
-  const [theme, setTheme] = useState("dark");
-  const [accentColor, setAccentColor] = useState("#6366f1");
+  const { theme, setTheme } = useTheme();
 
   return (
     <div className="space-y-6">
-      {/* Theme Selection */}
-      <Card className="bg-surface-1/50">
+      <Card>
         <CardHeader>
           <CardTitle>主题模式</CardTitle>
-          <CardDescription>选择您喜欢的界面主题</CardDescription>
+          <CardDescription>
+            默认浅色专业风；可随时切换深色科技风，设置会持久化到本机。
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-4">
-            {(themes || []).map((t) => (
+          <div className="grid grid-cols-2 gap-4">
+            {themes.map((t) => (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setTheme(t.id)}
                 className={cn(
-                  "p-4 rounded-xl border-2 transition-all",
+                  "p-4 rounded-xl border-2 transition-all text-left",
                   theme === t.id
-                    ? "border-accent bg-accent/10"
-                    : "border-border bg-surface-2/50 hover:border-border/80",
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-card-muted hover:border-primary/40",
                 )}
               >
                 <t.icon
                   className={cn(
-                    "w-8 h-8 mx-auto mb-2",
-                    theme === t.id ? "text-accent" : "text-slate-400",
+                    "w-8 h-8 mb-2",
+                    theme === t.id ? "text-primary" : "text-muted-foreground",
                   )}
-                 />
+                />
                 <div
                   className={cn(
                     "text-sm font-medium",
-                    theme === t.id ? "text-accent" : "text-slate-400",
+                    theme === t.id ? "text-primary" : "text-foreground",
                   )}
                 >
                   {t.label}
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground">{t.hint}</p>
                 {theme === t.id && (
                   <div className="mt-2">
-                    <Check className="w-4 h-4 mx-auto text-accent" />
+                    <Check className="w-4 h-4 text-primary" />
                   </div>
-                )}
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Accent Color */}
-      <Card className="bg-surface-1/50">
-        <CardHeader>
-          <CardTitle>主题色</CardTitle>
-          <CardDescription>选择系统的强调色</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-3">
-            {(accentColors || []).map((color) => (
-              <button
-                key={color}
-                onClick={() => setAccentColor(color)}
-                className={cn(
-                  "w-10 h-10 rounded-full border-2 transition-transform hover:scale-110",
-                  accentColor === color
-                    ? "border-white scale-110"
-                    : "border-transparent",
-                )}
-                style={{ backgroundColor: color }}
-              >
-                {accentColor === color && (
-                  <Check className="w-5 h-5 mx-auto text-white" />
                 )}
               </button>
             ))}

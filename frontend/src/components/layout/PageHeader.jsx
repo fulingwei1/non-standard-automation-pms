@@ -85,16 +85,16 @@ export function PageHeader({
         <nav className="flex items-center gap-1 text-sm mb-4">
           {(breadcrumbs || []).map((crumb, index) => (
             <div key={index} className="flex items-center gap-1">
-              {index > 0 && <ChevronRight className="h-4 w-4 text-slate-600" />}
+              {index > 0 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
               {crumb.href || crumb.to || crumb.path ? (
                 <Link
                   to={crumb.href || crumb.to || crumb.path}
-                  className="text-slate-400 hover:text-white transition-colors"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-white">{crumb.label}</span>
+                <span className="text-foreground">{crumb.label}</span>
               )}
             </div>
           ))}
@@ -110,11 +110,11 @@ export function PageHeader({
             </div>
           )}
           <div>
-            <h1 className="text-2xl font-semibold text-white tracking-tight">
+            <h1 className="text-2xl font-semibold text-foreground tracking-tight">
               {title}
             </h1>
             {displayDescription && (
-              <p className="mt-1 text-sm text-slate-400">{displayDescription}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{displayDescription}</p>
             )}
           </div>
         </div>

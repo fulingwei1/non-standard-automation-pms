@@ -32,12 +32,12 @@ export default function SummaryCards({ summary, loading }) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"
+          className="rounded-lg border border-border bg-card px-4 py-3 shadow-sm"
         >
-          <div className="text-xs text-slate-500">{card.label}</div>
+          <div className="text-xs text-muted-foreground">{card.label}</div>
           <div
             className={`mt-1 text-2xl font-semibold tabular-nums ${
-              card.danger ? "text-red-600" : "text-slate-900"
+              card.danger ? "text-red-600 dark:text-red-300" : "text-foreground"
             }`}
           >
             {loading ? "…" : card.value}

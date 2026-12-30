@@ -31,11 +31,11 @@ export default function RevenueCompliancePage() {
   }, [canRead]);
 
   if (isLoading) {
-    return <p className="p-6 text-sm text-slate-600">正在核对权限…</p>;
+    return <p className="p-6 text-sm text-muted-foreground">正在核对权限…</p>;
   }
   if (!canRead) {
     return (
-      <p className="p-6 text-sm text-slate-600">
+      <p className="p-6 text-sm text-muted-foreground">
         当前账号无 IPO 收入确认合规查看权限。
       </p>
     );
@@ -76,7 +76,7 @@ export default function RevenueCompliancePage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -84,8 +84,8 @@ export default function RevenueCompliancePage() {
             className={
               "rounded-md px-3 py-1.5 text-sm " +
               (tab === t.id
-                ? "bg-slate-900 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200")
+                ? "bg-primary text-primary-foreground"
+                : "bg-surface-200 text-foreground hover:bg-surface-300")
             }
             onClick={() => setTab(t.id)}
           >
@@ -110,13 +110,13 @@ function KpiCard({ label, value, alert }) {
     <div
       className={
         "rounded-md border px-4 py-3 " +
-        (alert ? "border-red-200 bg-red-50" : "border-slate-200 bg-white")
+        (alert ? "status-danger" : "border-border bg-card")
       }
     >
-      <div className="text-xs text-slate-500">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
         className={
-          "mt-1 text-xl font-semibold " + (alert ? "text-red-700" : "text-slate-900")
+          "mt-1 text-xl font-semibold " + (alert ? "" : "text-foreground")
         }
       >
         {value}

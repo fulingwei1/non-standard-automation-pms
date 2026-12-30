@@ -92,15 +92,15 @@ export function RulesPanel({ canWrite, canApprove }) {
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md status-danger px-3 py-2 text-sm">{error}</p>
       )}
 
       {canWrite && (
-        <div className="space-y-3 border-b border-slate-200 pb-4">
-          <h3 className="text-sm font-semibold text-slate-800">配置确认规则</h3>
+        <div className="space-y-3 border-b border-border pb-4">
+          <h3 className="text-sm font-semibold text-foreground">配置确认规则</h3>
           <div className="flex flex-wrap gap-2">
             <select
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={form.recognition_mode}
               onChange={(e) =>
                 setForm((f) => ({ ...f, recognition_mode: e.target.value }))
@@ -113,7 +113,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               ))}
             </select>
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="合同ID（可空=租户默认）"
               value={form.contract_id}
               onChange={(e) =>
@@ -122,7 +122,7 @@ export function RulesPanel({ canWrite, canApprove }) {
             />
             <button
               type="button"
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
+              className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
               onClick={saveRule}
             >
               保存规则
@@ -132,10 +132,10 @@ export function RulesPanel({ canWrite, canApprove }) {
       )}
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-800">规则列表</h3>
+        <h3 className="mb-2 text-sm font-semibold text-foreground">规则列表</h3>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b text-slate-500">
+            <thead className="border-b text-muted-foreground">
               <tr>
                 <th className="py-2 pr-3">编号</th>
                 <th className="py-2 pr-3">模式</th>
@@ -145,7 +145,7 @@ export function RulesPanel({ canWrite, canApprove }) {
             </thead>
             <tbody>
               {rules.map((r) => (
-                <tr key={r.id} className="border-b border-slate-100">
+                <tr key={r.id} className="border-b border-border">
                   <td className="py-2 pr-3">{r.rule_no}</td>
                   <td className="py-2 pr-3">
                     {MODE_LABELS[r.recognition_mode] || r.recognition_mode}
@@ -156,7 +156,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               ))}
               {!rules.length && (
                 <tr>
-                  <td colSpan={4} className="py-4 text-slate-500">
+                  <td colSpan={4} className="py-4 text-muted-foreground">
                     暂无规则，默认按终验时点确认。
                   </td>
                 </tr>
@@ -167,11 +167,11 @@ export function RulesPanel({ canWrite, canApprove }) {
       </div>
 
       {canWrite && (
-        <div className="space-y-3 border-t border-slate-200 pt-4">
-          <h3 className="text-sm font-semibold text-slate-800">发起收入确认</h3>
+        <div className="space-y-3 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold text-foreground">发起收入确认</h3>
           <div className="flex flex-wrap gap-2">
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="合同ID"
               value={recog.contract_id}
               onChange={(e) =>
@@ -179,7 +179,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               }
             />
             <input
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               placeholder="不含税金额"
               value={recog.recognized_amount}
               onChange={(e) =>
@@ -187,7 +187,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               }
             />
             <select
-              className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={recog.recognition_mode}
               onChange={(e) =>
                 setRecog((f) => ({ ...f, recognition_mode: e.target.value }))
@@ -201,14 +201,14 @@ export function RulesPanel({ canWrite, canApprove }) {
             </select>
             <button
               type="button"
-              className="rounded bg-slate-100 px-3 py-1.5 text-sm"
+              className="rounded bg-surface-200 text-foreground px-3 py-1.5 text-sm"
               onClick={runPrecheck}
             >
               前置校验
             </button>
             <button
               type="button"
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
+              className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
               onClick={createRecog}
             >
               一键确认申请
@@ -219,8 +219,8 @@ export function RulesPanel({ canWrite, canApprove }) {
               className={
                 "rounded-md px-3 py-2 text-sm " +
                 (precheck.passed
-                  ? "bg-emerald-50 text-emerald-800"
-                  : "bg-amber-50 text-amber-800")
+                  ? "status-success"
+                  : "status-warning")
               }
             >
               {precheck.passed
@@ -232,10 +232,10 @@ export function RulesPanel({ canWrite, canApprove }) {
       )}
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-800">确认台账</h3>
+        <h3 className="mb-2 text-sm font-semibold text-foreground">确认台账</h3>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b text-slate-500">
+            <thead className="border-b text-muted-foreground">
               <tr>
                 <th className="py-2 pr-3">单号</th>
                 <th className="py-2 pr-3">合同</th>
@@ -248,7 +248,7 @@ export function RulesPanel({ canWrite, canApprove }) {
             </thead>
             <tbody>
               {records.map((r) => (
-                <tr key={r.id} className="border-b border-slate-100">
+                <tr key={r.id} className="border-b border-border">
                   <td className="py-2 pr-3">{r.record_no}</td>
                   <td className="py-2 pr-3">{r.contract_id}</td>
                   <td className="py-2 pr-3">
@@ -261,9 +261,9 @@ export function RulesPanel({ canWrite, canApprove }) {
                     <span
                       className={
                         r.status === "BLOCKED"
-                          ? "text-red-700"
+                          ? "text-red-700 dark:text-red-300"
                           : r.cutoff_risk_flag
-                            ? "text-amber-700"
+                            ? "text-amber-700 dark:text-amber-300"
                             : ""
                       }
                     >
@@ -277,7 +277,7 @@ export function RulesPanel({ canWrite, canApprove }) {
                     {canApprove && r.status === "DRAFT" && (
                       <button
                         type="button"
-                        className="text-sm text-slate-900 underline"
+                        className="text-sm text-foreground underline"
                         onClick={() => confirmRecog(r.id)}
                       >
                         确认
@@ -288,7 +288,7 @@ export function RulesPanel({ canWrite, canApprove }) {
               ))}
               {!records.length && (
                 <tr>
-                  <td colSpan={7} className="py-4 text-slate-500">
+                  <td colSpan={7} className="py-4 text-muted-foreground">
                     暂无收入确认记录。
                   </td>
                 </tr>

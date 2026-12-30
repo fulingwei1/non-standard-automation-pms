@@ -29,6 +29,24 @@ vi.mock('lucide-react', () => ({
   User: () => <div data-testid="user-icon">User</div>,
   LogOut: () => <div data-testid="logout-icon">LogOut</div>,
   Command: () => <div data-testid="command-icon">Command</div>,
+  Sun: () => <div data-testid="sun-icon">Sun</div>,
+  Moon: () => <div data-testid="moon-icon">Moon</div>,
+}));
+
+const deployModeState = vi.hoisted(() => ({
+  isIpoStandalone: false,
+}));
+
+vi.mock('../../../hooks/useDeployMode', () => ({
+  useDeployMode: () => ({
+    isIpoStandalone: deployModeState.isIpoStandalone,
+    brandName: 'PMS',
+    config: {},
+  }),
+}));
+
+vi.mock('../ThemeToggle', () => ({
+  ThemeToggle: () => <button type="button" data-testid="theme-toggle">theme</button>,
 }));
 
 vi.mock('../../ui/dropdown-menu', () => ({
@@ -61,6 +79,7 @@ describe('Header 组件', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    deployModeState.isIpoStandalone = false;
     mocks.getUnreadCount.mockResolvedValue({ data: { data: { unread_count: 0 } } });
   });
 
@@ -71,6 +90,15 @@ describe('Header 组件', () => {
       expect(screen.getByTestId('search-icon')).toBeInTheDocument();
       expect(screen.getByTestId('bell-icon')).toBeInTheDocument();
       expect(screen.getByText('搜索项目、设备...')).toBeInTheDocument();
+      expect(screen.getByTestId('theme-toggle')).toBeInTheDocument();
+    });
+
+    it('ipo_standalone 轻模式应使用 IPO 搜索占位文案', () => {
+      deployModeState.isIpoStandalone = true;
+      render(<Header sidebarCollapsed={false} onLogout={mockOnLogout} />);
+      expect(
+        screen.getByText('搜索报告期、底稿、科目或红灯...'),
+      ).toBeInTheDocument();
     });
 
     it('sidebar收起时应该调整左边距', () => {
@@ -78,7 +106,7 @@ describe('Header 组件', () => {
         <Header sidebarCollapsed={false} onLogout={mockOnLogout} />
       );
 
-      expect(container.querySelector('header')).toHaveClass('left-60');
+      expect(container.querySelector('header')).toHaveClass('left-80');
 
       rerender(<Header sidebarCollapsed={true} onLogout={mockOnLogout} />);
       expect(container.querySelector('header')).toHaveClass('left-[72px]');

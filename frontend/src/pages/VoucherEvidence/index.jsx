@@ -51,10 +51,10 @@ function SummaryCards({ summary }) {
       {items.map((item) => (
         <Card key={item.label} hover={false}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-slate-400">{item.label}</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">{item.label}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-white">{item.value}</div>
+            <div className="text-2xl font-semibold text-foreground">{item.value}</div>
           </CardContent>
         </Card>
       ))}
@@ -64,13 +64,13 @@ function SummaryCards({ summary }) {
 
 function SimpleTable({ columns, rows, empty }) {
   if (!rows?.length) {
-    return <p className="text-sm text-slate-400 py-6">{empty || "暂无数据"}</p>;
+    return <p className="text-sm text-muted-foreground py-6">{empty || "暂无数据"}</p>;
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-white/10 text-left text-slate-400">
+          <tr className="border-b border-border text-left text-muted-foreground">
             {columns.map((c) => (
               <th key={c.key} className="py-2 pr-3 font-medium">
                 {c.label}
@@ -80,9 +80,9 @@ function SimpleTable({ columns, rows, empty }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id || row.match_no} className="border-b border-white/5">
+            <tr key={row.id || row.match_no} className="border-b border-border">
               {columns.map((c) => (
-                <td key={c.key} className="py-2 pr-3 text-slate-200">
+                <td key={c.key} className="py-2 pr-3 text-foreground">
                   {c.render ? c.render(row) : row[c.key]}
                 </td>
               ))}
@@ -244,7 +244,7 @@ export default function VoucherEvidencePage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs text-slate-400">会计期间 YYYY-MM</label>
+          <label className="text-xs text-muted-foreground">会计期间 YYYY-MM</label>
           <Input
             className="w-36"
             value={period}
@@ -253,9 +253,9 @@ export default function VoucherEvidencePage() {
           />
         </div>
         <div>
-          <label className="text-xs text-slate-400">红灯类型</label>
+          <label className="text-xs text-muted-foreground">红灯类型</label>
           <select
-            className="block w-48 rounded border border-white/10 bg-slate-900 px-2 py-2 text-sm text-slate-200"
+            className="form-control-theme block w-48 rounded border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             value={flagFilter}
             onChange={(e) => setFlagFilter(e.target.value)}
           >
@@ -287,9 +287,9 @@ export default function VoucherEvidencePage() {
         </Button>
       </div>
 
-      {error ? <p className="text-sm text-rose-400">{error}</p> : null}
+      {error ? <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-slate-400">加载中…</p>
+        <p className="text-sm text-muted-foreground">加载中…</p>
       ) : (
         <SummaryCards summary={summary} />
       )}
@@ -297,13 +297,13 @@ export default function VoucherEvidencePage() {
       {showImport ? (
         <Card hover={false}>
           <CardHeader>
-            <CardTitle className="text-base text-white">
+            <CardTitle className="text-base text-foreground">
               银行回单 / 发票批量导入（JSON 数组或 CSV）
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <textarea
-              className="min-h-40 w-full rounded border border-white/10 bg-slate-950 p-3 text-sm text-slate-200"
+              className="form-control-theme min-h-40 w-full rounded border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
               placeholder='CSV: evidence_type,external_ref_no,counterparty_name,amount,evidence_date&#10;或 JSON: [{"evidence_type":"BANK_RECEIPT",...}]'
@@ -384,9 +384,9 @@ export default function VoucherEvidencePage() {
                 ]}
               />
               {linkMatchId ? (
-                <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-white/10 pt-4">
+                <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-border pt-4">
                   <div>
-                    <label className="text-xs text-slate-400">
+                    <label className="text-xs text-muted-foreground">
                       补挂证据 ID（勾稽 #{linkMatchId}）
                     </label>
                     <Input

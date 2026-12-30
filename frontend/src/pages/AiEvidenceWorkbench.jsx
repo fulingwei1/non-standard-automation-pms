@@ -31,7 +31,7 @@ const CONFLICT_LABEL = {
 };
 
 const selectClass =
-  "flex h-10 w-full rounded-md border border-border bg-surface-100 px-3 py-2 text-sm";
+  "form-control-theme flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
 function SummaryCards({ summary }) {
   const items = [
@@ -45,10 +45,10 @@ function SummaryCards({ summary }) {
       {items.map((item) => (
         <Card key={item.label} hover={false}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-slate-400">{item.label}</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">{item.label}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-white">{item.value}</div>
+            <div className="text-2xl font-semibold text-foreground">{item.value}</div>
           </CardContent>
         </Card>
       ))}
@@ -75,7 +75,7 @@ function UploadZone({ docType, onUploaded, busy }) {
     <div
       data-testid="ai-evidence-upload"
       className={`rounded-lg border border-dashed p-6 text-center transition-colors ${
-        dragOver ? "border-sky-400 bg-sky-500/10" : "border-white/20 bg-white/5"
+        dragOver ? "border-sky-400 bg-sky-500/10" : "border-border bg-card-muted"
       }`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -88,7 +88,7 @@ function UploadZone({ docType, onUploaded, busy }) {
         await handleFiles(e.dataTransfer.files);
       }}
     >
-      <p className="text-sm text-slate-300 mb-3">
+      <p className="text-sm text-foreground mb-3">
         拖拽或选择合同 / 验收单 / 物流签收单 / 银行回单 / 发票（PDF、PNG、JPG、WEBP）
       </p>
       <Button
@@ -124,7 +124,7 @@ function DocumentQueue({
   return (
     <div className="space-y-3" data-testid="ai-evidence-queue">
       <div className="flex items-center gap-2">
-        <Label className="text-xs text-slate-400">红灯筛选</Label>
+        <Label className="text-xs text-muted-foreground">红灯筛选</Label>
         <select
           className={selectClass}
           value={conflictFilter || ""}
@@ -140,7 +140,7 @@ function DocumentQueue({
       </div>
       <div className="space-y-2 max-h-[560px] overflow-y-auto">
         {!items?.length && (
-          <p className="text-sm text-slate-400 py-8 text-center">暂无原件</p>
+          <p className="text-sm text-muted-foreground py-8 text-center">暂无原件</p>
         )}
         {items?.map((doc) => (
           <button
@@ -150,16 +150,16 @@ function DocumentQueue({
             className={`w-full text-left rounded-md border px-3 py-2 transition-colors ${
               selectedId === doc.id
                 ? "border-sky-400 bg-sky-500/15"
-                : "border-white/10 bg-white/5 hover:bg-white/10"
+                : "border-border bg-card-muted hover:bg-surface-300"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm text-white truncate">
+              <span className="text-sm text-foreground truncate">
                 {doc.original_filename}
               </span>
               {doc.has_conflict && <Badge variant="destructive">红灯</Badge>}
             </div>
-            <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400">
+            <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
               <span>{DOC_TYPE_LABEL[doc.doc_type] || doc.doc_type}</span>
               <span>{doc.status}</span>
               {doc.doc_no && <span>{doc.doc_no}</span>}
@@ -193,7 +193,7 @@ function DetailPanel({ detail, onRefresh }) {
 
   if (!detail) {
     return (
-      <p className="text-sm text-slate-400 py-12 text-center">
+      <p className="text-sm text-muted-foreground py-12 text-center">
         请选择左侧原件查看抽取结果与匹配候选
       </p>
     );
@@ -300,16 +300,16 @@ function DetailPanel({ detail, onRefresh }) {
         >
           重新识别
         </Button>
-        <span className="text-xs text-slate-400 self-center">
+        <span className="text-xs text-muted-foreground self-center">
           置信度 {Number(detail.confidence || 0).toFixed(2)} ·{" "}
           {detail.extractor_provider || "-"}
         </span>
       </div>
 
       <div>
-        <h3 className="text-sm font-medium text-white mb-2">红灯冲突</h3>
+        <h3 className="text-sm font-medium text-foreground mb-2">红灯冲突</h3>
         {!detail.conflicts?.length && (
-          <p className="text-sm text-slate-400">无冲突</p>
+          <p className="text-sm text-muted-foreground">无冲突</p>
         )}
         <ul className="space-y-2">
           {detail.conflicts?.map((c, idx) => (
@@ -317,32 +317,32 @@ function DetailPanel({ detail, onRefresh }) {
               key={`${c.code}-${idx}`}
               className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm"
             >
-              <span className="font-medium text-red-300">
+              <span className="font-medium text-red-700 dark:text-red-300">
                 {CONFLICT_LABEL[c.code] || c.code}
               </span>
-              <span className="text-slate-300"> — {c.message}</span>
+              <span className="text-foreground"> — {c.message}</span>
             </li>
           ))}
         </ul>
       </div>
 
       <div>
-        <h3 className="text-sm font-medium text-white mb-2">自动匹配候选</h3>
+        <h3 className="text-sm font-medium text-foreground mb-2">自动匹配候选</h3>
         {!detail.candidates?.length && (
-          <p className="text-sm text-slate-400">暂无候选</p>
+          <p className="text-sm text-muted-foreground">暂无候选</p>
         )}
         <div className="space-y-2">
           {detail.candidates?.map((c) => (
             <div
               key={`${c.target_type}-${c.target_id}`}
-              className="flex items-center justify-between gap-3 rounded border border-white/10 px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded border border-border px-3 py-2"
             >
               <div className="text-sm">
-                <div className="text-white">
+                <div className="text-foreground">
                   {c.target_type} #{c.target_id}{" "}
                   {c.target_ref ? `(${c.target_ref})` : ""}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-muted-foreground">
                   匹配分 {Number(c.match_score).toFixed(2)} ·{" "}
                   {(c.match_reasons || []).join(", ")} · {c.link_status}
                 </div>
@@ -369,9 +369,9 @@ function DetailPanel({ detail, onRefresh }) {
       </div>
 
       <div>
-        <h3 className="text-sm font-medium text-white mb-2">已确认关联</h3>
+        <h3 className="text-sm font-medium text-foreground mb-2">已确认关联</h3>
         {!detail.links?.filter((l) => l.link_status === "CONFIRMED").length && (
-          <p className="text-sm text-slate-400">暂无确认关联</p>
+          <p className="text-sm text-muted-foreground">暂无确认关联</p>
         )}
         {detail.links
           ?.filter((l) => l.link_status === "CONFIRMED")
@@ -465,7 +465,7 @@ export default function AiEvidenceWorkbench() {
         description="上传合同/验收/物流/回单/发票原件，自动抽取结构化字段并挂接业务单据，红灯冲突人工复核。"
       />
       {error && (
-        <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+        <div className="status-danger rounded px-3 py-2 text-sm">
           {error}
         </div>
       )}
@@ -477,7 +477,7 @@ export default function AiEvidenceWorkbench() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center gap-3">
-            <Label className="text-sm text-slate-400 whitespace-nowrap">
+            <Label className="text-sm text-muted-foreground whitespace-nowrap">
               单据类型（可选）
             </Label>
             <select

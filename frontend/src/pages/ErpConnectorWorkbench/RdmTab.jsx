@@ -27,9 +27,9 @@ const total = (counts) => Object.values(counts || {}).reduce((sum, n) => sum + n
 
 function Metric({ label, value, danger, children }) {
   return (
-    <div className="flex flex-col justify-between gap-2 rounded-lg border border-slate-700 p-3">
-      <div className="text-sm text-slate-400">{label}</div>
-      <div className={`text-2xl font-semibold ${danger ? "text-red-400" : "text-white"}`}>{value}</div>
+    <div className="flex flex-col justify-between gap-2 rounded-lg border border-border p-3">
+      <div className="text-sm text-muted-foreground">{label}</div>
+      <div className={`text-2xl font-semibold ${danger ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>{value}</div>
       {children}
     </div>
   );
@@ -84,7 +84,7 @@ function simulationText(batches) {
 
 function IntegrationHelp() {
   return (
-    <details className="text-sm text-slate-400">
+    <details className="text-sm text-muted-foreground">
       <summary className="cursor-pointer">在线接入方式</summary>
       <div className="mt-2 space-y-1">
         <p>API 拉取：配置在线连接器后，在下方选择该连接器并点击「在线拉取并清洗」。系统以 GET 请求该地址，参数为 entity、period、start_date、end_date。</p>
@@ -112,7 +112,7 @@ function Overview({ meta, scope, current, busy, onScope, onDownload }) {
           </Button>
         ))}
         {scope === "sample" && (
-          <span className="text-sm text-slate-400">示例数据仅用于演示，不进入 IPO 底稿。</span>
+          <span className="text-sm text-muted-foreground">示例数据仅用于演示，不进入 IPO 底稿。</span>
         )}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -140,7 +140,7 @@ function ConnectionStatus({ connector }) {
     ? `${connector.connector_code} · ${MODES[connector.connection_mode]}${connector.enabled ? "" : " · 已停用"}`
     : "未配置连接器，可直接导入";
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
       <Badge variant="info">{RDM_TYPE}</Badge>
       <Badge variant={connector?.enabled ? "success" : "secondary"}>{text}</Badge>
       <span>数据清洗入库时自动核查合规红灯，真实数据与红灯进入 IPO 底稿包的研发循环。</span>

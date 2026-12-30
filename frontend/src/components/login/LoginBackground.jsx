@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 export default function LoginBackground() {
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-surface-100 via-surface-50 to-[#16213e]" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#0B1120] via-[#111827] to-[#1E3A8A]" />
 
       <div
         className="absolute inset-0 opacity-30"
@@ -20,12 +20,12 @@ export default function LoginBackground() {
       <motion.div
         animate={{ y: [0, -20, 0], scale: [1, 1.05, 1] }}
         transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -top-32 -left-16 w-[500px] h-[500px] rounded-full bg-violet-600/20 blur-[100px]"
+        className="absolute -top-32 -left-16 w-[500px] h-[500px] rounded-full bg-blue-600/20 blur-[100px]"
       />
       <motion.div
         animate={{ y: [0, 20, 0], scale: [1, 1.05, 1] }}
         transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-        className="absolute -bottom-32 -right-16 w-[400px] h-[400px] rounded-full bg-indigo-600/15 blur-[80px]"
+        className="absolute -bottom-32 -right-16 w-[400px] h-[400px] rounded-full bg-sky-600/15 blur-[80px]"
       />
       <motion.div
         animate={{ y: [0, -10, 0], scale: [1, 1.05, 1] }}

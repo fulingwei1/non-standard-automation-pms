@@ -17,11 +17,12 @@ import { ipoWorkpaperHubApi } from "../../services/api/ipoWorkpaperHub";
 import { DEFAULT_META, RDM_PATH } from "../ErpConnectorWorkbench/helpers";
 import RdmSummaryCard from "./RdmSummaryCard";
 
+// 各循环配色：浅色与深色模式成对定义
 const CYCLE_COLORS = {
-  REVENUE: "border-sky-200 bg-sky-50",
-  COST: "border-amber-200 bg-amber-50",
-  INVENTORY: "border-emerald-200 bg-emerald-50",
-  VOUCHER: "border-indigo-200 bg-indigo-50",
+  REVENUE: "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-100",
+  COST: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-100",
+  INVENTORY: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-100",
+  VOUCHER: "border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-100",
 };
 
 function downloadBlob(blob, filename) {
@@ -139,11 +140,11 @@ export default function IpoWorkpaperHub() {
   };
 
   if (permLoading) {
-    return <p className="p-6 text-sm text-slate-600">正在核对权限…</p>;
+    return <p className="p-6 text-sm text-muted-foreground">正在核对权限…</p>;
   }
   if (!canRead) {
     return (
-      <p className="p-6 text-sm text-slate-600">
+      <p className="p-6 text-sm text-muted-foreground">
         当前账号无 IPO 迎检底稿查看权限。
       </p>
     );
@@ -177,57 +178,57 @@ export default function IpoWorkpaperHub() {
       />
 
       {error ? (
-        <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="flex items-center gap-2 status-danger rounded px-4 py-3 text-sm">
           <AlertTriangle className="h-4 w-4" />
           {error}
         </div>
       ) : null}
 
       {isIpoStandalone ? (
-        <Card className="border-sky-200 bg-sky-50/60">
+        <Card className="border-border bg-card-muted">
           <CardHeader>
             <CardTitle className="text-base">3 步外挂接入引导</CardTitle>
           </CardHeader>
           <CardContent>
-            <ol className="grid gap-3 md:grid-cols-3 text-sm text-slate-700">
-              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
-                <p className="font-medium text-sky-900">① 接入 ERP / CSV</p>
-                <p className="mt-1 text-slate-600">
+            <ol className="grid gap-3 md:grid-cols-3 text-sm text-foreground">
+              <li className="rounded-lg border border-border bg-card p-3">
+                <p className="font-medium text-foreground">① 接入 ERP / CSV</p>
+                <p className="mt-1 text-muted-foreground">
                   接金蝶/用友或导入 CSV 清洗流水线。
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  <Link className="text-sky-700 underline" to="/finance/erp-connector">
+                  <Link className="text-primary underline" to="/finance/erp-connector">
                     打开 ERP 数据接口
                   </Link>
-                  <Link className="text-sky-700 underline" to={RDM_PATH}>
+                  <Link className="text-primary underline" to={RDM_PATH}>
                     接入飞书 RDM
                   </Link>
                 </div>
               </li>
-              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
-                <p className="font-medium text-sky-900">② AI 证据关联与勾稽</p>
-                <p className="mt-1 text-slate-600">
+              <li className="rounded-lg border border-border bg-card p-3">
+                <p className="font-medium text-foreground">② AI 证据关联与勾稽</p>
+                <p className="mt-1 text-muted-foreground">
                   上传扫描件，跑 AI 识别并完成凭证勾稽。
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  <Link className="text-sky-700 underline" to="/finance/ai-evidence">
+                  <Link className="text-primary underline" to="/finance/ai-evidence">
                     AI 证据工作台
                   </Link>
                   <Link
-                    className="text-sky-700 underline"
+                    className="text-primary underline"
                     to="/finance/voucher-evidence"
                   >
                     凭证勾稽
                   </Link>
                 </div>
               </li>
-              <li className="rounded-lg border border-sky-100 bg-white/80 p-3">
-                <p className="font-medium text-sky-900">③ 底稿导出 / 中介令牌</p>
-                <p className="mt-1 text-slate-600">
+              <li className="rounded-lg border border-border bg-card p-3">
+                <p className="font-medium text-foreground">③ 底稿导出 / 中介令牌</p>
+                <p className="mt-1 text-muted-foreground">
                   一键导出四大循环底稿 ZIP，或签发中介水印只读令牌。
                 </p>
                 <Link
-                  className="mt-2 inline-block text-sky-700 underline"
+                  className="mt-2 inline-block text-primary underline"
                   to="/system/external-audit-access"
                 >
                   外部审计授权
@@ -254,7 +255,7 @@ export default function IpoWorkpaperHub() {
           <Button variant="outline" onClick={loadAll} disabled={loading}>
             应用报告期
           </Button>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             支持 YYYY-Qn / YYYY-FY / YYYY-MM；当前红灯 {totalRed}，待整改{" "}
             {dashboard?.open_findings ?? 0}
           </p>
@@ -262,31 +263,31 @@ export default function IpoWorkpaperHub() {
       </Card>
 
       <div>
-        <h2 className="mb-3 text-sm font-semibold text-slate-800">
+        <h2 className="mb-3 text-sm font-semibold text-foreground">
           四大循环合规健康度总览
         </h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
           {cycles.map((c) => (
             <div
               key={c.key}
-              className={`rounded-lg border p-4 ${CYCLE_COLORS[c.key] || "bg-white"}`}
+              className={`rounded-lg border p-4 ${CYCLE_COLORS[c.key] || "border-border bg-card text-foreground"}`}
             >
-              <div className="text-sm font-medium text-slate-700">{c.name}</div>
-              <div className="mt-2 text-3xl font-semibold text-slate-900">
+              <div className="text-sm font-medium">{c.name}</div>
+              <div className="mt-2 text-3xl font-semibold">
                 {c.health_score}
               </div>
-              <div className="mt-1 text-xs text-slate-600">
+              <div className="mt-1 text-xs opacity-80">
                 问题 {c.issue_count} · 纯表 {c.table_count}
               </div>
             </div>
           ))}
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-rose-800">
+          <div className="status-danger rounded-lg p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
               <FileArchive className="h-4 w-4" />
               总红灯数
             </div>
-            <div className="mt-2 text-3xl font-semibold text-rose-900">{totalRed}</div>
-            <div className="mt-1 text-xs text-rose-700">跨项目成本串项 + 截止性等</div>
+            <div className="mt-2 text-3xl font-semibold">{totalRed}</div>
+            <div className="mt-1 text-xs">跨项目成本串项 + 截止性等</div>
           </div>
         </div>
       </div>
@@ -304,7 +305,7 @@ export default function IpoWorkpaperHub() {
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b text-slate-500">
+            <thead className="border-b border-border text-muted-foreground">
               <tr>
                 <th className="py-2 pr-3">单号</th>
                 <th className="py-2 pr-3">类型</th>
@@ -318,25 +319,25 @@ export default function IpoWorkpaperHub() {
             <tbody>
               {findings.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-500">
+                  <td colSpan={7} className="py-6 text-center text-muted-foreground">
                     暂无整改台账记录；导出 ZIP 后会自动沉淀红灯。
                   </td>
                 </tr>
               ) : (
                 findings.map((f) => (
-                  <tr key={f.id} className="border-b border-slate-100 align-top">
+                  <tr key={f.id} className="border-b border-border align-top">
                     <td className="py-2 pr-3 font-mono text-xs">{f.finding_no}</td>
                     <td className="py-2 pr-3">{DEFAULT_META.rd_alert_codes[f.anomaly_type] || f.anomaly_type}</td>
                     <td className="py-2 pr-3">{f.title}</td>
                     <td className="py-2 pr-3">{f.project_id ?? f.detail?.project_code ?? "-"}</td>
                     <td className="py-2 pr-3">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
+                      <span className="rounded bg-surface-200 px-2 py-0.5 text-xs text-foreground">
                         {f.status}
                       </span>
                     </td>
                     <td className="py-2 pr-3">
                       {f.status === "CLOSED" ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                        <span className="inline-flex items-center gap-1 text-[var(--status-success-fg)]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           已闭环
                         </span>

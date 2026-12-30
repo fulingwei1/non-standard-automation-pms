@@ -269,7 +269,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -296,7 +296,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -321,7 +321,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg
@@ -621,7 +621,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -648,7 +648,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -673,7 +673,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg
@@ -974,7 +974,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -1001,7 +1001,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -1026,7 +1026,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg

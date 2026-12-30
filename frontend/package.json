@@ -19,6 +19,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "coverage": "vitest run --coverage",
+    "check:theme-tokens": "node scripts/check_theme_tokens.mjs",
     "e2e": "pnpm run build && playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:debug": "playwright test --debug",

@@ -3,7 +3,7 @@
 exports[`Card Components > Snapshot Tests > matches snapshot for basic card 1`] = `
 <div>
   <div
-    class="rounded-2xl bg-gradient-to-br from-white/[0.05] to-white/[0.02] border border-white/10 card-hover-float hover:border-white/20"
+    class="rounded-2xl bg-card text-foreground border border-border shadow-sm card-hover-float hover:border-primary/25"
   >
     基础卡片
   </div>
@@ -13,18 +13,18 @@ exports[`Card Components > Snapshot Tests > matches snapshot for basic card 1`] 
 exports[`Card Components > Snapshot Tests > matches snapshot for complete card structure 1`] = `
 <div>
   <div
-    class="rounded-2xl bg-gradient-to-br from-white/[0.05] to-white/[0.02] border border-white/10 card-hover-float hover:border-white/20 custom-card"
+    class="rounded-2xl bg-card text-foreground border border-border shadow-sm card-hover-float hover:border-primary/25 custom-card"
   >
     <div
       class="flex flex-col space-y-1.5 p-5 pb-0"
     >
       <h3
-        class="text-lg font-semibold leading-none tracking-tight"
+        class="text-lg font-semibold leading-none tracking-tight text-foreground"
       >
         完整卡片
       </h3>
       <p
-        class="text-sm text-slate-400"
+        class="text-sm text-muted-foreground"
       >
         带描述的卡片
       </p>
@@ -46,13 +46,13 @@ exports[`Card Components > Snapshot Tests > matches snapshot for complete card s
 exports[`Card Components > Snapshot Tests > matches snapshot with custom styling 1`] = `
 <div>
   <div
-    class="rounded-2xl from-white/[0.05] to-white/[0.02] border border-white/10 card-hover-float hover:border-white/20 bg-blue-500"
+    class="rounded-2xl text-foreground border border-border shadow-sm card-hover-float hover:border-primary/25 bg-blue-500"
   >
     <div
       class="flex flex-col space-y-1.5 p-5 pb-0 border-b"
     >
       <h3
-        class="font-semibold tracking-tight text-lg"
+        class="font-semibold tracking-tight text-foreground text-lg"
       >
         自定义样式
       </h3>

@@ -6,9 +6,9 @@ const Card = React.forwardRef(({ className, hover = true, ...props }, ref) => (
     ref={ref}
     className={cn(
       "rounded-2xl",
-      "bg-gradient-to-br from-white/[0.05] to-white/[0.02]",
-      "border border-white/10",
-      hover && "card-hover-float hover:border-white/20",
+      "bg-card text-foreground",
+      "border border-border shadow-sm",
+      hover && "card-hover-float hover:border-primary/25",
       className,
     )}
     {...props}
@@ -29,7 +29,7 @@ const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
   <h3
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
+      "text-lg font-semibold leading-none tracking-tight text-foreground",
       className,
     )}
     {...props}
@@ -38,7 +38,11 @@ const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
 CardTitle.displayName = "CardTitle";
 
 const CardDescription = React.forwardRef(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-sm text-slate-400", className)} {...props} />
+  <p
+    ref={ref}
+    className={cn("text-sm text-muted-foreground", className)}
+    {...props}
+  />
 ));
 CardDescription.displayName = "CardDescription";
 
@@ -56,7 +60,6 @@ const CardFooter = React.forwardRef(({ className, ...props }, ref) => (
 ));
 CardFooter.displayName = "CardFooter";
 
-// Dashboard Stat Card
 const DashboardStatCard = React.forwardRef(
   (
     {
@@ -68,7 +71,7 @@ const DashboardStatCard = React.forwardRef(
       description,
       loading = false,
       iconColor = "text-primary",
-      iconBg = "bg-gradient-to-br from-primary/20 to-indigo-500/10",
+      iconBg = "bg-primary/10",
       className,
       onClick,
       ...props
@@ -79,9 +82,9 @@ const DashboardStatCard = React.forwardRef(
       return (
         <Card ref={ref} className={cn("p-5", className)} {...props}>
           <div className="animate-pulse">
-            <div className="h-10 w-10 rounded-xl bg-white/10 mb-4" />
-            <div className="h-3 w-20 rounded bg-white/10 mb-3" />
-            <div className="h-6 w-16 rounded bg-white/10" />
+            <div className="h-10 w-10 rounded-xl bg-surface-200 mb-4" />
+            <div className="h-3 w-20 rounded bg-surface-200 mb-3" />
+            <div className="h-6 w-16 rounded bg-surface-200" />
           </div>
         </Card>
       );
@@ -97,14 +100,13 @@ const DashboardStatCard = React.forwardRef(
         {...props}
       >
         <div className="flex items-center justify-between mb-4">
-          <div
-            className={cn(
-              "p-2.5 rounded-xl",
-              iconBg,
-              "ring-1 ring-primary/20",
-            )}
-          >
-            {Icon && (React.isValidElement(Icon) ? Icon : <Icon className={cn("h-5 w-5", iconColor)} />)}
+          <div className={cn("p-2.5 rounded-xl ring-1 ring-primary/15", iconBg)}>
+            {Icon &&
+              (React.isValidElement(Icon) ? (
+                Icon
+              ) : (
+                <Icon className={cn("h-5 w-5", iconColor)} />
+              ))}
           </div>
 
           {change && (
@@ -112,31 +114,34 @@ const DashboardStatCard = React.forwardRef(
               className={cn(
                 "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full",
                 resolvedTrend === "up"
-                  ? "text-emerald-400 bg-emerald-500/10"
+                  ? "status-success"
                   : resolvedTrend === "down"
-                    ? "text-red-400 bg-red-500/10"
-                    : "text-slate-400 bg-slate-500/10",
+                    ? "status-danger"
+                    : "bg-surface-200 text-muted-foreground",
               )}
             >
-              {resolvedTrend === "up" ? "↑" : resolvedTrend === "down" ? "↓" : ""}
+              {resolvedTrend === "up"
+                ? "↑"
+                : resolvedTrend === "down"
+                  ? "↓"
+                  : ""}
               {change}
             </div>
           )}
         </div>
 
-        <p className="text-sm text-slate-400 mb-1">{label}</p>
-        <p className="text-2xl font-semibold text-white tracking-tight">
+        <p className="text-sm text-muted-foreground mb-1">{label}</p>
+        <p className="text-2xl font-semibold text-foreground tracking-tight">
           {value}
         </p>
         {description && (
-          <p className="text-xs text-slate-500 mt-1">{description}</p>
+          <p className="text-xs text-muted-foreground mt-1">{description}</p>
         )}
       </Card>
     );
   },
 );
 DashboardStatCard.displayName = "DashboardStatCard";
-
 
 export {
   Card,

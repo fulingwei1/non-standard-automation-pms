@@ -1,4 +1,5 @@
 import * as React from "react";
+import { FORM_CONTROL_THEME } from "../../lib/formControlTheme";
 import { cn } from "../../lib/utils";
 
 const Input = React.forwardRef(
@@ -30,7 +31,7 @@ const Input = React.forwardRef(
     return (
       <div className="relative">
         {Icon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
             {React.isValidElement(Icon) ? Icon : <Icon className="h-4 w-4" />}
           </div>
         )}
@@ -41,24 +42,12 @@ const Input = React.forwardRef(
           readOnly={inferredReadOnly ? true : readOnly}
           defaultValue={defaultValue}
           className={cn(
-            // Base styles
-            "flex w-full h-11 rounded-xl text-sm",
-            "bg-white/[0.03] border border-white/10",
-            "text-white placeholder:text-slate-500",
-            "transition-all duration-200",
-            // Padding
+            FORM_CONTROL_THEME,
+            "flex w-full h-11 rounded-xl text-sm transition-all duration-200",
             Icon ? "pl-10 pr-4" : "px-4",
-            // Focus state
-            "focus:outline-none focus:border-primary/50",
-            "focus:ring-2 focus:ring-primary/20",
-            "focus:bg-white/[0.05]",
-            // Hover state
-            "hover:border-white/20 hover:bg-white/[0.04]",
-            // Error state
+            "hover:border-primary/30",
             error &&
               "border-red-500/50 focus:border-red-500 focus:ring-red-500/20",
-            // Disabled state
-            "disabled:opacity-50 disabled:cursor-not-allowed",
             className,
           )}
           ref={ref}
@@ -75,12 +64,15 @@ const InputWithLabel = React.forwardRef(
     return (
       <div className={cn("space-y-2", className)}>
         {label && (
-          <label className="text-sm font-medium text-slate-300">{label}</label>
+          <label className="text-sm font-medium text-foreground">{label}</label>
         )}
         <Input ref={ref} error={error} {...props} />
         {(error || hint) && (
           <p
-            className={cn("text-xs", error ? "text-red-400" : "text-slate-500")}
+            className={cn(
+              "text-xs",
+              error ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
+            )}
           >
             {error || hint}
           </p>
@@ -111,18 +103,10 @@ const Textarea = React.forwardRef(({
       readOnly={inferredReadOnly ? true : readOnly}
       defaultValue={defaultValue}
       className={cn(
-        "flex w-full min-h-[100px] rounded-xl text-sm",
-        "bg-white/[0.03] border border-white/10",
-        "text-white placeholder:text-slate-500",
-        "transition-all duration-200",
-        "px-4 py-3",
-        "focus:outline-none focus:border-primary/50",
-        "focus:ring-2 focus:ring-primary/20",
-        "focus:bg-white/[0.05]",
-        "hover:border-white/20 hover:bg-white/[0.04]",
+        FORM_CONTROL_THEME,
+        "flex w-full min-h-[100px] rounded-xl text-sm transition-all duration-200",
+        "px-4 py-3 resize-none hover:border-primary/30",
         error && "border-red-500/50 focus:border-red-500 focus:ring-red-500/20",
-        "disabled:opacity-50 disabled:cursor-not-allowed",
-        "resize-none",
         className,
       )}
       ref={ref}

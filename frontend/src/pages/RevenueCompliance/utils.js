@@ -28,9 +28,9 @@ export function formatMoney(v) {
 }
 
 export function riskClass(flag) {
-  if (!flag) return "text-slate-600";
+  if (!flag) return "text-muted-foreground";
   if (String(flag).includes("MISSING") || String(flag).includes("PARTY")) {
-    return "text-red-700 font-medium";
+    return "text-red-700 dark:text-red-300 font-medium";
   }
-  return "text-amber-700";
+  return "text-amber-700 dark:text-amber-300";
 }

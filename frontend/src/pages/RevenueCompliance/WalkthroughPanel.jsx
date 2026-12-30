@@ -59,24 +59,24 @@ export function WalkthroughPanel() {
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md status-danger px-3 py-2 text-sm">{error}</p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         <input
-          className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+          className="form-control-theme rounded border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           placeholder="按合同ID查询"
           value={contractId}
           onChange={(e) => setContractId(e.target.value)}
         />
         <button
           type="button"
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
+          className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
           onClick={load}
         >
           查询穿行
         </button>
-        <label className="flex items-center gap-1 text-sm text-slate-700">
+        <label className="flex items-center gap-1 text-sm text-foreground">
           <input
             type="checkbox"
             checked={redOnly}
@@ -86,7 +86,7 @@ export function WalkthroughPanel() {
         </label>
         <button
           type="button"
-          className="rounded bg-slate-100 px-3 py-1.5 text-sm"
+          className="rounded bg-surface-200 text-foreground px-3 py-1.5 text-sm"
           disabled={exporting}
           onClick={() => doExport("json")}
         >
@@ -94,7 +94,7 @@ export function WalkthroughPanel() {
         </button>
         <button
           type="button"
-          className="rounded bg-slate-100 px-3 py-1.5 text-sm"
+          className="rounded bg-surface-200 text-foreground px-3 py-1.5 text-sm"
           disabled={exporting}
           onClick={() => doExport("csv")}
         >
@@ -102,7 +102,7 @@ export function WalkthroughPanel() {
         </button>
         <button
           type="button"
-          className="rounded bg-slate-100 px-3 py-1.5 text-sm"
+          className="rounded bg-surface-200 text-foreground px-3 py-1.5 text-sm"
           disabled={exporting}
           onClick={() => doExport("markdown")}
         >
@@ -111,14 +111,14 @@ export function WalkthroughPanel() {
       </div>
 
       {detail && (
-        <div className="space-y-3 rounded-md border border-slate-200 p-4">
+        <div className="space-y-3 rounded-md border border-border p-4">
           <h3 className="text-sm font-semibold">
             合同 {detail.contract_code} · 完整率{" "}
             {Math.round((detail.completeness_ratio || 0) * 100)}%
           </h3>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b text-slate-500">
+              <thead className="border-b text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-3">六单</th>
                   <th className="py-2 pr-3">具备</th>
@@ -128,11 +128,11 @@ export function WalkthroughPanel() {
               </thead>
               <tbody>
                 {(detail.documents || []).map((d) => (
-                  <tr key={d.key} className="border-b border-slate-100">
+                  <tr key={d.key} className="border-b border-border">
                     <td className="py-2 pr-3">{d.label}</td>
                     <td
                       className={
-                        "py-2 pr-3 " + (d.present ? "text-emerald-700" : "text-red-700")
+                        "py-2 pr-3 " + (d.present ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300")
                       }
                     >
                       {d.present ? "是" : "缺失"}
@@ -144,7 +144,7 @@ export function WalkthroughPanel() {
               </tbody>
             </table>
           </div>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             合同 {formatMoney(detail.contract_amount_gross)} · 发票{" "}
             {formatMoney(detail.invoice_amount_gross)} · 收入确认{" "}
             {formatMoney(detail.recognized_amount_gross)} · 回款{" "}
@@ -165,7 +165,7 @@ export function WalkthroughPanel() {
       {!detail && (
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b text-slate-500">
+            <thead className="border-b text-muted-foreground">
               <tr>
                 <th className="py-2 pr-3">合同</th>
                 <th className="py-2 pr-3">客户</th>
@@ -175,7 +175,7 @@ export function WalkthroughPanel() {
             </thead>
             <tbody>
               {items.map((w) => (
-                <tr key={w.contract_id} className="border-b border-slate-100">
+                <tr key={w.contract_id} className="border-b border-border">
                   <td className="py-2 pr-3">{w.contract_code}</td>
                   <td className="py-2 pr-3">{w.customer_name}</td>
                   <td className="py-2 pr-3">
@@ -184,7 +184,7 @@ export function WalkthroughPanel() {
                   <td
                     className={
                       "py-2 pr-3 " +
-                      (w.red_flag_count > 0 ? "font-medium text-red-700" : "")
+                      (w.red_flag_count > 0 ? "font-medium text-red-700 dark:text-red-300" : "")
                     }
                   >
                     {w.red_flag_count}
@@ -193,7 +193,7 @@ export function WalkthroughPanel() {
               ))}
               {!items.length && (
                 <tr>
-                  <td colSpan={4} className="py-4 text-slate-500">
+                  <td colSpan={4} className="py-4 text-muted-foreground">
                     暂无穿行数据。
                   </td>
                 </tr>
