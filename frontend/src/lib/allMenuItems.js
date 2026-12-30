@@ -561,6 +561,12 @@ export const allMenuGroups = [
         path: "/finance/cashflow-risk",
         icon: "Coins",
       },
+      {
+        id: "voucher-evidence",
+        name: "凭证外部证据勾稽",
+        path: "/finance/voucher-evidence",
+        icon: "ShieldAlert",
+      },
       { id: "costs", name: "成本核算", path: "/costs", icon: "Calculator" },
       {
         id: "payment-approval",
