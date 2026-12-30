@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False  # 生产环境默认为 False，开发环境可通过环境变量设置 DEBUG=true
 
+    # 部署模式：full=完整非标自动化 PMS；ipo_standalone=独立外挂 IPO 合规轻模式
+    APP_DEPLOY_MODE: str = "full"
+    # 品牌名；ipo_standalone 未显式配置时默认「序川科技 · AI IPO 合规与尽调平台」
+    APP_BRAND_NAME: Optional[str] = None
+
     # 多租户隔离执行模式（TEN-06）：log=灰度放行+告警，strict=无租户账号 403 拒绝。
     # 运行时代码用 os.getenv 直接读取（app/core/middleware/tenant_middleware.py），
     # 这里补成正式字段只是为了让它能出现在 .env.local 里而不被 pydantic 的
@@ -70,6 +75,23 @@ class Settings(BaseSettings):
     TENANT_ENFORCE_MODE: str = "log"
     # 模块闸门模式：off=不拦截 / grandfather=缺行视为已开通(默认) / strict=缺行即拦截
     MODULE_GATING_MODE: str = "grandfather"
+
+    @field_validator("APP_DEPLOY_MODE", mode="before")
+    @classmethod
+    def normalize_app_deploy_mode(cls, value: object) -> str:
+        from app.core.deploy_mode import DEPLOY_MODE_FULL, normalize_deploy_mode
+
+        if value is None or value == "":
+            return DEPLOY_MODE_FULL
+        return normalize_deploy_mode(str(value))
+
+    @field_validator("APP_BRAND_NAME", mode="before")
+    @classmethod
+    def empty_brand_name_as_none(cls, value: object) -> Optional[str]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
 
     # API配置
     API_V1_PREFIX: str = "/api/v1"

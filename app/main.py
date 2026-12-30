@@ -11,6 +11,7 @@ from slowapi.errors import RateLimitExceeded
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.csrf import CSRFMiddleware
+from app.core.deploy_mode import build_runtime_config, resolve_brand_name
 from app.core.exception_handlers import setup_exception_handlers
 from app.core.logging_config import setup_logging
 from app.core.middleware.auth_middleware import GlobalAuthMiddleware
@@ -24,9 +25,15 @@ from app.middleware.audit import AuditMiddleware
 # 配置日志
 setup_logging()
 
+_runtime_brand = resolve_brand_name(
+    settings.APP_DEPLOY_MODE,
+    brand_name=settings.APP_BRAND_NAME,
+    app_name=settings.APP_NAME,
+)
+
 # 安全配置：生产环境禁用 OpenAPI 文档和 debug 模式
 app = FastAPI(
-    title=settings.APP_NAME,
+    title=_runtime_brand,
     version=settings.APP_VERSION,
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json" if settings.DEBUG else None,
     docs_url="/docs" if settings.DEBUG else None,
@@ -364,6 +371,15 @@ def health_check():
 @app.get("/api/health")
 def api_health_check():
     return _build_health_payload(api_style=True)
+
+
+@app.get("/api/runtime-config")
+def runtime_config():
+    """前端可读的部署模式 / 品牌 / 默认路由（公开，无需登录）。
+
+    挂在 app.main 而非 app/api，避免抬高权限覆盖 NONE 基线。
+    """
+    return build_runtime_config(settings)
 
 
 @app.get("/metrics", include_in_schema=False)

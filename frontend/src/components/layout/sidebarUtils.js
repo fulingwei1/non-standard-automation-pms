@@ -8,6 +8,10 @@
 import { defaultNavGroups } from "./sidebarConfig";
 import { getNavForRole, hasDedicatedNav } from "../../lib/roleConfig/navigation";
 import { canAccessWorkbench } from "../../lib/workbenchAccess";
+import {
+  filterNavGroupsForDeployMode,
+  getCachedRuntimeConfig,
+} from "../../lib/deployMode";
 
 /**
  * 过滤导航组（组级 roles + 工作台 hideWhenDenied）
@@ -85,14 +89,22 @@ function filterNavItem(item, user, permissions) {
 
 /**
  * 获取导航组：专属角色菜单优先，否则默认权限菜单
+ * 在 ipo_standalone 部署模式下强制收敛为 8 大 IPO + 最小系统入口
  */
-export function getNavGroupsForRole(role, isSuperuser = false) {
-  if (isSuperuser) {
-    return defaultNavGroups;
-  }
-  const normalized = String(role || "").trim();
-  if (hasDedicatedNav(normalized)) {
-    return getNavForRole(normalized);
-  }
-  return defaultNavGroups;
+export function getNavGroupsForRole(role, isSuperuser = false, deployConfig) {
+  const config = deployConfig || getCachedRuntimeConfig();
+  const filtered = filterNavGroupsForDeployMode(
+    (() => {
+      if (isSuperuser) {
+        return defaultNavGroups;
+      }
+      const normalized = String(role || "").trim();
+      if (hasDedicatedNav(normalized)) {
+        return getNavForRole(normalized);
+      }
+      return defaultNavGroups;
+    })(),
+    config,
+  );
+  return filtered;
 }
