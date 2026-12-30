@@ -1031,6 +1031,12 @@ from app.models.shipped_goods_audit import (  # noqa: E402,F401
     SgaStockCountVariance,
     SgaStockCountApprovalLog,
     )
+from app.models.ipo_inventory_compliance import (  # noqa: E402,F401
+    IpoInventoryTenantConfig,
+    IpoInventoryAuditSnapshot,
+    IpoInventoryAuditFinding,
+    IpoStocktakeVariance,
+)
 from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcBomQuota,
     WmcIssue,
@@ -1106,6 +1112,13 @@ from app.models.acceptance_compliance import (  # noqa: E402,F401
     AcceptanceComplianceAuditLog,
 )
 
+# IPO 收入确认规则引擎 / 先备货后签合同 / 六单穿行
+from app.models.revenue_compliance import (  # noqa: E402,F401
+    RevenueRecognitionRule,
+    RevenueRecognitionRecord,
+    PreContractStockingRecord,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -1127,6 +1140,9 @@ __all__.extend(
         "ConditionalAcceptanceRelease",
         "ConditionalAcceptanceItem",
         "AcceptanceComplianceAuditLog",
+        "RevenueRecognitionRule",
+        "RevenueRecognitionRecord",
+        "PreContractStockingRecord",
         "LongLeadKitConfig",
         "LongLeadMaterialMark",
         "LongLeadKitSnapshot",
