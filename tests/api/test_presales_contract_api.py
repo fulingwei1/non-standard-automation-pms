@@ -590,6 +590,13 @@ class TestPresalesFrontendContractBehavior:
             assert "技术评估通过" in data["funnel"]["gateStatus"]["checked_items"]
             assert data["meta"]["failures"] == []
         finally:
+            # Break the quote/version and opportunity/assessment reference cycles before deletion.
+            db_session.query(Quote).filter(Quote.id == quote.id).update(
+                {"current_version_id": None}, synchronize_session=False
+            )
+            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).update(
+                {"assessment_id": None}, synchronize_session=False
+            )
             db_session.query(QuoteVersion).filter(QuoteVersion.id == quote_version.id).delete(
                 synchronize_session=False
             )
@@ -724,6 +731,12 @@ class TestPresalesFrontendContractBehavior:
             assert assessment["items"][0]["id"] == requested_assessment.id
             assert assessment["items"][0]["id"] != other_assessment.id
         finally:
+            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).update(
+                {"assessment_id": None}, synchronize_session=False
+            )
+            db_session.query(PresaleSupportTicket).filter(
+                PresaleSupportTicket.id.in_([requested_ticket.id, other_ticket.id])
+            ).update({"current_assessment_id": None}, synchronize_session=False)
             db_session.query(TechnicalAssessment).filter(
                 TechnicalAssessment.id.in_([requested_assessment.id, other_assessment.id])
             ).delete(synchronize_session=False)
@@ -1008,6 +1021,9 @@ class TestPresalesFrontendContractBehavior:
             assert requirement["cycle_time_seconds"] == 12.5
             assert requirement["requirement_version"] == "REQ-V1"
         finally:
+            db_session.query(Lead).filter(Lead.id == lead.id).update(
+                {"requirement_detail_id": None}, synchronize_session=False
+            )
             db_session.query(LeadRequirementDetail).filter(
                 LeadRequirementDetail.id == requirement_detail.id
             ).delete(synchronize_session=False)
@@ -3308,12 +3324,18 @@ class TestPresalesFrontendContractBehavior:
             db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
                 synchronize_session=False
             )
+            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).update(
+                {"assessment_id": None}, synchronize_session=False
+            )
             db_session.query(PresaleSupportTicket).filter(
                 PresaleSupportTicket.id == ticket_id
-            ).delete(synchronize_session=False)
+            ).update({"current_assessment_id": None}, synchronize_session=False)
             db_session.query(TechnicalAssessment).filter(
                 TechnicalAssessment.source_type == "OPPORTUNITY",
                 TechnicalAssessment.source_id == opportunity.id,
+            ).delete(synchronize_session=False)
+            db_session.query(PresaleSupportTicket).filter(
+                PresaleSupportTicket.id == ticket_id
             ).delete(synchronize_session=False)
             db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).delete()
             db_session.query(Customer).filter(Customer.id == customer.id).delete()
@@ -3393,6 +3415,12 @@ class TestPresalesFrontendContractBehavior:
             db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
                 synchronize_session=False
             )
+            db_session.query(Lead).filter(Lead.id == lead.id).update(
+                {"assessment_id": None}, synchronize_session=False
+            )
+            db_session.query(PresaleSupportTicket).filter(
+                PresaleSupportTicket.id == ticket_id
+            ).update({"current_assessment_id": None}, synchronize_session=False)
             db_session.query(TechnicalAssessment).filter(
                 TechnicalAssessment.source_type == "LEAD",
                 TechnicalAssessment.source_id == lead.id,
@@ -3541,6 +3569,12 @@ class TestPresalesFrontendContractBehavior:
             db_session.query(PresaleSolution).filter(PresaleSolution.id == solution_id).delete(
                 synchronize_session=False
             )
+            db_session.query(Opportunity).filter(Opportunity.id == opportunity.id).update(
+                {"assessment_id": None}, synchronize_session=False
+            )
+            db_session.query(PresaleSupportTicket).filter(
+                PresaleSupportTicket.id.in_([first_ticket.id, second_ticket.id])
+            ).update({"current_assessment_id": None}, synchronize_session=False)
             db_session.query(TechnicalAssessment).filter(
                 TechnicalAssessment.source_type == "OPPORTUNITY",
                 TechnicalAssessment.source_id == opportunity.id,

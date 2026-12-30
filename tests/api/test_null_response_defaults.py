@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.organization import Employee
 from app.models.outsourcing import OutsourcingOrder
+from app.models.project import Project
 from app.models.qualification import (
     EmployeeQualification,
     PositionCompetencyModel,
@@ -20,6 +21,7 @@ from app.models.qualification import (
 from app.models.staff_matching import HrTagDict
 from app.models.technical_review import TechnicalReview
 from app.models.user import Role, User
+from app.models.vendor import Vendor
 
 
 def _auth_headers(token: str) -> dict:
@@ -37,11 +39,19 @@ def test_list_endpoints_coerce_legacy_null_response_fields(
     admin_user = db_session.query(User).filter(User.username == "admin").first()
     assert admin_user is not None
 
+    # Legacy blank values can coexist with valid foreign keys. Keep FK enforcement on.
+    project = Project(project_code=f"PRJ-NULL-{unique}", project_name=f"空值项目-{unique}")
+    vendor = Vendor(
+        supplier_code=f"V-NULL-{unique}", supplier_name="", vendor_type="OUTSOURCING"
+    )
+    db_session.add_all([project, vendor])
+    db_session.flush()
+
     review = TechnicalReview(
         review_no=f"RV-NULL-{unique}",
         review_type="PDR",
         review_name=f"空计数评审-{unique}",
-        project_id=999001,
+        project_id=project.id,
         project_no=f"PRJ-NULL-{unique}",
         status="DRAFT",
         scheduled_date=datetime(2026, 6, 20, 9, 0, 0),
@@ -53,8 +63,8 @@ def test_list_endpoints_coerce_legacy_null_response_fields(
     )
     order = OutsourcingOrder(
         order_no=f"OS-NULL-{unique}",
-        vendor_id=999002,
-        project_id=999003,
+        vendor_id=vendor.id,
+        project_id=project.id,
         order_type="PROCESS",
         order_title=f"空状态外协-{unique}",
     )
