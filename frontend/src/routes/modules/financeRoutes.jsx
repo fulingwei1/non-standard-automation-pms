@@ -62,6 +62,9 @@ const FeishuIntegration = lazyLoad(
 const FinanceVoucherExport = lazyLoad(
   () => import("../../pages/FinanceVoucherExport")
 );
+const IpoWorkpaperHub = lazyLoad(
+  () => import("../../pages/IpoWorkpaperHub")
+);
 
 const protect = (element, permission, moduleName) => (
   <ModuleProtectedRoute
@@ -123,6 +126,14 @@ export function FinanceRoutes() {
           <CashflowRisk />,
           "cashflow_risk:read",
           "现金流风险看板"
+        )}
+      />
+      <Route
+        path="/finance/ipo-workpaper-hub"
+        element={protect(
+          <IpoWorkpaperHub />,
+          "finance:ipo_workpaper:read",
+          "发行人IPO合规总控台"
         )}
       />
       <Route

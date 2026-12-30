@@ -5,6 +5,7 @@ export { presaleWorkbenchApi } from "./presaleWorkbench.js";
 export { technicalAssessmentApi } from "./engineering.js";
 export { sodAccessReviewApi } from "./sodAccessReview.js";
 export { ipoAuditPackApi } from "./ipoAuditPack.js";
+export { ipoWorkpaperHubApi } from "./ipoWorkpaperHub.js";
 
 // AI销售助手API
 export const aiSalesApi = {

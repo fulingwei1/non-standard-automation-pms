@@ -496,6 +496,13 @@ export const defaultNavGroups = [
         permission: "cashflow_risk:read",
         permissionLabel: "现金流风险看板"
       },
+      {
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+        permission: "finance:ipo_workpaper:read",
+        permissionLabel: "发行人IPO合规总控台"
+      },
       { name: "全面预算中心", path: "/finance/enterprise-budget", icon: "DollarSign", permission: "enterprise_budget:read", permissionLabel: "全面预算中心" },
       { name: "工时成本研发归集", path: "/finance/timesheet-cost-rd-bridge", icon: "Calculator", permission: "cost:manage", permissionLabel: "工时成本与研发归集联动" },
       {

@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  FileArchive,
+  Loader2,
+  RefreshCw,
+  Shield,
+} from "lucide-react";
+import { PageHeader } from "../../components/layout";
+import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "../../components/ui";
+import { usePermission } from "../../hooks/usePermission";
+import { ipoWorkpaperHubApi } from "../../services/api/ipoWorkpaperHub";
+
+const CYCLE_COLORS = {
+  REVENUE: "border-sky-200 bg-sky-50",
+  COST: "border-amber-200 bg-amber-50",
+  INVENTORY: "border-emerald-200 bg-emerald-50",
+  VOUCHER: "border-indigo-200 bg-indigo-50",
+};
+
+function downloadBlob(blob, filename) {
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || "ipo_four_cycle.zip";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export default function IpoWorkpaperHub() {
+  const { hasPermission, isLoading: permLoading } = usePermission();
+  const canRead = hasPermission("finance:ipo_workpaper:read");
+  const canWrite = hasPermission("finance:ipo_workpaper:write");
+  const canExport = hasPermission("finance:ipo_workpaper:export");
+
+  const [reportPeriod, setReportPeriod] = useState("2026-Q4");
+  const [dashboard, setDashboard] = useState(null);
+  const [findings, setFindings] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const [evidenceDrafts, setEvidenceDrafts] = useState({});
+
+  const loadAll = useCallback(async () => {
+    if (!canRead) return;
+    setLoading(true);
+    setError("");
+    try {
+      const [dashRes, findRes] = await Promise.all([
+        ipoWorkpaperHubApi.getDashboard({ report_period: reportPeriod }),
+        ipoWorkpaperHubApi.listFindings({ page: 1, page_size: 50 }),
+      ]);
+      setDashboard(dashRes?.data?.data || null);
+      setFindings(findRes?.data?.data?.items || []);
+    } catch (err) {
+      console.error("IPO workpaper hub load failed:", err);
+      setError(err?.response?.data?.detail || err?.message || "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [canRead, reportPeriod]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleExport = async () => {
+    if (!canExport) return;
+    setExporting(true);
+    setError("");
+    try {
+      const res = await ipoWorkpaperHubApi.exportPackage({
+        report_period: reportPeriod,
+        persist_findings: true,
+      });
+      const blob = res?.data instanceof Blob ? res.data : new Blob([res?.data]);
+      const disposition = res?.headers?.["content-disposition"] || "";
+      const match = /filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)\"?/i.exec(
+        disposition
+      );
+      const filename = decodeURIComponent(match?.[1] || match?.[2] || `ipo_four_cycle_${reportPeriod}.zip`);
+      downloadBlob(blob, filename);
+      await loadAll();
+    } catch (err) {
+      console.error("IPO workpaper export failed:", err);
+      setError(err?.response?.data?.detail || err?.message || "导出失败");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleAssign = async (findingId) => {
+    if (!canWrite) return;
+    try {
+      await ipoWorkpaperHubApi.assignFinding(findingId, { owner_id: 1 });
+      await loadAll();
+    } catch (err) {
+      console.error(err);
+      setError(err?.response?.data?.detail || "指派失败");
+    }
+  };
+
+  const handleResolve = async (findingId) => {
+    if (!canWrite) return;
+    const note = (evidenceDrafts[findingId] || "").trim();
+    if (!note) {
+      setError("请填写整改证据说明");
+      return;
+    }
+    try {
+      await ipoWorkpaperHubApi.resolveFinding(findingId, { evidence_note: note });
+      await loadAll();
+    } catch (err) {
+      console.error(err);
+      setError(err?.response?.data?.detail || "提交整改失败");
+    }
+  };
+
+  const handleClose = async (findingId) => {
+    if (!canWrite) return;
+    try {
+      await ipoWorkpaperHubApi.closeFinding(findingId, {
+        review_note: "复核通过，闭环核销",
+      });
+      await loadAll();
+    } catch (err) {
+      console.error(err);
+      setError(err?.response?.data?.detail || "闭环失败");
+    }
+  };
+
+  if (permLoading) {
+    return <p className="p-6 text-sm text-slate-600">正在核对权限…</p>;
+  }
+  if (!canRead) {
+    return (
+      <p className="p-6 text-sm text-slate-600">
+        当前账号无 IPO 迎检底稿查看权限。
+      </p>
+    );
+  }
+
+  const cycles = dashboard?.cycles || [];
+  const totalRed = dashboard?.total_redlights ?? 0;
+
+  return (
+    <div className="space-y-6 p-6">
+      <PageHeader
+        title="发行人 IPO 合规总控台"
+        description="四大循环一键迎检底稿包、跨项目成本串项异常扫描与整改闭环"
+        icon={Shield}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={loadAll} disabled={loading}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              刷新
+            </Button>
+            <Button onClick={handleExport} disabled={!canExport || exporting}>
+              {exporting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              一键生成并下载 IPO 四大循环迎检底稿包（ZIP）
+            </Button>
+          </div>
+        }
+      />
+
+      {error ? (
+        <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <AlertTriangle className="h-4 w-4" />
+          {error}
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">报告期</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="w-48">
+            <Input
+              aria-label="报告期"
+              placeholder="2026-Q4 / 2026-FY"
+              value={reportPeriod}
+              onChange={(e) => setReportPeriod(e.target.value)}
+            />
+          </div>
+          <Button variant="outline" onClick={loadAll} disabled={loading}>
+            应用报告期
+          </Button>
+          <p className="text-sm text-slate-500">
+            支持 YYYY-Qn / YYYY-FY / YYYY-MM；当前红灯 {totalRed}，待整改{" "}
+            {dashboard?.open_findings ?? 0}
+          </p>
+        </CardContent>
+      </Card>
+
+      <div>
+        <h2 className="mb-3 text-sm font-semibold text-slate-800">
+          四大循环合规健康度总览
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {cycles.map((c) => (
+            <div
+              key={c.key}
+              className={`rounded-lg border p-4 ${CYCLE_COLORS[c.key] || "bg-white"}`}
+            >
+              <div className="text-sm font-medium text-slate-700">{c.name}</div>
+              <div className="mt-2 text-3xl font-semibold text-slate-900">
+                {c.health_score}
+              </div>
+              <div className="mt-1 text-xs text-slate-600">
+                问题 {c.issue_count} · 纯表 {c.table_count}
+              </div>
+            </div>
+          ))}
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-rose-800">
+              <FileArchive className="h-4 w-4" />
+              总红灯数
+            </div>
+            <div className="mt-2 text-3xl font-semibold text-rose-900">{totalRed}</div>
+            <div className="mt-1 text-xs text-rose-700">跨项目成本串项 + 截止性等</div>
+          </div>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">跨项目成本串项异常红灯</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b text-slate-500">
+              <tr>
+                <th className="py-2 pr-3">单号</th>
+                <th className="py-2 pr-3">类型</th>
+                <th className="py-2 pr-3">标题</th>
+                <th className="py-2 pr-3">项目</th>
+                <th className="py-2 pr-3">状态</th>
+                <th className="py-2 pr-3">整改证据</th>
+                <th className="py-2">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {findings.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-slate-500">
+                    暂无整改台账记录；导出 ZIP 后会自动沉淀红灯。
+                  </td>
+                </tr>
+              ) : (
+                findings.map((f) => (
+                  <tr key={f.id} className="border-b border-slate-100 align-top">
+                    <td className="py-2 pr-3 font-mono text-xs">{f.finding_no}</td>
+                    <td className="py-2 pr-3">{f.anomaly_type}</td>
+                    <td className="py-2 pr-3">{f.title}</td>
+                    <td className="py-2 pr-3">{f.project_id ?? "-"}</td>
+                    <td className="py-2 pr-3">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
+                        {f.status}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3">
+                      {f.status === "CLOSED" ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          已闭环
+                        </span>
+                      ) : (
+                        <Input
+                          className="min-w-[160px]"
+                          placeholder="整改证据说明"
+                          value={evidenceDrafts[f.id] || ""}
+                          onChange={(e) =>
+                            setEvidenceDrafts((prev) => ({
+                              ...prev,
+                              [f.id]: e.target.value,
+                            }))
+                          }
+                          disabled={!canWrite || f.status === "CLOSED"}
+                        />
+                      )}
+                    </td>
+                    <td className="py-2">
+                      <div className="flex flex-wrap gap-1">
+                        {f.status === "OPEN" && canWrite ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleAssign(f.id)}
+                          >
+                            指派
+                          </Button>
+                        ) : null}
+                        {["OPEN", "ASSIGNED", "IN_PROGRESS"].includes(f.status) &&
+                        canWrite ? (
+                          <Button size="sm" onClick={() => handleResolve(f.id)}>
+                            提交整改
+                          </Button>
+                        ) : null}
+                        {f.status === "RESOLVED" && canWrite ? (
+                          <Button size="sm" onClick={() => handleClose(f.id)}>
+                            复核闭环
+                          </Button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
