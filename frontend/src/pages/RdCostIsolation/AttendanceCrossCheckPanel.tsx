@@ -123,17 +123,38 @@ export default function AttendanceCrossCheckPanel({
     return <div className="text-slate-400 text-sm">加载考勤核验…</div>;
   }
 
-  const anomalies = (report?.rows || []).filter((r) => r.anomaly_reasons?.length);
+  // Only count R&D employee-days in the report. Missing attendance is pending, not zero.
+  const reviewRows = (report?.rows || []).filter((r) =>
+    ["ANOMALY", "PENDING", "APPROVED_EXCEPTION"].includes(r.verification_status)
+  );
+  const rate = (value: number | null | undefined, empty: string) =>
+    value == null ? empty : `${Number(value).toFixed(1)}%`;
+  const noData = kpi?.total_count === 0;
+  const hasKpi = kpi != null && typeof kpi.total_count === "number";
+  const labels = {
+    PASS: "已核验通过",
+    ANOMALY: "异常",
+    PENDING: "待核验",
+    APPROVED_EXCEPTION: "已审批例外",
+    NOT_APPLICABLE: "不适用",
+  };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <MetricCard
           label="月度核验通过率"
-          value={`${Number(kpi?.pass_rate || 0).toFixed(1)}%`}
-          hint={`${kpi?.pass_count || 0}/${kpi?.checked_count || 0}`}
-          tone="emerald"
+          value={hasKpi ? rate(kpi.pass_rate, noData ? "无数据" : "待核验") : "待加载"}
+          hint={hasKpi ? `普通通过 ${kpi.pass_count}/已取得考勤 ${kpi.checked_count}` : undefined}
+          tone={kpi?.pass_rate == null ? "slate" : "emerald"}
         />
+        <MetricCard
+          label="考勤证据覆盖率"
+          value={hasKpi ? rate(kpi.coverage_rate, "无数据") : "待加载"}
+          hint={hasKpi ? `已取得考勤 ${kpi.checked_count}/研发人日 ${kpi.total_count}` : undefined}
+        />
+        <MetricCard label="待核验人日" value={kpi?.pending_count ?? "—"} tone="amber" />
+        <MetricCard label="已审批例外人日" value={kpi?.approved_exception_count ?? "—"} />
         <MetricCard
           label="异常条数"
           value={kpi?.anomaly_count || 0}
@@ -186,31 +207,35 @@ export default function AttendanceCrossCheckPanel({
               <th className="px-3 py-2">考勤状态</th>
               <th className="px-3 py-2">在岗工时</th>
               <th className="px-3 py-2">研发工时</th>
+              <th className="px-3 py-2">核验结果</th>
               <th className="px-3 py-2">差异原因</th>
             </tr>
           </thead>
           <tbody>
-            {anomalies.map((row) => (
+            {reviewRows.map((row) => (
               <tr
                 key={`${row.user_id}-${row.attendance_date}`}
-                className="border-t border-white/5 text-rose-200 bg-rose-950/20"
+                className={`border-t border-white/5 ${row.verification_status === "ANOMALY" ? "text-rose-200 bg-rose-950/20" : "text-amber-200"}`}
               >
                 <td className="px-3 py-2">
                   {row.employee_name || row.user_id}
                 </td>
                 <td className="px-3 py-2">{row.attendance_date}</td>
                 <td className="px-3 py-2">{row.attendance_status || "-"}</td>
-                <td className="px-3 py-2">{String(row.attendance_hours)}</td>
+                <td className="px-3 py-2">{row.attendance_hours == null ? "未取得" : String(row.attendance_hours)}</td>
                 <td className="px-3 py-2">{String(row.rd_hours)}</td>
                 <td className="px-3 py-2">
-                  {(row.anomaly_reasons || []).join("；")}
+                  {labels[row.verification_status]}
+                </td>
+                <td className="px-3 py-2">
+                  {[row.verification_note, ...(row.anomaly_reasons || [])].filter(Boolean).join("；")}
                 </td>
               </tr>
             ))}
-            {!anomalies.length ? (
+            {!reviewRows.length ? (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
-                  本月无异常明细
+                <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
+                  {noData ? "本月无研发工时数据" : "本月无异常、待核验或例外明细"}
                 </td>
               </tr>
             ) : null}
