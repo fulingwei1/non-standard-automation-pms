@@ -114,7 +114,7 @@ class ErpSyncBatch(Base, TimestampMixin):
         String(20),
         nullable=False,
         default="MANUAL_IMPORT",
-        comment="ONLINE_PULL/MANUAL_IMPORT/TEMPLATE_SAMPLE/RERUN",
+        comment="ONLINE_PULL/MANUAL_IMPORT/TEMPLATE_SAMPLE/RERUN/WEBHOOK",
     )
     accounting_period = Column(String(7), comment="声明会计期间 YYYY-MM")
     status = Column(String(20), nullable=False, default="RUNNING", comment="RUNNING/SUCCESS/PARTIAL/FAILED")
@@ -211,34 +211,30 @@ class ErpCleaningError(Base, TimestampMixin):
 
 
 class ErpRdComplianceAlert(Base, TimestampMixin):
-    """飞书 RDM 研发合规红灯告警（清洗通过后确定性规则）。"""
+    """飞书 RDM 研发合规红灯；后续批次消除问题后置为失效并留痕。"""
 
     __tablename__ = "erp_rd_compliance_alerts"
     __table_args__ = (
-        Index("ix_erp_rd_alerts_tenant", "tenant_id"),
+        UniqueConstraint("tenant_id", "alert_code", "source_hash", name="uq_erp_rd_alert_record"),
         Index("ix_erp_rd_alerts_batch", "tenant_id", "batch_id"),
-        Index("ix_erp_rd_alerts_code", "tenant_id", "alert_code"),
+        Index("ix_erp_rd_alerts_date", "tenant_id", "is_active", "document_date"),
         Index("ix_erp_rd_alerts_project", "tenant_id", "project_code"),
         {"comment": "飞书 RDM 研发合规红灯告警"},
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     tenant_id = _tenant_column()
-    batch_id = Column(
-        Integer, ForeignKey("erp_sync_batches.id"), nullable=False, comment="触发批次ID"
-    )
-    alert_code = Column(
-        String(40),
-        nullable=False,
-        comment=(
-            "RD_TIMESHEET_OVER_ATTENDANCE/RD_TIMESHEET_SELF_APPROVE/"
-            "RD_MATERIAL_OPEN_LOOP/RD_PROTOTYPE_UNOFFSET/RD_EXPENSE_WITHOUT_PROJECT"
-        ),
-    )
+    batch_id = Column(Integer, ForeignKey("erp_sync_batches.id"), nullable=False, comment="触发批次ID")
+    resolved_batch_id = Column(Integer, comment="消除该告警的批次ID")
+    alert_code = Column(String(40), nullable=False, comment="研发合规红灯编码")
     severity = Column(String(16), nullable=False, default="RED", comment="严重度")
-    document_type = Column(String(32), comment="单据类型")
-    document_no = Column(String(100), comment="单据号")
+    source_key = Column(String(200), nullable=False, comment="来源标识")
+    source_hash = Column(String(64), nullable=False, comment="关联清洗记录幂等键")
+    document_type = Column(String(32), nullable=False, comment="单据类型")
+    document_no = Column(String(100), nullable=False, comment="单据号")
+    document_date = Column(Date, nullable=False, comment="关联记录的业务日期")
     project_code = Column(String(100), comment="项目编码")
-    source_hash = Column(String(64), comment="关联清洗记录幂等键")
+    amount_impact = Column(Numeric(14, 2), nullable=False, default=0, comment="涉及金额")
     message = Column(String(500), nullable=False, comment="告警说明")
-    detail_json = Column(Text, comment="明细 JSON")
+    detail_json = Column(Text, comment="判定依据 JSON")
+    is_active = Column(Boolean, nullable=False, default=True, comment="是否仍然成立")

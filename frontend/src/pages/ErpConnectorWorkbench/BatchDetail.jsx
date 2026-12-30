@@ -4,12 +4,16 @@ import { erpConnectorApi } from "../../services/api/erpConnector";
 import {
   EMPTY_SOURCE,
   PAGE_SIZE,
+  batchNote,
   batchSummary,
   downloadBlob,
+  isRdDocument,
+  isSample,
   payload,
   readBlobText,
   sourceBody,
 } from "./helpers";
+import { ALERT_COLUMNS, rdRecordColumns } from "./rdmColumns";
 import { DataTable, Notice, Pager, SourceInput } from "./shared";
 import { useAction, useRemote } from "./useRemote";
 
@@ -26,6 +30,15 @@ const RECORD_COLUMNS = [
   { key: "material", label: "物料", render: (r) => mapped(r.material_code, r.pms_material_code) },
   { key: "amount", label: "金额", render: (r) => `${r.amount} ${r.currency}${r.direction ? ` (${r.direction})` : ""}` },
 ];
+
+const VIEWS = {
+  errors: { fetch: erpConnectorApi.listBatchErrors, empty: "该批次没有被拦截的数据" },
+  records: { fetch: erpConnectorApi.listBatchRecords, empty: "该批次没有清洗通过的数据" },
+  alerts: {
+    fetch: (id, params) => erpConnectorApi.listRdmAlerts({ ...params, batch_id: id, include_resolved: true }),
+    empty: "该批次没有触发研发合规红灯",
+  },
+};
 
 function errorColumns(labels) {
   return [
@@ -86,12 +99,14 @@ export default function BatchDetail({ batch, meta, canSync, canPublish, onRerun 
   const [fixing, setFixing] = useState(false);
   const { busy, run } = useAction();
 
-  const fetcher = useCallback(() => {
-    const params = { page, page_size: PAGE_SIZE };
-    return view === "errors"
-      ? erpConnectorApi.listBatchErrors(batch.id, params)
-      : erpConnectorApi.listBatchRecords(batch.id, params);
-  }, [batch.id, page, view]);
+  const isRd = isRdDocument(batch.document_type);
+  const revised = batchNote(batch, "RD_REVISED");
+  const resolved = batchNote(batch, "RD_ALERT_RESOLVED");
+
+  const fetcher = useCallback(
+    () => VIEWS[view].fetch(batch.id, { page, page_size: PAGE_SIZE }),
+    [batch.id, page, view]
+  );
   const { data, loading, error } = useRemote(fetcher, { items: [] });
 
   const switchView = (next) => {
@@ -114,7 +129,7 @@ export default function BatchDetail({ batch, meta, canSync, canPublish, onRerun 
 
   const publishable =
     canSync && canPublish && batch.cleaned_count > 0 &&
-    EVIDENCE_TYPES.includes(batch.document_type) && !batch.source_key?.startsWith("SAMPLE:");
+    EVIDENCE_TYPES.includes(batch.document_type) && !isSample(batch);
 
   return (
     <div className="space-y-4 py-2">
@@ -126,6 +141,11 @@ export default function BatchDetail({ batch, meta, canSync, canPublish, onRerun 
         <Button size="sm" variant={view === "records" ? "default" : "outline"} onClick={() => switchView("records")}>
           清洗结果（{batch.cleaned_count}）
         </Button>
+        {isRd && (
+          <Button size="sm" variant={view === "alerts" ? "default" : "outline"} onClick={() => switchView("alerts")}>
+            合规红灯（{batchNote(batch, "RD_ALERT")}）
+          </Button>
+        )}
         {batch.error_count > 0 && (
           <Button
             size="sm"
@@ -151,12 +171,21 @@ export default function BatchDetail({ batch, meta, canSync, canPublish, onRerun 
           onSubmit={rerun}
         />
       )}
+      {(revised > 0 || resolved > 0) && (
+        <p className="text-sm text-slate-400">
+          本批次更新已有记录 {revised} 条，消除既有红灯 {resolved} 条。
+        </p>
+      )}
       <Notice>{error}</Notice>
       <DataTable
-        columns={view === "errors" ? errorColumns(meta.error_codes) : RECORD_COLUMNS}
+        columns={{
+          errors: errorColumns(meta.error_codes),
+          records: isRd ? rdRecordColumns(batch.document_type) : RECORD_COLUMNS,
+          alerts: ALERT_COLUMNS,
+        }[view]}
         rows={loading ? [] : data.items}
         loading={loading}
-        empty={view === "errors" ? "该批次没有被拦截的数据" : "该批次没有清洗通过的数据"}
+        empty={VIEWS[view].empty}
       />
       <Pager page={page} total={data.total} pages={data.pages} onChange={setPage} />
     </div>

@@ -272,6 +272,14 @@ export function FinanceRoutes() {
         )}
       />
       <Route
+        path="/finance/erp-connector/feishu-rdm"
+        element={protect(
+          <ErpConnectorWorkbench key="feishu-rdm" initialTab="rdm" />,
+          "finance:erp_connector:read",
+          "飞书研发工作台数据接入"
+        )}
+      />
+      <Route
         path="/finance/revenue-compliance"
         element={protect(
           <RevenueCompliancePage />,

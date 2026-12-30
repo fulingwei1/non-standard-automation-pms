@@ -13,6 +13,7 @@ from app.services.erp_connector.connectors import BaseErpConnector, create_conne
 from app.services.erp_connector.connectors.transport import validate_base_url
 from app.services.erp_connector.constants import (
     CONNECTION_MODES,
+    CONNECTOR_FEISHU_RDM,
     CONNECTOR_TYPES,
     MODE_OFFLINE,
     MODE_ONLINE,
@@ -43,6 +44,9 @@ def _new_secret(value: Any) -> Optional[str]:
 def source_key_for(connector_type: str, cfg: Optional[ErpConnectorConfig]) -> str:
     """来源标识：同一厂商的不同账套/配置互不冲突。"""
     if cfg is None:
+        return connector_type
+    if connector_type == CONNECTOR_FEISHU_RDM and not cfg.acct_id:
+        # 研发数据常在手工导入、Webhook 与拉取间切换，未区分组织时共用去重键
         return connector_type
     return f"{connector_type}:{cfg.acct_id or cfg.connector_code}"
 

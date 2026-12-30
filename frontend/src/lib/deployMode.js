@@ -83,8 +83,8 @@ export const IPO_STANDALONE_NAV_GROUPS = [
       },
       {
         name: "飞书 RDM 对接",
-        path: "/finance/erp-connector",
-        icon: "MessageSquare",
+        path: "/finance/erp-connector/feishu-rdm",
+        icon: "Lightbulb",
         permission: "finance:erp_connector:read",
         permissionLabel: "飞书研发工作台数据接入",
       },

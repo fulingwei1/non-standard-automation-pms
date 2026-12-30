@@ -58,3 +58,20 @@ class ErpImportRequest(ErpRerunRequest):
     default_entity_code: Optional[str] = Field(None, max_length=100, description="缺省主体编码")
     use_builtin_template: bool = False
     source_mode: str = "MANUAL_IMPORT"
+
+
+Rows = List[Dict[str, Any]]
+
+
+class RdmWebhookRequest(BaseModel):
+    """飞书 RDM 推送：单实体 {entity, records}，或按实体名整包推送。"""
+
+    entity: Optional[str] = Field(None, max_length=40, description="rd_projects 等实体名")
+    records: Optional[Rows] = None
+    event_id: Optional[str] = Field(None, max_length=100, description="推送事件 ID，原样回传")
+    connector_id: Optional[int] = None
+    accounting_period: Optional[str] = Field(None, max_length=10)
+    rd_projects: Optional[Rows] = None
+    rd_timesheets: Optional[Rows] = None
+    rd_material_dispositions: Optional[Rows] = None
+    rd_expense_vouchers: Optional[Rows] = None

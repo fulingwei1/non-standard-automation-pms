@@ -1,86 +1,91 @@
 # -*- coding: utf-8 -*-
-"""飞书研发工作台（RDM）只读连接器：离线导入 + 在线 Webhook/API 拉取。"""
+"""飞书研发工作台（RDM）只读连接器。
 
-from typing import Optional
+在线拉取协议：GET {base_url}?entity=rd_projects&period=YYYY-MM&start_date=...&end_date=...
+响应可为行数组、{entity: [...]} 或常见信封 {"data": {"items": [...]}}；
+带 has_more 与 page_token 时继续翻页。
+"""
 
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+from app.core.config import settings
+from app.services.erp_connector import constants as c
 from app.services.erp_connector.connectors.base import (
     BaseErpConnector,
     Rows,
     date_window,
     extract_rows,
 )
-from app.services.erp_connector.connectors.transport import HttpSession
-from app.services.erp_connector.constants import (
-    CONNECTOR_FEISHU_RDM,
-    DOC_RD_PROJECT,
-    DOCUMENT_TYPES,
-    MODE_ONLINE,
-)
+from app.services.erp_connector.connectors.rdm_normalizer import normalize_rdm
+from app.services.erp_connector.connectors.transport import ConnectorError, HttpSession
+from app.services.erp_connector.payload import find_rows, parse_payload
+
+_MAX_PAGES = 200
+
+
+def entity_rows(data: Any, document_type: str) -> Optional[List[Any]]:
+    """从整包导出中取出指定实体；不是整包结构时返回 None。"""
+    for _ in range(3):
+        if not isinstance(data, dict):
+            return None
+        if any(entity in data for entity in c.RD_ENTITIES):
+            rows = data.get(c.RD_ENTITY_BY_DOCUMENT[document_type])
+            return rows if isinstance(rows, list) else []
+        data = data.get("data")
+    return None
+
+
+def _load_json(payload: Any) -> Any:
+    if isinstance(payload, (bytes, bytearray)):
+        payload = bytes(payload[: settings.MAX_UPLOAD_SIZE + 1]).decode("utf-8-sig", "ignore")
+    if not isinstance(payload, str):
+        return payload
+    text = payload.lstrip("\ufeff").strip()
+    if not text.startswith("{") or len(text) > settings.MAX_UPLOAD_SIZE:
+        return None
+    try:
+        return json.loads(text)
+    except (ValueError, RecursionError):
+        return None  # 交给通用解析给出错误信息
+
+
+def _drop_counter_entries(rows: Rows) -> Rows:
+    """借贷平衡的凭证导出中，无项目的贷方分录是对方科目，不计入研发费用。"""
+    debited = {r["voucher_no"] for r in rows if r["direction"] == "DEBIT"}
+    return [
+        r for r in rows
+        if not (r["direction"] == "CREDIT" and not r["project_code"] and r["voucher_no"] in debited)
+    ]
+
+
+def _next_token(data: Any) -> Optional[str]:
+    for node in (data, data.get("data") if isinstance(data, dict) else None):
+        if isinstance(node, dict) and node.get("has_more") and node.get("page_token"):
+            return str(node["page_token"])
+    return None
 
 
 class FeishuRdmConnector(BaseErpConnector):
-    """飞书 RDM：支持研发四类实体与财务四类单据的只读接入。"""
+    connector_type = c.CONNECTOR_FEISHU_RDM
 
-    connector_type = CONNECTOR_FEISHU_RDM
-    aliases = {
-        "document_no": (
-            "document_no", "单据号", "record_id", "记录ID", "立项单号",
-            "timesheet_id", "工时单号", "pick_order_no", "领料单号", "voucher_no", "凭证号",
-        ),
-        "line_no": ("line_no", "行号", "明细行号"),
-        "document_date": (
-            "document_date", "单据日期", "work_date", "工时日期", "start_date",
-            "立项日期", "voucher_date", "凭证日期", "biz_date", "业务日期",
-        ),
-        "accounting_period": ("accounting_period", "期间", "会计期间", "period"),
-        "entity_code": ("entity_code", "主体编码", "org_code", "组织编码", "tenant_org"),
-        "entity_name": ("entity_name", "主体名称", "org_name"),
-        "project_code": ("project_code", "项目编码", "rd_project_code", "研发项目编码"),
-        "project_name": ("project_name", "项目名称", "rd_project_name"),
-        "material_code": ("material_code", "物料编码"),
-        "account_code": ("account_code", "费用科目", "科目编码"),
-        "account_name": ("account_name", "费用科目名称", "科目名称"),
-        "amount": ("amount", "金额", "费用金额", "领料金额"),
-        "quantity": ("quantity", "数量", "hours", "工时", "工时小时"),
-        "summary": ("summary", "摘要", "备注", "tech_goal", "技术目标"),
-        "currency": ("currency", "币种"),
-        "direction": ("direction", "方向"),
-        "employee_code": ("employee_code", "员工编码", "user_code", "工号"),
-        "employee_name": ("employee_name", "员工姓名", "user_name"),
-        "approver_code": ("approver_code", "审批人编码", "approver"),
-        "approver_name": ("approver_name", "审批人姓名"),
-        "approval_status": ("approval_status", "审批状态", "立项审批状态"),
-        "attendance_hours": ("attendance_hours", "考勤工时", "出勤小时"),
-        "attendance_diff_flag": (
-            "attendance_diff_flag", "考勤差异标记", "attendance_diff",
-        ),
-        "disposition_type": (
-            "disposition_type", "处置方式", "处置类型",
-            "耗用", "样机", "退库", "报废", "转售冲减",
-        ),
-        "offset_amount": ("offset_amount", "冲减金额"),
-        "capitalize_stage": (
-            "capitalize_stage", "资本化费用化阶段", "费用化阶段", "资本化阶段",
-        ),
-        "tech_goal": ("tech_goal", "技术目标"),
-        "start_date": ("start_date", "开始日期", "立项开始日"),
-        "end_date": ("end_date", "结束日期", "立项结束日"),
-        "mixed_use_alert": (
-            "mixed_use_alert", "非研发混用告警", "含非研发混用", "is_mixed_use",
-        ),
-        "pick_order_no": ("pick_order_no", "ERP领料单号", "领料单号"),
-        "is_reversal": ("is_reversal", "红字", "冲销"),
-    }
+    def parse(self, document_type: str, payload: Any) -> Rows:
+        self._check_document_type(document_type)
+        bundled = entity_rows(_load_json(payload), document_type)
+        source = parse_payload(payload if bundled is None else bundled)
+        rows = [normalize_rdm(document_type, row) for row in source]
+        return _drop_counter_entries(rows) if document_type == c.DOC_RD_EXPENSE_VOUCHER else rows
 
-    @staticmethod
-    def _check_document_type(document_type: str) -> None:
-        if document_type not in DOCUMENT_TYPES:
-            raise ValueError(f"不支持的单据类型: {document_type}")
+    def map_row(self, document_type: str, row: Dict[str, Any]) -> Dict[str, Any]:
+        self._check_document_type(document_type)
+        return normalize_rdm(document_type, row)
 
     def probe(self, session: HttpSession) -> None:
-        self.query(session, DOC_RD_PROJECT, None)
+        self._fetch(session, c.DOC_RD_PROJECT, {"entity": c.RD_ENTITY_BY_DOCUMENT[c.DOC_RD_PROJECT]})
 
-    def query(self, session: HttpSession, document_type: str, period: Optional[str]) -> Rows:
+    def _headers(self) -> Dict[str, str]:
         headers = {}
         if self.access_token:
             headers["Authorization"] = f"Bearer {self.access_token}"
@@ -88,12 +93,30 @@ class FeishuRdmConnector(BaseErpConnector):
             headers["X-App-Key"] = self.app_key
         if self.app_secret:
             headers["X-App-Secret"] = self.app_secret
-        params = {
-            "document_type": document_type,
-            "source": "FEISHU_RDM",
-            **date_window(period),
-        }
-        path = "/api/rdm/export"
-        if self.connection_mode == MODE_ONLINE and self.username:
-            path = f"/api/rdm/export/{self.username}"
-        return extract_rows(session.request_json("GET", path, headers=headers, params=params))
+        return headers
+
+    def _fetch(self, session: HttpSession, document_type: str, params: Dict[str, str]):
+        data = session.request_json("GET", headers=self._headers(), params=params)
+        rows = entity_rows(data, document_type)
+        code = data.get("code") if isinstance(data, dict) else None
+        if rows is None and isinstance(code, int) and code not in (0, 200) and not find_rows(data):
+            raise ConnectorError(f"飞书 RDM 接口返回错误码 {code}")
+        return (extract_rows(data) if rows is None else rows), _next_token(data)
+
+    def query(self, session: HttpSession, document_type: str, period: Optional[str]) -> Rows:
+        params = {"entity": c.RD_ENTITY_BY_DOCUMENT[document_type]}
+        if document_type != c.DOC_RD_PROJECT:
+            # 立项清单是主数据，始终全量拉取
+            params.update(date_window(period))
+        if self.acct_id:
+            params["org_code"] = self.acct_id
+        rows: Rows = []
+        for _ in range(_MAX_PAGES):
+            page, token = self._fetch(session, document_type, params)
+            rows.extend(page)
+            if len(rows) > c.MAX_IMPORT_ROWS:
+                raise ConnectorError(f"单批次最多拉取 {c.MAX_IMPORT_ROWS} 行，请按会计期间拉取")
+            if not token:
+                return rows
+            params = {**params, "page_token": token}
+        raise ConnectorError("飞书 RDM 返回分页过多，请按会计期间拉取")

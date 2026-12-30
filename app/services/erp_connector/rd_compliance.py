@@ -1,299 +1,168 @@
 # -*- coding: utf-8 -*-
-"""飞书 RDM 研发合规红灯：清洗入库后确定性规则校验。"""
+"""飞书 RDM 研发台账读取与合规红灯维护。
+
+每次入库后对受影响范围整体重算，结果与导入先后顺序无关。
+样例数据与真实数据分开判定。
+"""
 
 from __future__ import annotations
 
-from decimal import Decimal
-from typing import Any, Dict, Iterable, List, Optional, Set
+from datetime import date
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Query, Session
 
+from app.common.query_filters import apply_keyword_filter, apply_pagination
 from app.models.erp_connector import ErpCleanedRecord, ErpRdComplianceAlert, ErpSyncBatch
 from app.services.erp_connector import constants as c
+from app.services.erp_connector import rd_rules
 from app.services.erp_connector.parsing import dumps_payload, loads_payload
 
-ZERO = Decimal("0")
+Row = Dict[str, Any]
 
 
-def _dec(value: Any) -> Decimal:
-    if value is None:
-        return ZERO
-    if isinstance(value, Decimal):
-        return value
-    try:
-        return Decimal(str(value))
-    except Exception:
-        return ZERO
+def record_to_row(record: ErpCleanedRecord) -> Row:
+    row = loads_payload(record.normalized_json, {})
+    row.update(
+        id=record.id, batch_id=record.batch_id, document_type=record.document_type,
+        document_no=record.document_no, document_date=record.document_date.isoformat(),
+        source_key=record.source_key, source_hash=record.source_hash,
+    )
+    return row
 
 
-def _norm(record: ErpCleanedRecord) -> Dict[str, Any]:
-    data = loads_payload(record.normalized_json, {}) or {}
-    data.setdefault("document_no", record.document_no)
-    data.setdefault("project_code", record.project_code)
-    data.setdefault("amount", record.amount)
-    data.setdefault("quantity", record.quantity)
-    data.setdefault("account_code", record.account_code)
-    data.setdefault("source_hash", record.source_hash)
-    return data
+def _scope(query: Query, model: Any, sample: bool) -> Query:
+    is_sample = model.source_key.startswith(c.SAMPLE_SOURCE_PREFIX, autoescape=True)
+    return query.filter(is_sample if sample else ~is_sample)
 
 
-def _alert(
-    *,
-    code: str,
-    message: str,
-    document_type: str,
-    document_no: Optional[str] = None,
-    project_code: Optional[str] = None,
-    source_hash: Optional[str] = None,
-    detail: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+def _in_period(query: Query, column: Any, start: Optional[date], end: Optional[date]) -> Query:
+    if start:
+        query = query.filter(column >= start)
+    return query.filter(column <= end) if end else query
+
+
+def serialize_alert(row: ErpRdComplianceAlert) -> Row:
     return {
-        "alert_code": code,
-        "severity": "RED",
-        "document_type": document_type,
-        "document_no": (document_no or "")[:100] or None,
-        "project_code": (project_code or "")[:100] or None,
-        "source_hash": source_hash,
-        "message": message[:500],
-        "detail": detail or {},
+        "id": row.id, "batch_id": row.batch_id, "resolved_batch_id": row.resolved_batch_id,
+        "alert_code": row.alert_code, "alert_label": c.RD_ALERT_LABELS.get(row.alert_code, row.alert_code),
+        "severity": row.severity, "document_type": row.document_type, "document_no": row.document_no,
+        "document_date": row.document_date.isoformat(), "project_code": row.project_code,
+        "amount_impact": rd_rules.money(row.amount_impact), "message": row.message,
+        "detail": loads_payload(row.detail_json, {}), "source_hash": row.source_hash,
+        "is_active": bool(row.is_active), "is_sample": c.is_sample_source(row.source_key),
     }
 
 
-def evaluate_rd_compliance(
-    *,
-    batch_records: Iterable[ErpCleanedRecord],
-    tenant_rd_projects: Set[str],
-    tenant_dispositions_by_pick: Dict[str, List[Dict[str, Any]]],
-) -> List[Dict[str, Any]]:
-    """对一批清洗通过的 RDM 记录跑确定性红灯规则。"""
-    alerts: List[Dict[str, Any]] = []
-    project_codes = set(tenant_rd_projects)
-
-    for record in batch_records:
-        if record.document_type not in c.RD_DOCUMENT_TYPES:
-            continue
-        row = _norm(record)
-        doc = record.document_type
-
-        if doc == c.DOC_RD_PROJECT and row.get("project_code"):
-            project_codes.add(row["project_code"])
-
-        if doc == c.DOC_RD_TIMESHEET:
-            hours = _dec(row.get("quantity") if row.get("quantity") is not None else row.get("amount"))
-            attendance = row.get("attendance_hours")
-            if attendance is not None and hours > _dec(attendance):
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_TIMESHEET_OVER_ATTENDANCE,
-                        message=(
-                            f"工时 {hours}h 超过考勤 {attendance}h"
-                            f"（员工 {row.get('employee_code')} / {row.get('document_date')}）"
-                        ),
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=row.get("project_code"),
-                        source_hash=record.source_hash,
-                        detail={"hours": str(hours), "attendance_hours": str(attendance)},
-                    )
-                )
-            if row.get("attendance_diff_flag"):
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_TIMESHEET_OVER_ATTENDANCE,
-                        message=f"考勤交叉核对差异标记为真：{record.document_no}",
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=row.get("project_code"),
-                        source_hash=record.source_hash,
-                        detail={"attendance_diff_flag": True},
-                    )
-                )
-            emp = (row.get("employee_code") or "").strip().upper()
-            appr = (row.get("approver_code") or "").strip().upper()
-            if emp and appr and emp == appr:
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_TIMESHEET_SELF_APPROVE,
-                        message=f"工时自审告警：员工与审批人同为 {emp}",
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=row.get("project_code"),
-                        source_hash=record.source_hash,
-                        detail={"employee_code": emp, "approver_code": appr},
-                    )
-                )
-
-        if doc == c.DOC_RD_MATERIAL_DISPOSITION:
-            pick_no = row.get("pick_order_no") or record.document_no
-            disposition = row.get("disposition_type")
-            if not disposition:
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_MATERIAL_OPEN_LOOP,
-                        message=f"领料单 {pick_no} 缺少五路处置方式，闭环未完成",
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=row.get("project_code"),
-                        source_hash=record.source_hash,
-                        detail={"pick_order_no": pick_no},
-                    )
-                )
-            if disposition == c.RD_DISPOSITION_PROTOTYPE:
-                offset = _dec(row.get("offset_amount"))
-                amount = _dec(row.get("amount"))
-                # 样机转售场景：存在转售意图但冲减金额不足
-                siblings = tenant_dispositions_by_pick.get(pick_no or "", [])
-                has_resale = any(
-                    s.get("disposition_type") == c.RD_DISPOSITION_RESALE_OFFSET for s in siblings
-                )
-                if has_resale and offset <= ZERO:
-                    alerts.append(
-                        _alert(
-                            code=c.ALERT_RD_PROTOTYPE_UNOFFSET,
-                            message=f"样机转售未冲减研发费用：领料单 {pick_no}",
-                            document_type=doc,
-                            document_no=record.document_no,
-                            project_code=row.get("project_code"),
-                            source_hash=record.source_hash,
-                            detail={"pick_order_no": pick_no, "amount": str(amount)},
-                        )
-                    )
-            if disposition == c.RD_DISPOSITION_RESALE_OFFSET and _dec(row.get("offset_amount")) <= ZERO:
-                if _dec(row.get("amount")) > ZERO:
-                    # 转售冲减行自身冲减金额为 0
-                    alerts.append(
-                        _alert(
-                            code=c.ALERT_RD_PROTOTYPE_UNOFFSET,
-                            message=f"转售冲减金额为 0：领料单 {pick_no}",
-                            document_type=doc,
-                            document_no=record.document_no,
-                            project_code=row.get("project_code"),
-                            source_hash=record.source_hash,
-                            detail={"pick_order_no": pick_no},
-                        )
-                    )
-
-        if doc == c.DOC_RD_EXPENSE_VOUCHER:
-            project_code = row.get("project_code")
-            if not project_code or project_code not in project_codes:
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_EXPENSE_WITHOUT_PROJECT,
-                        message=(
-                            f"无立项直接归集研发费用：凭证 {record.document_no}"
-                            + (f" / 项目 {project_code}" if project_code else "（缺项目编码）")
-                        ),
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=project_code,
-                        source_hash=record.source_hash,
-                        detail={"account_code": row.get("account_code"), "amount": str(row.get("amount"))},
-                    )
-                )
-            if row.get("mixed_use_alert"):
-                alerts.append(
-                    _alert(
-                        code=c.ALERT_RD_EXPENSE_WITHOUT_PROJECT,
-                        message=f"研发费用含非研发混用告警：凭证 {record.document_no}",
-                        document_type=doc,
-                        document_no=record.document_no,
-                        project_code=project_code,
-                        source_hash=record.source_hash,
-                        detail={"mixed_use_alert": True},
-                    )
-                )
-
-    return alerts
-
-
 class RdComplianceService:
-    """批次级研发合规告警落库与查询。"""
-
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def known_rd_project_codes(self, tenant_id: int) -> Set[str]:
-        rows = (
-            self.db.query(ErpCleanedRecord.project_code)
-            .filter(
-                ErpCleanedRecord.tenant_id == tenant_id,
-                ErpCleanedRecord.connector_type == c.CONNECTOR_FEISHU_RDM,
-                ErpCleanedRecord.document_type == c.DOC_RD_PROJECT,
-                ErpCleanedRecord.project_code.isnot(None),
-            )
-            .all()
+    def records(
+        self, tenant_id: int, document_type: str, *, sample: bool = False,
+        start: Optional[date] = None, end: Optional[date] = None,
+    ) -> List[Row]:
+        rec = ErpCleanedRecord
+        query = self.db.query(rec).filter(
+            rec.tenant_id == tenant_id, rec.connector_type == c.CONNECTOR_FEISHU_RDM,
+            rec.document_type == document_type,
         )
-        return {code for (code,) in rows if code}
+        query = _in_period(_scope(query, rec, sample), rec.document_date, start, end)
+        return [record_to_row(r) for r in query.order_by(rec.id).all()]
 
-    def dispositions_by_pick(self, tenant_id: int) -> Dict[str, List[Dict[str, Any]]]:
-        rows = (
-            self.db.query(ErpCleanedRecord)
-            .filter(
-                ErpCleanedRecord.tenant_id == tenant_id,
-                ErpCleanedRecord.connector_type == c.CONNECTOR_FEISHU_RDM,
-                ErpCleanedRecord.document_type == c.DOC_RD_MATERIAL_DISPOSITION,
-            )
-            .all()
-        )
-        by_pick: Dict[str, List[Dict[str, Any]]] = {}
-        for record in rows:
-            data = _norm(record)
-            pick = data.get("pick_order_no") or record.document_no or ""
-            by_pick.setdefault(pick, []).append(data)
-        return by_pick
+    def _alerts(self, tenant_id: int, sample: Optional[bool] = None) -> Query:
+        query = self.db.query(ErpRdComplianceAlert).filter(ErpRdComplianceAlert.tenant_id == tenant_id)
+        return query if sample is None else _scope(query, ErpRdComplianceAlert, sample)
 
-    def run_for_batch(self, batch: ErpSyncBatch, records: List[ErpCleanedRecord]) -> List[Dict[str, Any]]:
-        if batch.connector_type != c.CONNECTOR_FEISHU_RDM:
-            return []
-        if not any(r.document_type in c.RD_DOCUMENT_TYPES for r in records):
-            return []
-        alerts = evaluate_rd_compliance(
-            batch_records=records,
-            tenant_rd_projects=self.known_rd_project_codes(batch.tenant_id),
-            tenant_dispositions_by_pick=self.dispositions_by_pick(batch.tenant_id),
-        )
-        for item in alerts:
-            self.db.add(
-                ErpRdComplianceAlert(
-                    tenant_id=batch.tenant_id,
-                    batch_id=batch.id,
-                    alert_code=item["alert_code"],
-                    severity=item["severity"],
-                    document_type=item.get("document_type"),
-                    document_no=item.get("document_no"),
-                    project_code=item.get("project_code"),
-                    source_hash=item.get("source_hash"),
-                    message=item["message"],
-                    detail_json=dumps_payload(item.get("detail") or {}),
-                )
-            )
-        return alerts
+    def active_alerts(
+        self, tenant_id: int, *, start: Optional[date] = None, end: Optional[date] = None
+    ) -> List[Row]:
+        """真实数据中仍然成立的红灯，按关联记录的业务日期过滤。"""
+        alert = ErpRdComplianceAlert
+        query = self._alerts(tenant_id, False).filter(alert.is_active.is_(True))
+        query = _in_period(query, alert.document_date, start, end)
+        return [serialize_alert(a) for a in query.order_by(alert.document_date, alert.id).all()]
 
     def list_alerts(
-        self,
-        tenant_id: int,
-        *,
-        batch_id: Optional[int] = None,
-        limit: int = 500,
-    ) -> List[ErpRdComplianceAlert]:
-        q = self.db.query(ErpRdComplianceAlert).filter(ErpRdComplianceAlert.tenant_id == tenant_id)
+        self, tenant_id: int, *, offset: int = 0, limit: int = 20, batch_id: Optional[int] = None,
+        alert_code: Optional[str] = None, sample: Optional[bool] = None,
+        include_resolved: bool = False, keyword: Optional[str] = None,
+    ) -> Tuple[List[Row], int]:
+        alert = ErpRdComplianceAlert
+        query = self._alerts(tenant_id, sample)
         if batch_id is not None:
-            q = q.filter(ErpRdComplianceAlert.batch_id == batch_id)
-        return q.order_by(ErpRdComplianceAlert.id.desc()).limit(limit).all()
+            query = query.filter(alert.batch_id == batch_id)
+        if alert_code:
+            query = query.filter(alert.alert_code == alert_code)
+        if not include_resolved:
+            query = query.filter(alert.is_active.is_(True))
+        query = apply_keyword_filter(query, alert, keyword, ["document_no", "project_code", "message"])
+        total = query.count()
+        rows = apply_pagination(query.order_by(alert.id.desc()), offset, limit).all()
+        return [serialize_alert(a) for a in rows], total
+
+    # ---------- 重算 ----------
+
+    def refresh(self, batch: ErpSyncBatch, records: Iterable[ErpCleanedRecord],
+                touched_dates: Iterable[date] = ()) -> Tuple[int, int]:
+        """重算受本批次影响的红灯，返回 (新增数, 消除数)。"""
+        records = list(records)
+        if not records:
+            return 0, 0
+        tenant_id, sample = batch.tenant_id, c.is_sample_source(batch.source_key)
+        doc = batch.document_type
+        scope = self._alerts(tenant_id, sample)
+        alert = ErpRdComplianceAlert
+        if doc == c.DOC_RD_TIMESHEET:
+            days = {r.document_date for r in records} | set(touched_dates)
+            start, end = min(days), max(days)
+            rows = self.records(tenant_id, doc, sample=sample, start=start, end=end)
+            found = rd_rules.check_timesheets(rows)
+            scope = _in_period(scope.filter(alert.document_type == doc), alert.document_date, start, end)
+        elif doc == c.DOC_RD_MATERIAL_DISPOSITION:
+            found = rd_rules.check_dispositions(self.records(tenant_id, doc, sample=sample))
+            scope = scope.filter(alert.document_type == doc)
+        else:
+            found = rd_rules.check_expenses(
+                self.records(tenant_id, c.DOC_RD_EXPENSE_VOUCHER, sample=sample),
+                self.records(tenant_id, c.DOC_RD_PROJECT, sample=sample),
+            )
+            scope = scope.filter(alert.document_type == c.DOC_RD_EXPENSE_VOUCHER)
+        return self._reconcile(batch, scope.all(), found)
+
+    def _reconcile(self, batch: ErpSyncBatch, existing: List[ErpRdComplianceAlert],
+                   found: List[Row]) -> Tuple[int, int]:
+        known = {(a.alert_code, a.source_hash): a for a in existing}
+        known.update(self._moved_alerts(batch.tenant_id, found, set(known)))
+        opened = 0
+        for item in found:
+            alert = known.pop((item["alert_code"], item["source_hash"]), None)
+            if alert is None:
+                alert = ErpRdComplianceAlert(tenant_id=batch.tenant_id, severity="RED")
+                self.db.add(alert)
+            if not alert.is_active:
+                alert.batch_id, alert.is_active, alert.resolved_batch_id = batch.id, True, None
+                opened += 1
+            self._fill(alert, item)
+        closed = [a for a in known.values() if a.is_active]
+        for alert in closed:
+            alert.is_active, alert.resolved_batch_id = False, batch.id
+        return opened, len(closed)
+
+    def _moved_alerts(self, tenant_id: int, found: List[Row], seen: Set[Tuple[str, str]]) -> Dict:
+        """记录修订后日期移出原范围时，找回范围外的同一条红灯。"""
+        hashes = list({i["source_hash"] for i in found if (i["alert_code"], i["source_hash"]) not in seen})
+        moved = {}
+        for i in range(0, len(hashes), 500):
+            for a in self._alerts(tenant_id).filter(ErpRdComplianceAlert.source_hash.in_(hashes[i:i + 500])):
+                moved[(a.alert_code, a.source_hash)] = a
+        return moved
 
     @staticmethod
-    def serialize(row: ErpRdComplianceAlert) -> Dict[str, Any]:
-        return {
-            "id": row.id,
-            "batch_id": row.batch_id,
-            "alert_code": row.alert_code,
-            "alert_label": c.ERROR_LABELS.get(row.alert_code, row.alert_code),
-            "severity": row.severity,
-            "document_type": row.document_type,
-            "document_no": row.document_no,
-            "project_code": row.project_code,
-            "source_hash": row.source_hash,
-            "message": row.message,
-            "detail": loads_payload(row.detail_json, {}),
-            "created_at": row.created_at.isoformat() if row.created_at else None,
-        }
+    def _fill(alert: ErpRdComplianceAlert, item: Row) -> None:
+        values = {k: v for k, v in item.items() if k != "detail"}
+        values["document_date"] = date.fromisoformat(item["document_date"])
+        values["detail_json"] = dumps_payload(item["detail"])
+        for name, value in values.items():
+            if getattr(alert, name) != value:
+                setattr(alert, name, value)

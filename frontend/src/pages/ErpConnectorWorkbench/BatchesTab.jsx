@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
-import { Button, FormField } from "../../components/ui";
+import { Badge, Button, FormField } from "../../components/ui";
 import { erpConnectorApi } from "../../services/api/erpConnector";
 import BatchDetail from "./BatchDetail";
-import { BATCH_STATUS, PAGE_SIZE, SOURCE_MODES } from "./helpers";
+import { BATCH_STATUS, PAGE_SIZE, SOURCE_MODES, batchNote } from "./helpers";
 import { DataTable, Notice, OptionSelect, Pager, Section, StatusBadge } from "./shared";
 import { useRemote } from "./useRemote";
 
@@ -11,7 +11,9 @@ const STATUS_OPTIONS = Object.fromEntries(
 );
 const NO_FILTER = { status: "", document_type: "", keyword: "" };
 
-export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, onChanged }) {
+export default function BatchesTab({
+  meta, canSync, canPublish, initialBatchId, onChanged, connectorType, version = 0,
+}) {
   const [filter, setFilter] = useState(NO_FILTER);
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
@@ -25,10 +27,11 @@ export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, 
         status: filter.status || undefined,
         document_type: filter.document_type || undefined,
         keyword: filter.keyword || undefined,
+        ...(connectorType && { connector_type: connectorType }),
       }),
-    [filter, page]
+    [filter, page, connectorType]
   );
-  const { data, loading, error, reload } = useRemote(fetcher, { items: [] });
+  const { data, loading, error, reload } = useRemote(fetcher, { items: [] }, version);
 
   const applyFilter = (patch) => {
     setFilter({ ...filter, ...patch });
@@ -58,7 +61,16 @@ export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, 
       ),
     },
     { key: "accounting_period", label: "期间" },
-    { key: "status", label: "状态", render: (r) => <StatusBadge status={r.status} /> },
+    {
+      key: "status",
+      label: "状态",
+      render: (r) => (
+        <div className="flex gap-1">
+          <StatusBadge status={r.status} />
+          {batchNote(r, "RD_ALERT") > 0 && <Badge variant="danger">红灯 {batchNote(r, "RD_ALERT")}</Badge>}
+        </div>
+      ),
+    },
     { key: "cleaned_count", label: "通过" },
     { key: "error_count", label: "拦截" },
     { key: "duplicate_count", label: "重复" },
@@ -81,7 +93,7 @@ export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, 
   ];
 
   return (
-    <Section title="同步与清洗批次">
+    <Section title={connectorType ? "研发数据清洗批次" : "同步与清洗批次"}>
       <form
         className="grid items-end gap-4 md:grid-cols-4"
         onSubmit={(e) => {
@@ -101,7 +113,7 @@ export default function BatchesTab({ meta, canSync, canPublish, initialBatchId, 
           name="batch-doc"
           label="单据类型"
           allLabel="全部单据"
-          options={meta.document_types}
+          options={connectorType ? meta.rd_document_types : meta.document_types}
           value={filter.document_type}
           onChange={(e) => applyFilter({ document_type: e.target.value })}
         />

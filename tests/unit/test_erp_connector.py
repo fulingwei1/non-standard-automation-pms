@@ -23,15 +23,10 @@ from app.services.erp_connector.templates import template_csv, template_rows
 from app.services.finance_voucher_export.exporters import HEADERS, FinanceVoucherExporter
 
 MAPS = {
-    c.MAP_ACCOUNT_SUBJECT: {
-        "1002": "bank",
-        "1403": "material",
-        "5001.01": "material_out",
-        "6602.01": "rd_material",
-    },
-    c.MAP_PROJECT: {"PJ260101001": "PJ-INNER", "RD260101001": "RD-INNER"},
+    c.MAP_ACCOUNT_SUBJECT: {"1002": "bank", "1403": "material", "5001.01": "material_out"},
+    c.MAP_PROJECT: {"PJ260101001": "PJ-INNER"},
     c.MAP_CUSTOMER: {"C-001": "CUST-1"},
-    c.MAP_MATERIAL: {"M-001": "MAT-1", "M-RD-01": "MAT-RD"},
+    c.MAP_MATERIAL: {"M-001": "MAT-1"},
 }
 
 
@@ -53,8 +48,8 @@ def _code(row, ctx=None):
     return issue and issue["error_code"]
 
 
-@pytest.mark.parametrize("connector_type", c.CONNECTOR_TYPES)
-@pytest.mark.parametrize("document_type", c.DOCUMENT_TYPES)
+@pytest.mark.parametrize("connector_type", c.FINANCE_CONNECTOR_TYPES)
+@pytest.mark.parametrize("document_type", c.FINANCE_DOCUMENT_TYPES)
 def test_builtin_templates_pass_cleaning(connector_type, document_type):
     connector = create_connector(connector_type)
     rows = connector.parse(document_type, template_csv(connector_type, document_type))
@@ -63,11 +58,7 @@ def test_builtin_templates_pass_cleaning(connector_type, document_type):
     for row in rows:
         cleaned, issue = validate_row(ctx, row)
         assert issue is None
-        assert cleaned["entity_code"] == "ORG01"
-        if document_type in c.RD_ZERO_AMOUNT_ALLOWED:
-            assert cleaned["amount"] is not None and cleaned["amount"] >= 0
-        else:
-            assert cleaned["amount"] > 0
+        assert cleaned["amount"] > 0 and cleaned["entity_code"] == "ORG01"
 
 
 def test_vendor_specific_fields():

@@ -27,6 +27,8 @@ from app.services.ipo_workpaper_hub.constants import (
     TIMESHEET_TRANSFER_HOURS_THRESHOLD,
 )
 
+from app.services.ipo_workpaper_hub.rdm_cycle import rdm_findings
+
 ZERO = Decimal("0")
 
 
@@ -457,9 +459,7 @@ class CrossProjectCostAnomalyScanner:
                 rd_projects=rd_projects,
             )
         )
-        findings.extend(
-            self._feishu_rdm_alerts_as_findings(period_start=period_start, period_end=period_end)
-        )
+        findings.extend(rdm_findings(self.adapters, period_start, period_end))
 
         by_type: Dict[str, int] = defaultdict(int)
         for f in findings:
@@ -474,35 +474,3 @@ class CrossProjectCostAnomalyScanner:
             "gaps": list(self.adapters.gaps),
             "margin_rows": margins,
         }
-
-    def _feishu_rdm_alerts_as_findings(
-        self, *, period_start: date, period_end: date
-    ) -> List[Dict[str, Any]]:
-        """将飞书 RDM 合规红灯映射为迎检异常发现。"""
-        from app.services.ipo_workpaper_hub.constants import ANOMALY_TO_CYCLE
-
-        alerts = self.adapters.list_feishu_rdm_alerts(
-            period_start=period_start, period_end=period_end
-        )
-        findings: List[Dict[str, Any]] = []
-        for a in alerts:
-            code = a.get("alert_code") or "RD_COMPLIANCE"
-            findings.append(
-                {
-                    "anomaly_type": code,
-                    "cycle_key": ANOMALY_TO_CYCLE.get(code, "VOUCHER"),
-                    "severity": a.get("severity") or "RED",
-                    "project_id": None,
-                    "related_project_id": None,
-                    "title": a.get("message") or a.get("alert_label") or code,
-                    "amount_impact": 0,
-                    "detail": {
-                        "source": "FEISHU_RDM",
-                        "document_type": a.get("document_type"),
-                        "document_no": a.get("document_no"),
-                        "project_code": a.get("project_code"),
-                        "alert_id": a.get("id"),
-                    },
-                }
-            )
-        return findings
