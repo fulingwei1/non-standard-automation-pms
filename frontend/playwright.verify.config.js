@@ -6,6 +6,14 @@ const artifactsDir =
   process.env.VERIFY_ARTIFACTS_DIR ||
   path.resolve(process.cwd(), "..", "artifacts", "verify-pms");
 const recordVideo = process.env.RECORD_VIDEO === "1";
+const deployMode = (process.env.APP_DEPLOY_MODE || process.env.VERIFY_DEPLOY_MODE || "full")
+  .trim()
+  .toLowerCase();
+const defaultMatch =
+  deployMode === "ipo_standalone"
+    ? "**/verify-ipo-standalone.spec.js"
+    : "**/verify-core-flows.spec.js";
+const testMatch = process.env.VERIFY_TEST_MATCH || defaultMatch;
 
 /**
  * Dedicated config for verify-pms acceptance.
@@ -13,7 +21,7 @@ const recordVideo = process.env.RECORD_VIDEO === "1";
  */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "**/verify-core-flows.spec.js",
+  testMatch,
   timeout: 600_000,
   expect: { timeout: 30_000 },
   retries: 0,

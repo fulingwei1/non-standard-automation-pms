@@ -224,6 +224,36 @@ class TestIncentiveLedger:
         )
         assert t2 == 1
 
+    def test_get_or_create_rules_recovers_from_unique_race(self):
+        """并发 insert 命中 tenant_id UNIQUE 时应回滚并返回已有规则，避免 500。"""
+        db = _session()
+        winner = ModuleIncentiveRule(
+            tenant_id=1,
+            publish_points=Decimal("50"),
+            cross_project_reuse_points=Decimal("10"),
+            quality_deduct_high=Decimal("-30"),
+            quality_deduct_critical=Decimal("-50"),
+            high_reuse_threshold=Decimal("0.4"),
+            is_active=True,
+        )
+        db.add(winner)
+        db.commit()
+
+        svc = ModuleIncentiveService(db, 1)
+        finds = {"n": 0}
+        real_find = svc._find_rules
+
+        def flaky_find():
+            finds["n"] += 1
+            if finds["n"] == 1:
+                return None
+            return real_find()
+
+        svc._find_rules = flaky_find
+        row = svc.get_or_create_rules()
+        assert row.id == winner.id
+        assert finds["n"] >= 2
+
     def test_csv_export_and_rules(self):
         db = _session()
         svc = ModuleIncentiveService(db, 1)
