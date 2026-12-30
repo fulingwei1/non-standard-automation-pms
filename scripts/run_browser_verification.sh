@@ -62,8 +62,8 @@ else
 fi
 
 # Platform superuser is seeded without tenant_id; tenant-scoped boards (margin waterfall,
-# kit readiness, etc.) require a company context. Bind admin to LOCAL_DEMO for smoke.
-echo "==> [verify-pms] bind admin -> LOCAL_DEMO tenant for board smoke"
+# kit readiness, etc.) require a company context. Bind admin to a demo/default tenant for smoke.
+echo "==> [verify-pms] bind admin -> demo tenant for board smoke"
 python3 - <<'PY'
 import sqlite3
 import os
@@ -71,18 +71,22 @@ db = os.environ["SQLITE_DB_PATH"]
 con = sqlite3.connect(db)
 cur = con.cursor()
 row = cur.execute(
-    "SELECT id FROM tenants WHERE tenant_code = ? LIMIT 1", ("LOCAL_DEMO",)
+    "SELECT id, tenant_code FROM tenants WHERE tenant_code IN (?, ?) ORDER BY CASE tenant_code WHEN ? THEN 0 ELSE 1 END LIMIT 1",
+    ("LOCAL_DEMO", "DEFAULT", "LOCAL_DEMO"),
 ).fetchone()
 if not row:
-    raise SystemExit("LOCAL_DEMO tenant missing after init_db")
+    row = cur.execute("SELECT id, tenant_code FROM tenants ORDER BY id ASC LIMIT 1").fetchone()
+if not row:
+    raise SystemExit("no tenant row after init_db; cannot bind admin")
 tid = int(row[0])
+code = row[1]
 cur.execute(
     "UPDATE users SET tenant_id = ?, is_tenant_admin = 1 WHERE username = ?",
     (tid, "admin"),
 )
 con.commit()
 con.close()
-print(f"    admin.tenant_id={tid}")
+print(f"    admin.tenant_id={tid} ({code})")
 PY
 
 echo "==> [verify-pms] start backend :${BACKEND_PORT}"

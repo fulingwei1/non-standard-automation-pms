@@ -35,7 +35,7 @@ make verify-pms-record
 脚本会自动：
 
 1. 在 `artifacts/verify-pms/` 下创建临时 SQLite 并 `scripts/init_db.py` 种入 `admin/admin123`
-2. 将 `admin` 绑定到 `LOCAL_DEMO` 租户（平台超管默认无租户，租户看板冒烟需要公司上下文）
+2. 将 `admin` 绑定到演示租户（优先 `LOCAL_DEMO`，否则 `DEFAULT`；平台超管默认无租户，租户看板冒烟需要公司上下文）
 3. 拉起后端 `uvicorn`（默认 `:8002`）与 Vite 开发服（默认 `:5173`，`/api` 代理到后端）
 4. 预热 Vite 入口后运行 Playwright 套件 `frontend/e2e/verify-core-flows.spec.js`
 5. 退出时清理进程
