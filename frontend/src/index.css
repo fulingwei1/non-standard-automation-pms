@@ -1,6 +1,9 @@
 @import url("https://rsms.me/inter/inter.css");
 @import "tailwindcss";
 
+/* Tailwind v4：dark: 跟随 html.dark / .dark，而非系统 prefers-color-scheme */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ========================================
    Semantic Design Tokens — Light (default)
    企业级浅色专业风：面向 CFO / 保代 / 审计师
@@ -220,12 +223,13 @@ h6 {
   color: var(--text-primary);
 }
 
-a {
+/* 仅裸 <a> 用主色；带 Tailwind 类的链接不被覆盖 */
+a:not([class]) {
   color: var(--primary);
   transition: color 0.2s;
 }
 
-a:hover {
+a:not([class]):hover {
   color: var(--primary-light);
 }
 
