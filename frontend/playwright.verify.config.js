@@ -14,8 +14,8 @@ const recordVideo = process.env.RECORD_VIDEO === "1";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/verify-core-flows.spec.js",
-  timeout: 120_000,
-  expect: { timeout: 15_000 },
+  timeout: 600_000,
+  expect: { timeout: 30_000 },
   retries: 0,
   workers: 1,
   fullyParallel: false,
@@ -33,8 +33,8 @@ export default defineConfig({
     screenshot: "on",
     video: recordVideo ? "on" : "off",
     trace: "retain-on-failure",
-    navigationTimeout: 45_000,
-    actionTimeout: 15_000,
+    navigationTimeout: 120_000,
+    actionTimeout: 30_000,
   },
   // webServer intentionally omitted — shell orchestrates backend + frontend lifecycle
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

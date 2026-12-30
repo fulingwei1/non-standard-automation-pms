@@ -140,6 +140,7 @@ def _module_reuse_rate(db: Session, project: Project) -> Optional[float]:
             db.query(ModuleSelectionBaseline)
             .filter(
                 ModuleSelectionBaseline.project_id == project.id,
+                ModuleSelectionBaseline.tenant_id == project.tenant_id,
                 ModuleSelectionBaseline.status == "ACTIVE",
             )
             .order_by(ModuleSelectionBaseline.id.desc())
