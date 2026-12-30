@@ -806,6 +806,7 @@ class TestTimesheetPermissionBranches:
             role_code="timesheet_admin",
             role_name="Timesheet Admin",
             is_active=True,
+            is_system=True,
         )
         db_session.add(role)
         db_session.flush()
@@ -841,7 +842,7 @@ class TestTimesheetPermissionBranches:
         user.roles = [user_role]
         user_role.role = role
 
-        assert is_timesheet_admin(user) is True
+        assert is_timesheet_admin(user) is False
 
     def test_is_timesheet_admin_false(self, db_session: Session):
         """测试普通用户不是工时管理员"""

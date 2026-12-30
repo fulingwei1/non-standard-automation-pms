@@ -55,8 +55,11 @@ def test_settlement_routes_return_frontend_shapes(
     from uuid import uuid4
 
     admin = db_session.query(User).filter_by(username="admin").one()
+    from tests.helpers.company_tenant import resolve_company_tenant_id
+
+    tid = resolve_company_tenant_id(db_session, admin)
     project = Project(
-        tenant_id=admin.tenant_id,
+        tenant_id=tid,
         project_code="SET-" + uuid4().hex[:8],
         project_name="结算形状核对",
         contract_amount=1550,
@@ -64,7 +67,13 @@ def test_settlement_routes_return_frontend_shapes(
     )
     db_session.add(project)
     db_session.commit()
-    headers = _auth_headers(admin_token)
+    from app.core.security import create_access_token
+    from tests.helpers.company_tenant import ensure_company_admin
+
+    owner = ensure_company_admin(db_session, username="settlement_company_admin")
+    headers = {
+        "Authorization": "Bearer " + create_access_token(data={"sub": str(owner.id)})
+    }
 
     settlements = client.get(f"{settings.API_V1_PREFIX}/settlements", headers=headers)
     assert settlements.status_code == 200, settlements.text

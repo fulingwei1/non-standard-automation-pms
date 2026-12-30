@@ -85,7 +85,7 @@ class TestFieldCommissioningLoop:
                 labor_budget_hours=Decimal("16"),
                 travel_budget_amount=Decimal("2000"),
             ),
-            created_by=1,
+            created_by=None,
         )
         assert task.task_no
         assert len(task.checklist_items) >= 3
@@ -94,7 +94,7 @@ class TestFieldCommissioningLoop:
         updated = task_svc.update_checklist_item(
             item.id,
             ChecklistItemUpdate(result_status="PASS", photo_urls="site://p1", signed_by="张工"),
-            checked_by=1,
+            checked_by=None,
         )
         assert updated.result_status == "PASS"
         assert updated.is_signed is True
@@ -116,7 +116,7 @@ class TestFieldCommissioningLoop:
         issue, ecn = issue_svc.escalate_to_ecn(
             issue.id,
             IssueEcnRequest(ecn_type="DESIGN", change_reason="现场机械问题"),
-            applicant=type("U", (), {"id": 1, "username": "eng", "department": "ME"})(),
+            applicant=type("U", (), {"id": None, "username": "eng", "department": "ME"})(),
         )
         assert issue.ecn_id == ecn.id
         assert issue.ecn_no == ecn.ecn_no
@@ -130,7 +130,7 @@ class TestFieldCommissioningLoop:
                 solution="重新校准限位",
                 deposit_knowledge=True,
             ),
-            actor_id=1,
+            actor_id=None,
         )
         assert issue.status == "closed"
         assert knowledge is not None
@@ -160,7 +160,7 @@ class TestFieldCommissioningLoop:
                 labor_budget_hours=Decimal("8"),
                 travel_budget_amount=Decimal("500"),
             ),
-            created_by=2,
+            created_by=None,
         )
 
         expense = expense_svc.create_expense(
@@ -171,7 +171,7 @@ class TestFieldCommissioningLoop:
                 travel_transport=Decimal("120"),
                 travel_lodging=Decimal("200"),
             ),
-            created_by=2,
+            created_by=None,
         )
         assert expense.total_travel_amount == Decimal("320")
         assert expense.labor_cost_amount > 0
@@ -204,7 +204,7 @@ class TestFieldCommissioningLoop:
                 site_photo_urls="site://photo1",
                 signed_at=datetime.now(),
             ),
-            created_by=2,
+            created_by=None,
         )
         assert len(confirmation.signature_digest) == 64
         assert confirmation.signer_name == "客户代表王五"
@@ -222,7 +222,7 @@ class TestFieldCommissioningLoop:
                 phase="FIELD",
                 address="地址",
             ),
-            created_by=1,
+            created_by=None,
         )
         rows_b, total_b = svc_b.list_tasks()
         assert total_b == 0

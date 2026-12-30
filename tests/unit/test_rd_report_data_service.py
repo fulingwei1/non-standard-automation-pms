@@ -112,11 +112,7 @@ class TestRdReportDataService:
         result = build_intensity_data(db, 2024)
         assert result["details"][0]["年度"] == 2024
 
-    @patch("app.services.rd_report_data_service.func")
-    @patch("app.services.rd_report_data_service.RdProject")
-    @patch("app.services.rd_report_data_service.Timesheet")
-    @patch("app.services.rd_report_data_service.User")
-    def test_build_personnel_data(self, mock_user_cls, mock_ts_cls, mock_rdp_cls, mock_func):
+    def test_build_personnel_data(self):
         from app.services.rd_report_data_service import build_personnel_data
 
         db = MagicMock()
@@ -128,14 +124,9 @@ class TestRdReportDataService:
 
         user = MagicMock()
         user.real_name = "张三"
+        user.username = "zhangsan"
         user.department = "研发"
         user.position = "工程师"
-
-        # Make func.extract return a MagicMock that supports comparison
-        extract_mock = MagicMock()
-        extract_mock.__le__ = MagicMock(return_value=True)
-        extract_mock.__ge__ = MagicMock(return_value=True)
-        mock_func.extract.return_value = extract_mock
 
         db.query.return_value.filter.return_value.all.side_effect = [[proj], [ts]]
         db.query.return_value.filter.return_value.first.return_value = user
@@ -143,6 +134,8 @@ class TestRdReportDataService:
 
         result = build_personnel_data(db, 2024)
         assert "summary" in result
+        assert result["summary"]["研发人员数"] == 1
+        assert result["details"][0]["姓名"] == "张三"
 
     def test_get_rd_report_data_invalid_type(self):
         from app.services.rd_report_data_service import get_rd_report_data

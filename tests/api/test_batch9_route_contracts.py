@@ -13,12 +13,12 @@ def _auth_headers(token: str) -> dict:
 
 
 def test_static_project_financial_costs_route_precedes_project_id_route(
-    client: TestClient, admin_token: str
+    client: TestClient, company_admin_token: str
 ):
     response = client.get(
         f"{settings.API_V1_PREFIX}/projects/financial-costs",
         params={"page": 1, "page_size": 1000},
-        headers=_auth_headers(admin_token),
+        headers=_auth_headers(company_admin_token),
     )
 
     assert response.status_code == 200, response.text

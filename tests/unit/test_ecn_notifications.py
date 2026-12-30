@@ -6,9 +6,9 @@ import pytest
 
 
 class TestNotifyEcnSubmitted:
-    @patch("app.services.ecn_notification.ecn_notifications.NotificationDispatcher")
+    @patch("app.modules.ecn.services.notification.ecn_notifications.NotificationDispatcher")
     def test_notify_applicant(self, mock_dispatcher_cls):
-        from app.services.ecn_notification.ecn_notifications import notify_ecn_submitted
+        from app.modules.ecn.services.notification.ecn_notifications import notify_ecn_submitted
 
         db = MagicMock()
         ecn = MagicMock(id=1, applicant_id=10, ecn_no="ECN001", ecn_title="Test", project_id=None)
@@ -17,9 +17,9 @@ class TestNotifyEcnSubmitted:
         notify_ecn_submitted(db, ecn)
         mock_dispatcher.send_notification_request.assert_called_once()
 
-    @patch("app.services.ecn_notification.ecn_notifications.NotificationDispatcher")
+    @patch("app.modules.ecn.services.notification.ecn_notifications.NotificationDispatcher")
     def test_notify_with_project_members(self, mock_dispatcher_cls):
-        from app.services.ecn_notification.ecn_notifications import notify_ecn_submitted
+        from app.modules.ecn.services.notification.ecn_notifications import notify_ecn_submitted
 
         db = MagicMock()
         ecn = MagicMock(
@@ -38,9 +38,9 @@ class TestNotifyEcnSubmitted:
         notify_ecn_submitted(db, ecn)
         assert mock_dispatcher.send_notification_request.call_count == 2
 
-    @patch("app.services.ecn_notification.ecn_notifications.NotificationDispatcher")
+    @patch("app.modules.ecn.services.notification.ecn_notifications.NotificationDispatcher")
     def test_no_applicant(self, mock_dispatcher_cls):
-        from app.services.ecn_notification.ecn_notifications import notify_ecn_submitted
+        from app.modules.ecn.services.notification.ecn_notifications import notify_ecn_submitted
 
         db = MagicMock()
         ecn = MagicMock(id=1, applicant_id=None, project_id=None)
@@ -51,9 +51,9 @@ class TestNotifyEcnSubmitted:
 
 
 class TestNotifyOverdueAlert:
-    @patch("app.services.ecn_notification.ecn_notifications.NotificationDispatcher")
+    @patch("app.modules.ecn.services.notification.ecn_notifications.NotificationDispatcher")
     def test_notify_users(self, mock_dispatcher_cls):
-        from app.services.ecn_notification.ecn_notifications import notify_overdue_alert
+        from app.modules.ecn.services.notification.ecn_notifications import notify_overdue_alert
 
         db = MagicMock()
         mock_dispatcher = MagicMock()

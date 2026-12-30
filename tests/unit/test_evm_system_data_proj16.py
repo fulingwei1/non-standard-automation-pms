@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import asyncio
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -54,16 +53,14 @@ def test_system_evm_data_uses_project_plan_progress_and_actual_cost(db_session):
 def test_metrics_endpoint_derives_system_values_when_inputs_are_absent(db_session):
     project = _project(db_session)
 
-    result = asyncio.run(
-        calculate_evm_metrics(
-            project.id,
-            pv=None,
-            ev=None,
-            ac=None,
-            bac=None,
-            db=db_session,
-            current_user=SimpleNamespace(id=1),
-        )
+    result = calculate_evm_metrics(
+        project.id,
+        pv=None,
+        ev=None,
+        ac=None,
+        bac=None,
+        db=db_session,
+        current_user=SimpleNamespace(id=1),
     )
 
     assert result["data_source"] == "SYSTEM"
@@ -76,12 +73,10 @@ def test_metrics_endpoint_derives_system_values_when_inputs_are_absent(db_sessio
 def test_evm_analysis_falls_back_to_system_snapshot_without_manual_data(db_session):
     project = _project(db_session)
 
-    response = asyncio.run(
-        get_evm_analysis.__wrapped__(
-            project.id,
-            db=db_session,
-            current_user=SimpleNamespace(id=1, username="admin", is_superuser=True),
-        )
+    response = get_evm_analysis.__wrapped__(
+        project.id,
+        db=db_session,
+        current_user=SimpleNamespace(id=1, username="admin", is_superuser=True),
     )
 
     assert response.latest_data is not None
@@ -94,16 +89,14 @@ def test_metrics_endpoint_rejects_partial_manual_inputs(db_session):
     project = _project(db_session)
 
     with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(
-            calculate_evm_metrics(
-                project.id,
-                pv=Decimal("100"),
-                ev=None,
-                ac=None,
-                bac=None,
-                db=db_session,
-                current_user=SimpleNamespace(id=1),
-            )
+        calculate_evm_metrics(
+            project.id,
+            pv=Decimal("100"),
+            ev=None,
+            ac=None,
+            bac=None,
+            db=db_session,
+            current_user=SimpleNamespace(id=1),
         )
 
     assert exc_info.value.status_code == 400

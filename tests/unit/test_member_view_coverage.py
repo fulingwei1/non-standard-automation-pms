@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.member_view import MemberViewDashboardAdapt
 
 class TestMemberViewDashboardAdapterInit:
     def test_init(self):
-        service = MemberViewDashboardAdapter(Mock())
+        service = MemberViewDashboardAdapter(Mock(), Mock())
         assert service is not None

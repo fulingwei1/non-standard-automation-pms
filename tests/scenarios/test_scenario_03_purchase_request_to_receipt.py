@@ -10,23 +10,44 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.orm import Session
 
-try:
-    from app.models.approval.instance import ApprovalInstance
-    from app.models.material import Material
-    from app.models.purchase import (
-        PurchaseOrder,
-        PurchaseOrderItem,
-        PurchaseReceipt,
-        PurchaseReceiptItem,
-        PurchaseRequest,
+from app.models.approval.instance import ApprovalInstance
+from app.models.material import Material
+from app.models.purchase import (
+    GoodsReceipt as PurchaseReceipt,
+    GoodsReceiptItem as PurchaseReceiptItem,
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseRequest,
+)
+from app.models.user import User
+from app.models.vendor import Vendor
+
+
+def _ensure_user(db_session: Session, user_id: int, username: str) -> User:
+    user = db_session.query(User).filter(User.id == user_id).first()
+    if user:
+        return user
+    user = User(
+        id=user_id,
+        username=username,
+        password_hash="test-hash",
+        real_name=username,
+        is_active=True,
+        must_change_password=False,
     )
-    from app.models.vendor import Vendor
-except ImportError as e:
-    pytest.skip(f"Required models not available: {e}", allow_module_level=True)
+    db_session.add(user)
+    db_session.commit()
+    return user
 
 
 class TestPurchaseRequestToReceipt:
     """采购完整流程测试"""
+
+    @pytest.fixture(autouse=True)
+    def scenario_users(self, db_session: Session):
+        """基线库通常只有 admin，采购场景还会引用用户 2。"""
+        _ensure_user(db_session, 1, "scenario_admin")
+        _ensure_user(db_session, 2, "scenario_buyer")
 
     @pytest.fixture
     def test_supplier(self, db_session: Session):
@@ -51,7 +72,7 @@ class TestPurchaseRequestToReceipt:
         material = Material(
             material_code="MAT-001",
             material_name="测试物料-电机",
-            category_id="ELECTRICAL",
+            category_id=None,
             unit="PCS",
             standard_price=Decimal("1500.00"),
             is_active=True,
@@ -66,9 +87,8 @@ class TestPurchaseRequestToReceipt:
         """测试1：创建采购申请"""
         pr = PurchaseRequest(
             request_no="PR-2026-001",
-            request_date=date.today(),
+            requested_at=datetime.now(),
             requested_by=2,
-            department="工程部",
             request_type="NORMAL",
             status="DRAFT",
             total_amount=Decimal("15000.00"),
@@ -85,7 +105,7 @@ class TestPurchaseRequestToReceipt:
         """测试2：提交采购申请审批"""
         pr = PurchaseRequest(
             request_no="PR-2026-002",
-            request_date=date.today(),
+            requested_at=datetime.now(),
             requested_by=2,
             status="DRAFT",
             total_amount=Decimal("8000.00"),
@@ -106,7 +126,7 @@ class TestPurchaseRequestToReceipt:
         """测试3：审批采购申请"""
         pr = PurchaseRequest(
             request_no="PR-2026-003",
-            request_date=date.today(),
+            requested_at=datetime.now(),
             requested_by=2,
             status="PENDING_APPROVAL",
             total_amount=Decimal("12000.00"),
@@ -128,7 +148,7 @@ class TestPurchaseRequestToReceipt:
         """测试4：驳回采购申请并重新提交"""
         pr = PurchaseRequest(
             request_no="PR-2026-004",
-            request_date=date.today(),
+            requested_at=datetime.now(),
             requested_by=2,
             status="PENDING_APPROVAL",
             total_amount=Decimal("50000.00"),
@@ -139,13 +159,13 @@ class TestPurchaseRequestToReceipt:
 
         # 驳回
         pr.status = "REJECTED"
-        pr.reject_reason = "预算不足，需重新评估"
+        pr.approval_note = "预算不足，需重新评估"
         db_session.commit()
 
         # 修改后重新提交
         pr.total_amount = Decimal("35000.00")
         pr.status = "PENDING_APPROVAL"
-        pr.reject_reason = None
+        pr.approval_note = None
         db_session.commit()
 
         # 再次审批通过
@@ -162,7 +182,7 @@ class TestPurchaseRequestToReceipt:
         # 创建已批准的采购申请
         pr = PurchaseRequest(
             request_no="PR-2026-005",
-            request_date=date.today(),
+            requested_at=datetime.now(),
             requested_by=2,
             status="APPROVED",
             total_amount=Decimal("18000.00"),
@@ -174,10 +194,10 @@ class TestPurchaseRequestToReceipt:
         # 创建采购订单
         po = PurchaseOrder(
             order_no="PO-2026-001",
-            request_id=pr.id,
+            source_request_id=pr.id,
             supplier_id=test_supplier.id,
             order_date=date.today(),
-            delivery_date=date.today() + timedelta(days=30),
+            required_date=date.today() + timedelta(days=30),
             total_amount=Decimal("18000.00"),
             status="DRAFT",
             payment_terms="货到付款",
@@ -192,9 +212,10 @@ class TestPurchaseRequestToReceipt:
             material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
+            item_no=1,
             quantity=Decimal("12"),
             unit_price=Decimal("1500.00"),
-            total_price=Decimal("18000.00"),
+            amount=Decimal("18000.00"),
         )
         db_session.add(po_item)
         db_session.commit()
@@ -221,7 +242,7 @@ class TestPurchaseRequestToReceipt:
 
         # 确认订单
         po.status = "CONFIRMED"
-        po.confirmed_by = 1
+        po.approved_by = 1
         po.confirmed_at = datetime.now()
         db_session.commit()
 
@@ -242,7 +263,7 @@ class TestPurchaseRequestToReceipt:
 
         # 发送给供应商
         po.status = "SENT"
-        po.sent_at = datetime.now()
+        po.submitted_at = datetime.now()
         db_session.commit()
 
         assert po.status == "SENT"
@@ -256,7 +277,7 @@ class TestPurchaseRequestToReceipt:
             order_no="PO-2026-004",
             supplier_id=test_supplier.id,
             order_date=date.today(),
-            delivery_date=date.today() + timedelta(days=15),
+            required_date=date.today() + timedelta(days=15),
             total_amount=Decimal("22500.00"),
             status="SENT",
             created_by=1,
@@ -270,17 +291,18 @@ class TestPurchaseRequestToReceipt:
             material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
+            item_no=1,
             quantity=Decimal("15"),
             unit_price=Decimal("1500.00"),
-            total_price=Decimal("22500.00"),
-            received_quantity=Decimal("0"),
+            amount=Decimal("22500.00"),
+            received_qty=Decimal("0"),
         )
         db_session.add(po_item)
         db_session.commit()
 
         # 创建收货单
         receipt = PurchaseReceipt(
-            receipt_code="GR-2026-001",
+            receipt_no="GR-2026-001",
             order_id=po.id,
             supplier_id=test_supplier.id,
             receipt_date=date.today(),
@@ -294,19 +316,18 @@ class TestPurchaseRequestToReceipt:
         receipt_item = PurchaseReceiptItem(
             receipt_id=receipt.id,
             order_item_id=po_item.id,
-            material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
-            ordered_quantity=Decimal("15"),
-            received_quantity=Decimal("15"),
-            qualified_quantity=Decimal("15"),
-            rejected_quantity=Decimal("0"),
+            delivery_qty=Decimal("15"),
+            received_qty=Decimal("15"),
+            qualified_qty=Decimal("15"),
+            rejected_qty=Decimal("0"),
         )
         db_session.add(receipt_item)
         db_session.commit()
 
         assert receipt.id is not None
-        assert receipt_item.received_quantity == Decimal("15")
+        assert receipt_item.received_qty == Decimal("15")
 
     def test_09_conduct_quality_inspection(
         self, db_session: Session, test_supplier: Vendor, test_material: Material
@@ -327,15 +348,16 @@ class TestPurchaseRequestToReceipt:
             material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
+            item_no=1,
             quantity=Decimal("20"),
             unit_price=Decimal("1500.00"),
-            total_price=Decimal("30000.00"),
+            amount=Decimal("30000.00"),
         )
         db_session.add(po_item)
         db_session.commit()
 
         receipt = PurchaseReceipt(
-            receipt_code="GR-2026-002",
+            receipt_no="GR-2026-002",
             order_id=po.id,
             supplier_id=test_supplier.id,
             receipt_date=date.today(),
@@ -349,20 +371,19 @@ class TestPurchaseRequestToReceipt:
         receipt_item = PurchaseReceiptItem(
             receipt_id=receipt.id,
             order_item_id=po_item.id,
-            material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
-            ordered_quantity=Decimal("20"),
-            received_quantity=Decimal("20"),
-            qualified_quantity=Decimal("18"),  # 18个合格
-            rejected_quantity=Decimal("2"),  # 2个不合格
-            inspection_result="PARTIAL_PASS",
+            delivery_qty=Decimal("20"),
+            received_qty=Decimal("20"),
+            qualified_qty=Decimal("18"),  # 18个合格
+            rejected_qty=Decimal("2"),  # 2个不合格
+            inspect_result="PARTIAL_PASS",
         )
         db_session.add(receipt_item)
         db_session.commit()
 
-        assert receipt_item.qualified_quantity == Decimal("18")
-        assert receipt_item.rejected_quantity == Decimal("2")
+        assert receipt_item.qualified_qty == Decimal("18")
+        assert receipt_item.rejected_qty == Decimal("2")
 
     def test_10_complete_purchase_receipt(self, db_session: Session, test_supplier: Vendor):
         """测试10：完成采购收货"""
@@ -377,7 +398,7 @@ class TestPurchaseRequestToReceipt:
         db_session.commit()
 
         receipt = PurchaseReceipt(
-            receipt_code="GR-2026-003",
+            receipt_no="GR-2026-003",
             order_id=po.id,
             supplier_id=test_supplier.id,
             receipt_date=date.today(),
@@ -389,7 +410,7 @@ class TestPurchaseRequestToReceipt:
 
         # 完成收货
         receipt.status = "COMPLETED"
-        receipt.completed_by = 1
+        receipt.warehoused_by = 1
         receipt.completed_at = datetime.now()
         db_session.commit()
 
@@ -420,17 +441,18 @@ class TestPurchaseRequestToReceipt:
             material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
+            item_no=1,
             quantity=Decimal("20"),
             unit_price=Decimal("1500.00"),
-            total_price=Decimal("30000.00"),
-            received_quantity=Decimal("0"),
+            amount=Decimal("30000.00"),
+            received_qty=Decimal("0"),
         )
         db_session.add(po_item)
         db_session.commit()
 
         # 第一次收货（部分）
         receipt1 = PurchaseReceipt(
-            receipt_code="GR-2026-004A",
+            receipt_no="GR-2026-004A",
             order_id=po.id,
             supplier_id=test_supplier.id,
             receipt_date=date.today(),
@@ -443,23 +465,22 @@ class TestPurchaseRequestToReceipt:
         receipt_item1 = PurchaseReceiptItem(
             receipt_id=receipt1.id,
             order_item_id=po_item.id,
-            material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
-            ordered_quantity=Decimal("20"),
-            received_quantity=Decimal("12"),
-            qualified_quantity=Decimal("12"),
+            delivery_qty=Decimal("20"),
+            received_qty=Decimal("12"),
+            qualified_qty=Decimal("12"),
         )
         db_session.add(receipt_item1)
         db_session.commit()
 
         # 更新订单明细已收数量
-        po_item.received_quantity = Decimal("12")
+        po_item.received_qty = Decimal("12")
         db_session.commit()
 
         # 第二次收货（剩余）
         receipt2 = PurchaseReceipt(
-            receipt_code="GR-2026-004B",
+            receipt_no="GR-2026-004B",
             order_id=po.id,
             supplier_id=test_supplier.id,
             receipt_date=date.today() + timedelta(days=3),
@@ -472,25 +493,24 @@ class TestPurchaseRequestToReceipt:
         receipt_item2 = PurchaseReceiptItem(
             receipt_id=receipt2.id,
             order_item_id=po_item.id,
-            material_id=test_material.id,
             material_code=test_material.material_code,
             material_name=test_material.material_name,
-            ordered_quantity=Decimal("20"),
-            received_quantity=Decimal("8"),
-            qualified_quantity=Decimal("8"),
+            delivery_qty=Decimal("20"),
+            received_qty=Decimal("8"),
+            qualified_qty=Decimal("8"),
         )
         db_session.add(receipt_item2)
         db_session.commit()
 
         # 更新订单明细已收数量
-        po_item.received_quantity = Decimal("20")
+        po_item.received_qty = Decimal("20")
         db_session.commit()
 
         # 订单完全收货
         po.status = "RECEIVED"
         db_session.commit()
 
-        assert po_item.received_quantity == po_item.quantity
+        assert po_item.received_qty == po_item.quantity
         assert po.status == "RECEIVED"
 
     def test_12_track_purchase_lead_time(self, db_session: Session, test_supplier: Vendor):

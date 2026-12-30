@@ -36,6 +36,7 @@ def make_mock_user():
     user = MagicMock()
     user.id = 1
     user.username = "testuser"
+    user.tenant_id = None
     return user
 
 
@@ -48,6 +49,9 @@ def make_bom_header(bom_id=1, bom_no="BOM-20260315-001", project_id=1):
     bom.project = MagicMock()
     bom.project.project_name = "测试项目"
     bom.required_date = date.today()
+    bom.status = "ACTIVE"
+    bom.version = 1
+    bom.machine_id = None
     return bom
 
 

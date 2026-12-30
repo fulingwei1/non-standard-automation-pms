@@ -16,12 +16,10 @@ class TestComparisonService:
 
     def test_create_strategy_comparison(self):
         data = MagicMock()
-        data.base_strategy_id = 1
-        data.compare_strategy_id = 2
-        data.comparison_type = "YOY"
-        data.base_year = 2025
-        data.compare_year = 2026
-        data.summary = "test"
+        data.current_strategy_id = 1
+        data.previous_strategy_id = 2
+        data.current_year = 2026
+        data.previous_year = 2025
         with patch("app.services.strategy.comparison_service.StrategyComparison") as MockSC:
             MockSC.return_value = MagicMock()
             result = create_strategy_comparison(self.db, data, created_by=1)
@@ -69,12 +67,10 @@ class TestComparisonServiceG4:
             MockComp.return_value = mock_instance
 
             data = MagicMock()
-            data.base_strategy_id = 1
-            data.compare_strategy_id = 2
-            data.comparison_type = "YOY"
-            data.base_year = 2024
-            data.compare_year = 2025
-            data.summary = "对比摘要"
+            data.current_strategy_id = 1
+            data.previous_strategy_id = 2
+            data.current_year = 2025
+            data.previous_year = 2024
 
             result = create_strategy_comparison(self.db, data, created_by=10)
 
@@ -89,16 +85,14 @@ class TestComparisonServiceG4:
         with patch("app.services.strategy.comparison_service.StrategyComparison") as MockComp:
             MockComp.return_value = MagicMock()
             data = MagicMock()
-            data.base_strategy_id = 3
-            data.compare_strategy_id = 4
-            data.comparison_type = "QOQ"
-            data.base_year = 2023
-            data.compare_year = 2024
-            data.summary = None
+            data.current_strategy_id = 3
+            data.previous_strategy_id = 4
+            data.current_year = 2024
+            data.previous_year = 2023
 
             create_strategy_comparison(self.db, data, created_by=99)
             call_kwargs = MockComp.call_args[1]
-            assert call_kwargs.get("created_by") == 99
+            assert call_kwargs.get("generated_by") == 99
 
     # ---- list_strategy_comparisons ----
 
@@ -130,7 +124,7 @@ class TestComparisonServiceG4:
             return_value=MagicMock(all=MagicMock(return_value=[MagicMock()])),
         ):
             self.db.query.return_value = q
-            items, total = list_strategy_comparisons(self.db, base_strategy_id=5)
+            items, total = list_strategy_comparisons(self.db, current_strategy_id=5)
             assert total == 1
             # filter 被调用至少两次（is_active + base_id）
             assert q.filter.call_count >= 1

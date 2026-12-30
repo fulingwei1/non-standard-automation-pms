@@ -241,7 +241,7 @@ class TestComparisonCalculationService:
         self, comparison_calculation_service, db_session
     ):
         """测试批量计算对比 - 多个指标"""
-        # 创建多个指标
+        # 先创建全部指标，再一次性批量计算
         for i in range(2):
             metric = ReportMetricDefinition(
                 metric_code=f"METRIC_{i}",
@@ -253,21 +253,21 @@ class TestComparisonCalculationService:
                 support_yoy=True,
             )
             db_session.add(metric)
-            db_session.commit()
+        db_session.commit()
 
-            with patch.object(
-                comparison_calculation_service.metric_service, "calculate_metric"
-            ) as mock_calc:
-                mock_calc.return_value = {
-                    "value": 100,
-                    "metric_name": "测试指标",
-                    "unit": "",
-                    "format_type": "NUMBER",
-                }
+        with patch.object(
+            comparison_calculation_service.metric_service, "calculate_metric"
+        ) as mock_calc:
+            mock_calc.return_value = {
+                "value": 100,
+                "metric_name": "测试指标",
+                "unit": "",
+                "format_type": "NUMBER",
+            }
 
-                result = comparison_calculation_service.calculate_comparisons_batch(
-                    metric_codes=["METRIC_0", "METRIC_1"], year=2024, month=2
-                )
+            result = comparison_calculation_service.calculate_comparisons_batch(
+                metric_codes=["METRIC_0", "METRIC_1"], year=2024, month=2
+            )
 
-                assert result is not None
-                assert len(result) == 2
+            assert result is not None
+            assert len(result) == 2

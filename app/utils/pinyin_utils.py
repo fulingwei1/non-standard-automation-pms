@@ -40,6 +40,9 @@ def name_to_pinyin(name: str) -> str:
     """
     if not name:
         return ""
+    name = name.strip()
+    if not name:
+        return ""
     # 转换为拼音并拼接
     pinyin_list = lazy_pinyin(name)
     return "".join(pinyin_list).lower()
@@ -55,6 +58,9 @@ def name_to_pinyin_initials(name: str) -> str:
     Returns:
         拼音首字母，如 "YH"
     """
+    if not name:
+        return ""
+    name = name.strip()
     if not name:
         return ""
     style = Style.FIRST_LETTER if Style is not None else True

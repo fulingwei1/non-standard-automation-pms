@@ -6,5 +6,5 @@ from app.services.dashboard.adapters.pmo import PmoDashboardAdapter
 
 class TestPmoDashboardAdapterInit:
     def test_init(self):
-        service = PmoDashboardAdapter(Mock())
+        service = PmoDashboardAdapter(Mock(), Mock())
         assert service is not None

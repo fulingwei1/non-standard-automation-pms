@@ -533,7 +533,8 @@ class TestProjectCRUD:
         assert response.status_code == 200, response.text
         payload = response.json()["data"]
         assert payload["project_id"] == member_project.id
-        assert payload["contract_amount"] == 100000
+        # 现行利润口径：不含税收入 = 含税合同额 / 1.13
+        assert payload["contract_amount"] == 88495.58
 
         unrelated_response = client.get(
             f"{settings.API_V1_PREFIX}/projects/{unrelated_project.id}/costs/profit-optimization",

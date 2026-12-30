@@ -59,6 +59,9 @@ class InventoryManagementService:
     def update_stock(self, material_id: int, quantity: Decimal, transaction_type: str, location: str, **kwargs) -> MaterialStock:
         return self._stock_update.update_stock(material_id, quantity, transaction_type, location, **kwargs)
 
+    def _calculate_stock_status(self, stock: MaterialStock) -> str:
+        return self._stock_update._calculate_stock_status(stock)
+
     # ---- Inbound ----
     def purchase_in(self, material_id: int, quantity: Decimal, unit_price: Decimal, location: str, **kwargs) -> Dict:
         return self._inbound.purchase_in(material_id, quantity, unit_price, location, **kwargs)

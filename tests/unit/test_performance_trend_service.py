@@ -61,10 +61,53 @@ class TestGetEngineerTrend:
 
     def test_dimension_trends_structure(self, db_session):
         """测试维度趋势结构"""
+        from datetime import date
+
+        from app.models.performance.period_indicator import PerformancePeriod
+        from app.models.performance.result_evaluation import PerformanceResult
+        from app.models.user import User
         from app.services.performance_trend_service import PerformanceTrendService
 
+        user = User(
+            username="trend_engineer",
+            password_hash="x",
+            real_name="趋势工程师",
+        )
+        db_session.add(user)
+        db_session.flush()
+
+        period = PerformancePeriod(
+            period_code="PT-2026-01",
+            period_name="2026年1月",
+            period_type="MONTHLY",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 1, 31),
+            status="FINALIZED",
+        )
+        db_session.add(period)
+        db_session.flush()
+
+        db_session.add(
+            PerformanceResult(
+                period_id=period.id,
+                user_id=user.id,
+                user_name=user.real_name or user.username,
+                total_score=88,
+                level="B",
+                company_rank=2,
+                indicator_scores={
+                    "technical_score": 90,
+                    "execution_score": 85,
+                    "cost_quality_score": 80,
+                    "knowledge_score": 82,
+                    "collaboration_score": 86,
+                },
+            )
+        )
+        db_session.flush()
+
         service = PerformanceTrendService(db_session)
-        result = service.get_engineer_trend(1)
+        result = service.get_engineer_trend(user.id)
 
         expected_dimensions = [
             "technical",
@@ -74,8 +117,10 @@ class TestGetEngineerTrend:
             "collaboration",
         ]
 
+        assert result["has_data"] is True
         for dim in expected_dimensions:
             assert dim in result["dimension_trends"]
+            assert len(result["dimension_trends"][dim]) == 1
 
 
 class TestIdentifyAbilityChanges:

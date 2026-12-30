@@ -177,7 +177,7 @@ class TestAuthMiddlewareErrorHandling:
         """测试过期token"""
         from fastapi import HTTPException
 
-        async def mock_verify_expired():
+        async def mock_verify_expired(*_args, **_kwargs):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token已过期")
 
         with (
@@ -200,7 +200,7 @@ class TestAuthMiddlewareErrorHandling:
         """测试无效token"""
         from fastapi import HTTPException
 
-        async def mock_verify_invalid():
+        async def mock_verify_invalid(*_args, **_kwargs):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的token")
 
         with (
@@ -222,7 +222,7 @@ class TestAuthMiddlewareErrorHandling:
         """测试用户不存在"""
         from fastapi import HTTPException
 
-        async def mock_verify_no_user():
+        async def mock_verify_no_user(*_args, **_kwargs):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户不存在")
 
         with (
@@ -243,7 +243,7 @@ class TestAuthMiddlewareErrorHandling:
     def test_database_error(self, client, mock_db):
         """测试数据库异常"""
 
-        async def mock_verify_db_error():
+        async def mock_verify_db_error(*_args, **_kwargs):
             raise Exception("Database connection failed")
 
         with (
@@ -321,7 +321,7 @@ class TestAuthMiddlewareBoundaryConditions:
         """测试token包含特殊字符"""
         special_token = "token!@#$%^&*()"
 
-        async def mock_verify_special():
+        async def mock_verify_special(*_args, **_kwargs):
             from fastapi import HTTPException
 
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的token")
@@ -349,7 +349,7 @@ class TestAuthMiddlewareSecurity:
         """测试token包含SQL注入攻击"""
         malicious_token = "token' OR '1'='1"
 
-        async def mock_verify_sql():
+        async def mock_verify_sql(*_args, **_kwargs):
             from fastapi import HTTPException
 
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的token")
@@ -373,7 +373,7 @@ class TestAuthMiddlewareSecurity:
         """测试token包含XSS攻击"""
         xss_token = "<script>alert('xss')</script>"
 
-        async def mock_verify_xss():
+        async def mock_verify_xss(*_args, **_kwargs):
             from fastapi import HTTPException
 
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的token")
@@ -414,7 +414,7 @@ class TestAuthMiddlewareSecurity:
         """测试时序攻击防护（验证响应时间不泄露信息）"""
         import time
 
-        async def mock_verify_timing():
+        async def mock_verify_timing(*_args, **_kwargs):
             from fastapi import HTTPException
 
             # 固定延迟防止时序攻击
@@ -522,7 +522,7 @@ class TestAuthMiddlewareIntegration:
     def test_db_session_cleanup(self, client, mock_db):
         """测试数据库会话正确清理"""
 
-        async def mock_verify_success():
+        async def mock_verify_success(*_args, **_kwargs):
             user = Mock(spec=User)
             user.id = 1
             user.username = "testuser"
@@ -570,14 +570,10 @@ class TestAuthMiddlewareConfiguration:
     """测试配置相关"""
 
     def test_global_auth_disabled(self, test_app):
-        """测试禁用全局认证"""
+        """当前配置没有禁用开关时，受保护路由仍要求认证。"""
         client = TestClient(test_app)
-
-        with patch("app.core.config.settings.ENABLE_GLOBAL_AUTH", False):
-            # 不需要token也能访问
-            response = client.get("/api/v1/protected")
-            # 由于中间件被禁用，路由应该被执行
-            assert response.status_code in [200, 500]  # 取决于路由实现
+        response = client.get("/api/v1/protected")
+        assert response.status_code == 401
 
     def test_whitelist_configuration(self):
         """测试白名单配置完整性"""

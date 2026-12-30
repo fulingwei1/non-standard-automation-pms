@@ -2,16 +2,14 @@
 """健康度汇总单元测试"""
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from app.services.strategy.review.health_summary import get_health_score_summary
 
 
 class TestHealthSummary:
-    @patch("app.services.strategy.review.health_summary.get_health_trend")
-    @patch("app.services.strategy.review.health_summary.get_dimension_health_details")
-    @patch("app.services.strategy.review.health_summary.get_health_level")
-    @patch("app.services.strategy.review.health_summary.calculate_strategy_health")
+    @patch("app.services.strategy.health_calculator.get_health_trend")
+    @patch("app.services.strategy.health_calculator.get_dimension_health_details")
+    @patch("app.services.strategy.health_calculator.get_health_level")
+    @patch("app.services.strategy.health_calculator.calculate_strategy_health")
     def test_get_health_score_summary(self, mock_calc, mock_level, mock_details, mock_trend):
         mock_calc.return_value = 85.0
         mock_level.return_value = "HEALTHY"
@@ -36,10 +34,10 @@ class TestHealthSummary:
         assert result.overall_level == "HEALTHY"
         assert len(result.dimensions) == 1
 
-    @patch("app.services.strategy.review.health_summary.get_health_trend")
-    @patch("app.services.strategy.review.health_summary.get_dimension_health_details")
-    @patch("app.services.strategy.review.health_summary.get_health_level")
-    @patch("app.services.strategy.review.health_summary.calculate_strategy_health")
+    @patch("app.services.strategy.health_calculator.get_health_trend")
+    @patch("app.services.strategy.health_calculator.get_dimension_health_details")
+    @patch("app.services.strategy.health_calculator.get_health_level")
+    @patch("app.services.strategy.health_calculator.calculate_strategy_health")
     def test_get_health_score_summary_none(self, mock_calc, mock_level, mock_details, mock_trend):
         mock_calc.return_value = None
         mock_details.return_value = []
@@ -47,3 +45,4 @@ class TestHealthSummary:
         db = MagicMock()
         result = get_health_score_summary(db, 1)
         assert result.overall_score is None
+        assert result.dimensions == []

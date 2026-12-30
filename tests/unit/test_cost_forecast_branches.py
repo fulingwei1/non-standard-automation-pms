@@ -520,8 +520,8 @@ class TestEVMCalculatorBranches:
         eac = EVMCalculator.calculate_estimate_at_completion(
             Decimal("100000"), Decimal("50000"), Decimal("60000"), cpi=None
         )
-        # 简化公式: EAC = AC + (BAC - EV) = 60000 + (100000 - 50000) = 110000
-        assert eac == Decimal("110000.0000")
+        # 现行实现：CPI 未提供时先按 EV/AC 自动计算，再套标准公式
+        assert eac == Decimal("120000.0240")
 
     def test_eac_with_zero_cpi(self):
         """分支: CPI=0时使用简化公式"""

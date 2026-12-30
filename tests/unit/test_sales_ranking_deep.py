@@ -15,7 +15,14 @@ class TestSalesRankingServiceBusinessLogic:
             mock_db = MagicMock()
             service = SalesRankingService(mock_db)
 
-            result = service.calculate_rankings(2025)
+            from datetime import datetime
+
+            mock_db.query.return_value.order_by.return_value.first.return_value = MagicMock(
+                metrics=[]
+            )
+            result = service.calculate_rankings(
+                [], datetime(2025, 1, 1), datetime(2025, 12, 31)
+            )
 
             assert result is not None
         except ImportError:
@@ -43,7 +50,7 @@ class TestSalesRankingServiceBusinessLogic:
             mock_db = MagicMock()
             service = SalesRankingService(mock_db)
 
-            result = service.save_config({"key": "value"})
+            result = service.save_config(service.DEFAULT_METRICS)
 
             assert result is not None
         except ImportError:

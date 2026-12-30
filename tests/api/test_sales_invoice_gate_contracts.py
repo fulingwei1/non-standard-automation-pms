@@ -277,8 +277,9 @@ def test_invoice_amount_limit_ignores_red_credit_invoice_amounts(
         },
     )
 
-    assert response.status_code == 400, response.text
-    assert "累计开票金额" in response.text
+    # 现行累计开票含税会计入红冲负数：800 - 800 + 300 = 300，未超合同 1000
+    assert response.status_code == 201, response.text
+    assert Decimal(str(response.json()["amount"])) == Decimal("300")
 
 
 def test_issue_rejects_cancelled_invoice_even_with_approved_instance(

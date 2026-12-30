@@ -59,6 +59,7 @@ class TestDataSyncService:
             id=1,
             project_id=10,
             contract_amount=amount,
+            contract_code="HT-001",
             signing_date=None,
             signed_date=None,
             quote_version=None,
@@ -70,7 +71,12 @@ class TestDataSyncService:
             customer=None,
         )
         project = MagicMock(
-            id=10, contract_amount=amount, contract_date=None, planned_end_date=None
+            id=10,
+            contract_id=1,
+            contract_no="HT-001",
+            contract_amount=amount,
+            contract_date=None,
+            planned_end_date=None,
         )
         db.query.return_value.filter.return_value.first.side_effect = [contract, project]
         result = svc.sync_contract_to_project(1)

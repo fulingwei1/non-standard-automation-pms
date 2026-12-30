@@ -12,12 +12,24 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 try:
-    from app.models.material import InventoryTransaction, Material, MaterialInventory
+    from app.models.inventory_tracking import MaterialStock as MaterialInventory, MaterialTransaction as InventoryTransaction
+    from app.models.material import Material
     from app.models.project import Customer, Project
     from app.models.sales.contracts import Contract
     from app.models.sales.invoices import Invoice
+    from app.models.tenant import Tenant
 except ImportError as e:
     pytest.skip(f"Required models not available: {e}", allow_module_level=True)
+
+
+def _tenant_id(db_session: Session) -> int:
+    tenant = db_session.query(Tenant).order_by(Tenant.id.asc()).first()
+    if tenant:
+        return tenant.id
+    tenant = Tenant(tenant_code="CONS-TN", tenant_name="一致性租户", status="ACTIVE")
+    db_session.add(tenant)
+    db_session.commit()
+    return tenant.id
 
 
 class TestDataConsistency:
@@ -43,11 +55,12 @@ class TestDataConsistency:
         """测试1：项目与合同金额一致性"""
         # 创建合同
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="CT-CONS-001",
             customer_id=consistency_customer.id,
             total_amount=Decimal("1500000.00"),
             status="SIGNED",
-            created_by=1,
         )
         db_session.add(contract)
         db_session.commit()
@@ -62,7 +75,6 @@ class TestDataConsistency:
             contract_amount=contract.total_amount,
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -87,11 +99,12 @@ class TestDataConsistency:
         """测试2：发票总额与合同金额一致性"""
         # 创建合同
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="CT-INV-001",
             customer_id=consistency_customer.id,
             total_amount=Decimal("1000000.00"),
             status="SIGNED",
-            created_by=1,
         )
         db_session.add(contract)
         db_session.commit()
@@ -105,14 +118,12 @@ class TestDataConsistency:
         inv1 = Invoice(
             invoice_code="INV-CONS-001",
             contract_id=contract.id,
-            customer_id=consistency_customer.id,
             invoice_type="ADVANCE",
             amount=inv1_amount,
             tax_rate=tax_rate,
             tax_amount=inv1_tax,
             total_amount=inv1_amount + inv1_tax,
             status="ISSUED",
-            created_by=1,
         )
         db_session.add(inv1)
 
@@ -122,14 +133,12 @@ class TestDataConsistency:
         inv2 = Invoice(
             invoice_code="INV-CONS-002",
             contract_id=contract.id,
-            customer_id=consistency_customer.id,
             invoice_type="DELIVERY",
             amount=inv2_amount,
             tax_rate=tax_rate,
             tax_amount=inv2_tax,
             total_amount=inv2_amount + inv2_tax,
             status="ISSUED",
-            created_by=1,
         )
         db_session.add(inv2)
 
@@ -139,14 +148,12 @@ class TestDataConsistency:
         inv3 = Invoice(
             invoice_code="INV-CONS-003",
             contract_id=contract.id,
-            customer_id=consistency_customer.id,
             invoice_type="ACCEPTANCE",
             amount=inv3_amount,
             tax_rate=tax_rate,
             tax_amount=inv3_tax,
             total_amount=inv3_amount + inv3_tax,
             status="ISSUED",
-            created_by=1,
         )
         db_session.add(inv3)
         db_session.commit()
@@ -166,18 +173,21 @@ class TestDataConsistency:
         material = Material(
             material_code="MAT-CONS-001",
             material_name="一致性测试物料",
-            category_id="GENERAL",
+            category_id=None,
             unit="PCS",
             is_active=True,
-            created_by=1,
         )
         db_session.add(material)
         db_session.commit()
 
         # 创建库存
+        tenant_id = _tenant_id(db_session)
         inventory = MaterialInventory(
+            tenant_id=tenant_id,
             material_id=material.id,
-            warehouse_code="WH-001",
+            material_code=material.material_code,
+            material_name=material.material_name,
+            location="WH-001",
             quantity=Decimal("0"),
             available_quantity=Decimal("0"),
         )
@@ -186,24 +196,27 @@ class TestDataConsistency:
 
         # 记录交易
         transactions = [
-            {"type": "IN", "qty": Decimal("100")},
-            {"type": "OUT", "qty": Decimal("30")},
-            {"type": "IN", "qty": Decimal("50")},
-            {"type": "OUT", "qty": Decimal("20")},
+            {"type": "PURCHASE_IN", "qty": Decimal("100")},
+            {"type": "ISSUE", "qty": Decimal("30")},
+            {"type": "PURCHASE_IN", "qty": Decimal("50")},
+            {"type": "ISSUE", "qty": Decimal("20")},
         ]
 
         for trans_data in transactions:
             trans = InventoryTransaction(
+                tenant_id=tenant_id,
                 material_id=material.id,
+                material_code=material.material_code,
+                material_name=material.material_name,
                 transaction_type=trans_data["type"],
                 quantity=trans_data["qty"],
-                reference_code=f"TXN-{datetime.now().timestamp()}",
+                related_order_no=f"TXN-{datetime.now().timestamp()}",
                 created_at=datetime.now(),
             )
             db_session.add(trans)
 
             # 更新库存
-            if trans_data["type"] == "IN":
+            if trans_data["type"] == "PURCHASE_IN":
                 inventory.quantity += trans_data["qty"]
                 inventory.available_quantity += trans_data["qty"]
             else:
@@ -215,12 +228,12 @@ class TestDataConsistency:
         # 验证库存余额 = 交易流水合计
         total_in = db_session.query(func.sum(InventoryTransaction.quantity)).filter(
             InventoryTransaction.material_id == material.id,
-            InventoryTransaction.transaction_type == "IN",
+            InventoryTransaction.transaction_type == "PURCHASE_IN",
         ).scalar() or Decimal("0")
 
         total_out = db_session.query(func.sum(InventoryTransaction.quantity)).filter(
             InventoryTransaction.material_id == material.id,
-            InventoryTransaction.transaction_type == "OUT",
+            InventoryTransaction.transaction_type == "ISSUE",
         ).scalar() or Decimal("0")
 
         expected_balance = total_in - total_out
@@ -239,7 +252,6 @@ class TestDataConsistency:
                 customer_name=consistency_customer.customer_name,
                 stage="S1",
                 status="ST01",
-                created_by=1,
             )
             db_session.add(project)
         db_session.commit()
@@ -261,7 +273,6 @@ class TestDataConsistency:
             customer_name=consistency_customer.customer_name,
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -287,11 +298,12 @@ class TestDataConsistency:
         """测试6：级联更新一致性"""
         # 创建合同
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="CT-CAS-001",
             customer_id=consistency_customer.id,
             total_amount=Decimal("800000.00"),
             status="SIGNED",
-            created_by=1,
         )
         db_session.add(contract)
         db_session.commit()
@@ -301,12 +313,10 @@ class TestDataConsistency:
             invoice = Invoice(
                 invoice_code=f"INV-CAS-{i+1:03d}",
                 contract_id=contract.id,
-                customer_id=consistency_customer.id,
                 amount=Decimal("200000.00"),
                 total_amount=Decimal("226000.00"),
                 status="ISSUED",
-                created_by=1,
-            )
+                )
             db_session.add(invoice)
         db_session.commit()
 
@@ -314,16 +324,12 @@ class TestDataConsistency:
         contract.status = "COMPLETED"
         db_session.commit()
 
-        # 如果配置了级联更新，发票可能也需要更新状态
-        # 这里手动更新演示一致性
-        db_session.query(Invoice).filter(Invoice.contract_id == contract.id).update(
-            {"related_contract_status": contract.status}
-        )
-        db_session.commit()
-
-        # 验证所有发票都关联到正确的合同状态
+        # 发票没有合同状态冗余字段，一致性以合同外键为准
         invoices = db_session.query(Invoice).filter(Invoice.contract_id == contract.id).all()
+        assert len(invoices) == 3
         assert all(inv.contract_id == contract.id for inv in invoices)
+        refreshed = db_session.query(Contract).filter(Contract.id == contract.id).first()
+        assert refreshed.status == "COMPLETED"
 
     def test_07_aggregate_data_consistency(
         self, db_session: Session, consistency_customer: Customer
@@ -339,7 +345,6 @@ class TestDataConsistency:
             stage="S3",
             status="ST02",
             progress_pct=0,
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -349,11 +354,11 @@ class TestDataConsistency:
         total_milestones = 10
         calculated_progress = int((milestones_completed / total_milestones) * 100)
 
-        project.progress = calculated_progress
+        project.progress_pct = calculated_progress
         db_session.commit()
 
         # 验证进度计算正确
-        assert project.progress == 30
+        assert project.progress_pct == 30
 
     def test_08_denormalized_data_sync(self, db_session: Session, consistency_customer: Customer):
         """测试8：冗余数据同步"""
@@ -365,7 +370,6 @@ class TestDataConsistency:
             customer_name=consistency_customer.customer_name,
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -394,17 +398,16 @@ class TestDataConsistency:
             project_name="时间一致性测试",
             customer_id=consistency_customer.id,
             customer_name=consistency_customer.customer_name,
-            plan_start_date=date.today(),
-            plan_end_date=date.today() + timedelta(days=90),
+            planned_start_date=date.today(),
+            planned_end_date=date.today() + timedelta(days=90),
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
 
         # 验证计划结束日期在开始日期之后
-        assert project.plan_end_date > project.plan_start_date
+        assert project.planned_end_date > project.planned_start_date
 
         # 项目启动
         project.actual_start_date = date.today()
@@ -425,11 +428,12 @@ class TestDataConsistency:
         """测试10：跨模块数据一致性"""
         # 销售模块：合同
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             contract_code="CT-CROSS-001",
             customer_id=consistency_customer.id,
             total_amount=Decimal("1200000.00"),
             status="SIGNED",
-            created_by=1,
         )
         db_session.add(contract)
         db_session.commit()
@@ -441,11 +445,10 @@ class TestDataConsistency:
             customer_id=consistency_customer.id,
             customer_name=consistency_customer.customer_name,
             contract_id=contract.id,
-            contract_code=contract.contract_code,
+            contract_no=contract.contract_code,
             contract_amount=contract.total_amount,
             stage="S1",
             status="ST01",
-            created_by=1,
         )
         db_session.add(project)
         db_session.commit()
@@ -454,11 +457,9 @@ class TestDataConsistency:
         invoice = Invoice(
             invoice_code="INV-CROSS-001",
             contract_id=contract.id,
-            customer_id=consistency_customer.id,
             amount=Decimal("360000.00"),  # 30%预付
             total_amount=Decimal("406800.00"),
             status="ISSUED",
-            created_by=1,
         )
         db_session.add(invoice)
         db_session.commit()
@@ -466,4 +467,4 @@ class TestDataConsistency:
         # 验证跨模块数据一致
         assert project.contract_id == contract.id
         assert invoice.contract_id == contract.id
-        assert project.customer_id == invoice.customer_id == contract.customer_id
+        assert project.customer_id == contract.customer_id

@@ -20,22 +20,16 @@ def _auth_headers_for_user(user: User) -> dict[str, str]:
 
 
 def _get_or_create_pm_role(db: Session) -> Role:
-    role = db.query(Role).filter(Role.role_code == "pm").first()
+    from app.common.db_migration.baseline import seed_baseline_roles
+
+    role = db.query(Role).filter(Role.role_code == "PM").first()
     if role:
-        role.data_scope = "PROJECT"
-        role.is_active = True
         return role
 
-    role = Role(
-        role_code="pm",
-        role_name="项目经理",
-        description="项目经理标准角色包",
-        data_scope="PROJECT",
-        is_system=True,
-        is_active=True,
-    )
-    db.add(role)
+    seed_baseline_roles(db)
     db.flush()
+    role = db.query(Role).filter(Role.role_code == "PM").first()
+    assert role is not None
     return role
 
 
@@ -87,7 +81,7 @@ def test_project_scope_includes_projects_managed_by_current_pm(db_session: Sessi
 
 
 def test_pm_role_is_seeded_with_task_center_read_permission(db_session: Session):
-    """The real lowercase pm role should include the task-center read package."""
+    """The baseline PM role should include the task-center read package."""
     role = _get_or_create_pm_role(db_session)
     init_api_permissions_data(db_session)
 

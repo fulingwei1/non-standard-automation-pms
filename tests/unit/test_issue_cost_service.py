@@ -208,8 +208,16 @@ class TestGetIssueCostSummary:
         mock_timesheet.status = "APPROVED"
         mock_timesheet.work_content = "ISSUE-001"
 
-        mock_session.query.return_value.filter.return_value.all.return_value = [mock_cost]
-        mock_session.query.return_value.filter.return_value.all.return_value = [mock_timesheet]
+        def query_side_effect(model):
+            query = MagicMock()
+            query.filter.return_value = query
+            if model is ProjectCost:
+                query.all.return_value = [mock_cost]
+            else:
+                query.all.return_value = [mock_timesheet]
+            return query
+
+        mock_session.query.side_effect = query_side_effect
 
         result = IssueCostService.get_issue_cost_summary(mock_session, "ISSUE-001")
 

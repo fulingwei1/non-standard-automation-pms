@@ -4,14 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-try:
-    from app.services.notification_handlers.wechat_handler import WeChatNotificationHandler
-
-    _IMPORT_OK = True
-except ImportError:
-    _IMPORT_OK = False
-
-pytestmark = pytest.mark.skipif(not _IMPORT_OK, reason="Circular import in notification_handlers")
+from app.services.notification.handlers.wechat_handler import WeChatNotificationHandler
 
 
 class TestWeChatNotificationHandler:
@@ -19,15 +12,15 @@ class TestWeChatNotificationHandler:
         db = MagicMock()
         return WeChatNotificationHandler(db=db)
 
-    @patch("app.services.notification_handlers.wechat_handler.settings")
+    @patch("app.services.notification.handlers.wechat_handler.settings")
     def test_send_disabled(self, mock_settings):
         mock_settings.WECHAT_ENABLED = False
         handler = self._make_handler()
         with pytest.raises(ValueError, match="disabled"):
             handler.send(MagicMock(), MagicMock())
 
-    @patch("app.services.notification_handlers.wechat_handler.send_alert_via_unified")
-    @patch("app.services.notification_handlers.wechat_handler.settings")
+    @patch("app.services.notification.handlers.wechat_handler.send_alert_via_unified")
+    @patch("app.services.notification.handlers.wechat_handler.settings")
     def test_send_success(self, mock_settings, mock_send):
         mock_settings.WECHAT_ENABLED = True
         handler = self._make_handler()
@@ -36,7 +29,7 @@ class TestWeChatNotificationHandler:
         handler.send(notification, MagicMock(), MagicMock())
         mock_send.assert_called_once()
 
-    @patch("app.services.notification_handlers.wechat_handler.settings")
+    @patch("app.services.notification.handlers.wechat_handler.settings")
     def test_send_no_recipient(self, mock_settings):
         mock_settings.WECHAT_ENABLED = True
         handler = self._make_handler()

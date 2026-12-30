@@ -57,8 +57,14 @@ class TestKittingOptimizationServiceBusinessLogic:
             mock_db = MagicMock()
             service = KittingOptimizationService(mock_db)
 
-            result = service.create_expedite_records(1)
+            mock_db.query.return_value.get.return_value = None
+            result = service.create_expedite_records(
+                targets=[{"material_id": 1}],
+                notify_methods=["email"],
+                auto_high_risk=[],
+                user_id=1,
+            )
 
-            assert result is not None
+            assert result == []
         except ImportError:
             pytest.skip("Module not found")

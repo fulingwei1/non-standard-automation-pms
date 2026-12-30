@@ -376,7 +376,9 @@ class TestWorkflowEngineCore(unittest.TestCase):
 
     def test_submit_approval_approved(self):
         """测试提交审批 - 通过"""
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(
+            spec=["id", "flow_id", "flow", "current_node_id", "completed_nodes", "status", "completed_at"]
+        )
         mock_instance.id = 1
         mock_instance.flow_id = 1
         mock_instance.current_node_id = 1
@@ -391,6 +393,7 @@ class TestWorkflowEngineCore(unittest.TestCase):
 
         mock_flow = MagicMock()
         mock_flow.total_nodes = 2
+        mock_instance.flow = mock_flow
 
         # Mock get_current_node
         with patch.object(self.engine, "get_current_node", return_value=mock_node):
@@ -435,7 +438,9 @@ class TestWorkflowEngineCore(unittest.TestCase):
 
     def test_submit_approval_no_current_node(self):
         """测试提交审批 - 无当前节点"""
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(spec=["id", "current_node_id"])
+        mock_instance.id = 1
+        mock_instance.current_node_id = None
 
         with patch.object(self.engine, "get_current_node", return_value=None):
             with self.assertRaises(ValueError) as ctx:
@@ -449,7 +454,9 @@ class TestWorkflowEngineCore(unittest.TestCase):
 
     def test_submit_approval_condition_not_met(self):
         """测试提交审批 - 条件不满足"""
-        mock_instance = MagicMock()
+        mock_instance = MagicMock(spec=["id", "current_node_id"])
+        mock_instance.id = 1
+        mock_instance.current_node_id = 1
         mock_node = MagicMock()
 
         with patch.object(self.engine, "get_current_node", return_value=mock_node):

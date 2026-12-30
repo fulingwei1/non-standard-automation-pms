@@ -976,8 +976,10 @@ class TestDepartmentObjectives:
         data.csf_id = 3
         data.kpi_id = 4
         data.year = 2025
+        data.quarter = 1
         data.objectives = None  # Use None to avoid json.dumps issues
-        data.key_results = "KR1, KR2"
+        data.key_results = ["KR1", "KR2"]
+        data.kpis_config = None
         data.target_value = Decimal("100")
         data.weight = Decimal("0.5")
         data.owner_user_id = 5
@@ -1725,15 +1727,24 @@ class TestITRService:
         from app.services.itr_service import get_ticket_timeline
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.first.return_value = None
+        query = MagicMock()
+        query.execution_options.return_value = query
+        query.filter.return_value = query
+        query.first.return_value = None
+        db.query.return_value = query
         result = get_ticket_timeline(db, 999)
         assert result is None
 
     def test_get_ticket_timeline_found(self):
+        from app.models.acceptance import AcceptanceOrder
+        from app.models.issue import Issue
+        from app.models.service import ServiceTicket
+        from app.models.sla import SLAMonitor
         from app.services.itr_service import get_ticket_timeline
 
         db = MagicMock()
         ticket = MagicMock()
+        ticket.id = 1
         ticket.project_id = 1
         ticket.ticket_no = "TK001"
         ticket.timeline = [
@@ -1745,23 +1756,37 @@ class TestITRService:
             }
         ]
 
-        # Set up chain so all queries return the ticket first, then empty lists
-        chain = MagicMock()
-        chain.first.return_value = ticket
-        chain.filter.return_value = chain
-        chain.all.return_value = []
-        chain.order_by.return_value = chain
+        def make_query(first=None, all_items=None):
+            chain = MagicMock()
+            chain.execution_options.return_value = chain
+            chain.filter.return_value = chain
+            chain.order_by.return_value = chain
+            chain.limit.return_value = chain
+            chain.first.return_value = first
+            chain.all.return_value = [] if all_items is None else all_items
+            return chain
 
-        db.query.return_value = chain
-        db.query.return_value.filter.return_value.first.return_value = ticket
+        def query_side_effect(model):
+            if model is ServiceTicket:
+                return make_query(first=ticket)
+            if model is Issue or model is Issue.id:
+                return make_query(all_items=[])
+            if model is AcceptanceOrder:
+                return make_query(all_items=[])
+            if model is SLAMonitor:
+                return make_query(first=None)
+            return make_query()
+
+        db.query.side_effect = query_side_effect
 
         with patch("app.services.itr_service.apply_keyword_filter") as mock_filter:
-            mock_chain = MagicMock()
-            mock_filter.return_value = mock_chain
-            mock_chain.all.return_value = []
+            mock_filter.return_value = make_query(all_items=[])
             result = get_ticket_timeline(db, 1)
         assert result is not None
-        assert isinstance(result, list)
+        assert isinstance(result, dict)
+        assert result["ticket_id"] == 1
+        assert result["ticket_no"] == "TK001"
+        assert len(result["timeline"]) == 1
 
 
 # =============================================================================
@@ -2004,8 +2029,7 @@ class TestStrategyDashboardAdapter:
         db.query.return_value.filter.return_value.count.return_value = 0
         current_user = MagicMock()
 
-        with patch("app.services.dashboard_adapters.strategy.strategy_service") as mock_svc:
-            mock_svc.get_active_strategy.return_value = None
+        with patch("app.services.strategy.get_active_strategy", return_value=None):
             adapter = StrategyDashboardAdapter(db, current_user)
             stats = adapter.get_stats()
         assert isinstance(stats, list)

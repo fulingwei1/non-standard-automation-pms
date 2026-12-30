@@ -9,7 +9,8 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict
 
 try:
-    from jinja2 import BaseLoader, Environment, TemplateSyntaxError, UndefinedError
+    from jinja2 import BaseLoader, TemplateSyntaxError, UndefinedError
+    from jinja2.sandbox import SandboxedEnvironment as Environment  # 表达式可能来自用户配置
 except ImportError:  # pragma: no cover - 可选依赖
     Environment = None
     BaseLoader = None

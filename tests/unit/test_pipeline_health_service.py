@@ -5,7 +5,7 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy.orm import Session
@@ -317,6 +317,8 @@ class TestPipelineHealthService:
         pipeline_health_service.db.flush()
 
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             sales_owner_id=test_sales_user.id,
             customer_id=test_customer.id,
             contract_code="C001",
@@ -351,6 +353,8 @@ class TestPipelineHealthService:
         pipeline_health_service.db.flush()
 
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             sales_owner_id=test_sales_user.id,
             customer_id=test_customer.id,
             contract_code="C002",
@@ -384,6 +388,8 @@ class TestPipelineHealthService:
         pipeline_health_service.db.flush()
 
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             sales_owner_id=test_sales_user.id,
             customer_id=test_customer.id,
             contract_code="C003",
@@ -429,6 +435,8 @@ class TestPipelineHealthService:
         pipeline_health_service.db.flush()
 
         contract = Contract(
+            contract_name="测试合同",
+            contract_type="sales",
             sales_owner_id=test_sales_user.id,
             customer_id=test_customer.id,
             contract_code="C004",

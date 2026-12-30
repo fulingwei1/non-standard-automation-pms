@@ -384,13 +384,19 @@ class TestGenerateCalculationCode:
 
     def test_generate_subsequent_calculation_code(self, db_session):
         """Test generating subsequent calculation codes for the day."""
-        from app.models.bonus import BonusCalculation
+        from app.models.bonus import BonusCalculation, BonusRule
+        from app.models.user import User
 
         today = datetime.now().strftime("%y%m%d")
+        rule = BonusRule(rule_code="BR-NG-001", rule_name="编号测试规则", bonus_type="PROJECT")
+        user = User(username="bonus_calc_user", password_hash="hashed", real_name="奖金用户")
+        db_session.add_all([rule, user])
+        db_session.flush()
         # Create first calculation
         calc1 = BonusCalculation(
             calculation_code=f"BC-{today}-001",
-            employee_id=1,
+            rule_id=rule.id,
+            user_id=user.id,
             calculated_amount=1000.00,
         )
         db_session.add(calc1)

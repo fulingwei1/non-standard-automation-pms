@@ -158,43 +158,72 @@ class TestCheckMilestoneStatusAndAdjustPayments:
 # ================================================================
 
 
+def _make_risk_milestone(**kwargs):
+    today = date.today()
+    milestone = MagicMock()
+    milestone.id = kwargs.get("id", 10)
+    milestone.project_id = kwargs.get("project_id", 2)
+    milestone.planned_date = kwargs.get("planned_date", today + timedelta(days=5))
+    milestone.status = kwargs.get("status", "PENDING")
+    milestone.stage_code = kwargs.get("stage_code", None)
+    milestone.is_key = kwargs.get("is_key", False)
+    milestone.milestone_code = kwargs.get("milestone_code", "MS-001")
+    milestone.milestone_name = kwargs.get("milestone_name", "风险里程碑")
+    milestone.owner_id = kwargs.get("owner_id", None)
+    return milestone
+
+
+def _bind_risk_db(mock_db, milestones, earlier_overdue=0, existing_alert=None):
+    """对齐现行风险预警：规则、窗口内里程碑、前置逾期计数、去重。"""
+    rule = MagicMock()
+    rule.id = 1
+
+    def query_side_effect(*entities):
+        q = MagicMock()
+        q.filter.return_value = q
+        q.order_by.return_value = q
+        entity = entities[0] if entities else None
+        text = f"{getattr(entity, '__name__', '')} {entity}"
+        if "AlertRule" in text:
+            q.first.return_value = rule
+        elif "count" in text.lower():
+            q.scalar.return_value = earlier_overdue
+        elif "AlertRecord" in text:
+            q.first.return_value = existing_alert
+        elif "ProjectMilestone" in text:
+            q.all.return_value = milestones
+            q.first.return_value = milestones[0] if milestones else None
+        else:
+            q.first.return_value = None
+            q.all.return_value = []
+            q.scalar.return_value = 0
+        return q
+
+    mock_db.query.side_effect = query_side_effect
+
+
 class TestCheckMilestoneRiskAlerts:
 
     @patch("app.utils.scheduled_tasks.milestone_tasks.get_db_session")
     def test_no_active_projects(self, mock_get_db):
-        """无活跃项目 → checked_projects=0"""
+        """窗口内无待评估里程碑 → risk_alerts=0"""
         ctx, mock_db = make_mock_db_ctx()
-        mock_db.query.return_value.filter.return_value.all.return_value = []
+        _bind_risk_db(mock_db, milestones=[])
         mock_get_db.side_effect = ctx
 
         from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
 
         result = check_milestone_risk_alerts()
 
-        assert result["checked_projects"] == 0
         assert result["risk_alerts"] == 0
+        assert "timestamp" in result
 
     @patch("app.utils.scheduled_tasks.milestone_tasks.get_db_session")
     def test_project_no_milestones(self, mock_get_db):
         """项目无里程碑 → 不生成预警"""
         ctx, mock_db = make_mock_db_ctx()
+        _bind_risk_db(mock_db, milestones=[])
         mock_get_db.side_effect = ctx
-
-        project = MagicMock()
-        project.id = 1
-        project.project_code = "P001"
-        project.project_name = "项目A"
-
-        def q(model_cls):
-            m = MagicMock()
-            name = getattr(model_cls, "__name__", str(model_cls))
-            if "Project" in name:
-                m.filter.return_value.all.return_value = [project]
-            elif "ProjectMilestone" in name:
-                m.filter.return_value.all.return_value = []
-            return m
-
-        mock_db.query.side_effect = q
 
         from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
 
@@ -204,75 +233,31 @@ class TestCheckMilestoneRiskAlerts:
 
     @patch("app.utils.scheduled_tasks.milestone_tasks.get_db_session")
     def test_project_high_overdue_ratio_creates_alert(self, mock_get_db):
-        """逾期率 ≥ 30% → 生成风险预警"""
+        """前置逾期 + 临期未启动 → 风险评分≥60% 生成预警"""
         ctx, mock_db = make_mock_db_ctx()
         mock_get_db.side_effect = ctx
 
-        today = date.today()
-        project = MagicMock()
-        project.id = 2
-        project.project_code = "P002"
-        project.project_name = "高风险项目"
+        milestone = _make_risk_milestone(status="PENDING")
+        _bind_risk_db(mock_db, milestones=[milestone], earlier_overdue=2)
 
-        # 3个里程碑，2个已逾期（66.7% > 30%）
-        m1 = MagicMock()
-        m1.planned_date = today - timedelta(days=5)  # 逾期
-        m2 = MagicMock()
-        m2.planned_date = today - timedelta(days=10)  # 逾期
-        m3 = MagicMock()
-        m3.planned_date = today + timedelta(days=5)  # 未逾期
+        from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
 
-        def q(model_cls):
-            m = MagicMock()
-            name = getattr(model_cls, "__name__", str(model_cls))
-            if "Project" in name:
-                m.filter.return_value.all.return_value = [project]
-            elif "ProjectMilestone" in name:
-                m.filter.return_value.all.return_value = [m1, m2, m3]
-            elif "AlertRecord" in name:
-                m.filter.return_value.first.return_value = None
-            return m
-
-        mock_db.query.side_effect = q
-
-        with patch(
-            "app.common.query_filters.apply_keyword_filter",
-            side_effect=lambda query, *args, **kwargs: query,
-        ):
-            from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
-
-            result = check_milestone_risk_alerts()
+        result = check_milestone_risk_alerts()
 
         assert mock_db.add.called
         assert result["risk_alerts"] >= 1
 
     @patch("app.utils.scheduled_tasks.milestone_tasks.get_db_session")
     def test_project_low_overdue_ratio_no_alert(self, mock_get_db):
-        """逾期率 < 30% → 不生成预警"""
+        """进行中且无前置逾期 → 不生成预警"""
         ctx, mock_db = make_mock_db_ctx()
         mock_get_db.side_effect = ctx
 
-        today = date.today()
-        project = MagicMock()
-        project.id = 3
-        project.project_code = "P003"
-        project.project_name = "健康项目"
-
-        # 10个里程碑，2个逾期（20% < 30%）
-        overdue = [MagicMock(planned_date=today - timedelta(days=i)) for i in [1, 2]]
-        ok = [MagicMock(planned_date=today + timedelta(days=i)) for i in range(1, 9)]
-        milestones = overdue + ok
-
-        def q(model_cls):
-            m = MagicMock()
-            name = getattr(model_cls, "__name__", str(model_cls))
-            if "Project" in name:
-                m.filter.return_value.all.return_value = [project]
-            elif "ProjectMilestone" in name:
-                m.filter.return_value.all.return_value = milestones
-            return m
-
-        mock_db.query.side_effect = q
+        milestone = _make_risk_milestone(
+            status="IN_PROGRESS",
+            planned_date=date.today() + timedelta(days=10),
+        )
+        _bind_risk_db(mock_db, milestones=[milestone], earlier_overdue=0)
 
         from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
 
@@ -286,36 +271,17 @@ class TestCheckMilestoneRiskAlerts:
         ctx, mock_db = make_mock_db_ctx()
         mock_get_db.side_effect = ctx
 
-        today = date.today()
-        project = MagicMock()
-        project.id = 4
-        project.project_code = "P004"
-        project.project_name = "已预警项目"
+        milestone = _make_risk_milestone(status="PENDING")
+        _bind_risk_db(
+            mock_db,
+            milestones=[milestone],
+            earlier_overdue=2,
+            existing_alert=MagicMock(),
+        )
 
-        m1 = MagicMock(planned_date=today - timedelta(days=5))
-        m2 = MagicMock(planned_date=today - timedelta(days=10))
-        existing_alert = MagicMock()
+        from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
 
-        def q(model_cls):
-            m = MagicMock()
-            name = getattr(model_cls, "__name__", str(model_cls))
-            if "Project" in name:
-                m.filter.return_value.all.return_value = [project]
-            elif "ProjectMilestone" in name:
-                m.filter.return_value.all.return_value = [m1, m2]
-            elif "AlertRecord" in name:
-                m.filter.return_value.first.return_value = existing_alert
-            return m
-
-        mock_db.query.side_effect = q
-
-        with patch(
-            "app.common.query_filters.apply_keyword_filter",
-            side_effect=lambda query, *args, **kwargs: query,
-        ):
-            from app.utils.scheduled_tasks.milestone_tasks import check_milestone_risk_alerts
-
-            result = check_milestone_risk_alerts()
+        result = check_milestone_risk_alerts()
 
         assert result["risk_alerts"] == 0
 

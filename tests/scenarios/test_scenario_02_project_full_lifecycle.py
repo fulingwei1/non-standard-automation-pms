@@ -10,13 +10,28 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.orm import Session
 
-try:
-    from app.models.acceptance import AcceptanceOrder, AcceptanceTemplate
-    from app.models.project import Customer, Machine, Project, ProjectMember
-    from app.models.project.core import Milestone
-    from app.models.task_center import TaskUnified
-except ImportError as e:
-    pytest.skip(f"Required models not available: {e}", allow_module_level=True)
+from app.models.acceptance import AcceptanceOrder, AcceptanceTemplate
+from app.models.project import Customer, Machine, Project, ProjectMember
+from app.models.project.financial import ProjectMilestone as Milestone
+from app.models.task_center import TaskUnified
+from app.models.user import User
+
+
+def _ensure_user(db_session: Session, user_id: int, username: str) -> User:
+    user = db_session.query(User).filter(User.id == user_id).first()
+    if user:
+        return user
+    user = User(
+        id=user_id,
+        username=username,
+        password_hash="test-hash",
+        real_name=username,
+        is_active=True,
+        must_change_password=False,
+    )
+    db_session.add(user)
+    db_session.commit()
+    return user
 
 
 class TestProjectFullLifecycle:
@@ -25,6 +40,9 @@ class TestProjectFullLifecycle:
     @pytest.fixture
     def project_customer(self, db_session: Session):
         """创建项目客户"""
+        _ensure_user(db_session, 1, "scenario_admin")
+        _ensure_user(db_session, 2, "scenario_pm")
+        _ensure_user(db_session, 3, "scenario_engineer")
         customer = Customer(
             customer_code="CUST-PRJ-001",
             customer_name="项目测试客户",
@@ -49,8 +67,8 @@ class TestProjectFullLifecycle:
             health="H1",  # 健康
             project_type="STANDARD",
             contract_amount=Decimal("2000000.00"),
-            plan_start_date=date.today(),
-            plan_end_date=date.today() + timedelta(days=180),
+            planned_start_date=date.today(),
+            planned_end_date=date.today() + timedelta(days=180),
             created_by=1,
         )
         db_session.add(project)
@@ -121,8 +139,8 @@ class TestProjectFullLifecycle:
             customer_id=project_customer.id,
             customer_name=project_customer.customer_name,
             stage="S2",  # 计划阶段
-            plan_start_date=date.today(),
-            plan_end_date=date.today() + timedelta(days=120),
+            planned_start_date=date.today(),
+            planned_end_date=date.today() + timedelta(days=120),
             created_by=1,
         )
         db_session.add(project)
@@ -132,27 +150,27 @@ class TestProjectFullLifecycle:
         milestones = [
             {
                 "name": "需求确认",
-                "plan_date": date.today() + timedelta(days=10),
+                "planned_date": date.today() + timedelta(days=10),
                 "weight": 10,
             },
             {
                 "name": "设计评审",
-                "plan_date": date.today() + timedelta(days=30),
+                "planned_date": date.today() + timedelta(days=30),
                 "weight": 15,
             },
             {
                 "name": "出厂验收",
-                "plan_date": date.today() + timedelta(days=90),
+                "planned_date": date.today() + timedelta(days=90),
                 "weight": 30,
             },
             {
                 "name": "现场安装",
-                "plan_date": date.today() + timedelta(days=110),
+                "planned_date": date.today() + timedelta(days=110),
                 "weight": 25,
             },
             {
                 "name": "最终验收",
-                "plan_date": date.today() + timedelta(days=120),
+                "planned_date": date.today() + timedelta(days=120),
                 "weight": 20,
             },
         ]
@@ -162,10 +180,8 @@ class TestProjectFullLifecycle:
                 project_id=project.id,
                 milestone_code=f"MS-{project.project_code}-{i+1:02d}",
                 milestone_name=ms_data["name"],
-                plan_date=ms_data["plan_date"],
-                weight=ms_data["weight"],
+                planned_date=ms_data["planned_date"],
                 status="PENDING",
-                created_by=1,
             )
             db_session.add(milestone)
 
@@ -174,7 +190,7 @@ class TestProjectFullLifecycle:
         # 验证里程碑
         ms_list = db_session.query(Milestone).filter(Milestone.project_id == project.id).all()
         assert len(ms_list) == 5
-        assert sum(ms.weight for ms in ms_list) == 100
+        assert {ms.milestone_name for ms in ms_list} == {"需求确认", "设计评审", "出厂验收", "现场安装", "最终验收"}
 
     def test_04_start_project_execution(self, db_session: Session, project_customer: Customer):
         """测试4：启动项目执行"""
@@ -263,18 +279,18 @@ class TestProjectFullLifecycle:
         db_session.commit()
 
         # 第一次更新进度
-        project.progress = 25
+        project.progress_pct = 25
         db_session.commit()
 
         # 第二次更新进度
-        project.progress = 50
+        project.progress_pct = 50
         db_session.commit()
 
         # 第三次更新进度
-        project.progress = 75
+        project.progress_pct = 75
         db_session.commit()
 
-        assert project.progress == 75
+        assert project.progress_pct == 75
 
     def test_07_complete_milestone(self, db_session: Session, project_customer: Customer):
         """测试7：完成里程碑"""
@@ -294,9 +310,8 @@ class TestProjectFullLifecycle:
             project_id=project.id,
             milestone_code="MS-TEST-01",
             milestone_name="设计评审",
-            plan_date=date.today(),
+            planned_date=date.today(),
             status="PENDING",
-            created_by=1,
         )
         db_session.add(milestone)
         db_session.commit()
@@ -479,13 +494,13 @@ class TestProjectFullLifecycle:
         # 项目收尾
         project.stage = "S5"  # 收尾阶段
         project.status = "ST03"  # 已完成
-        project.progress = 100
+        project.progress_pct = 100
         project.actual_end_date = date.today()
         db_session.commit()
 
         assert project.stage == "S5"
         assert project.status == "ST03"
-        assert project.progress == 100
+        assert project.progress_pct == 100
 
     def test_12_calculate_project_metrics(self, db_session: Session, project_customer: Customer):
         """测试12：计算项目指标"""
@@ -497,8 +512,8 @@ class TestProjectFullLifecycle:
             stage="S5",
             status="ST03",
             contract_amount=Decimal("1000000.00"),
-            plan_start_date=date.today() - timedelta(days=120),
-            plan_end_date=date.today() - timedelta(days=10),
+            planned_start_date=date.today() - timedelta(days=120),
+            planned_end_date=date.today() - timedelta(days=10),
             actual_start_date=date.today() - timedelta(days=125),
             actual_end_date=date.today(),
             created_by=1,
@@ -507,7 +522,7 @@ class TestProjectFullLifecycle:
         db_session.commit()
 
         # 计算项目指标
-        planned_duration = (project.plan_end_date - project.plan_start_date).days
+        planned_duration = (project.planned_end_date - project.planned_start_date).days
         actual_duration = (project.actual_end_date - project.actual_start_date).days
         schedule_variance = actual_duration - planned_duration
 

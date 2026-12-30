@@ -260,13 +260,41 @@ class TestAIResultStorageToDatabase:
         db = db_session
         mock_generate.return_value = {"content": "test response", "model": "glm-5"}
 
-        # Step 1: 创建缺料预警（作为前置数据）
-        alert = ShortageAlert(
-            alert_no=f"ALERT_AI_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-            material_id=None,  # 测试环境中无真实物料
+        from app.models.material import Material
+        from app.models.project import Project
+
+        from app.models.tenant import Tenant
+
+        tenant = db.query(Tenant).order_by(Tenant.id.asc()).first()
+        assert tenant is not None
+        project = db.query(Project).first()
+        if project is None:
+            project = Project(
+                tenant_id=tenant.id,
+                project_code=f"PJ-AI-{uuid.uuid4().hex[:8].upper()}",
+                project_name="AI缺料方案测试项目",
+                stage="S1",
+                status="ST01",
+                health="H1",
+            )
+            db.add(project)
+            db.flush()
+        material = Material(
+            tenant_id=tenant.id,
             material_code=f"TEST_MAT_001-{uuid.uuid4().hex[:8]}",
             material_name="测试物料-AI方案",
-            project_id=None,
+        )
+        db.add(material)
+        db.flush()
+
+        # Step 1: 创建缺料预警（作为前置数据）
+        alert = ShortageAlert(
+            tenant_id=tenant.id,
+            alert_no=f"ALERT_AI_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
+            material_id=material.id,
+            material_code=material.material_code,
+            material_name=material.material_name,
+            project_id=project.id,
             required_qty=Decimal("100"),
             shortage_qty=Decimal("50"),
             alert_level="WARNING",
@@ -275,7 +303,10 @@ class TestAIResultStorageToDatabase:
             alert_source="AUTO",
         )
         db.add(alert)
-        db.flush()
+        # AIClientService 初始化会另开 Session 读取配置；SQLite 共享连接上
+        # 关闭该会话会回滚本会话未提交数据，因此先提交前置预警。
+        db.commit()
+        db.refresh(alert)
 
         # Step 2: 调用 AI 生成处理方案
         ai_service = AIClientService()
@@ -289,6 +320,7 @@ class TestAIResultStorageToDatabase:
 
         # Step 3: 创建处理方案记录
         plan = ShortageHandlingPlan(
+            tenant_id=tenant.id,
             plan_no=f"PLAN_AI_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
             alert_id=alert.id,
             solution_type="URGENT_PURCHASE",

@@ -19,9 +19,9 @@ def _headers(token: str) -> dict:
 
 
 def test_finance_cost_analysis_routes_are_registered(
-    client: TestClient, admin_token: str
+    client: TestClient, company_admin_token: str
 ):
-    headers = _headers(admin_token)
+    headers = _headers(company_admin_token)
     endpoints = [
         "/cost-collection/status",
         "/cost-collection/by-project",

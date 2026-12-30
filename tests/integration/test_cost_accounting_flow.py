@@ -14,18 +14,15 @@ from sqlalchemy.orm import Session
 
 
 @pytest.fixture(scope="function")
-def auth_headers(admin_auth_headers):
-    """覆盖共用夹具的 auth_headers，改用超管 token。
+def auth_headers(client: TestClient, db: Session):
+    """成本流程使用本公司管理员。系统超管没有公司租户，不能操作本公司项目成本。"""
+    from app.core.security import create_access_token
+    from tests.helpers.company_tenant import ensure_company_admin
 
-    共用夹具登录的是 engineer_test，其 ENGINEER 角色只被授予
-    engineer:read / engineer:create / cost:read（tests/conftest.py 的
-    ENGINEER_PERMISSION_SPECS），既没有 project:create（POST /api/v1/projects 要求，
-    见 app/api/v1/endpoints/projects/project_crud.py 的 create_project），也没有
-    budget:create / budget:read / cost:manage（预算与成本归集端点要求）。
-    超管在 check_permission（app/core/auth.py）里走 is_superuser 快速放行；
-    本文件测的是业务流程而不是权限边界，所以改用超管。
-    """
-    return admin_auth_headers
+    user = ensure_company_admin(db, username="cost_flow_company_admin")
+    return {
+        "Authorization": "Bearer " + create_access_token(data={"sub": str(user.id)})
+    }
 
 
 def _create_project(client, auth_headers, test_employee, name, contract_amount):

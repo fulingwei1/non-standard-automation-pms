@@ -9,16 +9,45 @@ MachineCustomService 单元测试
 4. 目标覆盖率：70%+
 """
 
+import tempfile
 import unittest
 from datetime import datetime
 from decimal import Decimal
-from io import BytesIO
 from pathlib import Path as FilePath
-from unittest.mock import AsyncMock, MagicMock, Mock, mock_open, patch
+from unittest.mock import AsyncMock, MagicMock, mock_open, patch
 
 from fastapi import HTTPException, UploadFile
 
 from app.services.machine_custom.service import DOC_TYPE_PERMISSION_MAP, MachineCustomService
+
+
+def _document_mock(**overrides):
+    """构造可通过 ProjectDocumentResponse 校验的文档对象。"""
+    values = {
+        "id": 1,
+        "project_id": 100,
+        "rd_project_id": None,
+        "machine_id": 1,
+        "doc_type": "CIRCUIT_DIAGRAM",
+        "doc_category": None,
+        "doc_name": "测试文档",
+        "doc_no": None,
+        "version": "1.0",
+        "file_path": "documents/machines/1/test.pdf",
+        "file_name": "test.pdf",
+        "status": "DRAFT",
+        "approved_by": None,
+        "approved_at": None,
+        "description": None,
+        "uploaded_by": 1,
+        "created_at": None,
+        "updated_at": None,
+    }
+    values.update(overrides)
+    doc = MagicMock()
+    for key, value in values.items():
+        setattr(doc, key, value)
+    return doc
 
 
 class TestMachineCustomService(unittest.TestCase):
@@ -46,7 +75,7 @@ class TestMachineCustomService(unittest.TestCase):
     # ========== update_machine_progress 测试 ==========
 
     @patch("app.services.machine_service.ProjectAggregationService")
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.machine_custom.service.save_obj")
     def test_update_machine_progress_success(self, mock_save_obj, mock_aggregation_service_class):
         """测试成功更新机台进度"""
         # 准备
@@ -66,7 +95,7 @@ class TestMachineCustomService(unittest.TestCase):
         self.assertEqual(result, self.mock_machine)
 
     @patch("app.services.machine_service.ProjectAggregationService")
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.machine_custom.service.save_obj")
     def test_update_machine_progress_zero(self, mock_save_obj, mock_aggregation_service_class):
         """测试更新进度为0"""
         mock_aggregation_service = MagicMock()
@@ -78,7 +107,7 @@ class TestMachineCustomService(unittest.TestCase):
         mock_save_obj.assert_called_once()
 
     @patch("app.services.machine_service.ProjectAggregationService")
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.machine_custom.service.save_obj")
     def test_update_machine_progress_hundred(self, mock_save_obj, mock_aggregation_service_class):
         """测试更新进度为100"""
         mock_aggregation_service = MagicMock()
@@ -197,7 +226,7 @@ class TestMachineCustomService(unittest.TestCase):
     # ========== upload_document 测试 ==========
 
     @patch("app.core.auth.check_permission")
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.machine_custom.service.save_obj")
     @patch("builtins.open", new_callable=mock_open)
     @patch("app.services.machine_custom.service.FilePath")
     def test_upload_document_success(
@@ -334,17 +363,9 @@ class TestMachineCustomService(unittest.TestCase):
         mock_check_permission.return_value = True
 
         # Mock文档
-        mock_doc1 = MagicMock()
-        mock_doc1.doc_type = "CIRCUIT_DIAGRAM"
-        mock_doc1.id = 1
-
-        mock_doc2 = MagicMock()
-        mock_doc2.doc_type = "CIRCUIT_DIAGRAM"
-        mock_doc2.id = 2
-
-        mock_doc3 = MagicMock()
-        mock_doc3.doc_type = "PLC_PROGRAM"
-        mock_doc3.id = 3
+        mock_doc1 = _document_mock(id=1, doc_type="CIRCUIT_DIAGRAM")
+        mock_doc2 = _document_mock(id=2, doc_type="CIRCUIT_DIAGRAM", doc_name="测试文档2")
+        mock_doc3 = _document_mock(id=3, doc_type="PLC_PROGRAM", doc_name="PLC程序")
 
         # Mock query
         mock_query = MagicMock()
@@ -372,8 +393,7 @@ class TestMachineCustomService(unittest.TestCase):
         """测试获取文档列表（不分组）"""
         mock_check_permission.return_value = True
 
-        mock_doc1 = MagicMock()
-        mock_doc1.doc_type = "CIRCUIT_DIAGRAM"
+        mock_doc1 = _document_mock(id=1, doc_type="CIRCUIT_DIAGRAM")
 
         mock_query = MagicMock()
         mock_filter = MagicMock()
@@ -401,11 +421,8 @@ class TestMachineCustomService(unittest.TestCase):
 
         mock_check_permission.side_effect = check_perm_side_effect
 
-        mock_doc1 = MagicMock()
-        mock_doc1.doc_type = "CIRCUIT_DIAGRAM"
-
-        mock_doc2 = MagicMock()
-        mock_doc2.doc_type = "PLC_PROGRAM"
+        mock_doc1 = _document_mock(id=1, doc_type="CIRCUIT_DIAGRAM")
+        mock_doc2 = _document_mock(id=2, doc_type="PLC_PROGRAM", doc_name="PLC程序")
 
         mock_query = MagicMock()
         mock_filter = MagicMock()
@@ -426,42 +443,33 @@ class TestMachineCustomService(unittest.TestCase):
     # ========== get_document_download_path 测试 ==========
 
     @patch("app.core.auth.check_permission")
-    @patch("app.services.machine_custom.service.FilePath")
-    @patch("app.services.machine_custom.service.settings")
-    def test_get_document_download_path_success(
-        self, mock_settings, mock_filepath_class, mock_check_permission
-    ):
+    def test_get_document_download_path_success(self, mock_check_permission):
         """测试成功获取下载路径"""
         mock_check_permission.return_value = True
 
-        # Mock document
-        mock_document = MagicMock()
-        mock_document.doc_type = "CIRCUIT_DIAGRAM"
-        mock_document.file_path = "documents/machines/1/test.pdf"
-        mock_document.file_name = "test.pdf"
+        with tempfile.TemporaryDirectory() as upload_dir:
+            relative_path = FilePath("documents/machines/1/test.pdf")
+            real_file = FilePath(upload_dir) / relative_path
+            real_file.parent.mkdir(parents=True, exist_ok=True)
+            real_file.write_bytes(b"pdf-content")
 
-        # Mock paths
-        mock_upload_dir = MagicMock()
-        mock_settings.UPLOAD_DIR = "/uploads"
+            mock_document = _document_mock(
+                doc_type="CIRCUIT_DIAGRAM",
+                file_path=str(relative_path),
+                file_name="test.pdf",
+            )
 
-        mock_file_path = MagicMock()
-        mock_file_path.is_absolute.return_value = False
-        mock_file_path.resolve.return_value = MagicMock()
-        mock_file_path.resolve.return_value.exists.return_value = True
-        mock_file_path.resolve.return_value.relative_to.return_value = FilePath(
-            "documents/machines/1/test.pdf"
-        )
+            with patch(
+                "app.services.machine_custom.service.settings"
+            ) as mock_settings:
+                mock_settings.UPLOAD_DIR = upload_dir
+                file_path, file_name = self.service.get_document_download_path(
+                    mock_document, self.mock_user
+                )
 
-        mock_filepath_class.side_effect = [mock_file_path, MagicMock()]
-
-        # 执行
-        file_path, file_name = self.service.get_document_download_path(
-            mock_document, self.mock_user
-        )
-
-        # 验证
-        self.assertEqual(file_name, "test.pdf")
-        mock_check_permission.assert_called_once()
+            self.assertEqual(file_name, "test.pdf")
+            self.assertEqual(file_path, real_file.resolve())
+            mock_check_permission.assert_called_once()
 
     @patch("app.core.auth.check_permission")
     def test_get_document_download_path_no_permission(self, mock_check_permission):
@@ -477,64 +485,48 @@ class TestMachineCustomService(unittest.TestCase):
         self.assertEqual(context.exception.status_code, 403)
 
     @patch("app.core.auth.check_permission")
-    @patch("app.services.machine_custom.service.FilePath")
-    @patch("app.services.machine_custom.service.settings")
-    def test_get_document_download_path_file_not_exists(
-        self, mock_settings, mock_filepath_class, mock_check_permission
-    ):
+    def test_get_document_download_path_file_not_exists(self, mock_check_permission):
         """测试文件不存在"""
         mock_check_permission.return_value = True
 
-        mock_document = MagicMock()
-        mock_document.doc_type = "CIRCUIT_DIAGRAM"
-        mock_document.file_path = "documents/machines/1/test.pdf"
+        with tempfile.TemporaryDirectory() as upload_dir:
+            mock_document = _document_mock(
+                doc_type="CIRCUIT_DIAGRAM",
+                file_path="documents/machines/1/missing.pdf",
+                file_name="missing.pdf",
+            )
 
-        mock_settings.UPLOAD_DIR = "/uploads"
-
-        mock_file_path = MagicMock()
-        mock_file_path.is_absolute.return_value = False
-        mock_file_path.resolve.return_value = MagicMock()
-        mock_file_path.resolve.return_value.exists.return_value = False
-        mock_file_path.resolve.return_value.relative_to.return_value = FilePath(
-            "documents/machines/1/test.pdf"
-        )
-
-        mock_filepath_class.side_effect = [mock_file_path, MagicMock()]
-
-        with self.assertRaises(HTTPException) as context:
-            self.service.get_document_download_path(mock_document, self.mock_user)
+            with patch(
+                "app.services.machine_custom.service.settings"
+            ) as mock_settings:
+                mock_settings.UPLOAD_DIR = upload_dir
+                with self.assertRaises(HTTPException) as context:
+                    self.service.get_document_download_path(
+                        mock_document, self.mock_user
+                    )
 
         self.assertEqual(context.exception.status_code, 404)
 
     @patch("app.core.auth.check_permission")
-    @patch("app.services.machine_custom.service.FilePath")
-    @patch("app.services.machine_custom.service.settings")
-    def test_get_document_download_path_security_check(
-        self, mock_settings, mock_filepath_class, mock_check_permission
-    ):
+    def test_get_document_download_path_security_check(self, mock_check_permission):
         """测试路径安全检查（防止目录遍历攻击）"""
         mock_check_permission.return_value = True
 
-        mock_document = MagicMock()
-        mock_document.doc_type = "CIRCUIT_DIAGRAM"
-        mock_document.file_path = "../../etc/passwd"
+        with tempfile.TemporaryDirectory() as upload_dir:
+            mock_document = _document_mock(
+                doc_type="CIRCUIT_DIAGRAM",
+                file_path="../../etc/passwd",
+                file_name="passwd",
+            )
 
-        mock_settings.UPLOAD_DIR = "/uploads"
-
-        mock_file_path = MagicMock()
-        mock_file_path.is_absolute.return_value = False
-        mock_file_path.resolve.return_value = MagicMock()
-        mock_file_path.resolve.return_value.relative_to.side_effect = ValueError(
-            "Not in upload dir"
-        )
-
-        mock_upload_dir = MagicMock()
-        mock_upload_dir.resolve.return_value = MagicMock()
-
-        mock_filepath_class.side_effect = [mock_file_path, mock_upload_dir]
-
-        with self.assertRaises(HTTPException) as context:
-            self.service.get_document_download_path(mock_document, self.mock_user)
+            with patch(
+                "app.services.machine_custom.service.settings"
+            ) as mock_settings:
+                mock_settings.UPLOAD_DIR = upload_dir
+                with self.assertRaises(HTTPException) as context:
+                    self.service.get_document_download_path(
+                        mock_document, self.mock_user
+                    )
 
         self.assertEqual(context.exception.status_code, 403)
         self.assertIn("访问被拒绝", context.exception.detail)

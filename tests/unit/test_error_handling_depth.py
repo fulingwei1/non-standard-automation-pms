@@ -18,6 +18,8 @@ import time
 from decimal import Decimal
 from unittest.mock import MagicMock, call, patch
 
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+
 import pytest
 from fastapi import HTTPException
 
@@ -38,7 +40,7 @@ class TestDatabaseErrorHandling:
         from app.utils.db_helpers import safe_commit
 
         db = MagicMock()
-        db.commit.side_effect = Exception("Deadlock detected")
+        db.commit.side_effect = SQLAlchemyError("Deadlock detected")
 
         result = safe_commit(db)
 
@@ -51,7 +53,7 @@ class TestDatabaseErrorHandling:
 
         call_log = []
         db = MagicMock()
-        db.commit.side_effect = RuntimeError("connection lost")
+        db.commit.side_effect = SQLAlchemyError("connection lost")
         db.rollback.side_effect = lambda: call_log.append("rollback")
 
         result = safe_commit(db)
@@ -70,14 +72,17 @@ class TestDatabaseErrorHandling:
         db.rollback.assert_not_called()
 
     def test_safe_commit_handles_various_exception_types(self):
-        """safe_commit 对各种异常类型均能回滚并返回 False"""
+        """safe_commit 对数据库异常回滚并返回 False"""
         from app.utils.db_helpers import safe_commit
 
-        for exc_cls in [ValueError, KeyError, RuntimeError, OSError, Exception]:
+        for exc in (
+            SQLAlchemyError("db error"),
+            OperationalError("statement", {}, Exception("locked")),
+        ):
             db = MagicMock()
-            db.commit.side_effect = exc_cls(f"{exc_cls.__name__} error")
+            db.commit.side_effect = exc
             result = safe_commit(db)
-            assert result is False, f"{exc_cls.__name__} 未被正确处理"
+            assert result is False
             db.rollback.assert_called_once()
 
     # ------------------------------------------------------------------

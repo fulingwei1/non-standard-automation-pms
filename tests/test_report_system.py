@@ -12,9 +12,9 @@ from sqlalchemy.orm import Session
 from app.models import (
     ReportArchive,
     ReportRecipient,
-    ReportTemplate,
     User,
 )
+from app.models.report import TimesheetReportTemplate as ReportTemplate
 from app.models.report import (
     ArchiveStatusEnum,
     DeliveryMethodEnum,
@@ -27,21 +27,38 @@ from app.models.report import (
 from app.services.report_excel_service import ReportExcelService
 from app.services.report_service import ReportService
 
+_TEMPLATE_SEQ = 0
+
+
+def _make_template(name: str, report_type: str, **kwargs) -> ReportTemplate:
+    """共享 report_template 表同时要求报表中心的 template_code/template_name。"""
+    global _TEMPLATE_SEQ
+    _TEMPLATE_SEQ += 1
+    payload = {
+        "name": name,
+        "template_name": name,
+        "template_code": f"TS-RPT-{_TEMPLATE_SEQ:03d}",
+        "report_type": report_type,
+        "output_format": OutputFormatEnum.EXCEL.value,
+        "frequency": FrequencyEnum.MONTHLY.value,
+        "enabled": True,
+        "created_by": 1,
+    }
+    payload.update(kwargs)
+    return ReportTemplate(**payload)
+
+
 # ==================== Fixture ====================
 
 
 @pytest.fixture
 def test_template(db: Session):
     """创建测试模板"""
-    template = ReportTemplate(
-        name="测试人员月度工时报表",
-        report_type=ReportTypeEnum.USER_MONTHLY.value,
+    template = _make_template(
+        "测试人员月度工时报表",
+        ReportTypeEnum.USER_MONTHLY.value,
         description="测试用模板",
         config={"fields": ["user_name", "total_hours", "work_days"], "filters": {}},
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
     )
     db.add(template)
     db.commit()
@@ -54,14 +71,7 @@ def test_template(db: Session):
 
 def test_create_report_template(db: Session):
     """测试创建报表模板"""
-    template = ReportTemplate(
-        name="人员工时报表",
-        report_type=ReportTypeEnum.USER_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("人员工时报表", ReportTypeEnum.USER_MONTHLY.value)
     db.add(template)
     db.commit()
 
@@ -128,106 +138,60 @@ def test_get_last_month_period():
 
 def test_generate_user_monthly_report(db: Session, test_template):
     """测试生成人员月度报表"""
-    try:
-        data = ReportService.generate_report(db=db, template_id=test_template.id, period="2026-01")
+    data = ReportService.generate_report(db=db, template_id=test_template.id, period="2026-01")
 
-        assert "summary" in data
-        assert "detail" in data
-        assert "year" in data
-        assert "month" in data
-        assert data["year"] == 2026
-        assert data["month"] == 1
-    except Exception as e:
-        # 如果没有测试数据，跳过
-        pytest.skip(f"无测试数据: {str(e)}")
+    assert "summary" in data
+    assert "detail" in data
+    assert data["year"] == 2026
+    assert data["month"] == 1
 
 
 def test_generate_dept_monthly_report(db: Session):
     """测试生成部门月度报表"""
-    template = ReportTemplate(
-        name="部门工时报表",
-        report_type=ReportTypeEnum.DEPT_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("部门工时报表", ReportTypeEnum.DEPT_MONTHLY.value)
     db.add(template)
     db.commit()
 
-    try:
-        data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
+    data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
 
-        assert "summary" in data
-        assert isinstance(data["summary"], list)
-    except Exception as e:
-        pytest.skip(f"无测试数据: {str(e)}")
+    assert "summary" in data
+    assert isinstance(data["summary"], list)
 
 
 def test_generate_project_monthly_report(db: Session):
     """测试生成项目月度报表"""
-    template = ReportTemplate(
-        name="项目工时报表",
-        report_type=ReportTypeEnum.PROJECT_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("项目工时报表", ReportTypeEnum.PROJECT_MONTHLY.value)
     db.add(template)
     db.commit()
 
-    try:
-        data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
+    data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
 
-        assert "summary" in data
-    except Exception as e:
-        pytest.skip(f"无测试数据: {str(e)}")
+    assert "summary" in data
 
 
 def test_generate_company_monthly_report(db: Session):
     """测试生成公司整体报表"""
-    template = ReportTemplate(
-        name="公司整体工时报表",
-        report_type=ReportTypeEnum.COMPANY_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("公司整体工时报表", ReportTypeEnum.COMPANY_MONTHLY.value)
     db.add(template)
     db.commit()
 
-    try:
-        data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
+    data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
 
-        assert "summary" in data
-        if data["summary"]:
-            assert "total_users" in data["summary"][0]
-            assert "total_hours" in data["summary"][0]
-    except Exception as e:
-        pytest.skip(f"无测试数据: {str(e)}")
+    assert "summary" in data
+    if data["summary"]:
+        assert "total_users" in data["summary"][0]
+        assert "total_hours" in data["summary"][0]
 
 
 def test_generate_overtime_monthly_report(db: Session):
     """测试生成加班统计报表"""
-    template = ReportTemplate(
-        name="加班统计报表",
-        report_type=ReportTypeEnum.OVERTIME_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("加班统计报表", ReportTypeEnum.OVERTIME_MONTHLY.value)
     db.add(template)
     db.commit()
 
-    try:
-        data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
+    data = ReportService.generate_report(db=db, template_id=template.id, period="2026-01")
 
-        assert "summary" in data
-    except Exception as e:
-        pytest.skip(f"无测试数据: {str(e)}")
+    assert "summary" in data
 
 
 def test_archive_report(db: Session, test_template):
@@ -393,26 +357,15 @@ def test_monthly_report_generation_task(db: Session):
     from app.utils.scheduled_tasks.report_tasks import monthly_report_generation_task
 
     # 创建一个启用的模板
-    template = ReportTemplate(
-        name="自动生成测试",
-        report_type=ReportTypeEnum.USER_MONTHLY.value,
-        output_format=OutputFormatEnum.EXCEL.value,
-        frequency=FrequencyEnum.MONTHLY.value,
-        enabled=True,
-        created_by=1,
-    )
+    template = _make_template("自动生成测试", ReportTypeEnum.USER_MONTHLY.value)
     db.add(template)
     db.commit()
 
-    try:
-        result = monthly_report_generation_task()
+    result = monthly_report_generation_task()
 
-        assert "success" in result
-        assert "template_count" in result
-        assert result["success"] is True
-    except Exception as e:
-        # 如果因为没有数据而失败，也是正常的
-        pass
+    assert "success" in result
+    assert "template_count" in result
+    assert result["success"] is True
 
 
 def test_send_report_to_recipients(db: Session, test_template):

@@ -29,7 +29,9 @@ class TestSalesAIAssistantServiceBusinessLogic:
             mock_db = MagicMock()
             service = SalesAIAssistantService(mock_db)
 
-            result = service.generate_proposal(1)
+            mock_db.query.return_value.filter.return_value.first.return_value = None
+            mock_db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
+            result = service.generate_proposal(1, "technical")
 
             assert result is not None
         except ImportError:
@@ -43,6 +45,8 @@ class TestSalesAIAssistantServiceBusinessLogic:
             mock_db = MagicMock()
             service = SalesAIAssistantService(mock_db)
 
+            mock_db.query.return_value.filter.return_value.first.return_value = None
+            mock_db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
             result = service.predict_churn_risk(1)
 
             assert result is not None

@@ -37,7 +37,7 @@ class TestTaskCenterOverviewAPI:
         self.helper.print_info("测试获取任务概览...")
 
         response = self.helper.get(
-            "/task-center/overview/overview",
+            "/task-center/overview",
             resource_type="task_overview",
         )
 

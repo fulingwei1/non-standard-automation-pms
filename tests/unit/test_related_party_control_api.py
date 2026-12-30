@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
 """关联方管控 API 接口测试（含多租户隔离与红线阻断）"""
 
+import uuid
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from app.core import security
+from app.core.auth import create_access_token
+from app.core.security import get_password_hash
 from app.main import app
 from app.models.tenant import Tenant
+from app.models.user import User
 
 
 @pytest.fixture
@@ -19,18 +21,33 @@ def api_client(db_engine, db_session, monkeypatch):
         autocommit=False, autoflush=False, bind=db_engine
     )
 
-    tenant = Tenant(tenant_code="RPC-API", tenant_name="API租户", status="ACTIVE")
+    suffix = uuid.uuid4().hex[:8]
+    tenant = Tenant(
+        tenant_code=f"RPC-API-{suffix}",
+        tenant_name="API租户",
+        status="ACTIVE",
+    )
     db_session.add(tenant)
     db_session.commit()
     db_session.refresh(tenant)
 
-    user = SimpleNamespace(
-        id=101,
-        username="rpc_admin",
-        is_superuser=True,
-        is_active=True,
+    # 关联方 API 要求当前用户带 tenant_id；租户管理员可通过权限校验。
+    # 超级管理员必须 tenant_id 为空，不能同时作为本模块调用方。
+    user = User(
         tenant_id=tenant.id,
+        username=f"rpc_admin_{suffix}",
+        password_hash=get_password_hash("test123456"),
+        real_name="关联方管理员",
+        is_active=True,
+        is_superuser=False,
+        is_tenant_admin=True,
     )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+
+    token = create_access_token({"sub": str(user.id)})
+    auth_headers = {"Authorization": f"Bearer {token}"}
 
     def _override_db():
         db = TestingSessionLocal()
@@ -40,27 +57,22 @@ def api_client(db_engine, db_session, monkeypatch):
             db.close()
 
     from app.api import deps
-    from app.core.middleware.auth_middleware import GlobalAuthMiddleware
     from app.dependencies import get_db as app_get_db
     from app.models import base as base_module
     from app.models.base import get_db as base_get_db
 
-    # 绕过全局认证中间件，依赖注入仍做权限校验（超管放行）
-    async def _passthrough(self, request, call_next):
-        return await call_next(request)
-
-    monkeypatch.setattr(GlobalAuthMiddleware, "dispatch", _passthrough)
+    # 认证中间件走真实 JWT 校验，仅把会话指到测试库。
     monkeypatch.setattr(base_module, "get_session", lambda: TestingSessionLocal())
 
     app.dependency_overrides[app_get_db] = _override_db
     app.dependency_overrides[base_get_db] = _override_db
     app.dependency_overrides[deps.get_db] = _override_db
-    app.dependency_overrides[security.get_current_active_user] = lambda: user
 
     if getattr(app.state, "limiter", None) is not None:
         app.state.limiter.enabled = False
 
     with TestClient(app) as client:
+        client.headers.update(auth_headers)
         yield client, tenant, user
 
     app.dependency_overrides.clear()

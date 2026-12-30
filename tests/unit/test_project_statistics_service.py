@@ -31,6 +31,7 @@ def make_project(
     contract_amount=None,
     created_at=None,
     progress_pct=None,
+    is_archived=False,
 ):
     p = MagicMock()
     p.status = status
@@ -43,14 +44,47 @@ def make_project(
     p.contract_amount = contract_amount
     p.created_at = created_at
     p.progress_pct = progress_pct
+    p.is_archived = is_archived
     return p
 
 
+def _grouped_rows(projects, entities):
+    labels = " ".join(str(entity) for entity in entities)
+    counts = {}
+    if "is_archived" in labels:
+        for project in projects:
+            if project.status is None:
+                continue
+            key = (project.status, project.stage, project.is_archived)
+            counts[key] = counts.get(key, 0) + 1
+        return [(*key, count) for key, count in counts.items()]
+    if "health" in labels:
+        for project in projects:
+            if project.health is None:
+                continue
+            counts[project.health] = counts.get(project.health, 0) + 1
+        return list(counts.items())
+    for project in projects:
+        if project.stage is None:
+            continue
+        counts[project.stage] = counts.get(project.stage, 0) + 1
+    return list(counts.items())
+
+
 def make_query(projects):
-    """返回一个 .all() 会给出 projects 的 mock 查询对象"""
+    """返回支持 .all() 与 with_entities/group_by 的 mock 查询对象"""
     q = MagicMock()
     q.all.return_value = projects
     q.filter.return_value = q
+
+    def with_entities(*entities):
+        grouped = MagicMock()
+        grouped.filter.return_value = grouped
+        grouped.group_by.return_value = grouped
+        grouped.all.return_value = _grouped_rows(projects, entities)
+        return grouped
+
+    q.with_entities.side_effect = with_entities
     return q
 
 

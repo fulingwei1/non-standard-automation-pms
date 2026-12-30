@@ -31,6 +31,7 @@ class TestContractService:
     async def test_contract_already_linked(self):
         db = AsyncMock()
         contract = MagicMock()
+        contract.status = "SIGNED"
         contract.project_id = 42
         contract.payment_nodes = []
         customer = MagicMock()

@@ -13,6 +13,7 @@ from app.models.material import BomHeader, BomItem
 from app.models.standard_cost import StandardCost
 from app.models.sales.leads import Opportunity
 from app.models.sales.quotes import Quote, QuoteVersion, QuoteItem
+from app.models.tenant import Tenant
 from app.models.user import User
 from app.modules.presale.models.core import PresaleSolution, PresaleSupportTicket
 from app.modules.presale.models.presale_knowledge_case import PresaleKnowledgeCase
@@ -28,12 +29,55 @@ AI = "/api/v1/presale/ai"
 
 
 @pytest.fixture
-def archive(db_session, admin_auth_headers):
+def archive_headers(archive):
+    return archive["headers"]
+
+
+@pytest.fixture
+def archive(db_session):
     db = db_session
-    user = db.query(User).filter_by(username="admin").one()
+    admin = db.query(User).filter_by(username="admin").one()
+    # 系统超管 tenant_id 必须为空；售前业务由公司租户账号操作。
+    from app.core.security import create_access_token
+    from app.models.user import UserRole
+    from tests.conftest import _assign_role_to_user, _ensure_role
+
+    company_tenant_id = admin.tenant_id
+    if company_tenant_id is None:
+        tenant = db.query(Tenant).order_by(Tenant.id.asc()).first()
+        assert tenant is not None
+        company_tenant_id = tenant.id
+
+    from app.utils.init_approval_data import init_sales_approval_seeds
+
+    init_sales_approval_seeds(db, tenant_id=company_tenant_id)
+
+    user = db.query(User).filter_by(username="presale_company_owner").first()
+    if user is None:
+        user = User(
+            username="presale_company_owner",
+            password_hash=admin.password_hash,
+            real_name="售前公司账号",
+            is_active=True,
+            is_superuser=False,
+            is_tenant_admin=True,
+            tenant_id=company_tenant_id,
+        )
+        db.add(user)
+        db.flush()
+    role = _ensure_role(db, "PRESALE_COMPANY_OWNER", "售前公司账号")
+    role.data_scope = "ALL"
+    role.tenant_id = company_tenant_id
+    if not db.query(UserRole).filter_by(user_id=user.id, role_id=role.id).first():
+        _assign_role_to_user(db, user, role)
+    db.commit()
+    db.refresh(user)
+    headers = {
+        "Authorization": "Bearer " + create_access_token(data={"sub": str(user.id)})
+    }
 
     def save(model, **kw):
-        obj = model(tenant_id=user.tenant_id, **kw)
+        obj = model(tenant_id=company_tenant_id, **kw)
         db.add(obj)
         db.flush()
         return obj
@@ -243,14 +287,15 @@ def archive(db_session, admin_auth_headers):
         standard=standard,
         body=body,
         user=user,
+        headers=headers,
         opp=opp,
         customer=customer,
         suffix=suffix,
     )
 
 
-def test_dossier(client, admin_auth_headers, archive):
-    h = admin_auth_headers
+def test_dossier(client, archive_headers, archive):
+    h = archive_headers
     path = BASE + "/projects"
     res = client.get(
         path,
@@ -279,8 +324,8 @@ def test_dossier(client, admin_auth_headers, archive):
     )
 
 
-def test_cost_to_sales(client, admin_auth_headers, db_session, archive):
-    h = admin_auth_headers
+def test_cost_to_sales(client, archive_headers, db_session, archive):
+    h = archive_headers
     body = archive["body"]
     preview = client.post(BASE + "/preview", json=body, headers=h)
     assert preview.status_code == 200, preview.text
@@ -343,8 +388,8 @@ def test_cost_to_sales(client, admin_auth_headers, db_session, archive):
     )
 
 
-def test_missing_stale_cross_scope(client, admin_auth_headers, db_session, archive):
-    h = admin_auth_headers
+def test_missing_stale_cross_scope(client, archive_headers, db_session, archive):
+    h = archive_headers
     body = archive["body"]
 
     def bad(**value):
@@ -375,7 +420,14 @@ def test_missing_stale_cross_scope(client, admin_auth_headers, db_session, archi
         ).status_code
         == 400
     )
-    archive["p"].tenant_id = 98765
+    other = Tenant(
+        tenant_code="X" + archive["suffix"],
+        tenant_name="跨租户隔离",
+        status="ACTIVE",
+    )
+    db_session.add(other)
+    db_session.flush()
+    archive["p"].tenant_id = other.id
     db_session.commit()
     assert (
         client.get(BASE + f"/projects/{archive['p'].id}", headers=h).status_code == 404
@@ -384,7 +436,7 @@ def test_missing_stale_cross_scope(client, admin_auth_headers, db_session, archi
 
 
 def test_legacy_cannot_promote_or_export(
-    client, admin_auth_headers, db_session, archive
+    client, archive_headers, db_session, archive
 ):
     old = PresaleAIQuotation(
         quotation_number="DEMO" + archive["suffix"],
@@ -403,13 +455,13 @@ def test_legacy_cannot_promote_or_export(
         (f"/export-quotation-pdf/{old.id}", 409),
     ]:
         assert (
-            client.post(AI + route, json={}, headers=admin_auth_headers).status_code
+            client.post(AI + route, json={}, headers=archive_headers).status_code
             == code
         )
     assert (
         client.put(
             f"{AI}/quotation/{old.id}",
-            headers=admin_auth_headers,
+            headers=archive_headers,
             json={"status": "approved"},
         ).status_code
         == 422
@@ -426,8 +478,8 @@ def test_access_policy(client, auth_headers, archive):
     )
 
 
-def test_explicit_case_binding(client, admin_auth_headers, db_session, archive):
-    h = admin_auth_headers
+def test_explicit_case_binding(client, archive_headers, db_session, archive):
+    h = archive_headers
     case = PresaleKnowledgeCase(
         case_name="未关联" + archive["suffix"],
         is_public=True,
@@ -468,7 +520,7 @@ def test_explicit_case_binding(client, admin_auth_headers, db_session, archive):
 
 
 def test_legacy_project_and_unassigned_prices(
-    client, admin_auth_headers, db_session, archive
+    client, archive_headers, db_session, archive
 ):
     from sqlalchemy import update
 
@@ -480,24 +532,24 @@ def test_legacy_project_and_unassigned_prices(
         .values(tenant_id=None)
     )
     db_session.commit()
-    doc = client.get(f"{BASE}/projects/{p.id}", headers=admin_auth_headers)
+    doc = client.get(f"{BASE}/projects/{p.id}", headers=archive_headers)
     assert doc.status_code == 200 and doc.json()["project"]["legacy"]
     assert (
         client.post(
-            f"{BASE}/preview", headers=admin_auth_headers, json=archive["body"]
+            f"{BASE}/preview", headers=archive_headers, json=archive["body"]
         ).status_code
         == 422
     )
     p.is_active = False
     db_session.commit()
     assert (
-        client.get(f"{BASE}/projects/{p.id}", headers=admin_auth_headers).status_code
+        client.get(f"{BASE}/projects/{p.id}", headers=archive_headers).status_code
         == 404
     )
 
 
 def test_ai_job_returns_unverified_suggestion(
-    client, admin_auth_headers, db_session, archive, monkeypatch
+    client, archive_headers, db_session, archive, monkeypatch
 ):
     from app.services.ai_job_service import _handle_three_tier_quotation
     from app.modules.presale.services.presale_ai_quotation_service import (
@@ -527,22 +579,22 @@ def test_ai_job_returns_unverified_suggestion(
     )
     for tier in ("basic", "standard", "premium"):
         url = f"{AI}/quotation/{result[tier]['id']}"
-        resp = client.get(url, headers=admin_auth_headers)
+        resp = client.get(url, headers=archive_headers)
         assert resp.status_code == 200 and resp.json()["items"][0]["name"] == "模拟清单"
         assert (
             client.post(
-                url + "/promote-to-sales-quote", json={}, headers=admin_auth_headers
+                url + "/promote-to-sales-quote", json={}, headers=archive_headers
             ).status_code
             == 400
         )
 
 
 def test_changed_purchase_and_unavailable_bom(
-    client, admin_auth_headers, db_session, archive
+    client, archive_headers, db_session, archive
 ):
     from app.models.material import BomHeader
 
-    h = admin_auth_headers
+    h = archive_headers
     body = archive["body"]
     assert client.post(BASE + "/preview", json=body, headers=h).status_code == 200
     archive["purchase"].unit_price = 1300

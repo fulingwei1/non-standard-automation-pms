@@ -2,12 +2,15 @@
 
 from decimal import Decimal
 from uuid import uuid4
+import pytest
 from tests.integration.test_presale_lifecycle import Operator, seed_finished
 from tests.integration.test_presale_lifecycle import archive, flow_sample  # noqa: F401
 from app.modules.presale.models.lifecycle import PresaleEvent
 from app.modules.presale.models.presale_knowledge_case import PresaleKnowledgeCase
 from app.models.project import Project, ProjectCost
 from app.models.acceptance import AcceptanceOrder
+
+pytestmark = pytest.mark.timeout(600)
 
 
 def test_feedback_recalculated_and_upserted(db_session, client, flow_sample):
@@ -94,12 +97,12 @@ def test_feedback_recalculated_and_upserted(db_session, client, flow_sample):
     )
 
 
-def test_tenant_barrier_with_same_ticket_ids(client, db_session, flow_sample):
+def test_tenant_barrier_with_same_ticket_ids(client, db_session, flow_sample, test_tenant):
     op = Operator(client, flow_sample)
     op.intake()
     before = op.read()
     ids = [x["id"] for x in before["data"]["sources"]]
-    op.a["ticket"].tenant_id = 102
+    op.a["ticket"].tenant_id = test_tenant.id
     db_session.commit()
     for role in ("owner", "engineer", "approver"):
         assert client.get(op.url, headers=op.h[role]).status_code == 404

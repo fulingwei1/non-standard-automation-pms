@@ -13,11 +13,14 @@ class TestDelayRootCauseServiceBusinessLogic:
             from app.services.delay_root_cause_service import DelayRootCauseService
 
             mock_db = MagicMock()
+            mock_db.query.return_value.filter.return_value.all.return_value = []
             service = DelayRootCauseService(mock_db)
 
-            result = service.analyze_root_cause(1)
+            result = service.analyze_root_cause()
 
             assert result is not None
+            assert result["total_delayed_tasks"] == 0
+            assert result["root_causes"] == []
         except ImportError:
             pytest.skip("Module not found")
 
@@ -29,9 +32,12 @@ class TestDelayRootCauseServiceBusinessLogic:
             mock_db = MagicMock()
             service = DelayRootCauseService(mock_db)
 
-            result = service.analyze_impact(1)
+            mock_db.query.return_value.filter.return_value.all.return_value = []
+            result = service.analyze_impact()
 
             assert result is not None
+            assert result["affected_projects"] == []
+            assert result["cost_impact"]["total"] == 0
         except ImportError:
             pytest.skip("Module not found")
 

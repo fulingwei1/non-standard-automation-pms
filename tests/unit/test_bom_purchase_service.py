@@ -6,11 +6,46 @@ BOM采购订单服务单元测试
 from datetime import date
 from decimal import Decimal
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_password_hash
 from app.models.material import BomHeader, BomItem, Material
+from app.models.project import Customer, Project
+from app.models.user import User
+
+
+def _seed_project_and_user(db_session: Session, suffix: str):
+    """为 BOM 测试准备真实的 customer / user / project。"""
+    customer = Customer(
+        customer_code=f"CUST-BOM-{suffix}",
+        customer_name="测试客户",
+        status="ACTIVE",
+    )
+    user = User(
+        username=f"bom_user_{suffix}",
+        password_hash=get_password_hash("test123"),
+        email=f"bom_{suffix}@example.com",
+        real_name="BOM测试用户",
+        is_active=True,
+    )
+    db_session.add_all([customer, user])
+    db_session.flush()
+    project = Project(
+        project_code=f"PJ-BOM-{suffix}",
+        project_name="测试项目",
+        customer_id=customer.id,
+        customer_name=customer.customer_name,
+        stage="S1",
+        status="ST01",
+        health="H1",
+        created_by=user.id,
+    )
+    db_session.add(project)
+    db_session.flush()
+    return project, user
 from app.services.purchase_order_from_bom_service import (
     build_order_items,
     calculate_order_item,
@@ -200,6 +235,7 @@ class TestBuildOrderItems:
         order_items, total_amount, total_tax, total_with_tax = build_order_items([item1, item2])
 
         assert len(order_items) == 1
+        # 跳过已采购完成的物料后，订单行号仍从 1 连续编号
         assert order_items[0]["item_no"] == 1
         assert total_amount == Decimal("150")
 
@@ -500,18 +536,24 @@ class TestGroupItemsBySupplier:
         item4.supplier_id = None
         item4.material_id = None
 
-        grouped = group_items_by_supplier(
+        # 现行逻辑：传入 default_supplier_id 时全部归到默认供应商
+        grouped_with_default = group_items_by_supplier(
             db_session, [item1, item2, item3, item4], default_supplier_id
+        )
+        assert default_supplier_id in grouped_with_default
+        assert len(grouped_with_default[default_supplier_id]) == 4
+
+        # 未指定默认供应商时，按物料自身供应商分组
+        grouped = group_items_by_supplier(
+            db_session, [item1, item2, item3, item4], None
         )
 
         assert supplier1_id in grouped
         assert supplier2_id in grouped
-        assert default_supplier_id in grouped
         assert 0 in grouped
 
         assert len(grouped[supplier1_id]) == 2
         assert len(grouped[supplier2_id]) == 1
-        assert len(grouped[default_supplier_id]) == 1
         assert len(grouped[0]) == 1
 
     def test_group_items_with_default_supplier(self, db_session: Session):
@@ -564,28 +606,17 @@ class TestGetPurchaseItemsFromBom:
     def test_get_purchase_items_filters_by_source_type(self, db_session: Session):
         """测试只返回采购类型的物料"""
         from app.models.material import BomItem
-        from app.models.project import Project
 
-        project = Project(
-            project_code="PJ-TEST-001",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-001",
+            bom_no=f"BOM-TEST-{suffix}-1",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.flush()
@@ -637,28 +668,16 @@ class TestGetPurchaseItemsFromBom:
 
     def test_get_purchase_items_empty_bom(self, db_session: Session):
         """测试空BOM返回空列表"""
-        from app.models.project import Project
-
-        project = Project(
-            project_code="PJ-TEST-002",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-002",
+            bom_no=f"BOM-TEST-{suffix}-2",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.commit()
@@ -669,28 +688,16 @@ class TestGetPurchaseItemsFromBom:
 
     def test_get_purchase_items_no_purchase_type(self, db_session: Session):
         """测试没有采购类型物料时返回空列表"""
-        from app.models.project import Project
-
-        project = Project(
-            project_code="PJ-TEST-003",
-            project_name="测试项目",
-            customer_id=1,
-            customer_name="测试客户",
-            stage="S1",
-            status="ST01",
-            health="H1",
-            created_by=1,
-        )
-        db_session.add(project)
-        db_session.flush()
+        suffix = uuid4().hex[:8]
+        project, user = _seed_project_and_user(db_session, suffix)
 
         bom = BomHeader(
-            bom_no="BOM-TEST-003",
+            bom_no=f"BOM-TEST-{suffix}-3",
             bom_name="测试BOM",
             project_id=project.id,
             version="1.0",
             status="DRAFT",
-            created_by=1,
+            created_by=user.id,
         )
         db_session.add(bom)
         db_session.flush()

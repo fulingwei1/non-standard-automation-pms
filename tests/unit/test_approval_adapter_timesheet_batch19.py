@@ -8,7 +8,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -189,13 +189,18 @@ class TestCallbacks:
         adapter = TimesheetApprovalAdapter(mock_db)
 
         mock_timesheet = MagicMock(spec=Timesheet)
+        mock_timesheet.user_id = 7
+        mock_timesheet.project_id = None
+        mock_timesheet.rd_project_id = None
         mock_db.query.return_value.filter.return_value.first.return_value = mock_timesheet
         mock_instance = MagicMock(spec=ApprovalInstance)
+        mock_instance.final_approver_id = 9
 
         adapter.on_approved(123, mock_instance)
 
         assert mock_timesheet.status == "APPROVED"
         assert mock_timesheet.approve_time is not None
+        assert mock_timesheet.approver_id == 9
         mock_db.flush.assert_called_once()
 
     def test_on_rejected(self):
@@ -204,12 +209,19 @@ class TestCallbacks:
         adapter = TimesheetApprovalAdapter(mock_db)
 
         mock_timesheet = MagicMock(spec=Timesheet)
+        mock_timesheet.id = 123
+        mock_timesheet.tenant_id = None
         mock_db.query.return_value.filter.return_value.first.return_value = mock_timesheet
         mock_instance = MagicMock(spec=ApprovalInstance)
+        mock_instance.final_approver_id = 9
 
-        adapter.on_rejected(123, mock_instance)
+        with patch(
+            "app.services.timesheet_cost_rd_bridge.service.on_timesheet_voided"
+        ) as mock_void:
+            adapter.on_rejected(123, mock_instance)
 
         assert mock_timesheet.status == "REJECTED"
+        mock_void.assert_called_once()
         mock_db.flush.assert_called_once()
 
     def test_on_withdrawn(self):
@@ -218,13 +230,19 @@ class TestCallbacks:
         adapter = TimesheetApprovalAdapter(mock_db)
 
         mock_timesheet = MagicMock(spec=Timesheet)
+        mock_timesheet.id = 123
+        mock_timesheet.tenant_id = None
         mock_db.query.return_value.filter.return_value.first.return_value = mock_timesheet
         mock_instance = MagicMock(spec=ApprovalInstance)
 
-        adapter.on_withdrawn(123, mock_instance)
+        with patch(
+            "app.services.timesheet_cost_rd_bridge.service.on_timesheet_voided"
+        ) as mock_void:
+            adapter.on_withdrawn(123, mock_instance)
 
         assert mock_timesheet.status == "DRAFT"
         assert mock_timesheet.submit_time is None
+        mock_void.assert_called_once()
         mock_db.flush.assert_called_once()
 
     def test_callback_timesheet_not_found(self):
@@ -394,6 +412,7 @@ class TestValidateSubmit:
         mock_timesheet.status = "DRAFT"
         mock_timesheet.hours = Decimal("8.0")
         mock_timesheet.work_date = datetime(2024, 1, 15)
+        mock_timesheet.tenant_id = None
         mock_db.query.return_value.filter.return_value.first.return_value = mock_timesheet
 
         valid, message = adapter.validate_submit(123)
@@ -410,6 +429,7 @@ class TestValidateSubmit:
         mock_timesheet.status = "REJECTED"
         mock_timesheet.hours = Decimal("4.5")
         mock_timesheet.work_date = datetime(2024, 1, 16)
+        mock_timesheet.tenant_id = None
         mock_db.query.return_value.filter.return_value.first.return_value = mock_timesheet
 
         valid, message = adapter.validate_submit(123)

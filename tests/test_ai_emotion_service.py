@@ -25,8 +25,16 @@ from app.services.ai_emotion_service import AIEmotionService
 
 @pytest.fixture
 def mock_db():
-    """模拟数据库会话"""
-    return Mock()
+    """模拟数据库会话：查询链默认无趋势记录，列表接口走 limit().all()。"""
+    db = Mock()
+    mock_query = Mock()
+    db.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+    mock_query.order_by.return_value = mock_query
+    mock_query.limit.return_value = mock_query
+    mock_query.first.return_value = None
+    mock_query.all.return_value = []
+    return db
 
 
 @pytest.fixture
@@ -432,7 +440,8 @@ def test_get_follow_up_reminders_with_filters(ai_service, mock_db):
     mock_db.query.return_value = mock_query
     mock_query.filter.return_value = mock_query
     mock_query.order_by.return_value = mock_query
-    mock_query.limit.return_value = mock_reminders
+    mock_query.limit.return_value = mock_query
+    mock_query.all.return_value = mock_reminders
 
     result = ai_service.get_follow_up_reminders(status="pending", priority="high", limit=10)
 

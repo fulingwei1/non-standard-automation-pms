@@ -34,7 +34,9 @@ class TestDelayRootCauseService:
         t1 = MagicMock(
             actual_end=date(2025, 1, 11),
             plan_end=date(2025, 1, 1),
-            delay_reason="SUPPLIER",
+            block_reason="SUPPLIER",
+            status="BLOCKED",
+            owner=None,
             task_name="A",
             id=1,
             project_id=1,
@@ -45,7 +47,9 @@ class TestDelayRootCauseService:
         t2 = MagicMock(
             actual_end=date(2025, 1, 11),
             plan_end=date(2025, 1, 1),
-            delay_reason="SUPPLIER",
+            block_reason="SUPPLIER",
+            status="BLOCKED",
+            owner=None,
             task_name="B",
             id=2,
             project_id=1,
@@ -56,7 +60,9 @@ class TestDelayRootCauseService:
         t3 = MagicMock(
             actual_end=date(2025, 1, 11),
             plan_end=date(2025, 1, 1),
-            delay_reason="DESIGN",
+            block_reason="DESIGN",
+            status="BLOCKED",
+            owner=None,
             task_name="C",
             id=3,
             project_id=2,
@@ -77,7 +83,9 @@ class TestDelayRootCauseService:
         today = date.today()
         # t1: reason A with 5 days delay, t2: reason B with 10 days delay -> B should be first
         t1 = MagicMock(
-            delay_reason="A",
+            block_reason="A",
+            status="BLOCKED",
+            owner=None,
             task_name="T1",
             id=1,
             project_id=1,
@@ -86,7 +94,9 @@ class TestDelayRootCauseService:
             actual_end=date(2025, 1, 6),
         )
         t2 = MagicMock(
-            delay_reason="B",
+            block_reason="B",
+            status="BLOCKED",
+            owner=None,
             task_name="T2",
             id=2,
             project_id=1,

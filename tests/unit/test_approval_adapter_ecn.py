@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, call, patch
 
 from app.models.approval import ApprovalInstance, ApprovalNodeDefinition, ApprovalTask
 from app.models.ecn import Ecn, EcnEvaluation
-from app.models.user import Role, User, UserRole
+from app.models.user import Role, UserRole
 from app.services.approval_engine.adapters.ecn import EcnApprovalAdapter
 
 # EcnApproval在源代码中是TYPE_CHECKING导入，运行时动态使用
@@ -397,7 +397,8 @@ class TestEcnApprovalAdapterSubmitForApproval(unittest.TestCase):
             self.assertEqual(mock_ecn.approval_instance_id, 999)
             self.assertEqual(mock_ecn.approval_status, "PENDING")
             self.mock_db.add.assert_called_with(mock_ecn)
-            self.mock_db.commit.assert_called_once()
+            # 现行实现会先确保默认模板，再提交后回写 ECN，因此会 commit 两次
+            self.assertEqual(self.mock_db.commit.call_count, 2)
 
             # 验证返回值
             self.assertEqual(result, mock_instance)
@@ -448,7 +449,9 @@ class TestEcnApprovalAdapterSyncFromApprovalInstance(unittest.TestCase):
         self.assertEqual(mock_ecn.approval_note, "同意变更")
 
         self.mock_db.add.assert_called_with(mock_ecn)
-        self.mock_db.commit.assert_called_once()
+        # 审批通过时只 flush，BOM 同步由集成服务自行处理，不再在此 commit
+        self.mock_db.flush.assert_called()
+        self.mock_db.commit.assert_not_called()
 
     def test_sync_rejected(self):
         """测试同步驳回状态"""
@@ -513,45 +516,11 @@ class TestEcnApprovalAdapterCreateApprovalRecords(unittest.TestCase):
 
         tasks = [mock_task1, mock_task2]
 
-        # Mock User
-        mock_user1 = MagicMock()
-        mock_user1.real_name = "张三"
-
-        mock_user2 = MagicMock()
-        mock_user2.real_name = "李四"
-
-        # Mock ApprovalNodeDefinition
-        mock_node1 = MagicMock()
-        mock_node1.node_order = 1
-
-        mock_node2 = MagicMock()
-        mock_node2.node_order = 2
-
-        # 配置mock query - 需要处理多个查询
+        # 现行实现只查询统一审批任务，不再同步写入旧 EcnApproval 行
         def query_side_effect(model):
             mock_query = MagicMock()
             if model == ApprovalTask:
                 mock_query.filter.return_value.all.return_value = tasks
-            elif model == User:
-                # 根据filter条件返回不同的user
-                def user_filter(*args):
-                    filter_mock = MagicMock()
-                    # 简化处理：返回mock_user1
-                    filter_mock.first.side_effect = [mock_user1, mock_user2]
-                    return filter_mock
-
-                mock_query.filter.side_effect = user_filter
-            elif model == EcnApproval:
-                # 没有现有记录
-                mock_query.filter.return_value.first.return_value = None
-            elif model == ApprovalNodeDefinition:
-
-                def node_filter(*args):
-                    filter_mock = MagicMock()
-                    filter_mock.first.side_effect = [mock_node1, mock_node2]
-                    return filter_mock
-
-                mock_query.filter.side_effect = node_filter
             return mock_query
 
         self.mock_db.query.side_effect = query_side_effect
@@ -559,12 +528,11 @@ class TestEcnApprovalAdapterCreateApprovalRecords(unittest.TestCase):
         # 执行测试
         result = self.adapter.create_ecn_approval_records(mock_instance, mock_ecn)
 
-        # 验证创建了2个审批记录
+        # 验证返回当前待办审批任务
+        self.assertEqual(result, tasks)
         self.assertEqual(len(result), 2)
-
-        # 验证db.add被调用
-        self.assertEqual(self.mock_db.add.call_count, 2)
-        self.mock_db.commit.assert_called_once()
+        self.mock_db.add.assert_not_called()
+        self.mock_db.commit.assert_not_called()
 
 
 class TestEcnApprovalAdapterGetApprovers(unittest.TestCase):
@@ -575,41 +543,29 @@ class TestEcnApprovalAdapterGetApprovers(unittest.TestCase):
         self.adapter = EcnApprovalAdapter(self.mock_db)
 
     def test_get_ecn_approvers_with_matrix(self):
-        """测试使用审批矩阵获取审批人"""
+        """测试从统一审批任务获取当前层级审批人"""
         mock_ecn = MagicMock()
+        mock_ecn.id = 1
         mock_ecn.ecn_type = "DESIGN"
+        mock_ecn.approval_instance_id = 50
 
-        # Mock matrix
-        mock_matrix_item = MagicMock()
-        mock_matrix_item.approval_role = "DEPT_MANAGER"
+        mock_task1 = MagicMock()
+        mock_task1.assignee_id = 100
+        mock_task1.node_id = 11
+        mock_task2 = MagicMock()
+        mock_task2.assignee_id = 101
+        mock_task2.node_id = 12
 
-        # Mock users
-        mock_user1 = MagicMock()
-        mock_user1.id = 100
-        mock_user2 = MagicMock()
-        mock_user2.id = 101
+        mock_node = MagicMock()
+        mock_node.node_order = 1
 
-        # 简化mock策略 - 配置全局query行为
-        # 第一次query().filter().all() - matrix查询
-        # 第二次query().join().join().filter().all() - user查询
-        matrix_query_result = MagicMock()
-        matrix_query_result.filter.return_value.all.return_value = [mock_matrix_item]
-
-        user_query_result = MagicMock()
-        user_query_result.join.return_value.join.return_value.filter.return_value.all.return_value = [
-            mock_user1,
-            mock_user2,
-        ]
-
-        # 使用call count来区分不同的query调用
-        call_count = [0]
-
-        def query_side_effect(*args, **kwargs):
-            call_count[0] += 1
-            if call_count[0] == 1:
-                return matrix_query_result
-            else:
-                return user_query_result
+        def query_side_effect(model):
+            mock_query = MagicMock()
+            if model == ApprovalTask:
+                mock_query.filter.return_value.all.return_value = [mock_task1, mock_task2]
+            elif model == ApprovalNodeDefinition:
+                mock_query.filter.return_value.first.return_value = mock_node
+            return mock_query
 
         self.mock_db.query.side_effect = query_side_effect
 
@@ -620,12 +576,15 @@ class TestEcnApprovalAdapterGetApprovers(unittest.TestCase):
         self.assertIn(101, result)
 
     def test_get_ecn_approvers_no_matrix(self):
-        """测试无审批矩阵配置"""
+        """测试没有审批实例时返回空列表"""
         mock_ecn = MagicMock()
+        mock_ecn.id = 1
         mock_ecn.ecn_type = "DESIGN"
+        mock_ecn.approval_instance_id = None
 
-        # 没有matrix配置
-        self.mock_db.query.return_value.filter.return_value.all.return_value = []
+        self.mock_db.query.return_value.filter.return_value.order_by.return_value.first.return_value = (
+            None
+        )
 
         result = self.adapter.get_ecn_approvers(mock_ecn, level=1)
 
@@ -635,37 +594,28 @@ class TestEcnApprovalAdapterGetApprovers(unittest.TestCase):
     def test_get_ecn_approvers_deduplication(self):
         """测试审批人去重"""
         mock_ecn = MagicMock()
+        mock_ecn.id = 1
         mock_ecn.ecn_type = "DESIGN"
+        mock_ecn.approval_instance_id = 50
 
-        mock_matrix1 = MagicMock()
-        mock_matrix1.approval_role = "MANAGER"
-        mock_matrix2 = MagicMock()
-        mock_matrix2.approval_role = "DIRECTOR"
+        # 同一审批人出现在两个待办任务中
+        mock_task1 = MagicMock()
+        mock_task1.assignee_id = 100
+        mock_task1.node_id = 11
+        mock_task2 = MagicMock()
+        mock_task2.assignee_id = 100
+        mock_task2.node_id = 12
 
-        # 同一个用户有多个角色
-        mock_user = MagicMock()
-        mock_user.id = 100
+        mock_node = MagicMock()
+        mock_node.node_order = 1
 
-        # Mock matrix查询 - 返回2个matrix项
-        matrix_query_result = MagicMock()
-        matrix_query_result.filter.return_value.all.return_value = [mock_matrix1, mock_matrix2]
-
-        # Mock user查询 - 两次都返回同一个用户
-        user_query_result = MagicMock()
-        user_query_result.join.return_value.join.return_value.filter.return_value.all.return_value = [
-            mock_user
-        ]
-
-        call_count = [0]
-
-        def query_side_effect(*args, **kwargs):
-            call_count[0] += 1
-            if call_count[0] == 1:
-                # 第一次：matrix查询
-                return matrix_query_result
-            else:
-                # 后续：user查询（会被调用2次，因为有2个matrix项）
-                return user_query_result
+        def query_side_effect(model):
+            mock_query = MagicMock()
+            if model == ApprovalTask:
+                mock_query.filter.return_value.all.return_value = [mock_task1, mock_task2]
+            elif model == ApprovalNodeDefinition:
+                mock_query.filter.return_value.first.return_value = mock_node
+            return mock_query
 
         self.mock_db.query.side_effect = query_side_effect
 
@@ -716,14 +666,14 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
             task=mock_task, action="APPROVE", comment="同意"
         )
 
-        # 验证结果
-        self.assertEqual(result, mock_approval)
-        self.assertEqual(mock_approval.approval_result, "APPROVED")
-        self.assertEqual(mock_approval.approval_opinion, "同意")
-        self.assertEqual(mock_approval.status, "APPROVED")
-        self.assertIsNotNone(mock_approval.approved_at)
+        # 现行实现更新统一审批任务，不再回写旧 EcnApproval 字段
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.action, "APPROVE")
+        self.assertEqual(mock_task.comment, "同意")
+        self.assertEqual(mock_task.status, "COMPLETED")
+        self.assertIsNotNone(mock_task.completed_at)
 
-        self.mock_db.add.assert_called_with(mock_approval)
+        self.mock_db.add.assert_called_with(mock_task)
         self.mock_db.commit.assert_called_once()
 
     def test_update_approval_reject(self):
@@ -752,8 +702,10 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
             task=mock_task, action="REJECT", comment="不同意"
         )
 
-        self.assertEqual(mock_approval.approval_result, "REJECTED")
-        self.assertEqual(mock_approval.status, "REJECTED")
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.action, "REJECT")
+        self.assertEqual(mock_task.comment, "不同意")
+        self.assertEqual(mock_task.status, "COMPLETED")
 
     def test_update_approval_not_found(self):
         """测试审批记录不存在"""
@@ -778,8 +730,9 @@ class TestEcnApprovalAdapterUpdateApprovalFromAction(unittest.TestCase):
 
         result = self.adapter.update_ecn_approval_from_action(task=mock_task, action="APPROVE")
 
-        # 应该返回None
-        self.assertIsNone(result)
+        # 现行实现直接更新任务，即使旧审批记录不存在也返回任务
+        self.assertEqual(result, mock_task)
+        self.assertEqual(mock_task.status, "COMPLETED")
 
 
 class TestEcnApprovalAdapterEvaluators(unittest.TestCase):

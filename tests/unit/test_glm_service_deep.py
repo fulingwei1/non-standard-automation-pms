@@ -123,7 +123,7 @@ class TestGLMServiceBusinessLogic:
             pytest.skip("Module not found")
 
     def test_generate_text(self):
-        """测试文本生成"""
+        """测试文本生成（现行入口为 chat）"""
         try:
             from app.services.ai_planning.glm_service import GLMService
 
@@ -137,7 +137,7 @@ class TestGLMServiceBusinessLogic:
             mock_response.choices[0].message.content = "生成的文本"
             service.client.chat.completions.create.return_value = mock_response
 
-            result = service.generate_text("写一段测试文本")
+            result = service.chat([{"role": "user", "content": "写一段测试文本"}])
 
             assert result == "生成的文本"
         except ImportError:

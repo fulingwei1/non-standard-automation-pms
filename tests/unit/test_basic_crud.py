@@ -14,7 +14,40 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_password_hash
 from app.models import Project
+from app.models.organization import Employee
 from app.models.user import User
+
+
+def _make_employee(db_session: Session, code: str, name: str) -> Employee:
+    """在空库上创建用户所需的员工父记录。"""
+    employee = Employee(
+        employee_code=code[:10],
+        name=name,
+        department="测试部门",
+        role="ENGINEER",
+        phone="18800000000",
+        is_active=True,
+        employment_status="active",
+    )
+    db_session.add(employee)
+    db_session.flush()
+    return employee
+
+
+def _make_user(db_session: Session, username: str, employee: Employee) -> User:
+    """在空库上创建项目所需的用户父记录。"""
+    user = User(
+        employee_id=employee.id,
+        username=username,
+        password_hash=get_password_hash("test123"),
+        email=f"{username}@example.com",
+        real_name=employee.name,
+        is_active=True,
+        is_superuser=False,
+    )
+    db_session.add(user)
+    db_session.flush()
+    return user
 
 
 @pytest.mark.unit
@@ -24,8 +57,9 @@ class TestBasicCRUD:
 
     def test_create_user(self, db_session: Session):
         """测试创建用户"""
+        employee = _make_employee(db_session, "EMPCRUD01", "测试用户")
         user = User(
-            employee_id=999,
+            employee_id=employee.id,
             username=f"test_user_{datetime.now().timestamp()}",
             password_hash=get_password_hash("test123"),
             email=f"test_{datetime.now().timestamp()}@example.com",
@@ -44,9 +78,17 @@ class TestBasicCRUD:
         # 清理
         db_session.delete(user)
         db_session.commit()
+        db_session.delete(employee)
+        db_session.commit()
 
     def test_create_project(self, db_session: Session):
         """测试创建项目"""
+        employee = _make_employee(db_session, "EMPCRUD02", "项目经理")
+        user = _make_user(
+            db_session,
+            username=f"pm_user_{datetime.now().timestamp()}",
+            employee=employee,
+        )
         project_code = f"PJ{datetime.now().strftime('%y%m%d%H%M%S')}"
         project = Project(
             project_code=project_code,
@@ -56,8 +98,8 @@ class TestBasicCRUD:
             stage="S1",
             status="ST01",
             health="H1",
-            created_by=1,
-            pm_id=1,
+            created_by=user.id,
+            pm_id=user.id,
         )
         db_session.add(project)
         db_session.commit()
@@ -76,9 +118,10 @@ class TestBasicCRUD:
 
     def test_query_user(self, db_session: Session):
         """测试查询用户"""
+        employee = _make_employee(db_session, "EMPCRUD03", "管理员测试用户")
         username = f"admin_like_{datetime.now().timestamp()}"
         user = User(
-            employee_id=998,
+            employee_id=employee.id,
             username=username,
             password_hash=get_password_hash("test123"),
             email=f"{username}@example.com",
@@ -96,6 +139,8 @@ class TestBasicCRUD:
         assert queried.is_active is True
 
         db_session.delete(queried)
+        db_session.commit()
+        db_session.delete(employee)
         db_session.commit()
 
     def test_query_projects(self, db_session: Session):

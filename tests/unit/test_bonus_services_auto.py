@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
 """Auto-generated tests for bonus modules"""
 import pytest
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
+from datetime import date
+from unittest.mock import MagicMock
+from fastapi import HTTPException
 
 
 class TestAcceptanceBonusService:
     """Tests for app.services.bonus.acceptance_bonus_service"""
 
     def test_service_init(self):
-        """Test AcceptanceBonusService initialization"""
-        from app.services.bonus.acceptance_bonus_service import AcceptanceBonusService
+        """Test acceptance bonus trigger initialization"""
+        from app.services.bonus.acceptance import AcceptanceBonusTrigger
+
         mock_db = MagicMock()
-        service = AcceptanceBonusService(mock_db)
+        service = AcceptanceBonusTrigger(mock_db)
         assert service.db == mock_db
 
 
@@ -20,37 +22,51 @@ class TestBonusAllocationParser:
     """Tests for app.services.bonus.bonus_allocation_parser"""
 
     def test_parse_allocation(self):
-        """Test parse_allocation method"""
-        from app.services.bonus.bonus_allocation_parser import BonusAllocationParser
-        parser = BonusAllocationParser()
-        assert parser is not None
+        """Test current parser module entry points"""
+        from app.services.bonus.bonus_allocation_parser import (
+            parse_allocation_sheet,
+            parse_date,
+            validate_file_type,
+        )
+
+        assert callable(parse_allocation_sheet)
+        assert parse_date("2025-01-02") == date(2025, 1, 2)
+        validate_file_type("bonus.xlsx")
 
     def test_parse_allocation_data(self):
-        """Test parsing allocation data"""
-        from app.services.bonus.bonus_allocation_parser import BonusAllocationParser
-        parser = BonusAllocationParser()
-        mock_data = {"bonus_pool": Decimal("100000")}
-        result = parser.parse(mock_data)
-        assert result is not None
+        """Test parsing helpers and file-type validation"""
+        from app.services.bonus.bonus_allocation_parser import parse_date, validate_file_type
+
+        assert parse_date("2025-06-15") == date(2025, 6, 15)
+        with pytest.raises(HTTPException) as exc_info:
+            validate_file_type("bonus.csv")
+        assert exc_info.value.status_code == 400
 
 
 class TestBonusDistributionService:
     """Tests for app.services.bonus.bonus_distribution_service"""
 
     def test_service_init(self):
-        """Test BonusDistributionService initialization"""
-        from app.services.bonus.bonus_distribution_service import BonusDistributionService
-        mock_db = MagicMock()
-        service = BonusDistributionService(mock_db)
-        assert service.db == mock_db
+        """Test distribution validation helpers exist"""
+        from app.services.bonus.bonus_distribution_service import (
+            check_distribution_exists,
+            validate_sheet_for_distribution,
+        )
+
+        assert callable(validate_sheet_for_distribution)
+        assert callable(check_distribution_exists)
 
     def test_calculate_distribution(self):
-        """Test calculate_distribution method"""
-        from app.services.bonus.bonus_distribution_service import BonusDistributionService
-        mock_db = MagicMock()
-        service = BonusDistributionService(mock_db)
-        # Smoke test
-        assert hasattr(service, 'db')
+        """Test sheet validation rejects already distributed sheets"""
+        from app.services.bonus.bonus_distribution_service import (
+            validate_sheet_for_distribution,
+        )
+
+        sheet = MagicMock()
+        sheet.status = "DISTRIBUTED"
+        ok, message = validate_sheet_for_distribution(sheet)
+        assert ok is False
+        assert "已发放" in message
 
 
 class TestAssemblyKitOptimizer:

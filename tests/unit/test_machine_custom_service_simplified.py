@@ -42,7 +42,7 @@ class TestMachineCustomService(unittest.TestCase):
     # ========== update_machine_progress 测试 ==========
 
     @patch("app.services.machine_service.ProjectAggregationService")
-    @patch("app.utils.db_helpers.save_obj")
+    @patch("app.services.machine_custom.service.save_obj")
     def test_update_machine_progress_success(self, mock_save_obj, mock_aggregation_service_class):
         """测试成功更新机台进度"""
         mock_aggregation_service = MagicMock()
@@ -127,7 +127,7 @@ class TestMachineCustomService(unittest.TestCase):
 
     # ========== get_service_history 测试 ==========
 
-    @patch("app.common.query_filters.apply_pagination")
+    @patch("app.services.machine_custom.service.apply_pagination")
     def test_get_service_history_success(self, mock_apply_pagination):
         """测试成功获取服务历史"""
         mock_record1 = MagicMock()
@@ -166,7 +166,7 @@ class TestMachineCustomService(unittest.TestCase):
         self.assertEqual(result["summary"]["avg_satisfaction"], 5.0)
         self.assertEqual(len(result["items"]), 1)
 
-    @patch("app.common.query_filters.apply_pagination")
+    @patch("app.services.machine_custom.service.apply_pagination")
     def test_get_service_history_empty(self, mock_apply_pagination):
         """测试空服务历史"""
         mock_query = MagicMock()

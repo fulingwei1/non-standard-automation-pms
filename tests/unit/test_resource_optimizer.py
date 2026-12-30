@@ -85,7 +85,7 @@ class TestAIResourceOptimizerSimplified(unittest.TestCase):
     def test_calculate_skill_match_with_match(self):
         """测试技能匹配"""
         user = MagicMock()
-        user.role = "Python Developer"
+        user.position = "Python Developer"
 
         wbs = MagicMock()
         wbs.required_skills = json.dumps([{"skill": "Python"}])
@@ -193,11 +193,11 @@ class TestAIResourceOptimizerSimplified(unittest.TestCase):
         user.id = 1
 
         task1 = MagicMock()
-        task1.planned_end_date = date(2025, 1, 10)
+        task1.plan_end_date = date(2025, 1, 10)
         task1.actual_end_date = date(2025, 1, 9)
 
         task2 = MagicMock()
-        task2.planned_end_date = date(2025, 1, 20)
+        task2.plan_end_date = date(2025, 1, 20)
         task2.actual_end_date = date(2025, 1, 20)
 
         self.db.query.return_value.filter.return_value.limit.return_value.all.return_value = [
@@ -214,7 +214,7 @@ class TestAIResourceOptimizerSimplified(unittest.TestCase):
     def test_get_hourly_rate_senior(self):
         """测试高级角色费率"""
         user = MagicMock()
-        user.role = "Senior Developer"
+        user.position = "Senior Developer"
 
         rate = self.optimizer._get_hourly_rate(user)
 

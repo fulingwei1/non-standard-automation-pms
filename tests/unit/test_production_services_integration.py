@@ -169,7 +169,7 @@ class TestMaterialTrackingServiceMethods:
         mock_consumption.variance_rate = 0
 
         # get_or_404 模拟
-        with patch('app.services.production.material_tracking.material_tracking_service.get_or_404', return_value=mock_material):
+        with patch('app.services.production.material_tracking.consumption_service.get_or_404', return_value=mock_material):
             # 模拟多次 query 调用
             mock_batch_query = MagicMock()
             mock_batch_query.filter.return_value = mock_batch_query
@@ -215,7 +215,7 @@ class TestMaterialTrackingServiceMethods:
         mock_material.standard_price = 10.0
         mock_material.current_stock = 100
 
-        with patch('app.services.production.material_tracking.material_tracking_service.get_or_404', return_value=mock_material):
+        with patch('app.services.production.material_tracking.consumption_service.get_or_404', return_value=mock_material):
             mock_db.query.return_value.filter.return_value.first.return_value = None
 
             consumption_data = {
@@ -323,7 +323,7 @@ class TestMaterialTrackingServiceMethods:
         """测试创建预警规则"""
         service = MaterialTrackingService(mock_db)
 
-        with patch('app.services.production.material_tracking.material_tracking_service.save_obj'):
+        with patch('app.services.production.material_tracking.alert_service.save_obj'):
             rule_data = {
                 "rule_name": "低库存预警",
                 "alert_type": "LOW_STOCK",

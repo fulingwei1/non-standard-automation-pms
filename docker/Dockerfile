@@ -43,10 +43,8 @@ COPY app/ ./app/
 COPY migrations/ ./migrations/
 COPY scripts/ ./scripts/
 COPY data/ ./data/
-COPY uploads/ ./uploads/
-COPY logs/ ./logs/
 
-# 创建必要的目录
+# uploads、logs 不入库，在镜像内创建运行时目录
 RUN mkdir -p data uploads logs && \
     chmod 755 data uploads logs
 

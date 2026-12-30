@@ -45,15 +45,16 @@ class TestCheckAndCreateInvoiceRequest:
 
     def test_check_and_create_basic(self, db_session, mock_acceptance_order):
         """测试基本检查和创建"""
+        from app.services.invoice_auto_service import InvoiceAutoService
         from app.services.invoice_auto_service.main import check_and_create_invoice_request
 
-        # 使用模拟数据测试
-        result = check_and_create_invoice_request(
-            db_session, acceptance_order_id=99999  # 不存在的订单
-        )
+        service = InvoiceAutoService(db_session)
+        result = check_and_create_invoice_request(service, 99999)
 
-        # 不存在的订单应返回 False 或 None
-        assert result is None or result is False
+        # 不存在的订单返回失败结果
+        assert result["success"] is False
+        assert "不存在" in result["message"]
+        assert result["invoice_requests"] == []
 
 
 class TestCheckDeliverablesComplete:
@@ -66,13 +67,17 @@ class TestCheckDeliverablesComplete:
         assert check_deliverables_complete is not None
 
     def test_check_deliverables_no_milestones(self, db_session):
-        """测试无里程碑情况"""
+        """测试无合同的收款计划视为交付物齐全"""
+        from app.services.invoice_auto_service import InvoiceAutoService
         from app.services.invoice_auto_service.validation import check_deliverables_complete
 
-        result = check_deliverables_complete(db_session, project_id=99999, milestone_type="FAT")
+        service = InvoiceAutoService(db_session)
+        plan = MagicMock()
+        plan.contract_id = None
 
-        # 无里程碑应返回 False 或空列表
-        assert result is False or result == []
+        result = check_deliverables_complete(service, plan)
+
+        assert result is True
 
 
 class TestCheckAcceptanceIssuesResolved:
@@ -86,11 +91,16 @@ class TestCheckAcceptanceIssuesResolved:
 
     def test_check_no_issues(self, db_session):
         """测试无问题情况"""
+        from app.services.invoice_auto_service import InvoiceAutoService
         from app.services.invoice_auto_service.validation import check_acceptance_issues_resolved
 
-        result = check_acceptance_issues_resolved(db_session, acceptance_order_id=99999)
+        service = InvoiceAutoService(db_session)
+        order = MagicMock()
+        order.id = 99999
 
-        # 无问题应返回 True
+        result = check_acceptance_issues_resolved(service, order)
+
+        # 无阻塞问题应返回 True
         assert result is True
 
 
@@ -135,17 +145,20 @@ class TestLogAutoInvoice:
 
     def test_log_auto_invoice_basic(self, db_session):
         """测试基本日志记录"""
+        from app.services.invoice_auto_service import InvoiceAutoService
         from app.services.invoice_auto_service.notifications import log_auto_invoice
 
-        # 调用日志记录函数
-        log_auto_invoice(
-            db_session,
-            acceptance_order_id=1,
-            action="CREATE",
-            message="测试自动开票",
-        )
+        service = InvoiceAutoService(db_session)
+        order = MagicMock()
+        order.id = 1
+        order.order_no = "AO202501001"
+        order.project_id = 1
+        order.conditions = None
 
-        # 不应抛出异常
+        log_auto_invoice(service, order, [], False)
+
+        # 日志写入验收单 conditions，不应抛出异常
+        assert order.conditions is not None
 
 
 class TestInvoiceAutoServiceModule:

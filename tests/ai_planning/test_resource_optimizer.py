@@ -158,7 +158,7 @@ class TestAIResourceOptimizer:
                 task_type="DEVELOPMENT",
                 assignee_id=user.id,
                 status="COMPLETED",
-                planned_end_date=datetime(2025, 1, 31).date(),
+                plan_end_date=datetime(2025, 1, 31).date(),
                 actual_end_date=datetime(2025, 1, 30).date(),
             )
             db.add(task)

@@ -390,7 +390,7 @@ class SmartAlertEngine:
             self.db.query(
                 Project.id,
                 Project.project_name.label("name"),
-                func.sum(WorkOrder.planned_quantity).label("required_qty"),
+                func.sum(WorkOrder.plan_qty).label("required_qty"),
             )
             .join(WorkOrder, WorkOrder.project_id == Project.id)
             .filter(

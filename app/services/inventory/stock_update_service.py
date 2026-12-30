@@ -66,16 +66,18 @@ class StockUpdateService:
         stock_delta = Decimal(0)
 
         if transaction_type in ["PURCHASE_IN", "TRANSFER_IN", "RETURN"]:
+            # 加权平均必须先用入库前数量算旧货值，再累加数量
+            if transaction_type == "PURCHASE_IN" and unit_price > 0:
+                old_qty = stock.quantity or Decimal(0)
+                old_value = old_qty * (stock.unit_price or Decimal(0))
+                new_value = quantity * unit_price
+                total_quantity = old_qty + quantity
+                if total_quantity > 0:
+                    stock.unit_price = (old_value + new_value) / total_quantity
             stock.quantity += quantity
             stock.available_quantity += quantity
             stock_delta = quantity
             stock.last_in_date = datetime.now()
-            if transaction_type == "PURCHASE_IN" and unit_price > 0:
-                old_value = stock.quantity * stock.unit_price
-                new_value = quantity * unit_price
-                total_quantity = stock.quantity
-                if total_quantity > 0:
-                    stock.unit_price = (old_value + new_value) / total_quantity
 
         elif transaction_type in ["ISSUE", "SCRAP"]:
             if stock.available_quantity < quantity:

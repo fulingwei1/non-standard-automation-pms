@@ -36,6 +36,71 @@ import pytest
 # ===========================================================================
 # 1. CostCollectionService
 # ===========================================================================
+def _make_purchase_order(
+    project_id=1,
+    total_amount=Decimal("1000"),
+    tax_amount=Decimal("100"),
+    order_no="PO-001",
+    order_title="采购订单",
+    order_date=None,
+    status="RECEIVED",
+):
+    order = Mock(spec=["id", "project_id", "total_amount", "tax_amount", "order_no",
+                       "order_title", "order_date", "status", "received_amount"])
+    order.id = 1
+    order.project_id = project_id
+    order.total_amount = total_amount
+    order.tax_amount = tax_amount
+    order.order_no = order_no
+    order.order_title = order_title
+    order.order_date = order_date or date(2024, 1, 15)
+    order.status = status
+    order.received_amount = None
+    return order
+
+
+def _make_project(project_id=1, actual_cost=0):
+    project = Mock()
+    project.id = project_id
+    project.actual_cost = actual_cost
+    project.tenant_id = None
+    project.warranty_start_date = None
+    return project
+
+
+def _bind_purchase_db(db, order, existing_cost=None, project=None):
+    """按现行采购归集查询链装配 mock：订单、来源成本、收货日、终验切分、项目重算。"""
+    project = project or _make_project(project_id=order.project_id or 1)
+
+    def query_side_effect(*entities):
+        q = MagicMock()
+        q.filter.return_value = q
+        q.order_by.return_value = q
+        entity = entities[0] if entities else None
+        text = f"{getattr(entity, '__name__', '')} {entity}"
+        if "PurchaseOrder" in text:
+            q.first.return_value = order
+        elif "GoodsReceipt" in text:
+            q.scalar.return_value = None
+        elif "AcceptanceOrder" in text:
+            q.all.return_value = []
+            q.first.return_value = None
+        elif "ProjectCost" in text:
+            q.first.return_value = existing_cost
+            q.all.return_value = [existing_cost] if existing_cost else []
+            q.scalar.return_value = Decimal("0")
+        elif "Project" in text:
+            q.first.return_value = project
+        else:
+            q.first.return_value = None
+            q.all.return_value = []
+            q.scalar.return_value = None
+        return q
+
+    db.query.side_effect = query_side_effect
+    return project
+
+
 class TestCostCollectionService:
     """成本自动归集服务测试"""
 
@@ -54,17 +119,11 @@ class TestCostCollectionService:
 
     def test_collect_from_purchase_order_no_project_id_returns_none(self):
         """订单没有关联项目时返回 None"""
-        from app.models.purchase import PurchaseOrder
         from app.services.cost.cost_collection_service import CostCollectionService
 
         db = self._make_db()
-        order = Mock(spec=PurchaseOrder)
-        order.project_id = None
-        order.total_amount = Decimal("1000")
-        order.order_no = "PO-001"
-
-        # first call: order, second call: existing_cost check
-        db.query.return_value.filter.return_value.first.side_effect = [order, None]
+        order = _make_purchase_order(project_id=None, total_amount=Decimal("1000"))
+        _bind_purchase_db(db, order, existing_cost=None)
 
         result = CostCollectionService.collect_from_purchase_order(db, order_id=1)
         assert result is None
@@ -72,87 +131,81 @@ class TestCostCollectionService:
     def test_collect_from_purchase_order_existing_cost_updates(self):
         """已有成本记录时更新而不新建"""
         from app.models.project import ProjectCost
-        from app.models.purchase import PurchaseOrder
         from app.services.cost.cost_collection_service import CostCollectionService
 
         db = self._make_db()
-        order = Mock(spec=PurchaseOrder)
-        order.project_id = 10
-        order.total_amount = Decimal("2000")
-        order.tax_amount = Decimal("200")
-        order.order_no = "PO-002"
-        order.created_at = datetime(2024, 1, 15)
-
+        order = _make_purchase_order(
+            project_id=10,
+            total_amount=Decimal("2000"),
+            tax_amount=Decimal("200"),
+            order_no="PO-002",
+        )
         existing_cost = Mock(spec=ProjectCost)
+        existing_cost.project_id = 10
+        project_mock = _make_project(project_id=10, actual_cost=0)
+        _bind_purchase_db(db, order, existing_cost=existing_cost, project=project_mock)
 
-        project_mock = Mock()
-        project_mock.actual_cost = 0
-
-        # query chain: order → existing_cost → project (3 .first() calls)
-        call_results = [order, existing_cost, project_mock]
-        db.query.return_value.filter.return_value.first.side_effect = call_results
-
-        # project recalculate: .all() returns list of costs
-        db.query.return_value.filter.return_value.all.return_value = [existing_cost]
-
-        with patch("app.services.cost.cost_collection_service.CostAlertService"):
+        with patch("app.services.cost.cost_collection_service.BudgetAlertService"):
             result = CostCollectionService.collect_from_purchase_order(db, order_id=2)
 
-        # Should return the existing cost
+        # Should return the existing cost and write current cost fields
         assert result == existing_cost
+        assert existing_cost.amount == Decimal("2000")
+        assert existing_cost.cost_type == "MATERIAL"
+        assert existing_cost.cost_category == "PURCHASE"
+        assert existing_cost.cost_basis == "ACTUAL"
+        assert existing_cost.source_module == "PURCHASE"
+        assert existing_cost.source_type == "PURCHASE_ORDER"
 
     def test_collect_from_purchase_order_creates_new_cost(self):
         """新建成本记录并更新项目实际成本"""
-        from app.models.project import Project
-        from app.models.purchase import PurchaseOrder
         from app.services.cost.cost_collection_service import CostCollectionService
 
         db = self._make_db()
-        order = Mock(spec=PurchaseOrder)
-        order.project_id = 5
-        order.total_amount = Decimal("500")
-        order.tax_amount = Decimal("50")
-        order.order_no = "PO-003"
-        order.order_title = "测试采购"
-        order.order_date = date(2024, 3, 1)
-        order.created_at = datetime(2024, 3, 1)
+        order = _make_purchase_order(
+            project_id=5,
+            total_amount=Decimal("500"),
+            tax_amount=Decimal("50"),
+            order_no="PO-003",
+            order_title="测试采购",
+            order_date=date(2024, 3, 1),
+        )
+        project = _make_project(project_id=5, actual_cost=0)
+        _bind_purchase_db(db, order, existing_cost=None, project=project)
 
-        project = Mock(spec=Project)
-        project.actual_cost = 0
-
-        # order exists, no existing cost, project exists
-        db.query.return_value.filter.return_value.first.side_effect = [order, None, project]
-
-        with patch("app.services.cost.cost_collection_service.CostAlertService") as mock_alert:
-            mock_alert.check_budget_execution.return_value = None
+        with patch("app.services.cost.cost_collection_service.BudgetAlertService"):
             result = CostCollectionService.collect_from_purchase_order(db, order_id=3, created_by=1)
 
         db.add.assert_called()
         assert result is not None
+        assert result.project_id == 5
+        assert result.amount == Decimal("500")
+        assert result.cost_type == "MATERIAL"
+        assert result.cost_category == "PURCHASE"
+        assert result.cost_basis == "ACTUAL"
+        assert result.source_module == "PURCHASE"
+        assert result.source_type == "PURCHASE_ORDER"
 
     def test_collect_from_purchase_order_alert_failure_does_not_raise(self):
         """预警检查失败不影响成本归集"""
-        from app.models.project import Project
-        from app.models.purchase import PurchaseOrder
         from app.services.cost.cost_collection_service import CostCollectionService
 
         db = self._make_db()
-        order = Mock(spec=PurchaseOrder)
-        order.project_id = 7
-        order.total_amount = Decimal("300")
-        order.tax_amount = Decimal("30")
-        order.order_no = "PO-004"
-        order.order_title = "另一采购"
-        order.order_date = date(2024, 4, 1)
-        order.created_at = datetime(2024, 4, 1)
+        order = _make_purchase_order(
+            project_id=7,
+            total_amount=Decimal("300"),
+            tax_amount=Decimal("30"),
+            order_no="PO-004",
+            order_title="另一采购",
+            order_date=date(2024, 4, 1),
+        )
+        project = _make_project(project_id=7, actual_cost=0)
+        _bind_purchase_db(db, order, existing_cost=None, project=project)
 
-        project = Mock(spec=Project)
-        project.actual_cost = 0
-
-        db.query.return_value.filter.return_value.first.side_effect = [order, None, project]
-
-        with patch("app.services.cost.cost_collection_service.CostAlertService") as mock_alert:
-            mock_alert.check_budget_execution.side_effect = Exception("预警服务异常")
+        with patch(
+            "app.services.budget_alert_service.BudgetAlertService.check_and_alert",
+            side_effect=Exception("预警服务异常"),
+        ):
             # Should NOT raise
             result = CostCollectionService.collect_from_purchase_order(db, order_id=4)
 

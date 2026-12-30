@@ -10,17 +10,9 @@ from sqlalchemy.orm import Session
 
 
 @pytest.fixture(scope="function")
-def auth_headers(admin_auth_headers):
-    """覆盖共用夹具的 auth_headers，改用超管 token。
-
-    共用夹具登录的是 engineer_test，其 ENGINEER 角色只被授予
-    engineer:read / engineer:create / cost:read（tests/conftest.py 的
-    ENGINEER_PERMISSION_SPECS），没有 project:create —— 而 POST /api/v1/projects
-    现在要求该权限码（app/api/v1/endpoints/projects/project_crud.py 的
-    create_project）。超管在 check_permission（app/core/auth.py:860-872）里走
-    is_superuser 快速放行；本文件测的是业务流程而不是权限边界，所以改用超管。
-    """
-    return admin_auth_headers
+def auth_headers(company_auth_headers):
+    """成本接口要求本公司账号。系统超管没有公司租户，改用公司管理员。"""
+    return company_auth_headers
 
 @pytest.mark.integration
 class TestProjectCostTracking:

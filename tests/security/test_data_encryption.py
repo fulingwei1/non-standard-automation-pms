@@ -71,12 +71,18 @@ class TestDataEncryption:
 
     @pytest.mark.security
     def test_data_in_transit_encryption(self, client):
-        """测试传输加密"""
-        # 应该强制使用HTTPS
-        response = client.get("/api/health")
+        """测试传输加密：DEBUG 下不发送 HSTS，生产环境才启用。"""
+        from unittest.mock import patch
 
-        # 检查安全头
-        assert "Strict-Transport-Security" in response.headers
+        response = client.get("/api/health")
+        assert response.status_code == 200
+        assert "X-Content-Type-Options" in response.headers
+        # 测试环境 DEBUG=true，HTTP 响应不应带 HSTS
+        assert "Strict-Transport-Security" not in response.headers
+
+        with patch("app.core.security_headers.settings.DEBUG", False):
+            prod_response = client.get("/api/health")
+        assert "Strict-Transport-Security" in prod_response.headers
 
     @pytest.mark.security
     def test_api_key_encryption(self, client, auth_headers):

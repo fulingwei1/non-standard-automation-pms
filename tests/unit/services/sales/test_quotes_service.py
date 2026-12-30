@@ -64,15 +64,23 @@ def sample_quote():
 
     quote.opportunity = MagicMock()
     quote.opportunity.opp_name = "测试商机"
+    quote.opportunity.lead_id = None
 
     quote.current_version = MagicMock()
     quote.current_version.id = 1
     quote.current_version.version_no = "v1"
     quote.current_version.total_price = 100000
+    quote.current_version.amount_without_tax = 100000
+    quote.current_version.tax_rate = 0
+    quote.current_version.tax_amount = 0
+    quote.current_version.amount_with_tax = 100000
     quote.current_version.cost_total = 80000
     quote.current_version.gross_margin = 20.0
     quote.current_version.lead_time_days = 30
     quote.current_version.delivery_date = date.today() + timedelta(days=60)
+    quote.current_version.presale_solution_id = None
+    quote.current_version.presale_ticket_id = None
+    quote.current_version.presale_ticket = None
 
     quote.versions = [quote.current_version]
 
@@ -224,9 +232,16 @@ class TestGetQuotes:
         mock_query.offset.return_value = mock_query
         mock_query.limit.return_value = mock_query
         mock_query.all.return_value = [sample_quote]
+        mock_query.scalar.return_value = None
 
-        with patch("app.services.sales.quotes_service.apply_keyword_filter", return_value=mock_query):
-            with patch("app.services.sales.quotes_service.apply_pagination", return_value=mock_query):
+        with patch(
+            "app.services.sales.quotes_service.build_keyword_conditions",
+            return_value=[],
+        ):
+            with patch(
+                "app.services.sales.quotes_service.apply_pagination",
+                return_value=mock_query,
+            ):
                 result = service.get_quotes(page=1, page_size=20)
 
         assert result.total == 1
@@ -244,9 +259,16 @@ class TestGetQuotes:
         mock_query.offset.return_value = mock_query
         mock_query.limit.return_value = mock_query
         mock_query.all.return_value = [sample_quote]
+        mock_query.scalar.return_value = None
 
-        with patch("app.services.sales.quotes_service.apply_keyword_filter", return_value=mock_query):
-            with patch("app.services.sales.quotes_service.apply_pagination", return_value=mock_query):
+        with patch(
+            "app.services.sales.quotes_service.build_keyword_conditions",
+            return_value=[],
+        ):
+            with patch(
+                "app.services.sales.quotes_service.apply_pagination",
+                return_value=mock_query,
+            ):
                 result = service.get_quotes(
                     status="draft",
                     customer_id=100,
@@ -267,10 +289,20 @@ class TestGetQuotes:
         mock_query.offset.return_value = mock_query
         mock_query.limit.return_value = mock_query
         mock_query.all.return_value = [sample_quote]
+        mock_query.scalar.return_value = None
 
-        with patch("app.services.sales.quotes_service.apply_keyword_filter", return_value=mock_query):
-            with patch("app.services.sales.quotes_service.apply_pagination", return_value=mock_query):
-                with patch("app.core.sales_permissions.filter_sales_data_by_scope", return_value=mock_query):
+        with patch(
+            "app.services.sales.quotes_service.build_keyword_conditions",
+            return_value=[],
+        ):
+            with patch(
+                "app.services.sales.quotes_service.apply_pagination",
+                return_value=mock_query,
+            ):
+                with patch(
+                    "app.core.sales_permissions.filter_sales_data_by_scope",
+                    return_value=mock_query,
+                ):
                     result = service.get_quotes(current_user=mock_user)
 
         assert result.total == 1

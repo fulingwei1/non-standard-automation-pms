@@ -51,6 +51,9 @@ pypinyin>=0.49.0
 # 公式/条件表达式安全求值（app/services/strategy/kpi_collector/calculation.py、
 # app/services/alert/rule_engine/condition_evaluator.py 依赖；缺失时 calculate_formula 直接抛 RuntimeError）
 simpleeval>=1.0.2
+# 审批条件与报表表达式求值（app/services/approval_engine/condition_parser.py、
+# app/services/report_framework/expressions/parser.py 依赖；缺失时报表生成失败）
+jinja2>=3.1.6
 
 # 售前附件本地解析与图片缩放
 Pillow>=10.4

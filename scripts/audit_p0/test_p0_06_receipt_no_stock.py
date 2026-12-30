@@ -12,7 +12,6 @@ purchase/receipts.py 全文无任何库存写入；inventory/inbound_service.py 
 造出来也不会写库；核心缺陷在“收货代码根本不调入库”，源码接线检查更稳、更直指根因。
 """
 import re
-from pathlib import Path
 
 import pytest
 

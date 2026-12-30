@@ -6,5 +6,5 @@ from app.services.inventory.reservation_service import ReservationService
 
 class TestReservationServiceInit:
     def test_init(self):
-        service = ReservationService(Mock())
+        service = ReservationService(Mock(), 1)
         assert service is not None

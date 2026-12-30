@@ -494,7 +494,11 @@ class TestTeamPerformanceService(unittest.TestCase):
         self.db.query.side_effect = query_side_effect
 
         result = self.service.get_department_performance(dept_id=10)
-        self.assertIsNone(result)
+        self.assertEqual(result["department_id"], 10)
+        self.assertEqual(result["department_name"], "技术部")
+        self.assertIsNone(result["period_id"])
+        self.assertEqual(result["member_count"], 1)
+        self.assertEqual(result["avg_score"], Decimal("0"))
 
     def test_get_department_performance_with_results(self):
         """测试有绩效结果的部门绩效"""

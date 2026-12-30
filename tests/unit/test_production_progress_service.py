@@ -645,12 +645,16 @@ class TestIdentifyBottlenecks:
         ws_status_1.work_hours_today = Decimal("6")
         ws_status_1.idle_hours_today = Decimal("2")
         ws_status_1.alert_count = 1
+        ws_status_1.is_bottleneck = False
+        ws_status_1.bottleneck_level = 0
 
         ws_status_2 = MagicMock()
         ws_status_2.capacity_utilization = Decimal("99")
         ws_status_2.work_hours_today = Decimal("7")
         ws_status_2.idle_hours_today = Decimal("1")
         ws_status_2.alert_count = 3
+        ws_status_2.is_bottleneck = False
+        ws_status_2.bottleneck_level = 0
 
         workstation_1 = MagicMock()
         workstation_1.id = 11

@@ -768,7 +768,7 @@ class TestQuoteApprovalServiceCore(unittest.TestCase):
         self.assertEqual(result["version_no"], "V1")
         self.assertEqual(result["total_price"], 10000.50)
         self.assertEqual(result["cost_total"], 7000.30)
-        self.assertEqual(result["gross_margin"], 0.3002)
+        self.assertEqual(result["gross_margin"], 30.02)
         self.assertEqual(result["customer_id"], 100)
         self.assertEqual(result["customer_name"], "测试客户")
         self.assertEqual(result["lead_time_days"], 7)

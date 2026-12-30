@@ -70,6 +70,17 @@ def validate_project_columns(df: pd.DataFrame) -> None:
         )
 
 
+def _is_missing_cell(value: Any) -> bool:
+    """判断 Excel 单元格是否为空，避免 pd.NA 参与布尔运算。"""
+    if value is None:
+        return True
+    try:
+        missing = pd.isna(value)
+    except (TypeError, ValueError):
+        return False
+    return bool(missing) if not hasattr(missing, "__iter__") or isinstance(missing, (str, bytes)) else False
+
+
 def get_column_value(row: pd.Series, primary_col: str, alt_col: str = None) -> Optional[str]:
     """
     获取列值（支持带*和不带*的列名）
@@ -80,10 +91,13 @@ def get_column_value(row: pd.Series, primary_col: str, alt_col: str = None) -> O
     if alt_col is None:
         alt_col = primary_col.replace("*", "")
 
-    value = row.get(primary_col) or row.get(alt_col)
-    if pd.isna(value):
+    value = row.get(primary_col)
+    if _is_missing_cell(value):
+        value = row.get(alt_col)
+    if _is_missing_cell(value):
         return None
-    return str(value).strip() if value else None
+    text = str(value).strip()
+    return text or None
 
 
 def parse_project_row(row: pd.Series, index: int) -> Tuple[Optional[str], Optional[str], List[str]]:

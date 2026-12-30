@@ -35,7 +35,9 @@ def create_mock_contract(
     mock = MagicMock()
     mock.id = contract_id
     mock.contract_amount = contract_amount
+    mock.total_amount = contract_amount
     mock.signed_date = signed_date or date.today()
+    mock.signing_date = mock.signed_date
     mock.status = status
     mock.customer_id = customer_id
     mock.owner_id = owner_id
@@ -101,6 +103,7 @@ class TestGetMonthlyRevenue:
 
         contract = create_mock_contract()
         contract.signed_date = None
+        contract.signing_date = None
         contracts = [contract]
 
         result = service._get_monthly_revenue(contracts)
@@ -114,6 +117,7 @@ class TestGetMonthlyRevenue:
 
         contract = create_mock_contract(signed_date=date(2024, 1, 15))
         contract.contract_amount = None
+        contract.total_amount = None
         contracts = [contract]
 
         result = service._get_monthly_revenue(contracts)
@@ -446,7 +450,7 @@ class TestGetHistoricalWinRateByStage:
         result = service._get_historical_win_rate_by_stage()
 
         assert "DISCOVERY" in result
-        assert "QUALIFIED" in result
+        assert "QUALIFICATION" in result
         assert "PROPOSAL" in result
         assert "NEGOTIATION" in result
         assert result["WON"] == 1.0

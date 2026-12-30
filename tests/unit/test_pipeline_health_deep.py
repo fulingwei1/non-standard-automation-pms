@@ -27,9 +27,11 @@ class TestPipelineHealthServiceBusinessLogic:
             from app.services.pipeline_health_service import PipelineHealthService
 
             mock_db = MagicMock()
+            lead = MagicMock(status="CONVERTED")
+            mock_db.query.return_value.filter.return_value.first.return_value = lead
             service = PipelineHealthService(mock_db)
 
-            result = service.calculate_lead_health()
+            result = service.calculate_lead_health(1)
 
             assert result is not None
         except ImportError:
@@ -41,9 +43,11 @@ class TestPipelineHealthServiceBusinessLogic:
             from app.services.pipeline_health_service import PipelineHealthService
 
             mock_db = MagicMock()
+            opportunity = MagicMock(stage="WON")
+            mock_db.query.return_value.filter.return_value.first.return_value = opportunity
             service = PipelineHealthService(mock_db)
 
-            result = service.calculate_opportunity_health()
+            result = service.calculate_opportunity_health(1)
 
             assert result is not None
         except ImportError:
@@ -55,9 +59,11 @@ class TestPipelineHealthServiceBusinessLogic:
             from app.services.pipeline_health_service import PipelineHealthService
 
             mock_db = MagicMock()
+            contract = MagicMock(status="COMPLETED")
+            mock_db.query.return_value.filter.return_value.first.return_value = contract
             service = PipelineHealthService(mock_db)
 
-            result = service.calculate_contract_health()
+            result = service.calculate_contract_health(1)
 
             assert result is not None
         except ImportError:

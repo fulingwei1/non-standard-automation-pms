@@ -383,6 +383,8 @@ class TestAuthModule:
         mock_user.id = 1
         mock_user.username = "testuser"
         mock_user.email = "test@example.com"
+        mock_user.is_active = True
+        mock_user.token_revoked_at = None
 
         # Mock query
         mock_session.query.return_value.filter.return_value.first.return_value = mock_user

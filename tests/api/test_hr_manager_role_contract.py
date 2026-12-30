@@ -37,20 +37,16 @@ def _ensure_api_permission(db: Session, code: str, name: str) -> ApiPermission:
 
 
 def _get_or_create_hr_manager_role(db: Session) -> Role:
-    role = db.query(Role).filter(Role.role_code == "hr_manager").first()
+    from app.common.db_migration.baseline import seed_baseline_roles
+
+    role = db.query(Role).filter(Role.role_code == "HR_MGR").first()
     if role:
         return role
 
-    role = Role(
-        role_code="hr_manager",
-        role_name="HR",
-        description="HR标准角色包",
-        data_scope="DEPARTMENT",
-        is_system=True,
-        is_active=True,
-    )
-    db.add(role)
+    seed_baseline_roles(db)
     db.flush()
+    role = db.query(Role).filter(Role.role_code == "HR_MGR").first()
+    assert role is not None
     return role
 
 
@@ -78,7 +74,7 @@ def test_hr_manager_role_can_read_hr_self_service_endpoints(
     client: TestClient,
     db_session: Session,
 ):
-    """Built-in hr_manager should include hr:read for HR dashboard pages."""
+    """Built-in HR_MGR should include hr:read for HR dashboard pages."""
     _get_or_create_hr_manager_role(db_session)
     init_api_permissions_data(db_session)
     user = _create_hr_manager_user(db_session)

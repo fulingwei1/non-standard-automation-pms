@@ -23,9 +23,8 @@ class TestReportServicesDeep:
         try:
             from app.services.report_excel_service import ReportExcelService
 
-            mock_db = MagicMock()
-            service = ReportExcelService(mock_db)
-            assert service.db == mock_db
+            service = ReportExcelService()
+            assert service is not None
         except ImportError:
             pytest.skip("Module not found")
 
