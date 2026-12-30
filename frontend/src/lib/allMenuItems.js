@@ -568,6 +568,12 @@ export const allMenuGroups = [
         icon: "ShieldAlert",
       },
       {
+        id: "ipo-workpaper-hub",
+        name: "发行人IPO合规总控台",
+        path: "/finance/ipo-workpaper-hub",
+        icon: "Shield",
+      },
+      {
         id: "inventory-compliance",
         name: "IPO存货账实核查",
         path: "/finance/inventory-compliance",

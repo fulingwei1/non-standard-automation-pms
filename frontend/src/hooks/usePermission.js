@@ -378,6 +378,9 @@ export const PERMISSIONS = {
     INVOICE_CREATE: 'finance:invoice:create',
     REPORT_READ: 'finance:report:read',
     MARGIN_WATERFALL_READ: 'finance:margin_waterfall:read',
+    IPO_WORKPAPER_READ: 'finance:ipo_workpaper:read',
+    IPO_WORKPAPER_WRITE: 'finance:ipo_workpaper:write',
+    IPO_WORKPAPER_EXPORT: 'finance:ipo_workpaper:export',
   },
   POST_MORTEM: {
     READ: 'project:post_mortem:read',

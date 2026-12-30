@@ -731,6 +731,10 @@ from app.models.margin_cost_redline import (  # noqa: E402,F401
     MarginCostRedlineDisposition,
     MarginCostRedlineThreshold,
 )
+from app.models.ipo_workpaper import (  # noqa: E402,F401
+    IpoComplianceFinding,
+    IpoWorkpaperPackage,
+)
 
 # 工程师排班：能力、任务占用、负载预警（注册进 metadata，冲突检测依赖）
 from app.models.engineer_capacity import (  # noqa: E402,F401

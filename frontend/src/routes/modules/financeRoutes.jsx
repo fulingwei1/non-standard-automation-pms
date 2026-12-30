@@ -68,6 +68,9 @@ const FinanceVoucherExport = lazyLoad(
 const VoucherEvidencePage = lazyLoad(
   () => import("../../pages/VoucherEvidence")
 );
+const IpoWorkpaperHub = lazyLoad(
+  () => import("../../pages/IpoWorkpaperHub")
+);
 const RevenueCompliancePage = lazyLoad(
   () => import("../../pages/RevenueCompliance")
 );
@@ -140,6 +143,14 @@ export function FinanceRoutes() {
           <CashflowRisk />,
           "cashflow_risk:read",
           "现金流风险看板"
+        )}
+      />
+      <Route
+        path="/finance/ipo-workpaper-hub"
+        element={protect(
+          <IpoWorkpaperHub />,
+          "finance:ipo_workpaper:read",
+          "发行人IPO合规总控台"
         )}
       />
       <Route

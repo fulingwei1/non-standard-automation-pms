@@ -158,3 +158,4 @@ export * from "./api/financeVoucherExport.js";
 export * from "./api/voucherEvidence.js";
 export * from "./api/revenueCompliance.js";
 export * from "./api/ipoInventoryCompliance.js";
+export * from "./api/ipoWorkpaperHub.js";
