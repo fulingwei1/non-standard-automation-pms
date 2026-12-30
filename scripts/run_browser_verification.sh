@@ -3,15 +3,35 @@
 # 用法：
 #   ./scripts/run_browser_verification.sh
 #   RECORD_VIDEO=1 ./scripts/run_browser_verification.sh
+#   APP_DEPLOY_MODE=ipo_standalone RECORD_VIDEO=1 ./scripts/run_browser_verification.sh
+#   VERIFY_DEPLOY_MODE=ipo_standalone ./scripts/run_browser_verification.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-ARTIFACTS_DIR="${VERIFY_ARTIFACTS_DIR:-$ROOT/artifacts/verify-pms}"
-VERIFY_DB="${VERIFY_DB:-$ROOT/artifacts/verify-pms/pms-verify.db}"
-BACKEND_PORT="${VERIFY_BACKEND_PORT:-8002}"
-FRONTEND_PORT="${VERIFY_FRONTEND_PORT:-5173}"
+DEPLOY_MODE="$(echo "${APP_DEPLOY_MODE:-${VERIFY_DEPLOY_MODE:-full}}" | tr '[:upper:]' '[:lower:]')"
+if [[ "${DEPLOY_MODE}" != "full" && "${DEPLOY_MODE}" != "ipo_standalone" ]]; then
+  echo "Unsupported APP_DEPLOY_MODE/VERIFY_DEPLOY_MODE=${DEPLOY_MODE} (use full|ipo_standalone)"
+  exit 2
+fi
+
+if [[ "${DEPLOY_MODE}" == "ipo_standalone" ]]; then
+  DEFAULT_ARTIFACTS="${ROOT}/artifacts/verify-pms-ipo-standalone"
+  DEFAULT_DB="${ROOT}/artifacts/verify-pms-ipo-standalone/pms-verify.db"
+  DEFAULT_BACKEND_PORT=8003
+  DEFAULT_FRONTEND_PORT=5174
+else
+  DEFAULT_ARTIFACTS="${ROOT}/artifacts/verify-pms"
+  DEFAULT_DB="${ROOT}/artifacts/verify-pms/pms-verify.db"
+  DEFAULT_BACKEND_PORT=8002
+  DEFAULT_FRONTEND_PORT=5173
+fi
+
+ARTIFACTS_DIR="${VERIFY_ARTIFACTS_DIR:-$DEFAULT_ARTIFACTS}"
+VERIFY_DB="${VERIFY_DB:-$DEFAULT_DB}"
+BACKEND_PORT="${VERIFY_BACKEND_PORT:-$DEFAULT_BACKEND_PORT}"
+FRONTEND_PORT="${VERIFY_FRONTEND_PORT:-$DEFAULT_FRONTEND_PORT}"
 BASE_URL="http://127.0.0.1:${FRONTEND_PORT}"
 RECORD_VIDEO="${RECORD_VIDEO:-0}"
 
@@ -52,6 +72,11 @@ export REDIS_URL="${REDIS_URL:-}"
 export RATE_LIMIT_ENABLED=false
 export STRICT_API_ROUTER="${STRICT_API_ROUTER:-false}"
 export SECRET_KEY="${SECRET_KEY:-verify-pms-local-secret-key-32chars-min}"
+export APP_DEPLOY_MODE="${DEPLOY_MODE}"
+
+if [[ -n "${APP_BRAND_NAME:-}" ]]; then
+  export APP_BRAND_NAME
+fi
 
 if [[ "${VERIFY_SKIP_DB_INIT:-0}" == "1" && -f "${VERIFY_DB}" ]]; then
   echo "==> [verify-pms] reuse existing SQLite (VERIFY_SKIP_DB_INIT=1): ${VERIFY_DB}"
@@ -89,7 +114,7 @@ con.close()
 print(f"    admin.tenant_id={tid} ({code})")
 PY
 
-echo "==> [verify-pms] start backend :${BACKEND_PORT}"
+echo "==> [verify-pms] start backend :${BACKEND_PORT} (APP_DEPLOY_MODE=${DEPLOY_MODE})"
 python3 -m uvicorn app.main:app --host 127.0.0.1 --port "${BACKEND_PORT}" >"${ARTIFACTS_DIR}/backend.log" 2>&1 &
 BACKEND_PID=$!
 
@@ -119,6 +144,21 @@ for i in $(seq 1 "${BACKEND_WAIT_SECS}"); do
   sleep 1
 done
 
+# Smoke-check runtime-config matches requested deploy mode
+echo "==> [verify-pms] check /api/runtime-config deploy_mode=${DEPLOY_MODE}"
+CFG_JSON="$(curl -sf "http://127.0.0.1:${BACKEND_PORT}/api/runtime-config" || true)"
+if [[ -z "${CFG_JSON}" ]]; then
+  echo "runtime-config unreachable; log:"
+  tail -n 80 "${ARTIFACTS_DIR}/backend.log" || true
+  exit 1
+fi
+echo "    ${CFG_JSON}" | head -c 400
+echo
+if ! echo "${CFG_JSON}" | grep -q "\"deploy_mode\":\"${DEPLOY_MODE}\""; then
+  echo "runtime-config deploy_mode mismatch (expected ${DEPLOY_MODE})"
+  exit 1
+fi
+
 echo "==> [verify-pms] ensure frontend deps + chromium"
 cd "${ROOT}/frontend"
 if [[ ! -d node_modules ]]; then
@@ -130,7 +170,9 @@ fi
 pnpm exec playwright install chromium >/dev/null
 
 echo "==> [verify-pms] start vite dev (proxy -> :${BACKEND_PORT}) :${FRONTEND_PORT}"
+# VITE_DEPLOY_MODE 与后端对齐，保证后端瞬时不可达时前端兜底仍正确
 VITE_BACKEND_PORT="${BACKEND_PORT}" \
+  VITE_DEPLOY_MODE="${DEPLOY_MODE}" \
   pnpm exec vite --host 127.0.0.1 --port "${FRONTEND_PORT}" --strictPort \
   >"${ARTIFACTS_DIR}/frontend.log" 2>&1 &
 FRONTEND_PID=$!
@@ -161,10 +203,12 @@ curl -sf "${BASE_URL}/src/main.jsx" >/dev/null || true
 # Give Tailwind/Vite a beat to finish first CSS/module compile
 sleep 2
 
-echo "==> [verify-pms] run Playwright acceptance (RECORD_VIDEO=${RECORD_VIDEO})"
+echo "==> [verify-pms] run Playwright acceptance (mode=${DEPLOY_MODE}, RECORD_VIDEO=${RECORD_VIDEO})"
 export VERIFY_BASE_URL="${BASE_URL}"
 export VERIFY_ARTIFACTS_DIR="${ARTIFACTS_DIR}"
 export RECORD_VIDEO
+export APP_DEPLOY_MODE="${DEPLOY_MODE}"
+export VERIFY_DEPLOY_MODE="${DEPLOY_MODE}"
 
 set +e
 pnpm exec playwright test --config=playwright.verify.config.js
@@ -181,14 +225,14 @@ fi
 
 cd "${ROOT}"
 if [[ "${TEST_EXIT}" -eq 0 ]]; then
-  echo "✅ verify-pms PASS — evidence: ${ARTIFACTS_DIR}"
+  echo "✅ verify-pms PASS (mode=${DEPLOY_MODE}) — evidence: ${ARTIFACTS_DIR}"
   if [[ -f "${ARTIFACTS_DIR}/reports/acceptance-report.json" ]]; then
     echo "---- acceptance-report.json ----"
     cat "${ARTIFACTS_DIR}/reports/acceptance-report.json"
     echo
   fi
 else
-  echo "❌ verify-pms FAIL (exit ${TEST_EXIT}) — see ${ARTIFACTS_DIR}"
+  echo "❌ verify-pms FAIL (mode=${DEPLOY_MODE}, exit ${TEST_EXIT}) — see ${ARTIFACTS_DIR}"
   tail -n 40 "${ARTIFACTS_DIR}/backend.log" || true
   tail -n 40 "${ARTIFACTS_DIR}/frontend.log" || true
 fi

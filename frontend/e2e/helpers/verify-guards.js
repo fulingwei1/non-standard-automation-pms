@@ -65,8 +65,17 @@ export async function assertHardGuards(page, state, expect) {
  * @param {string} opts.path
  * @param {string} opts.shotName
  * @param {string} [opts.artifactsDir]
+ * @param {RegExp|string} [opts.expectText] optional landmark text that must be visible
  */
-export async function visitAndAssert({ page, state, expect, path, shotName, artifactsDir }) {
+export async function visitAndAssert({
+  page,
+  state,
+  expect,
+  path,
+  shotName,
+  artifactsDir,
+  expectText,
+}) {
   // Reset per-page API errors so earlier pages do not poison later ones
   state.badResponses.length = 0;
   state.pageErrors.length = 0;
@@ -78,11 +87,15 @@ export async function visitAndAssert({ page, state, expect, path, shotName, arti
   await page.waitForTimeout(800);
   // Route guards / first data wave: wait out transient placeholders before screenshot.
   await page
-    .getByText(/权限验证中|正在进入工作台|^Loading\.\.\.$/)
+    .getByText(/权限验证中|正在进入工作台|正在核对权限|^Loading\.\.\.$/)
     .first()
     .waitFor({ state: "hidden", timeout: 60_000 })
     .catch(() => {});
   await page.waitForTimeout(800);
+
+  if (expectText) {
+    await expect(page.getByText(expectText).first()).toBeVisible({ timeout: 30_000 });
+  }
 
   if (artifactsDir) {
     await page.screenshot({
