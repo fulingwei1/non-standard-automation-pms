@@ -731,6 +731,10 @@ from app.models.margin_cost_redline import (  # noqa: E402,F401
     MarginCostRedlineDisposition,
     MarginCostRedlineThreshold,
 )
+from app.models.ipo_workpaper import (  # noqa: E402,F401
+    IpoComplianceFinding,
+    IpoWorkpaperPackage,
+)
 
 # 工程师排班：能力、任务占用、负载预警（注册进 metadata，冲突检测依赖）
 from app.models.engineer_capacity import (  # noqa: E402,F401
@@ -1027,6 +1031,12 @@ from app.models.shipped_goods_audit import (  # noqa: E402,F401
     SgaStockCountVariance,
     SgaStockCountApprovalLog,
     )
+from app.models.ipo_inventory_compliance import (  # noqa: E402,F401
+    IpoInventoryTenantConfig,
+    IpoInventoryAuditSnapshot,
+    IpoInventoryAuditFinding,
+    IpoStocktakeVariance,
+)
 from app.models.workshop_material_cost_bridge import (  # noqa: E402,F401
     WmcBomQuota,
     WmcIssue,
@@ -1109,6 +1119,13 @@ from app.models.ai_evidence import (  # noqa: E402,F401
     AiEvidenceAuditLog,
 )
 
+# IPO 收入确认规则引擎 / 先备货后签合同 / 六单穿行
+from app.models.revenue_compliance import (  # noqa: E402,F401
+    RevenueRecognitionRule,
+    RevenueRecognitionRecord,
+    PreContractStockingRecord,
+)
+
 __all__.extend(
     [
         "EngineerCapacity",
@@ -1133,6 +1150,9 @@ __all__.extend(
         "AiEvidenceDocument",
         "AiEvidenceLink",
         "AiEvidenceAuditLog",
+        "RevenueRecognitionRule",
+        "RevenueRecognitionRecord",
+        "PreContractStockingRecord",
         "LongLeadKitConfig",
         "LongLeadMaterialMark",
         "LongLeadKitSnapshot",

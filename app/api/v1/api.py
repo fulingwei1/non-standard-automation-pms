@@ -1307,6 +1307,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[ipo-audit-pack]: {e}") from e
 
+    # 发行人 IPO 四大循环迎检底稿包
+    try:
+        from app.api.v1.endpoints.ipo_workpaper_hub import (
+            router as ipo_workpaper_hub_router,
+        )
+        api_router.include_router(ipo_workpaper_hub_router, tags=["ipo-workpaper-hub"])
+        print("✓ IPO四大循环迎检底稿模块加载成功")
+    except Exception as e:
+        print(f"✗ IPO四大循环迎检底稿模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[ipo-workpaper-hub]: {e}") from e
+
     # 设计评审门禁 + BOM 发布基线
     from app.api.v1.endpoints.design_review_gate import router as design_review_gate_router
     api_router.include_router(design_review_gate_router)
@@ -1458,6 +1470,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[finance-voucher-export]: {e}") from e
 
+    # IPO 收入确认合规（规则引擎 / 先备货治理 / 六单穿行）
+    try:
+        from app.api.v1.endpoints.revenue_compliance import (
+            router as revenue_compliance_router,
+        )
+        api_router.include_router(revenue_compliance_router)
+        print("✓ IPO收入确认合规模块加载成功")
+    except Exception as e:
+        print(f"✗ IPO收入确认合规模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[revenue-compliance]: {e}") from e
+
     # 发出商品审计
     try:
         from app.api.v1.endpoints.shipped_goods_audit import (
@@ -1469,6 +1493,18 @@ def create_api_router() -> APIRouter:
         print(f"✗ 发出商品审计模块加载失败：{e}")
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[shipped-goods-audit]: {e}") from e
+
+    # IPO 存货账实核查
+    try:
+        from app.api.v1.endpoints.ipo_inventory_compliance import (
+            router as ipo_inventory_compliance_router,
+        )
+        api_router.include_router(ipo_inventory_compliance_router)
+        print("✓ IPO存货账实核查模块加载成功")
+    except Exception as e:
+        print(f"✗ IPO存货账实核查模块加载失败：{e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[ipo-inventory-compliance]: {e}") from e
 
     # 车间物料成本桥接
     from app.api.v1.endpoints.workshop_material_cost_bridge import (
