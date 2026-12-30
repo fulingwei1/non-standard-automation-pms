@@ -1,0 +1,126 @@
+# 非标自动化 PMS — 开箱即用私有化部署编排
+# 用法：在本目录执行 ./scripts/deploy.sh
+# 依赖：复制 .env.private.example 为 .env.private 并按需修改
+
+name: pms-private
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pms-private-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pms}
+      POSTGRES_USER: ${POSTGRES_USER:-pms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env.private 中设置 POSTGRES_PASSWORD}
+    volumes:
+      - pms_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pms} -d ${POSTGRES_DB:-pms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - pms_private_net
+    # 默认不对外暴露；如需宿主机调试可取消注释
+    # ports:
+    #   - "5432:5432"
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: redis:7-alpine
+    container_name: pms-private-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?请设置 REDIS_PASSWORD}"]
+    volumes:
+      - pms_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+    networks:
+      - pms_private_net
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    container_name: pms-private-backend
+    restart: unless-stopped
+    env_file:
+      - .env.private
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pms}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pms}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      DEBUG: "false"
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
+      ENABLE_GLOBAL_AUTH: "true"
+    volumes:
+      - pms_uploads:/app/uploads
+      - pms_logs:/app/logs
+      - pms_data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    networks:
+      - pms_private_net
+    security_opt:
+      - no-new-privileges:true
+    # 以非 root 运行（镜像若无 pms 用户则保持默认，部署脚本可调整）
+    # user: "1000:1000"
+    expose:
+      - "8000"
+
+  frontend:
+    image: nginx:1.27-alpine
+    container_name: pms-private-frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ../../frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - pms_private_net
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+
+volumes:
+  pms_pg_data:
+  pms_redis_data:
+  pms_uploads:
+  pms_logs:
+  pms_data:
+
+networks:
+  pms_private_net:
+    driver: bridge

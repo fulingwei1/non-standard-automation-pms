@@ -1740,6 +1740,18 @@ def create_api_router() -> APIRouter:
         if STRICT_API_ROUTER:
             raise RuntimeError(f"关键模块加载失败[sod-access-review]: {e}") from e
 
+    # ==================== 外部审计只读授权（券商/会计师/律师） ====================
+    try:
+        from app.api.v1.endpoints.external_audit import router as external_audit_router
+
+        api_router.include_router(external_audit_router, tags=["external-audit"])
+        print("✓ 外部审计授权模块加载成功")
+    except Exception as e:
+        print(f"✗ 外部审计授权模块加载失败：{e}")
+        router_load_failures.append(f"external-audit: {e}")
+        if STRICT_API_ROUTER:
+            raise RuntimeError(f"关键模块加载失败[external-audit]: {e}") from e
+
     # ==================== Stub Endpoints (必须放最后作为fallback) ====================
     if ENABLE_STUB_ENDPOINTS:
         try:

@@ -1130,6 +1130,12 @@ from app.models.ai_evidence import (  # noqa: E402,F401
     AiEvidenceAuditLog,
 )
 
+# 外部中介只读审计授权
+from app.models.external_audit import (  # noqa: E402,F401
+    ExternalAuditGrant,
+    ExternalAuditAccessLog,
+)
+
 # IPO 收入确认规则引擎 / 先备货后签合同 / 六单穿行
 from app.models.revenue_compliance import (  # noqa: E402,F401
     RevenueRecognitionRule,
@@ -1161,6 +1167,8 @@ __all__.extend(
         "AiEvidenceDocument",
         "AiEvidenceLink",
         "AiEvidenceAuditLog",
+        "ExternalAuditGrant",
+        "ExternalAuditAccessLog",
         "RevenueRecognitionRule",
         "RevenueRecognitionRecord",
         "PreContractStockingRecord",

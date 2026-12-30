@@ -895,6 +895,24 @@ API_PERMISSIONS = [
         "action": "REVIEW",
     },
     {
+        "perm_code": "system:external_audit:read",
+        "perm_name": "查看外部审计授权",
+        "module": "SYSTEM",
+        "action": "READ",
+    },
+    {
+        "perm_code": "system:external_audit:write",
+        "perm_name": "签发外部审计授权",
+        "module": "SYSTEM",
+        "action": "WRITE",
+    },
+    {
+        "perm_code": "system:external_audit:revoke",
+        "perm_name": "吊销外部审计授权",
+        "module": "SYSTEM",
+        "action": "REVOKE",
+    },
+    {
         "perm_code": "finance:revenue_compliance:read",
         "perm_name": "查看IPO收入确认合规",
         "module": "FINANCE",
