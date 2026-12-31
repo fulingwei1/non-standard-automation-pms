@@ -58,6 +58,7 @@ const TableHead = React.forwardRef(({ className, ...props }, ref) => (
   <th
     ref={ref}
     className={cn(
+      // 默认左对齐/次文色；调用方 text-right / text-* 经 twMerge 替换，不被吞掉
       "h-[38px] px-3 text-left align-middle text-xs font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
       className,
     )}
@@ -70,6 +71,7 @@ const TableCell = React.forwardRef(({ className, ...props }, ref) => (
   <td
     ref={ref}
     className={cn(
+      // 默认主文色；调用方 text-red-600 / text-green-400 / text-right 经 twMerge 替换
       "h-11 px-3 align-middle text-[13px] text-foreground [&:has([role=checkbox])]:pr-0",
       className,
     )}

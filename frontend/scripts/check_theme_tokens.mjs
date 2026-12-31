@@ -123,7 +123,57 @@ function scanFile(filePath) {
   return hits.length ? { rel, hits } : null;
 }
 
+/** feishu-table/tag 必须在 @layer components，禁止未分层规则压过 utilities */
+function assertFeishuTableLayered() {
+  const cssPath = join(SRC, "index.css");
+  let css = "";
+  try {
+    css = readFileSync(cssPath, "utf8");
+  } catch {
+    console.error("[theme-tokens] FAIL — missing src/index.css");
+    process.exit(1);
+  }
+
+  const marker = "@layer components";
+  const start = css.indexOf(marker);
+  if (start < 0) {
+    console.error(
+      "[theme-tokens] FAIL — src/index.css missing @layer components (required for .feishu-table)",
+    );
+    process.exit(1);
+  }
+  const brace = css.indexOf("{", start);
+  let depth = 0;
+  let end = -1;
+  for (let i = brace; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    else if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  const layerBlock = end > 0 ? css.slice(start, end + 1) : "";
+  if (!layerBlock.includes(".feishu-table") || !layerBlock.includes(".feishu-tag")) {
+    console.error(
+      "[theme-tokens] FAIL — .feishu-table / .feishu-tag must live inside @layer components",
+    );
+    process.exit(1);
+  }
+  const outside = `${css.slice(0, start)}${css.slice(end + 1)}`;
+  if (/\.feishu-table\b/.test(outside) || /\.feishu-tag\b/.test(outside)) {
+    console.error(
+      "[theme-tokens] FAIL — unlayered .feishu-table/.feishu-tag found (would override Tailwind utilities in v4)",
+    );
+    process.exit(1);
+  }
+}
+
 function main() {
+  assertFeishuTableLayered();
+
   const files = collectFiles();
   const violations = files.map(scanFile).filter(Boolean);
 

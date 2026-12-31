@@ -329,75 +329,80 @@ a:not([class]):hover {
   border: 1px solid var(--status-info-border);
 }
 
-/* Feishu Tag */
-.feishu-tag {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 4px;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-}
+/*
+ * Feishu 组件类必须放在 @layer components：
+ * Tailwind v4 中未分层规则会压过 @layer utilities，导致 text-red-* / text-right 等失效。
+ * :where() 进一步把特指度降到 0，确保任意工具类都能覆盖默认色/对齐/内边距。
+ */
+@layer components {
+  .feishu-tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 4px;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
 
-.feishu-tag-blue {
-  background: var(--status-info-bg);
-  color: var(--status-info-fg);
-}
+  .feishu-tag-blue {
+    background: var(--status-info-bg);
+    color: var(--status-info-fg);
+  }
 
-.feishu-tag-green {
-  background: var(--status-success-bg);
-  color: var(--status-success-fg);
-}
+  .feishu-tag-green {
+    background: var(--status-success-bg);
+    color: var(--status-success-fg);
+  }
 
-.feishu-tag-orange {
-  background: var(--status-warning-bg);
-  color: var(--status-warning-fg);
-}
+  .feishu-tag-orange {
+    background: var(--status-warning-bg);
+    color: var(--status-warning-fg);
+  }
 
-.feishu-tag-red {
-  background: var(--status-danger-bg);
-  color: var(--status-danger-fg);
-}
+  .feishu-tag-red {
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+  }
 
-/* Feishu table density */
-.feishu-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
+  .feishu-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
 
-.feishu-table thead {
-  background: var(--table-header-bg);
-}
+  .feishu-table thead {
+    background: var(--table-header-bg);
+  }
 
-.feishu-table th {
-  height: var(--table-header-height);
-  padding: 0 12px;
-  text-align: left;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  border-bottom: 1px solid var(--border-color);
-  white-space: nowrap;
-}
+  :where(.feishu-table th) {
+    height: var(--table-header-height);
+    padding: 0 12px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
 
-.feishu-table td {
-  height: var(--table-row-height);
-  padding: 0 12px;
-  color: var(--text-primary);
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
-}
+  :where(.feishu-table td) {
+    height: var(--table-row-height);
+    padding: 0 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+  }
 
-.feishu-table tbody tr:hover {
-  background: var(--table-row-hover);
-}
+  .feishu-table tbody tr:hover {
+    background: var(--table-row-hover);
+  }
 
-.feishu-table .empty-cell {
-  text-align: center;
-  color: var(--text-tertiary);
-  height: 120px;
+  :where(.feishu-table .empty-cell) {
+    text-align: center;
+    color: var(--text-tertiary);
+    height: 120px;
+  }
 }
 
 .tabular-nums {
