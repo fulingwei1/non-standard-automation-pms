@@ -3,7 +3,7 @@
 exports[`Button > Snapshot Tests > matches snapshot for all variants 1`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     default
   </button>
@@ -13,7 +13,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 1`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 2`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-surface-200 text-foreground border border-border hover:bg-surface-300/80 dark:hover:bg-surface-300 h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     secondary
   </button>
@@ -23,7 +23,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 2`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 3`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 border border-border text-foreground bg-transparent hover:bg-surface-200/80 hover:border-primary/40 h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 border border-border text-foreground bg-card hover:bg-surface-200 hover:border-border h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     outline
   </button>
@@ -33,7 +33,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 3`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 4`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-10 px-4 py-2"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-8 px-3 py-1.5 text-[13px]"
   >
     ghost
   </button>
@@ -43,7 +43,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 4`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 5`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     destructive
   </button>
@@ -53,7 +53,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 5`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 6`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     success
   </button>
@@ -63,7 +63,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 6`] = `
 exports[`Button > Snapshot Tests > matches snapshot for all variants 7`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-primary underline-offset-4 hover:underline p-0 h-10 px-4 py-2"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-primary underline-offset-4 hover:underline p-0 h-8 px-3 py-1.5 text-[13px]"
   >
     link
   </button>
@@ -73,7 +73,7 @@ exports[`Button > Snapshot Tests > matches snapshot for all variants 7`] = `
 exports[`Button > Snapshot Tests > matches snapshot for default button 1`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     默认按钮
   </button>
@@ -83,7 +83,7 @@ exports[`Button > Snapshot Tests > matches snapshot for default button 1`] = `
 exports[`Button > Snapshot Tests > matches snapshot for disabled state 1`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-8 px-3 py-1.5 text-[13px] btn-ripple"
     disabled=""
   >
     禁用按钮
@@ -94,7 +94,7 @@ exports[`Button > Snapshot Tests > matches snapshot for disabled state 1`] = `
 exports[`Button > Snapshot Tests > matches snapshot with icon and text 1`] = `
 <div>
   <button
-    class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-10 px-4 py-2 btn-ripple"
+    class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-8 px-3 py-1.5 text-[13px] btn-ripple"
   >
     <span>
       图标

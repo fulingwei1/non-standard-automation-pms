@@ -148,10 +148,9 @@ describe('Tabs Component', () => {
         </Tabs>
       );
       const activeBtn = screen.getByText('Active');
-      expect(activeBtn.className).toContain('text-slate-900');
-      expect(activeBtn.className).toContain('bg-white');
-      expect(activeBtn.className).toContain('dark:bg-slate-800');
-      expect(activeBtn.className).toContain('dark:text-slate-100');
+      expect(activeBtn.className).toContain('text-primary');
+      expect(activeBtn.className).toContain('border-primary');
+      expect(activeBtn.className).toContain('bg-transparent');
     });
   });
 

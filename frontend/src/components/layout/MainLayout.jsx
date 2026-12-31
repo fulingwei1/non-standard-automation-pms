@@ -91,11 +91,11 @@ export function MainLayout({ children, onLogout }) {
       {/* Main Content */}
       <main
         className={cn(
-          "pt-16 min-h-screen transition-all duration-300",
-          sidebarCollapsed ? "pl-[72px]" : "pl-80",
+          "pt-[52px] min-h-screen transition-all duration-300",
+          sidebarCollapsed ? "pl-[72px]" : "pl-[232px]",
         )}
       >
-        <div className="p-2 md:p-6">
+        <div className="p-3 md:p-4">
           <IpoStandaloneRouteGuard>
             <AnimatedPage>{children}</AnimatedPage>
           </IpoStandaloneRouteGuard>

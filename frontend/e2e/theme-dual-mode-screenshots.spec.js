@@ -49,9 +49,78 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
       timeout: 30_000,
     });
     await expect(page.getByText("四大循环合规健康度总览")).toBeVisible();
-    await expect(page.getByText("AI 证据识别关联")).toBeVisible();
+    await expect(page.getByRole("link", { name: "AI 证据工作台" }).first()).toBeVisible();
+    // 飞书外框：侧栏无重复用户块；报告期在工具栏；5 列 KPI
+    await expect(page.locator("aside").getByText("系统管理员")).toHaveCount(0);
+    await expect(page.getByLabel("报告期")).toBeVisible();
+    await expect(page.locator(".lg\\:grid-cols-5").first()).toBeVisible();
+
+    // 防回归：未分层 .feishu-table 会压过 @layer utilities；注入 utilities 探针验证层级
+    const tableStyles = await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.setAttribute("data-testid", "feishu-table-utility-probe-style");
+      style.textContent = `
+        @layer utilities {
+          .probe-text-red { color: rgb(220, 38, 38); }
+          .probe-text-right { text-align: right; }
+        }
+      `;
+      document.head.appendChild(style);
+
+      const wrap = document.createElement("div");
+      wrap.setAttribute("data-testid", "feishu-table-override-probe");
+      wrap.innerHTML = `
+        <table class="feishu-table w-full">
+          <thead><tr><th class="probe-text-right">金额</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="probe-text-red probe-text-right">-1200</td>
+              <td>plain</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      document.body.appendChild(wrap);
+      const th = wrap.querySelector("th");
+      const colored = wrap.querySelector("td.probe-text-red");
+      const plain = wrap.querySelectorAll("td")[1];
+      const read = (el) => {
+        const s = getComputedStyle(el);
+        return {
+          color: s.color,
+          textAlign: s.textAlign,
+          height: s.height,
+          fontSize: s.fontSize,
+        };
+      };
+      const result = {
+        th: read(th),
+        colored: read(colored),
+        plain: read(plain),
+      };
+      wrap.remove();
+      style.remove();
+      return result;
+    });
+    const parseRgb = (v) => {
+      const m = String(v).match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+      const nums = String(v).match(/(\d+(?:\.\d+)?)/g);
+      return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
+    };
+    expect(["right", "end"]).toContain(tableStyles.th.textAlign);
+    expect(["right", "end"]).toContain(tableStyles.colored.textAlign);
+    expect(parseRgb(tableStyles.colored.color)).toEqual([220, 38, 38]);
+    // 浏览器可能把 text-align:left 解析为 start
+    expect(["left", "start"]).toContain(tableStyles.plain.textAlign);
+    // 默认单元格仍吃飞书主文色 #1F2329、13px、44px 行高
+    expect(parseRgb(tableStyles.plain.color)).toEqual([31, 35, 41]);
+    expect(tableStyles.plain.fontSize).toBe("13px");
+    expect(tableStyles.th.height).toBe("38px");
+    expect(tableStyles.plain.height).toBe("44px");
+
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_hub_light.png"),
+      path: path.join(ARTIFACTS, "feishu_ipo_hub_light.png"),
       fullPage: true,
     });
 
@@ -66,7 +135,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     await ensureDarkTheme(page);
     await page.waitForTimeout(500);
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_hub_dark.png"),
+      path: path.join(ARTIFACTS, "feishu_ipo_hub_dark.png"),
       fullPage: true,
     });
 
@@ -80,27 +149,20 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     ).toBeVisible({ timeout: 45_000 });
     await page.waitForTimeout(800);
 
-    // 防回归：浅色模式下激活 Tab 不可白底白字；select/textarea 不可纯黑底
+    // 防回归：飞书下划线 Tab 激活态应为可读主色字；select/textarea 不可纯黑底
     const activeTab = page.getByRole("tab", { name: "飞书研发工作台" });
     await expect(activeTab).toHaveAttribute("aria-selected", "true");
     const tabColor = await activeTab.evaluate((el) => {
       const s = getComputedStyle(el);
       return { color: s.color, bg: s.backgroundColor, className: el.className };
     });
-    const parseRgb = (v) => {
-      const m = String(v).match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-      if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
-      const nums = String(v).match(/(\d+(?:\.\d+)?)/g);
-      return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
-    };
     const luminance = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     const textLum = luminance(parseRgb(tabColor.color));
-    const bgLum = luminance(parseRgb(tabColor.bg));
+    // 下划线 Tab 背景常透明；浅色模式激活字应偏暗/偏蓝（低亮度）
     expect(
-      bgLum - textLum,
-      `active tab contrast too low: color=${tabColor.color} bg=${tabColor.bg} class=${tabColor.className}`,
-    ).toBeGreaterThan(0.35);
-    expect(bgLum).toBeGreaterThan(0.85);
+      textLum,
+      `active underline-tab text should be dark/brand in light mode: color=${tabColor.color} class=${tabColor.className}`,
+    ).toBeLessThan(0.55);
 
     const controls = page.locator("main select, main textarea");
     const controlCount = await controls.count();
@@ -114,7 +176,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     }
 
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_erp_rdm_light.png"),
+      path: path.join(ARTIFACTS, "feishu_erp_rdm_light.png"),
       fullPage: true,
     });
 
@@ -127,7 +189,7 @@ test.describe("dual theme screenshots (ipo_standalone)", () => {
     });
     await page.waitForTimeout(800);
     await page.screenshot({
-      path: path.join(ARTIFACTS, "ipo_audit_access_light.png"),
+      path: path.join(ARTIFACTS, "feishu_audit_access_light.png"),
       fullPage: true,
     });
 

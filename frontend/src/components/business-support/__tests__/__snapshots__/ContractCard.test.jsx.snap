@@ -184,7 +184,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -212,7 +212,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -240,7 +240,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-slate-700/40 text-slate-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-slate-700/40 text-slate-400"
         >
           待回款
         </span>
@@ -250,14 +250,14 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
       class="flex flex-wrap gap-2 border-t border-slate-700/30 pt-4"
     >
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         发票: 
         3
         张
       </span>
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         ✓ 
         验收:
@@ -269,7 +269,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -296,7 +296,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -321,7 +321,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in danger
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg
@@ -536,7 +536,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -564,7 +564,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -592,7 +592,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-slate-700/40 text-slate-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-slate-700/40 text-slate-400"
         >
           待回款
         </span>
@@ -602,14 +602,14 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
       class="flex flex-wrap gap-2 border-t border-slate-700/30 pt-4"
     >
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         发票: 
         3
         张
       </span>
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         ✓ 
         验收:
@@ -621,7 +621,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -648,7 +648,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -673,7 +673,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract in good h
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg
@@ -889,7 +889,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -917,7 +917,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -945,7 +945,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-slate-700/40 text-slate-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-slate-700/40 text-slate-400"
         >
           待回款
         </span>
@@ -955,14 +955,14 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
       class="flex flex-wrap gap-2 border-t border-slate-700/30 pt-4"
     >
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         发票: 
         3
         张
       </span>
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         ✓ 
         验收:
@@ -974,7 +974,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
       class="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
     >
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="查看详情"
       >
         <svg
@@ -1001,7 +1001,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="编辑"
       >
         <svg
@@ -1026,7 +1026,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot for contract with warn
         </svg>
       </button>
       <button
-        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200/80 dark:hover:bg-white/[0.05] text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
+        class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 hover:bg-surface-200 text-xs h-8 w-8 p-0 text-slate-400 hover:text-slate-100"
         title="下载"
       >
         <svg
@@ -1241,7 +1241,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot without actions 1`] = 
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -1269,7 +1269,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot without actions 1`] = 
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
         >
           已到账
         </span>
@@ -1297,7 +1297,7 @@ exports[`ContractCard > Snapshot Tests > matches snapshot without actions 1`] = 
           </span>
         </div>
         <span
-          class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-slate-700/40 text-slate-400"
+          class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-slate-700/40 text-slate-400"
         >
           待回款
         </span>
@@ -1307,14 +1307,14 @@ exports[`ContractCard > Snapshot Tests > matches snapshot without actions 1`] = 
       class="flex flex-wrap gap-2 border-t border-slate-700/30 pt-4"
     >
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         发票: 
         3
         张
       </span>
       <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs bg-emerald-500/20 text-emerald-400"
+        class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs bg-emerald-500/20 text-emerald-400"
       >
         ✓ 
         验收:

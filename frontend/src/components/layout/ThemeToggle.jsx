@@ -17,17 +17,17 @@ export function ThemeToggle({ className }) {
       data-testid="theme-toggle"
       data-theme={theme}
       className={cn(
-        "relative p-2.5 rounded-xl",
+        "relative p-1.5 rounded-md",
         "text-muted-foreground hover:text-foreground",
-        "hover:bg-surface-200/80 dark:hover:bg-white/[0.06]",
-        "transition-colors duration-200",
+        "hover:bg-surface-200",
+        "transition-colors duration-150",
         className,
       )}
     >
       {theme === THEME_DARK ? (
-        <Sun className="h-5 w-5" />
+        <Sun className="h-4 w-4" />
       ) : (
-        <Moon className="h-5 w-5" />
+        <Moon className="h-4 w-4" />
       )}
     </button>
   );

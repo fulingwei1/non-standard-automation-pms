@@ -251,8 +251,8 @@ describe('MainLayout 组件', () => {
       );
 
       const mainElement = container.querySelector('main');
-      expect(mainElement).toHaveClass('pt-16');
-      expect(mainElement).toHaveClass('pl-80'); // sidebar展开时
+      expect(mainElement).toHaveClass('pt-[52px]');
+      expect(mainElement).toHaveClass('pl-[232px]'); // sidebar展开时
     });
 
     it('sidebar折叠时main应该调整padding', () => {

@@ -60,7 +60,7 @@ exports[`OpportunityCard > Snapshot > matches snapshot in draggable mode 1`] = `
       </div>
     </div>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs text-red-400 bg-red-500/20"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs text-red-400 bg-red-500/20"
     >
       高
     </span>
@@ -191,12 +191,12 @@ exports[`OpportunityCard > Snapshot > matches snapshot in draggable mode 1`] = `
     class="flex flex-wrap gap-1 mb-3"
   >
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       重点项目
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       Q1目标
     </span>
@@ -331,7 +331,7 @@ exports[`OpportunityCard > Snapshot > matches snapshot in normal mode 1`] = `
       </div>
     </div>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs text-red-400 bg-red-500/20"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs text-red-400 bg-red-500/20"
     >
       高
     </span>
@@ -462,12 +462,12 @@ exports[`OpportunityCard > Snapshot > matches snapshot in normal mode 1`] = `
     class="flex flex-wrap gap-1 mb-3"
   >
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       重点项目
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       Q1目标
     </span>
@@ -619,7 +619,7 @@ exports[`OpportunityCard > Snapshot > matches snapshot with hot and overdue 1`] 
       </div>
     </div>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors border border-primary/30 text-xs text-red-400 bg-red-500/20"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 text-xs text-red-400 bg-red-500/20"
     >
       高
     </span>
@@ -750,12 +750,12 @@ exports[`OpportunityCard > Snapshot > matches snapshot with hot and overdue 1`] 
     class="flex flex-wrap gap-1 mb-3"
   >
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       重点项目
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors bg-white/5 text-slate-400 border border-white/10 text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-surface-200 text-muted-foreground text-xs"
     >
       Q1目标
     </span>
@@ -827,7 +827,7 @@ exports[`OpportunityCard > Snapshot > matches snapshot with hot and overdue 1`] 
       </div>
     </div>
     <span
-      class="inline-flex items-center rounded-full px-2.5 py-0.5 font-medium transition-colors text-xs"
+      class="inline-flex items-center rounded-[4px] px-2 py-0.5 font-medium transition-colors border-0 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs"
     >
       <svg
         aria-hidden="true"

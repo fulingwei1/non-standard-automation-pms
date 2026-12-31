@@ -81,11 +81,9 @@ describe('NavItem 组件', () => {
 
       const link = screen.getByRole('link');
       expect(link).toHaveClass('text-primary');
-      expect(link).toHaveClass('bg-primary/10');
-
-      // 应该有激活指示器
-      const indicator = container.querySelector('.bg-primary');
-      expect(indicator).toBeInTheDocument();
+      expect(link).toHaveClass('bg-[var(--primary-soft)]');
+      // 飞书风格：柔和选中底，无左侧粗竖条
+      expect(container.querySelector('.absolute.left-0.bg-primary')).not.toBeInTheDocument();
     });
 
     it('路径不匹配时应该显示未激活状态', () => {
@@ -291,7 +289,7 @@ describe('NavItem 组件', () => {
       const link = screen.getByRole('link');
       // 未激活状态下检查hover类
       expect(link).toHaveClass('hover:text-foreground');
-      expect(link).toHaveClass('hover:bg-surface-200/80');
+      expect(link).toHaveClass('hover:bg-surface-200');
     });
 
     it('收起状态时应该居中对齐', () => {
@@ -305,8 +303,8 @@ describe('NavItem 组件', () => {
       const { container } = renderNavItem();
 
       const icon = container.querySelector('svg');
-      expect(icon).toHaveClass('h-5');
-      expect(icon).toHaveClass('w-5');
+      expect(icon).toHaveClass('h-4');
+      expect(icon).toHaveClass('w-4');
     });
   });
 

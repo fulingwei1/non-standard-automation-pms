@@ -74,7 +74,11 @@ function RerunForm({ batch, busy, onLoad, onSubmit }) {
         <FormField
           name={`rerun-period-${batch.id}`}
           label="重跑会计期间"
-          type="month"
+          type="text"
+          inputMode="numeric"
+          placeholder="2026-12"
+          pattern="\\d{4}-\\d{2}"
+          title="格式 YYYY-MM，例如 2026-12"
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
         />

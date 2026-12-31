@@ -25,12 +25,22 @@ const WEBHOOK_PATH = "/api/v1/finance/erp-connector/rdm/webhook";
 
 const total = (counts) => Object.values(counts || {}).reduce((sum, n) => sum + n, 0);
 
-function Metric({ label, value, danger, children }) {
+function Metric({ label, value, danger, children, footer }) {
   return (
-    <div className="flex flex-col justify-between gap-2 rounded-lg border border-border p-3">
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className={`text-2xl font-semibold ${danger ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>{value}</div>
-      {children}
+    <div className="flex min-h-[112px] flex-col rounded-lg border border-border bg-card p-3">
+      <div className="text-[13px] text-muted-foreground">{label}</div>
+      <div
+        className={`mt-2 text-2xl font-semibold tabular-nums ${
+          danger
+            ? "text-[var(--status-danger-fg)]"
+            : "text-foreground"
+        }`}
+      >
+        {value}
+      </div>
+      <div className="mt-auto pt-2 min-h-[28px]">
+        {children || footer || null}
+      </div>
     </div>
   );
 }
@@ -115,7 +125,7 @@ function Overview({ meta, scope, current, busy, onScope, onDownload }) {
           <span className="text-sm text-muted-foreground">示例数据仅用于演示，不进入 IPO 底稿。</span>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 items-stretch">
         {Object.entries(meta.rd_document_types).map(([type, label]) => (
           <Metric key={type} label={SHORT_NAMES[type] || label} value={current.records?.[type] ?? 0}>
             <Button
@@ -129,7 +139,22 @@ function Overview({ meta, scope, current, busy, onScope, onDownload }) {
             </Button>
           </Metric>
         ))}
-        <Metric label="合规红灯" value={alerts} danger={alerts > 0} />
+        <Metric
+          label="合规红灯"
+          value={alerts}
+          danger={alerts > 0}
+          footer={
+            <Button
+              size="sm"
+              variant="outline"
+              className="pointer-events-none opacity-90"
+              tabIndex={-1}
+              aria-hidden="true"
+            >
+              {alerts > 0 ? `查看红灯 · ${alerts}` : "0 条异常"}
+            </Button>
+          }
+        />
       </div>
     </>
   );

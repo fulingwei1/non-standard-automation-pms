@@ -2,13 +2,13 @@
 
 exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
 <div
-  class="rounded-2xl bg-card text-foreground border border-border shadow-sm card-hover-float hover:border-primary/25"
+  class="rounded-lg bg-card text-foreground border border-border shadow-none"
 >
   <div
-    class="flex flex-col space-y-1.5 p-5 pb-0"
+    class="flex flex-col space-y-1 p-4 pb-0"
   >
     <h3
-      class="font-semibold tracking-tight text-foreground text-lg"
+      class="font-semibold text-foreground text-lg"
     >
       项目时间线
     </h3>
@@ -19,7 +19,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
     </p>
   </div>
   <div
-    class="p-5 space-y-4"
+    class="p-4 space-y-4"
   >
     <div
       class="flex items-center gap-2"
@@ -31,7 +31,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
           class="relative"
         >
           <div
-            class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+            class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
           >
             <svg
               aria-hidden="true"
@@ -57,7 +57,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
             </svg>
           </div>
           <input
-            class="flex w-full h-11 rounded-xl text-sm bg-white/[0.03] border border-white/10 text-white placeholder:text-slate-500 transition-all duration-200 pl-10 pr-4 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 focus:bg-white/[0.05] hover:border-white/20 hover:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed"
+            class="form-control-theme border border-[#DEE0E3] bg-white text-[#1F2329] placeholder:text-[#8F959E] dark:border-[#373C43] dark:bg-[#2B3038] dark:text-[#F2F3F5] dark:placeholder:text-[#8F959E] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 flex w-full h-11 rounded-xl text-sm transition-all duration-200 pl-10 pr-4 hover:border-primary/30"
             placeholder="搜索事件..."
             value=""
           />
@@ -67,37 +67,37 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
         class="flex items-center gap-1 rounded-lg bg-white/5 p-1"
       >
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-8 px-3 text-xs btn-ripple"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-7 px-2.5 text-xs btn-ripple"
         >
           全部
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           阶段变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           状态变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           健康度变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           里程碑
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           文档
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           其他
         </button>
@@ -166,7 +166,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   里程碑
                 </span>
@@ -270,7 +270,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   健康度变更
                 </span>
@@ -402,7 +402,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   状态变更
                 </span>
@@ -541,7 +541,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   文档
                 </span>
@@ -642,7 +642,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   阶段变更
                 </span>
@@ -774,7 +774,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   里程碑
                 </span>
@@ -884,7 +884,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors bg-white/5 text-slate-400 border border-white/10"
+                  class="inline-flex items-center rounded-[4px] px-2 py-0.5 text-xs font-medium transition-colors border-0 bg-surface-200 text-muted-foreground"
                 >
                   文档
                 </span>
@@ -941,13 +941,13 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with all events 1`] = `
 
 exports[`ProjectTimeline > Snapshot > matches snapshot with empty data 1`] = `
 <div
-  class="rounded-2xl bg-card text-foreground border border-border shadow-sm card-hover-float hover:border-primary/25"
+  class="rounded-lg bg-card text-foreground border border-border shadow-none"
 >
   <div
-    class="flex flex-col space-y-1.5 p-5 pb-0"
+    class="flex flex-col space-y-1 p-4 pb-0"
   >
     <h3
-      class="font-semibold tracking-tight text-foreground text-lg"
+      class="font-semibold text-foreground text-lg"
     >
       项目时间线
     </h3>
@@ -958,7 +958,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with empty data 1`] = `
     </p>
   </div>
   <div
-    class="p-5 space-y-4"
+    class="p-4 space-y-4"
   >
     <div
       class="flex items-center gap-2"
@@ -970,7 +970,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with empty data 1`] = `
           class="relative"
         >
           <div
-            class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+            class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
           >
             <svg
               aria-hidden="true"
@@ -996,7 +996,7 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with empty data 1`] = `
             </svg>
           </div>
           <input
-            class="flex w-full h-11 rounded-xl text-sm bg-white/[0.03] border border-white/10 text-white placeholder:text-slate-500 transition-all duration-200 pl-10 pr-4 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 focus:bg-white/[0.05] hover:border-white/20 hover:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed"
+            class="form-control-theme border border-[#DEE0E3] bg-white text-[#1F2329] placeholder:text-[#8F959E] dark:border-[#373C43] dark:bg-[#2B3038] dark:text-[#F2F3F5] dark:placeholder:text-[#8F959E] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 flex w-full h-11 rounded-xl text-sm transition-all duration-200 pl-10 pr-4 hover:border-primary/30"
             placeholder="搜索事件..."
             value=""
           />
@@ -1006,37 +1006,37 @@ exports[`ProjectTimeline > Snapshot > matches snapshot with empty data 1`] = `
         class="flex items-center gap-1 rounded-lg bg-white/5 p-1"
       >
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md active:scale-[0.98] h-8 px-3 text-xs btn-ripple"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow-none hover:bg-[#245BDB] dark:hover:bg-[#6B9AFF] active:bg-[#1B4AC4] dark:active:bg-[#3370FF] h-7 px-2.5 text-xs btn-ripple"
         >
           全部
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           阶段变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           状态变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           健康度变更
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           里程碑
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           文档
         </button>
         <button
-          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200/80 dark:hover:bg-white/[0.05] h-8 px-3 text-xs"
+          class="inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 text-muted-foreground hover:text-foreground hover:bg-surface-200 h-7 px-2.5 text-xs"
         >
           其他
         </button>

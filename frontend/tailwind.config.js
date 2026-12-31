@@ -11,22 +11,22 @@ export default {
   ],
   theme: {
     extend: {
-      // 世界一流的配色系统
+      // 飞书配色系统
       colors: {
-        // 主色调 - 企业深蓝（浅色专业风默认）
+        // 主色调 - 飞书蓝
         primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          300: '#93c5fd',
-          400: '#60a5fa',
-          500: '#3b82f6',
-          600: '#1d4ed8',
-          700: '#1e40af',
-          800: '#1e3a8a',
-          900: '#1e3a8a',
-          950: '#172554',
-          DEFAULT: '#1d4ed8',
+          50: '#e8f0ff',
+          100: '#d6e4ff',
+          200: '#b3ccff',
+          300: '#8fb3ff',
+          400: '#6b9aff',
+          500: '#4e83fd',
+          600: '#3370ff',
+          700: '#245bdb',
+          800: '#1b4ac4',
+          900: '#143799',
+          950: '#0f2a73',
+          DEFAULT: '#3370ff',
         },
         // 语义表面（实际色值由 CSS 变量按浅/深主题切换）
         surface: {
@@ -86,18 +86,27 @@ export default {
         '22': '5.5rem',
         '26': '6.5rem',
       },
-      // 字体系统
+      // 字体系统（飞书：系统中文字体优先）
       fontFamily: {
         sans: [
-          'Inter var',
-          'SF Pro Display',
+          'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
           'Roboto',
+          'Helvetica Neue',
+          'Arial',
           'sans-serif',
         ],
-        display: ['Cal Sans', 'Inter var', 'sans-serif'],
+        display: [
+          'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
+          '-apple-system',
+          'sans-serif',
+        ],
         mono: ['JetBrains Mono', 'SF Mono', 'Consolas', 'monospace'],
       },
       fontSize: {
@@ -108,16 +117,17 @@ export default {
         '4xl': '2rem',
         '5xl': '2.5rem',
       },
-      // 阴影系统
+      // 阴影系统（飞书：极轻或无阴影）
       boxShadow: {
-        'glow-sm': '0 0 15px -3px rgba(29, 78, 216, 0.2)',
-        'glow': '0 0 25px -5px rgba(29, 78, 216, 0.25)',
-        'glow-lg': '0 0 50px -12px rgba(29, 78, 216, 0.3)',
-        'inner-glow': 'inset 0 0 20px rgba(29, 78, 216, 0.08)',
-        'elevation-1': '0 1px 2px rgba(0,0,0,0.05)',
-        'elevation-2': '0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06)',
-        'elevation-3': '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)',
-        'elevation-4': '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
+        'glow-sm': '0 0 0 1px rgba(51, 112, 255, 0.08)',
+        'glow': '0 0 0 1px rgba(51, 112, 255, 0.12)',
+        'glow-lg': '0 0 0 1px rgba(51, 112, 255, 0.16)',
+        'inner-glow': 'inset 0 0 0 1px rgba(51, 112, 255, 0.08)',
+        'elevation-1': '0 1px 2px rgba(31, 35, 41, 0.04)',
+        'elevation-2': '0 1px 2px rgba(31, 35, 41, 0.04)',
+        'elevation-3': '0 1px 2px rgba(31, 35, 41, 0.06)',
+        'elevation-4': '0 1px 2px rgba(31, 35, 41, 0.06)',
+        'none': 'none',
       },
       // 动画时长
       transitionDuration: {
